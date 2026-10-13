@@ -1,0 +1,196 @@
+## Intuition
+
+Imagine deciding whether to go to a concert. Three factors weigh on the decision: is the weather nice? Is a friend coming along? Can you get to the venue by train? They do not matter equally: for you the train matters a lot, the weather very little. So you give every factor a **weight**: how important it is. Then you add up the factors that are "yes", each multiplied by its weight, and compare the total with your personal laziness **threshold**: if the total exceeds it, you go; otherwise you stay home.
+
+The **perceptron**, proposed by Frank Rosenblatt in 1958, is exactly this procedure written in mathematics, and it is the simplest model of an artificial neuron. It receives a few numbers as input, weighs them, adds them up, adds a fixed number called the **bias** (which does the job of the threshold, with the sign flipped) and answers with a single bit: 1 ("on") or 0 ("off").
+
+With two inputs $x_1$ and $x_2$ there is a very powerful geometric picture. Every example is a point of the plane $(x_1, x_2)$. The perceptron splits the plane with a **line**: on one side it answers 1, on the other 0. The weights decide the *tilt* of the line, the bias *slides* it without rotating it. **Learning** then means finding the right line, and the learning rule is a way of nudging it a little each time it gets a point wrong.
+
+In the preview at the top of the page, move the bias slider: the line slides and points switch sides. In the full lab you will also move the weights and watch the learning rule at work. The question that drives the lesson is: **which problems can a single line solve, and which can it not?** The answer (spoiler: XOR) changed the history of artificial intelligence.
+
+<Callout type="notation">
+
+- $\mathbf{x} = (x_1, \dots, x_n)$ is the input vector; $\mathbf{w} = (w_1, \dots, w_n)$ is the weight vector; $b$ is the bias (a scalar).
+- $z = \mathbf{w}\cdot\mathbf{x} + b$ is the **weighted sum**, or pre-activation; $\hat y \in \{0, 1\}$ is the neuron's answer and $y$ is the *correct* answer given by the data.
+- $H(z)$ is the step function (or Heaviside function): it equals 1 if $z \ge 0$ and 0 otherwise. In general an activation function is written $\sigma(\cdot)$; here it is the step.
+- $\eta$ is the learning rate. Taken together, the parameters of the model are $\boldsymbol{\theta} = (\mathbf{w}, b)$.
+- The index $i$ in $\mathbf{x}_i$, $y_i$ numbers the *examples* of the dataset, while the one in $x_1, x_2$ numbers the *components* of one input.
+
+</Callout>
+
+## Formalization
+
+### The model
+
+The perceptron first computes the weighted sum and then passes it through the step:
+
+$$
+z = \mathbf{w}\cdot\mathbf{x} + b = w_1x_1 + w_2x_2 + \dots + w_nx_n + b, \qquad \hat y = H(z) =
+\begin{cases}
+1 & \text{if } z \ge 0\\
+0 & \text{if } z < 0
+\end{cases}
+$$
+
+In the lab $n = 2$, so $z = w_1x_1 + w_2x_2 + b$. A convenient convention: a point with exactly $z = 0$ gets the answer 1 (the code tolerates a rounding error of $10^{-9}$).
+
+A worked example. Take $\mathbf{w} = (1, 1)$ and $b = -1.5$. For the input $(1, 1)$ the weighted sum is $z = 1 + 1 - 1.5 = 0.5 \ge 0$, so $\hat y = 1$. For $(1, 0)$ it is $z = 1 + 0 - 1.5 = -0.5 < 0$, so $\hat y = 0$; the same for $(0, 1)$; for $(0, 0)$ it is $z = -1.5$, so $\hat y = 0$. This neuron answers 1 only when *both* inputs are 1: it computes the logical function **AND**. It is the first configuration of the lab.
+
+### The geometry: a line that splits the plane
+
+The set of points where the neuron is "undecided" is the **decision boundary**, namely the line $w_1x_1 + w_2x_2 + b = 0$. On one side $z > 0$ (answer 1), on the other $z < 0$ (answer 0). Three facts, proved in the Derivation, describe how the parameters govern the line:
+
+- the vector $\mathbf{w}$ is **perpendicular** to the line and points toward the side where the answer is 1;
+- the quantity $z/\|\mathbf{w}\|$ is the **signed distance** of the point from the line;
+- the line is at distance $|b|/\|\mathbf{w}\|$ from the origin: changing $b$ slides it parallel to itself, while changing the direction of $\mathbf{w}$ rotates it.
+
+In the example above, $\mathbf{w} = (1, 1)$ has norm $\sqrt 2$, and the line $x_1 + x_2 = 1.5$ is $1.5/\sqrt 2 \approx 1.06$ from the origin, on the side opposite to $\mathbf{w}$ (because $b < 0$).
+
+### Logic functions
+
+For inputs $x_1, x_2 \in \{0, 1\}$ the perceptron computes many logic functions, depending on the parameters. With $\mathbf{w} = (1, 1)$:
+
+- $b = -1.5$: AND (we need $x_1 + x_2 \ge 1.5$, i.e. both);
+- $b = -0.5$: OR (it is enough that $x_1 + x_2 \ge 0.5$, i.e. at least one);
+- with a single input, $w = -1$ and $b = 0.5$: NOT ($z = 0.5 - x \ge 0$ only if $x = 0$).
+
+The bias is the threshold with the sign flipped: raising it makes the neuron easier to switch on. Try it in the first scenario of the lab: the AND line ($b=-1.5$) and the OR line ($b=-0.5$) are parallel.
+
+### The learning rule
+
+Now we want the neuron to learn the parameters by itself from examples $(\mathbf{x}_i, y_i)$. The **perceptron learning rule** is surprisingly simple. Start from any weights (say zero) and repeat: take an example, compute $\hat y$; if it is wrong, correct the parameters with
+
+$$
+\mathbf{w} \leftarrow \mathbf{w} + \eta\,(y - \hat y)\,\mathbf{x}, \qquad b \leftarrow b + \eta\,(y - \hat y)
+$$
+
+Since $y, \hat y \in \{0, 1\}$, the difference $y - \hat y$ is $0$ if the answer is right (nothing changes), $+1$ if the neuron answered 0 instead of 1 (**false negative**: we *add* $\eta\mathbf{x}$ to the weights) and $-1$ if it answered 1 instead of 0 (**false positive**: we *subtract*). In words: the weights are pulled toward the inputs that should have switched the neuron on and pushed away from those that should have left it off.
+
+A convenient way to treat $\mathbf{w}$ and $b$ together is to append a constant input: with $\tilde{\mathbf{x}} = (x_1, x_2, 1)$ and $\tilde{\mathbf{w}} = (w_1, w_2, b)$ we have $z = \tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}}$ and the rule simply becomes $\tilde{\mathbf{w}} \leftarrow \tilde{\mathbf{w}} + \eta\,(y - \hat y)\,\tilde{\mathbf{x}}$.
+
+Here are the first updates for AND, starting from $\mathbf{w} = (0,0)$, $b = 0$, with $\eta = 1$ and scanning the four points cyclically (order: $(0,0), (0,1), (1,0), (1,1)$). With $\mathbf{w} = \mathbf{0}$ the neuron answers 1 to everything:
+
+- **Step 1.** First wrong point: $(0, 0)$, class 0, answer 1. False positive: $\mathbf{w} \leftarrow (0,0) - (0,0) = (0, 0)$ and $b \leftarrow 0 - 1 = -1$.
+- **Step 2.** Now $b = -1$: everything answers 0, but $(1, 1)$ should give 1. False negative: $\mathbf{w} \leftarrow (0,0) + (1,1) = (1,1)$ and $b \leftarrow -1 + 1 = 0$.
+- **Step 3.** With $(1,1)$ and $b=0$, the point $(0,0)$ has $z = 0 \ge 0$ and answers 1: wrong. We correct $b \leftarrow -1$ (a false positive, as in step 1).
+- **Step 4.** The point $(0, 1)$ has $z = 1 + 0 - 1 = 0$, answer 1: wrong. $\mathbf{w} \leftarrow (1,1) - (0,1) = (1, 0)$ and $b \leftarrow -2$.
+- And so on. After **11 updates** no point is wrong any more: $\mathbf{w} = (2, 1)$, $b = -3$. The line $2x_1 + x_2 = 3$ passes exactly through $(1, 1)$ and leaves the other three points on the 0 side.
+
+In the lab, the "Train one step" button performs exactly one of these updates and "Train until it stops" repeats them. Starting from zero, changing $\eta$ makes no difference: every weight is multiplied by the same factor (proof in the deep-dive box of the Derivation).
+
+<Callout type="mistake">
+
+**Forgetting the bias.** Without $b$, the line $w_1x_1 + w_2x_2 = 0$ always passes through the origin, and the point $(0,0)$ has $z = 0$: it is always classified 1. But in AND the corner $(0, 0)$ must give 0! Without a bias the perceptron gets at least two points out of four wrong (checked by the lab's tests). The bias is not a detail: it is what lets the line move away from the origin. A second common misunderstanding: the perceptron rule *looks like* gradient descent (we subtract something proportional to the error), but the step has a zero derivative almost everywhere, so this is not gradient descent on a differentiable loss. That comes with continuous activation functions (lesson 1.2) and with backpropagation (lesson 2.3).
+
+</Callout>
+
+## Derivation
+
+Here we prove the three geometric facts, why XOR cannot be solved with a line, and why on separable data the perceptron always stops.
+
+### Step 1: $\mathbf{w}$ is perpendicular to the line
+
+Let $\mathbf{p}$ and $\mathbf{q}$ be any two points on the line. Both satisfy the boundary equation, so $\mathbf{w}\cdot\mathbf{p} + b = 0$ and $\mathbf{w}\cdot\mathbf{q} + b = 0$. Subtracting side by side, $b$ cancels:
+
+$$
+\mathbf{w}\cdot(\mathbf{p} - \mathbf{q}) = 0
+$$
+
+The vector $\mathbf{p} - \mathbf{q}$ is an arbitrary vector *parallel* to the line, and its dot product with $\mathbf{w}$ is zero: $\mathbf{w}$ is perpendicular to every direction of the line. On the side it points to, the weighted sum grows: if $\mathbf{x}' = \mathbf{x} + t\,\mathbf{w}$ with $t > 0$, then $z' = z + t\,\|\mathbf{w}\|^2 > z$.
+
+### Step 2: the signed distance
+
+Let $\mathbf{x}_0$ be the point of the line closest to a point $\mathbf{x}$. The segment from $\mathbf{x}_0$ to $\mathbf{x}$ is perpendicular to the line, hence parallel to $\mathbf{w}$: $\mathbf{x} = \mathbf{x}_0 + d\,\dfrac{\mathbf{w}}{\|\mathbf{w}\|}$, where $d$ is the signed distance. Let us compute $z$ at $\mathbf{x}$, using $\mathbf{w}\cdot\mathbf{x}_0 + b = 0$:
+
+$$
+\begin{aligned}
+z &= \mathbf{w}\cdot\mathbf{x} + b = \mathbf{w}\cdot\mathbf{x}_0 + b + d\,\frac{\mathbf{w}\cdot\mathbf{w}}{\|\mathbf{w}\|} \\
+&= 0 + d\,\|\mathbf{w}\|
+\end{aligned}
+\qquad\Longrightarrow\qquad d = \frac{z}{\|\mathbf{w}\|} = \frac{\mathbf{w}\cdot\mathbf{x} + b}{\|\mathbf{w}\|}
+$$
+
+For the origin, $\mathbf{x} = \mathbf{0}$, we get $d = b/\|\mathbf{w}\|$: the origin is at distance $|b|/\|\mathbf{w}\|$ from the line, as claimed. An important consequence: multiplying $\mathbf{w}$ and $b$ by the same positive number $c$ changes neither the line nor the answers (the sign of $z$ stays the same). Only the *ratio* between the parameters matters for classification.
+
+### Step 3: what an update does
+
+Consider a false negative: $y = 1$, but $z < 0$. The update is $\tilde{\mathbf{w}}' = \tilde{\mathbf{w}} + \eta\,\tilde{\mathbf{x}}$. The new weighted sum on the same point is
+
+$$
+z' = \tilde{\mathbf{w}}'\cdot\tilde{\mathbf{x}} = \tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}} + \eta\,\tilde{\mathbf{x}}\cdot\tilde{\mathbf{x}} = z + \eta\,(\|\mathbf{x}\|^2 + 1)
+$$
+
+Since $\|\mathbf{x}\|^2 + 1 > 0$, $z$ *always* increases: the update pushes the point toward the right side (it is not guaranteed to cross over in a single step, but it gets closer). For a false positive the computation is identical with the opposite sign: $z' = z - \eta(\|\mathbf{x}\|^2 + 1)$ decreases. There is a side effect, though: the update also changes the answer on *other* points, and may make it worse. The convergence theorem below says that, if a solution exists, the side effects cannot go on forever.
+
+### Step 4: XOR is impossible
+
+The XOR function equals 1 on the inputs $(0,1)$ and $(1,0)$, and 0 on $(0,0)$ and $(1,1)$. Suppose, for contradiction, that some $w_1, w_2, b$ realize it. The four conditions are
+
+$$
+\begin{aligned}
+(0,0):&\quad b < 0 \\
+(0,1):&\quad w_2 + b \ge 0 \\
+(1,0):&\quad w_1 + b \ge 0 \\
+(1,1):&\quad w_1 + w_2 + b < 0
+\end{aligned}
+$$
+
+Add the second and the third: $w_1 + w_2 + 2b \ge 0$, i.e. $w_1 + w_2 + b \ge -b$. From the first, $-b > 0$, so $w_1 + w_2 + b > 0$. But the fourth condition says $w_1 + w_2 + b < 0$: a contradiction. **No line separates XOR.**
+
+Geometrically: the two class-1 points are the endpoints of one diagonal of the square, the class-0 points the endpoints of the other. The two diagonals cross at the center $(0.5, 0.5)$, which is the midpoint of both pairs. Since $z$ is an affine function, its value at the midpoint of two points is the average of the values at the endpoints. If both class-1 points had $z \ge 0$, their midpoint would have $z \ge 0$; if both class-0 points had $z < 0$, their midpoint would have $z < 0$. But it is the same point $(0.5, 0.5)$: contradiction. In the third scenario of the lab the best possible result is 3 points out of 4, and the learning rule keeps spinning the line without ever stopping.
+
+### Step 5: the convergence theorem
+
+The result that fueled the enthusiasm for the perceptron (Rosenblatt 1962, in Novikoff's form) says: **if the data can be separated by a line, the perceptron rule stops after a *finite* number of updates.** In fact, the number is bounded by a computable quantity.
+
+*Assumptions.* We use the extended vectors $\tilde{\mathbf{x}}_i = (\mathbf{x}_i, 1)$ and the labels $s_i = +1$ if $y_i = 1$, $s_i = -1$ if $y_i = 0$ (only for this proof). There is a vector $\tilde{\mathbf{w}}^\star$ of norm 1 and a number $\gamma > 0$ (the **margin**) such that $s_i\,(\tilde{\mathbf{w}}^\star\cdot\tilde{\mathbf{x}}_i) \ge \gamma$ for every example: the line $\tilde{\mathbf{w}}^\star$ separates the data with a band of width $\gamma$. Let $R = \max_i \|\tilde{\mathbf{x}}_i\|$. We start from $\tilde{\mathbf{w}}_0 = \mathbf{0}$.
+
+*Claim.* The number $k$ of updates satisfies $k \le (R/\gamma)^2$.
+
+*Proof.* Every update replaces $\tilde{\mathbf{w}}$ with $\tilde{\mathbf{w}} + \eta\,s\,\tilde{\mathbf{x}}$ on a misclassified example (for a false negative $s = +1$, for a false positive $s = -1$: this is the rule with $y-\hat y = s$). After $k$ updates, $\tilde{\mathbf{w}}_k$ is the sum of $k$ terms of this kind.
+
+(a) *The vector aligns with $\tilde{\mathbf{w}}^\star$.* Take the dot product with $\tilde{\mathbf{w}}^\star$ and use the margin:
+
+$$
+\tilde{\mathbf{w}}_{k}\cdot\tilde{\mathbf{w}}^\star = \tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{w}}^\star + \eta\,s\,(\tilde{\mathbf{x}}\cdot\tilde{\mathbf{w}}^\star) \ge \tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{w}}^\star + \eta\gamma
+\quad\Longrightarrow\quad
+\tilde{\mathbf{w}}_k\cdot\tilde{\mathbf{w}}^\star \ge k\,\eta\gamma
+$$
+
+By the Cauchy–Schwarz inequality and $\|\tilde{\mathbf{w}}^\star\| = 1$, also $\|\tilde{\mathbf{w}}_k\| \ge \tilde{\mathbf{w}}_k\cdot\tilde{\mathbf{w}}^\star \ge k\,\eta\gamma$.
+
+(b) *The norm does not grow too fast.* Expand the square:
+
+$$
+\|\tilde{\mathbf{w}}_k\|^2 = \|\tilde{\mathbf{w}}_{k-1}\|^2 + 2\eta\,s\,(\tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{x}}) + \eta^2\|\tilde{\mathbf{x}}\|^2
+$$
+
+The example was misclassified: if $s = +1$ then $z < 0$, if $s = -1$ then $z \ge 0$; in both cases $s\,(\tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{x}}) \le 0$. The middle term is therefore non-positive and $\|\tilde{\mathbf{w}}_k\|^2 \le \|\tilde{\mathbf{w}}_{k-1}\|^2 + \eta^2R^2$, whence $\|\tilde{\mathbf{w}}_k\|^2 \le k\,\eta^2R^2$.
+
+(c) *Comparison.* Putting (a) and (b) together: $k^2\eta^2\gamma^2 \le \|\tilde{\mathbf{w}}_k\|^2 \le k\,\eta^2R^2$. Dividing by $k\,\eta^2\gamma^2 > 0$ gives $k \le R^2/\gamma^2$. $\blacksquare$
+
+Remarks. The bound depends neither on $\eta$ (it cancels!) nor on the order of the examples, and it does depend on the margin: the narrower the band, the more updates may be needed. For AND with $\tilde{\mathbf{w}}^\star \propto (1, 1, -1.5)$ we have $\gamma \approx 0.24$, $R = \sqrt 3$ and therefore $k \le 51$; in the lab 11 updates are enough: the bound is correct but pessimistic. If the data are *not* separable, no $\tilde{\mathbf{w}}^\star$ exists and the proof does not apply. In the XOR case the weights stay bounded but keep returning to the same values, and the lab's test checks it.
+
+<Callout type="deep-dive" title="Why the learning rate does not matter when starting from zero">
+
+Starting from $\tilde{\mathbf{w}}_0 = \mathbf{0}$, by induction every state $\tilde{\mathbf{w}}_k^{(\eta)}$ obtained with learning rate $\eta$ equals $\eta\,\tilde{\mathbf{w}}_k^{(1)}$, i.e. the weights obtained with $\eta=1$ multiplied by $\eta$. Indeed: for $k=0$ it is true. If it is true for $k-1$, the answer $\hat y = H(\tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}})$ does not change when $\tilde{\mathbf{w}}$ is multiplied by a positive number, so the misclassified examples are the same and the next step chosen is the same; the update adds $\eta\,s\,\tilde{\mathbf{x}}$ to $\eta\,\tilde{\mathbf{w}}_{k-1}^{(1)}$, that is, $\eta\,(\tilde{\mathbf{w}}_{k-1}^{(1)} + s\,\tilde{\mathbf{x}}) = \eta\,\tilde{\mathbf{w}}_k^{(1)}$. So the learning rate only changes the *scale* of the weights, never the line or the number of steps. If instead we start from non-zero weights, the scale of the initial weights matters: in the lab's second scenario, starting from $\mathbf{w}=(-1,1)$ and $b=1$, it takes 8 updates with $\eta = 1$ and 40 with $\eta = 0.1$. The model's test also checks the scale invariance numerically (a tolerance of $10^{-9}$ on the step keeps the rounding errors of $\eta=0.1$ from breaking the $z=0$ ties).
+
+</Callout>
+
+## The limits of the perceptron
+
+The convergence theorem and the proof for XOR are two sides of the same coin. For **linearly separable** problems the perceptron works, and we proved it. For all the others it does not. In 1969 Marvin Minsky and Seymour Papert published *Perceptrons*, a rigorous analysis of what a single layer of neurons cannot compute, XOR included. The book helped cool enthusiasm and funding for neural networks during the 1970s, the first "AI winter".
+
+The problem was not the neuron itself, but having only *one*. A single step can do just one thing: cut space with a hyperplane. For XOR, however, three neurons are enough: one computes OR, one computes AND, and a third answers "OR and not AND". The final boundary is made of *two* lines. This is the idea of **multilayer networks**: the output of some neurons becomes the input of others. In lesson 1.3 we will build a small network that solves XOR, and in lesson 1.4 we will see, with a lab, what it does to the data: it *warps* it until a single line is enough.
+
+One last point. The step is an unpleasant activation for learning: its derivative is zero everywhere except at $z=0$, where it does not exist, so it carries no information about *how* to change a weight. That is why modern networks use continuous activations and another learning rule, the gradient (lesson 2.2). The next lesson, 1.2, introduces activations.
+
+## Summary
+
+- The **perceptron** computes $z = \mathbf{w}\cdot\mathbf{x} + b$ and answers $\hat y = 1$ if $z \ge 0$, otherwise 0. With two inputs, the boundary $w_1x_1 + w_2x_2 + b = 0$ is a line.
+- $\mathbf{w}$ is perpendicular to the line and points to the "1" side; $b$ slides the line (the distance from the origin is $|b|/\|\mathbf{w}\|$); $z/\|\mathbf{w}\|$ is the signed distance of a point from the line.
+- The learning rule $\mathbf{w} \leftarrow \mathbf{w} + \eta(y - \hat y)\mathbf{x}$, $b \leftarrow b + \eta(y - \hat y)$ fixes one wrong example at a time; every update moves $z$ by $\pm\eta(\|\mathbf{x}\|^2 + 1)$ toward the right answer.
+- **Convergence theorem:** if a line with margin $\gamma$ separates the data, the rule stops after at most $(R/\gamma)^2$ updates, whatever $\eta$ is (starting from zero).
+- **XOR is not separable:** no choice of $(w_1, w_2, b)$ classifies all four points correctly, and the rule never stops.
+- Without a bias the line goes through the origin, and AND becomes impossible.
+- To get past the limit we need more neurons in cascade: multilayer networks (lesson 1.3) and their geometric reading as warpings of space (lesson 1.4); to learn with the gradient we need continuous activations (lesson 1.2).

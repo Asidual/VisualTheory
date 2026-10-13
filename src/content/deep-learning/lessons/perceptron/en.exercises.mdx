@@ -1,0 +1,242 @@
+import starter from './code/perceptron.starter.py?raw';
+import solution from './code/perceptron.solution.py?raw';
+import tests from './code/perceptron.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A perceptron has $\mathbf{w} = (3, 4)$ and $b = -5$. How far from the origin does the decision line $3x_1 + 4x_2 - 5 = 0$ pass, and on which side of the line is the origin?"
+  options={[
+    {
+      text: "Distance $1$, and the origin is on the side of answer 0.",
+      correct: true,
+      explanation: "Right: the distance is $|b|/\\|\\mathbf{w}\\| = 5/\\sqrt{3^2 + 4^2} = 5/5 = 1$. At $(0,0)$ the weighted sum is $z = b = -5 < 0$, so the origin is on the 0 side: $\\mathbf{w}$ points away from the origin."
+    },
+    {
+      text: "Distance $5$, and the origin is on the side of answer 0.",
+      explanation: "No: $5$ is the value of $|b|$, but the distance comes from dividing by the norm of $\\mathbf{w}$, which here is $5$. Skipping the division confuses the «amount of sum» with the geometric distance."
+    },
+    {
+      text: "Distance $1$, and the origin is on the side of answer 1.",
+      explanation: "The distance is right, the side is not: at $(0,0)$ we have $z = -5 < 0$, so the answer is 0. The origin is on the answer-1 side only if $b \\ge 0$."
+    },
+    {
+      text: "Distance $1/5$, because we must divide by $5$ twice.",
+      explanation: "No: $z/\\|\\mathbf{w}\\|$ divides by the norm only once. The signed distance of a point is $(\\mathbf{w}\\cdot\\mathbf{x} + b)/\\|\\mathbf{w}\\|$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which of these logic functions of two inputs $x_1, x_2 \in \{0, 1\}$ can a single perceptron compute? Select all correct answers."
+  options={[
+    {
+      text: "AND",
+      correct: true,
+      explanation: "Correct: for instance $\\mathbf{w} = (1, 1)$, $b = -1.5$. It is the first configuration of the lab."
+    },
+    {
+      text: "OR",
+      correct: true,
+      explanation: "Correct: for instance $\\mathbf{w} = (1, 1)$, $b = -0.5$. You only need to raise the bias relative to AND."
+    },
+    {
+      text: "NAND (the opposite of AND)",
+      correct: true,
+      explanation: "Correct: flipping the sign of all the AND parameters swaps the two sides of the line. With $\\mathbf{w} = (-1, -1)$, $b = 1.5$ the answer is 0 only at $(1, 1)$, where $z = -0.5$."
+    },
+    {
+      text: "XOR",
+      explanation: "No: the four XOR points cannot be separated by a line. The Derivation section proves it: the four conditions on the parameters are incompatible."
+    },
+    {
+      text: "XNOR (the opposite of XOR)",
+      explanation: "No: swapping the two sides of the line swaps the two classes, but if no line exists for XOR, none exists for XNOR either. The two classes still sit on the two diagonals."
+    }
+  ]}
+/>
+
+<Quiz
+  question="For an example $(\mathbf{x}, y)$ with $y = 1$ the perceptron answers $\hat y = 0$. What does the learning rule do?"
+  options={[
+    {
+      text: "It adds $\\eta\\,\\mathbf{x}$ to $\\mathbf{w}$ and $\\eta$ to $b$.",
+      correct: true,
+      explanation: "Right: $y - \\hat y = +1$, so $\\mathbf{w} \\leftarrow \\mathbf{w} + \\eta\\,\\mathbf{x}$ and $b \\leftarrow b + \\eta$. The weighted sum on that very point increases by $\\eta(\\|\\mathbf{x}\\|^2 + 1) > 0$."
+    },
+    {
+      text: "It subtracts $\\eta\\,\\mathbf{x}$ from $\\mathbf{w}$ and $\\eta$ from $b$.",
+      explanation: "No: that happens for a false positive ($y = 0$, $\\hat y = 1$). Here the neuron should have switched on and did not: the weighted sum must go up, not down."
+    },
+    {
+      text: "Nothing changes, because the rule only acts when $\\hat y = 1$.",
+      explanation: "No: the rule acts whenever $y \\ne \\hat y$, in both directions. If the answer is right the factor $(y - \\hat y)$ is 0 and nothing changes."
+    },
+    {
+      text: "It multiplies $\\mathbf{w}$ by $\\eta$.",
+      explanation: "No: the correction is additive, proportional to the input $\\mathbf{x}$, not a change of scale. Multiplying $\\mathbf{w}$ by a positive number would not even change the line."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The perceptron rule is run on a set of points that is NOT separable by a line (like XOR). What happens?"
+  options={[
+    {
+      text: "It stops anyway after at most $(R/\\gamma)^2$ updates.",
+      explanation: "No: the bound holds only if a line with margin $\\gamma > 0$ exists. Here none does, and the proof does not apply."
+    },
+    {
+      text: "It never stops: every pass has at least one error and the weights keep changing, while staying bounded.",
+      correct: true,
+      explanation: "Right: if it stopped, the final weights would separate the data, against the assumption. The weights return cyclically to values already seen, so they do not diverge; in the lab, Hard scenario, the line keeps turning."
+    },
+    {
+      text: "The weights grow without bound and diverge to infinity.",
+      explanation: "No: each update adds a bounded term and, in cases like XOR, the weights repeat in a cycle. The perceptron does not diverge, it simply does not converge."
+    },
+    {
+      text: "It converges to a line that classifies at least 90% of the points correctly.",
+      explanation: "No: there is no such guarantee. On XOR the best possible accuracy is $3/4$, and the rule wanders between different states without settling on a good one."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Classify by hand">
+
+A perceptron has $\mathbf{w} = (1, -1)$ and $b = 0.5$.
+
+**(a)** Compute the weighted sum $z$ and the answer $\hat y$ for the points $A = (2, 1)$, $B = (0, 2)$ and $C = (1, 1.5)$.
+
+**(b)** Compute the signed distance of the point $A$ from the decision line.
+
+**(c)** Find the points where the line meets the $x_1$ and $x_2$ axes.
+
+<Hint>
+
+For (c): the $x_1$ axis is where $x_2 = 0$; the $x_2$ axis is where $x_1 = 0$. For (b) remember that the signed distance is $z/\|\mathbf{w}\|$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The weighted sum is $z = x_1 - x_2 + 0.5$.
+
+- $A = (2, 1)$: $z = 2 - 1 + 0.5 = 1.5 \ge 0$, so $\hat y = 1$.
+- $B = (0, 2)$: $z = 0 - 2 + 0.5 = -1.5 < 0$, so $\hat y = 0$.
+- $C = (1, 1.5)$: $z = 1 - 1.5 + 0.5 = 0$, so $\hat y = 1$ (the point lies exactly on the line, and by convention $z = 0$ gives 1).
+
+**(b)** The norm of $\mathbf{w}$ is $\|\mathbf{w}\| = \sqrt{1^2 + (-1)^2} = \sqrt 2 \approx 1.414$. The signed distance of $A$ is
+
+$$
+d = \frac{z}{\|\mathbf{w}\|} = \frac{1.5}{\sqrt 2} \approx 1.06
+$$
+
+The positive sign says that $A$ is on the side $\mathbf{w}$ points to, i.e. the answer-1 side.
+
+**(c)** On the $x_1$ axis $x_2 = 0$: the equation becomes $x_1 + 0.5 = 0$, so $x_1 = -0.5$ and the point is $(-0.5, 0)$. On the $x_2$ axis $x_1 = 0$: $-x_2 + 0.5 = 0$, so $x_2 = 0.5$ and the point is $(0, 0.5)$. The line goes through these two points, has slope $1$ (it is the line $x_2 = x_1 + 0.5$) and is therefore perpendicular to $\mathbf{w} = (1, -1)$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Two updates of the rule">
+
+Starting from $\mathbf{w} = (0, 0)$, $b = -1$ and $\eta = 0.5$, apply the perceptron rule in order to the three examples
+
+$$
+(\mathbf{x}, y):\quad \big((1, 2),\ 1\big),\quad \big((2, 0),\ 0\big),\quad \big((1, 2),\ 1\big)
+$$
+
+**(a)** For each example compute $z$, the answer $\hat y$ and, if needed, the new $\mathbf{w}$ and $b$.
+
+**(b)** Check that after the first update the weighted sum on the first example has increased by $\eta(\|\mathbf{x}\|^2 + 1)$.
+
+<Hint>
+
+The answer is 1 when $z \ge 0$. If $y - \hat y = +1$ add $\eta\mathbf{x}$ to $\mathbf{w}$ and $\eta$ to $b$; if it is $-1$ subtract.
+
+</Hint>
+
+<Solution>
+
+**(a)**
+
+*Example 1*, $\mathbf{x} = (1, 2)$, $y = 1$. The weighted sum is $z = 0\cdot 1 + 0\cdot 2 - 1 = -1 < 0$, so $\hat y = 0 \ne y$. It is a false negative, $y - \hat y = +1$:
+
+$$
+\mathbf{w} \leftarrow (0, 0) + 0.5\,(1, 2) = (0.5, 1), \qquad b \leftarrow -1 + 0.5 = -0.5
+$$
+
+*Example 2*, $\mathbf{x} = (2, 0)$, $y = 0$. Now $z = 0.5\cdot 2 + 1\cdot 0 - 0.5 = 0.5 \ge 0$, so $\hat y = 1 \ne y$. It is a false positive, $y - \hat y = -1$:
+
+$$
+\mathbf{w} \leftarrow (0.5, 1) - 0.5\,(2, 0) = (-0.5, 1), \qquad b \leftarrow -0.5 - 0.5 = -1
+$$
+
+*Example 3*, again $\mathbf{x} = (1, 2)$, $y = 1$. Now $z = -0.5\cdot 1 + 1\cdot 2 - 1 = 0.5 \ge 0$, so $\hat y = 1 = y$: right answer, no change. Result: $\mathbf{w} = (-0.5, 1)$ and $b = -1$.
+
+**(b)** After the first update ($\mathbf{w} = (0.5, 1)$, $b = -0.5$) the weighted sum on $(1, 2)$ is $0.5 + 2 - 0.5 = 2$. Before it was $-1$, so it increased by $3$. The predicted value is $\eta(\|\mathbf{x}\|^2 + 1) = 0.5\,(1 + 4 + 1) = 3$. ✓. The second update, instead, changed the sum on the point $(1, 2)$ from $2$ to $0.5$: it made that point worse (though still correct) to fix another one. This is the side effect the lesson talks about.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="XOR with two layers">
+
+**(a)** Find $\mathbf{w}$ and $b$ of a single perceptron that computes NAND (0 only when both inputs are 1).
+
+**(b)** Let $h_1 = \mathrm{OR}(x_1, x_2)$ (with $\mathbf{w} = (1,1)$, $b = -0.5$) and $h_2 = \mathrm{AND}(x_1, x_2)$ (with $\mathbf{w} = (1,1)$, $b = -1.5$). A third perceptron receives $(h_1, h_2)$ and has $\mathbf{w} = (1, -1)$, $b = -0.5$. Fill in the table of the values $h_1, h_2$ and of the final output for the four inputs: does it compute XOR?
+
+**(c)** Why does the network of (b) not contradict the proof that XOR cannot be computed by a single perceptron?
+
+<Hint>
+
+For (a) start from AND and flip the sign of all the parameters. For (b) compute $h_1$ and $h_2$ separately first, then the output $\hat y = H(h_1 - h_2 - 0.5)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** AND has $\mathbf{w} = (1, 1)$, $b = -1.5$: $z_{\text{AND}} = x_1 + x_2 - 1.5$. NAND is the opposite, so it is enough to flip the sign of $z$: $\mathbf{w} = (-1, -1)$, $b = 1.5$. Check: $(0,0)$ gives $z = 1.5 \ge 0$ (answer 1), $(0,1)$ and $(1,0)$ give $z = 0.5$ (1), $(1,1)$ gives $z = -0.5 < 0$ (0). ✓
+
+**(b)** Let us compute the rows:
+
+$$
+\begin{array}{c|c|c|c|c}
+(x_1, x_2) & h_1 & h_2 & z = h_1 - h_2 - 0.5 & \hat y \\ \hline
+(0, 0) & 0 & 0 & -0.5 & 0 \\
+(0, 1) & 1 & 0 & 0.5 & 1 \\
+(1, 0) & 1 & 0 & 0.5 & 1 \\
+(1, 1) & 1 & 1 & -0.5 & 0
+\end{array}
+$$
+
+The outputs $0, 1, 1, 0$ are exactly XOR. ✓ Interpretation: the output is "at least one on ($h_1$) but not both ($h_2$)".
+
+**(c)** The proof concerns a *single* perceptron, i.e. one line applied directly to the inputs $(x_1, x_2)$. In the network of (b) the final neuron does not see the original inputs but the transformed coordinates $(h_1, h_2)$. In that space the four points become $(0,0)$, $(1,0)$, $(1,0)$, $(1,1)$: class 1 is the point $(1, 0)$ and class 0 are $(0,0)$ and $(1,1)$, separable by the line $h_1 - h_2 = 0.5$. The first two neurons have *warped* the space until the problem became linear: this is the idea of lesson 1.4.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement the perceptron" starter={starter} solution={solution} tests={tests}>
+
+Write the core of `train_perceptron(X, y, eta, epochs)`, which trains a perceptron with the learning rule. It receives the inputs `X` (a NumPy array with one row per example), the classes `y` (0 or 1), the learning rate `eta` and the maximum number of epochs. It starts from $\mathbf{w} = \mathbf{0}$ and $b = 0$, scans the examples in the given order and returns `(w, b, errors_per_epoch)`; it stops as soon as an epoch has no errors.
+
+The skeleton with the loop and the error count is already written: replace the `TODO` with the two lines that update `w` and `b` according to $\mathbf{w} \leftarrow \mathbf{w} + \eta\,(y - \hat y)\,\mathbf{x}$ and $b \leftarrow b + \eta\,(y - \hat y)$. Press *Run* to see the weights it finds on AND and *Check* to run the tests.
+
+Then experiment: change `y_and` to `[0, 1, 1, 0]` (XOR) and look at the vector of errors per epoch: it never reaches zero. Also try `eta=0.5`: the weights change scale (they are halved) but the line and the number of updates stay the same. (Prefer a power of two such as 0.5 or 0.25: with `eta=0.1` the rounding errors of floating-point numbers can make a sum that should be exactly $0$ come out as $-4\cdot 10^{-17}$, flipping the answer on a tie and changing the path.)
+
+</CodeExercise>
+
+</ExerciseGroup>

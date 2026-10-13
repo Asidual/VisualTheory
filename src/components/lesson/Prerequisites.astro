@@ -1,0 +1,54 @@
+---
+import { t, type Lang } from '../../i18n';
+import type { CurriculumLesson } from '../../lib/curriculum';
+import { lessonPath, withBase } from '../../lib/paths';
+
+type Props = {
+  lang: Lang;
+  area: string;
+  prerequisites: CurriculumLesson[];
+  knowledge: string[];
+};
+
+const { lang, area, prerequisites, knowledge } = Astro.props;
+---
+
+<section class="prereq" aria-label={t(lang, 'lesson.prerequisites')} data-testid="prerequisites">
+  <div>
+    <h2>{t(lang, 'lesson.prerequisites')}</h2>
+    {
+      prerequisites.length === 0 ? (
+        <p>{t(lang, 'lesson.noPrerequisites')}</p>
+      ) : (
+        <ul>
+          {prerequisites.map((p) =>
+            p.published ? (
+              <li data-testid="prerequisite" data-published="true">
+                <a href={withBase(lessonPath(lang, area, p.slug))}>
+                  {p.code} {p.title[lang]}
+                </a>
+              </li>
+            ) : (
+              <li class="prereq-pending" data-testid="prerequisite" data-published="false">
+                {p.code} {p.title[lang]}
+                <span class="soon">({t(lang, 'lesson.comingSoon')})</span>
+              </li>
+            ),
+          )}
+        </ul>
+      )
+    }
+  </div>
+  {
+    knowledge.length > 0 && (
+      <div>
+        <h2>{t(lang, 'lesson.knowledge')}</h2>
+        <ul>
+          {knowledge.map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+</section>

@@ -1,0 +1,255 @@
+## Intuizione
+
+Leggi questa frase: «Il gatto non ha bevuto il latte perché *era* troppo caldo». A che cosa si riferisce «era»? Al latte, naturalmente. Cambia due parole, «…perché *era* troppo sazio», e il riferimento passa al gatto. Il significato di una parola dipende dalle altre parole della frase, e un word embedding (lezione 6.1) da solo non basta: associa a «era» sempre lo stesso vettore, qualunque sia il contesto.
+
+La **self-attention** (*self-attention*, «auto-attenzione») risolve questo problema in modo sorprendentemente semplice: fa **ricostruire a ogni parola il proprio vettore guardando tutte le altre**, dando più peso a quelle che le servono. Il meccanismo somiglia a una ricerca in una biblioteca:
+
+- ogni parola scrive una **domanda** (*query*): «che tipo di parole mi interessano?»;
+- ogni parola ha anche un'**etichetta** (*key*) sul proprio faldone: «ecco di che cosa parlo»;
+- ogni parola contiene infine un **contenuto** (*value*): l'informazione che consegna a chi la consulta.
+
+Una parola confronta la propria domanda con le etichette di *tutte* le parole della frase (se stessa compresa), ottiene un grado di corrispondenza per ciascuna e poi legge i contenuti **in proporzione** a quel grado: una media pesata. Il risultato è un nuovo vettore per quella parola, arricchito dal contesto. Si chiama «self» perché domande, etichette e contenuti vengono tutti dalla stessa sequenza.
+
+Nell'anteprima in cima alla pagina muovi il cursore da una parola all'altra: ogni riga della mappa di calore è una parola che «guarda» le altre, e il numero in ogni cella è la quota di attenzione. Il resto della lezione spiega *come* si calcolano quei numeri, *perché* la formula ha proprio questa forma e *perché* compare una misteriosa divisione per $\sqrt{d}$.
+
+<Callout type="notation">
+
+- $n$ è il numero di token (le «parole», o pezzi di parola, della sequenza); $d_{\text{model}}$ è la dimensione dei vettori che entrano nel livello.
+- $\mathbf{X}\in\mathbb{R}^{n\times d_{\text{model}}}$ è la matrice d'ingresso: la riga $i$ è il vettore $\mathbf{x}_i^{\top}$ del token $i$. I vettori sono colonne, quindi le righe di una matrice si scrivono trasposte.
+- $\mathbf{W}_Q,\mathbf{W}_K\in\mathbb{R}^{d_{\text{model}}\times d_k}$ e $\mathbf{W}_V\in\mathbb{R}^{d_{\text{model}}\times d_v}$ sono matrici di parametri (parte di $\boldsymbol{\theta}$), apprese durante l'addestramento. Si calcolano $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, $\mathbf{K}=\mathbf{X}\mathbf{W}_K$, $\mathbf{V}=\mathbf{X}\mathbf{W}_V$; le loro righe sono $\mathbf{q}_i^{\top},\mathbf{k}_i^{\top},\mathbf{v}_i^{\top}$.
+- Gli indici $i$ e $j$ numerano i *token* (query e key), non gli strati: per gli strati si usa l'apice, come in $\mathbf{W}^{(l)}$.
+- $s_{ij}$ è il punteggio (*score*) tra la query $i$ e la key $j$; $\alpha_{ij}$ è il peso di attenzione; $\mathbf{A}=(\alpha_{ij})$ è la matrice $n\times n$ dei pesi; $\mathbf{o}_i$ è l'output del token $i$.
+- Nel laboratorio, per vedere i numeri, i vettori $\mathbf{q}_i,\mathbf{k}_i,\mathbf{v}_i$ sono scritti a mano (o casuali) invece di essere calcolati da $\mathbf{X}$ e dalle matrici $\mathbf{W}$, e $d_k=d_v=d$.
+
+</Callout>
+
+## Formalizzazione
+
+### Da parole a vettori: query, key e value
+
+Si parte dalla matrice $\mathbf{X}$ con un vettore per token. Tre proiezioni lineari, ciascuna con i propri parametri, producono per ogni token tre vettori diversi: la sua domanda, la sua etichetta e il suo contenuto:
+
+$$
+\mathbf{Q}=\mathbf{X}\mathbf{W}_Q,\qquad \mathbf{K}=\mathbf{X}\mathbf{W}_K,\qquad \mathbf{V}=\mathbf{X}\mathbf{W}_V
+$$
+
+### La formula dell'attenzione
+
+Per un singolo token $i$ il calcolo ha tre tappe. Primo, i **punteggi**: il prodotto scalare tra la sua query e la key di ogni token $j$, diviso per $\sqrt{d_k}$ (il perché è nella Derivazione):
+
+$$
+s_{ij}=\frac{\mathbf{q}_i^{\top}\mathbf{k}_j}{\sqrt{d_k}}
+$$
+
+Secondo, i **pesi**: la softmax dei punteggi della riga $i$ li trasforma in numeri positivi che sommano a 1:
+
+$$
+\alpha_{ij}=\frac{\exp(s_{ij})}{\sum_{l=1}^{n}\exp(s_{il})}
+$$
+
+Terzo, l'**output**: la media dei value pesata con gli $\alpha_{ij}$:
+
+$$
+\mathbf{o}_i=\sum_{j=1}^{n}\alpha_{ij}\,\mathbf{v}_j
+$$
+
+Per tutti i token insieme le tre tappe si scrivono in forma di matrici, con la softmax applicata a **ogni riga** del prodotto $\mathbf{Q}\mathbf{K}^{\top}$:
+
+$$
+\operatorname{Attention}(\mathbf{Q},\mathbf{K},\mathbf{V})=\operatorname{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}}\right)\mathbf{V}
+$$
+
+### Un esempio con i numeri
+
+Prendiamo la frase del livello *Facile* del laboratorio, «il gatto beve il latte» (5 token), con $d_k=2$. Calcoliamo la riga della parola **«gatto»**, la cui query è $\mathbf{q}=(0.5,\ 1.5)$. Le key e i value dei cinque token sono:
+
+- il₁: $\mathbf{k}=(0.5,\,-0.5)$, $\mathbf{v}=(0.1,\,0.1)$
+- gatto: $\mathbf{k}=(2.0,\,0.5)$, $\mathbf{v}=(1.0,\,0.0)$
+- beve: $\mathbf{k}=(0.5,\,2.0)$, $\mathbf{v}=(0.0,\,1.0)$
+- il₂: $\mathbf{k}=(0.5,\,-0.5)$, $\mathbf{v}=(0.1,\,0.1)$
+- latte: $\mathbf{k}=(1.5,\,-1.0)$, $\mathbf{v}=(0.9,\,0.2)$
+
+I prodotti scalari $\mathbf{q}^{\top}\mathbf{k}_j$ sono, nell'ordine, $0.25-0.75=-0.5$; $1.0+0.75=1.75$; $0.25+3.0=3.25$; $-0.5$; $0.75-1.5=-0.75$. Dividendo per $\sqrt{2}\approx 1.414$ si ottengono i punteggi
+
+$$
+(-0.354,\ 1.237,\ 2.298,\ -0.354,\ -0.530)
+$$
+
+Gli esponenziali valgono $(0.702,\ 3.446,\ 9.954,\ 0.702,\ 0.589)$, che sommano a $15.393$; dividendo ciascuno per la somma si hanno i pesi
+
+$$
+\boldsymbol{\alpha}=(0.046,\ 0.224,\ 0.647,\ 0.046,\ 0.038)
+$$
+
+Quasi due terzi dell'attenzione di «gatto» vanno a «beve»: il soggetto cerca il suo verbo. L'output è la media pesata dei value:
+
+$$
+\mathbf{o}=0.046\,(0.1,0.1)+0.224\,(1,0)+0.647\,(0,1)+0.046\,(0.1,0.1)+0.038\,(0.9,0.2)\approx(0.267,\ 0.663)
+$$
+
+Il nuovo vettore di «gatto» è spostato verso il value di «beve» $(0,1)$: ora contiene informazione sul verbo con cui è in relazione. Nel laboratorio (livello *Facile*, parola «gatto») ritrovi esattamente questi numeri nella tabella e nel readout.
+
+<Callout type="insight">
+
+Query e key decidono **dove guardare**; il value decide **che cosa riportare indietro**. Sono tre ruoli diversi, ed è questo che rende l'attenzione *asimmetrica*: nel laboratorio «gatto» dà il 65% del suo peso a «beve», ma «beve» dà a «gatto» solo il 45%, perché le loro query cercano cose diverse. Se query e key fossero lo stesso vettore, il punteggio $\mathbf{x}_i^{\top}\mathbf{x}_j$ sarebbe simmetrico e tra vettori di lunghezza simile ogni parola tenderebbe a guardare soprattutto sé stessa (un vettore è più allineato a sé stesso che a qualunque altro vettore della stessa lunghezza).
+
+</Callout>
+
+### Proprietà da tenere a mente
+
+1. **Ogni riga di $\mathbf{A}$ è una distribuzione di probabilità** (positiva, somma 1), quindi $\mathbf{o}_i$ è una *combinazione convessa* (*convex combination*) dei value: sta sempre nel «guscio» che racchiude i vettori $\mathbf{v}_j$.
+2. **Ogni token può guardare ogni altro in un solo passo**, a qualsiasi distanza: è il vantaggio rispetto alle reti ricorrenti (lezione 5.1), dove l'informazione deve attraversare tutti i passi intermedi.
+3. **Il costo è quadratico:** la matrice dei punteggi ha $n^2$ elementi, quindi tempo e memoria crescono come $n^2$ rispetto alla lunghezza della sequenza (se ne riparla nella lezione 7.7).
+4. **Non c'è nessuna nozione di ordine:** se si rimescolano i token, gli output si rimescolano nello stesso modo (lo dimostriamo più sotto). Per questo si aggiunge una codifica posizionale (lezione 7.3).
+
+<Callout type="mistake">
+
+Tre errori frequenti nel calcolo a mano e nel codice:
+
+- **Softmax sull'asse sbagliato.** I pesi di una *query* (una riga di $\mathbf{A}$) sommano a 1. Le colonne no: a una key possono arrivare molta attenzione complessiva o quasi nessuna. In NumPy: `axis=-1`, non `axis=0`.
+- **Dividere per $d_k$ invece che per $\sqrt{d_k}$**, o per il numero di token $n$. La radice non è un vezzo: è il valore che mantiene costante la varianza dei punteggi (vedi Passo 5).
+- **Confondere key e value.** La key serve solo a calcolare *quanto* pesa un token; ciò che viene mediato e riportato nell'output è il suo value.
+
+</Callout>
+
+## Derivazione
+
+Qui rispondiamo a tre domande: (1) perché un prodotto scalare e una softmax sono la scelta giusta per «confrontare» e «scegliere»? (2) come si ottiene la forma a matrici e che dimensioni ha ogni oggetto? (3) da dove viene il fattore $1/\sqrt{d_k}$, e che cosa va storto senza?
+
+### Passo 1: il prodotto scalare come misura di compatibilità
+
+Per due vettori $\mathbf{q},\mathbf{k}\in\mathbb{R}^{d}$ il prodotto scalare si scrive con l'angolo $\varphi$ che formano (lezione 0.2):
+
+$$
+\mathbf{q}^{\top}\mathbf{k}=\sum_{t=1}^{d}q_t k_t=\lVert\mathbf{q}\rVert\,\lVert\mathbf{k}\rVert\cos\varphi
+$$
+
+È massimo quando i due vettori puntano nella stessa direzione ($\cos\varphi=1$), nullo quando sono perpendicolari, negativo quando sono opposti. Quindi $s_{ij}$ è alto se la domanda della parola $i$ è *allineata* all'etichetta della parola $j$. La lunghezza $\lVert\mathbf{k}_j\rVert$ funziona da «volume»: a pari allineamento, una key più lunga attira più attenzione. Nel piano del laboratorio (livello *Facile*) vedi proprio questo: le frecce $\mathbf{k}$ più allineate alla freccia $\mathbf{q}$ selezionata hanno il punteggio più alto.
+
+### Passo 2: dai punteggi ai pesi, la softmax
+
+I punteggi $s_{i1},\dots,s_{in}$ sono numeri reali qualsiasi. Servono pesi positivi che sommano a 1, in modo che la media sia ben definita e che un punteggio più alto non produca mai un peso più basso. La softmax fa questo con l'esponenziale: $\alpha_{ij}=e^{s_{ij}}/Z_i$, con $Z_i=\sum_l e^{s_{il}}$.
+
+- **Positività e somma 1.** $e^{s}>0$ per ogni $s$, e $\sum_j\alpha_{ij}=\sum_j e^{s_{ij}}/Z_i=Z_i/Z_i=1$.
+- **Invarianza per traslazione** (*shift invariance*). Sommando una costante $c$ a tutti i punteggi, $e^{s_{ij}+c}=e^{c}e^{s_{ij}}$: il fattore $e^{c}$ compare al numeratore e dentro $Z_i$ e si semplifica. Quindi $\operatorname{softmax}(\mathbf{s}+c\mathbf{1})=\operatorname{softmax}(\mathbf{s})$. In pratica si sottrae il massimo della riga prima di esponenziare, per evitare overflow, senza cambiare il risultato (l'esercizio di codice lo richiede).
+- **Conta solo la differenza.** $\alpha_{ij}/\alpha_{il}=e^{s_{ij}-s_{il}}$: un punteggio più alto di 1 moltiplica il peso per $e\approx 2.72$, uno più alto di 3 per circa 20.
+- **Due casi limite.** Se tutti i punteggi sono moltiplicati per $\lambda$, per $\lambda\to\infty$ il peso si concentra sul punteggio massimo (attenzione «dura», one-hot) e per $\lambda\to 0$ diventa uniforme. Il fattore $1/\sqrt{d_k}$ e la temperatura della lezione 7.5 agiscono esattamente così.
+
+Le derivate della softmax serviranno al Passo 6. Con $\alpha_j=e^{s_j}/Z$ (togliamo l'indice $i$ per leggibilità) e $\partial Z/\partial s_l=e^{s_l}$:
+
+- se $j=l$: $\dfrac{\partial\alpha_j}{\partial s_j}=\dfrac{e^{s_j}Z-e^{s_j}e^{s_j}}{Z^2}=\alpha_j-\alpha_j^2=\alpha_j(1-\alpha_j)$;
+- se $j\neq l$: $\dfrac{\partial\alpha_j}{\partial s_l}=\dfrac{0\cdot Z-e^{s_j}e^{s_l}}{Z^2}=-\alpha_j\alpha_l$.
+
+I due casi si riassumono in $\partial\alpha_j/\partial s_l=\alpha_j(\delta_{jl}-\alpha_l)$, con $\delta_{jl}=1$ se $j=l$ e $0$ altrimenti. In forma matriciale la **Jacobiana** (*Jacobian*) della softmax è $\mathbf{J}=\operatorname{diag}(\boldsymbol{\alpha})-\boldsymbol{\alpha}\boldsymbol{\alpha}^{\top}$. Se $\boldsymbol{\alpha}$ è one-hot ($\alpha_m=1$, gli altri 0) ogni elemento di $\mathbf{J}$ è nullo: $\alpha_m(1-\alpha_m)=0$ e $-\alpha_j\alpha_l=0$.
+
+### Passo 3: dai pesi all'output
+
+Con i pesi in mano, l'output del token $i$ è $\mathbf{o}_i=\sum_j\alpha_{ij}\mathbf{v}_j$. Poiché $\alpha_{ij}\ge 0$ e $\sum_j\alpha_{ij}=1$, ogni componente di $\mathbf{o}_i$ è una media pesata delle componenti corrispondenti dei value: sta tra il minimo e il massimo di quelle componenti. Se un solo peso vale 1, l'output *copia* quel value (attenzione dura); se i pesi sono tutti uguali, l'output è la media aritmetica dei value (nessuna selezione).
+
+### Passo 4: la forma a matrici e le dimensioni
+
+Raccogliamo i calcoli in matrici. La riga $i$ di $\mathbf{Q}$ è $\mathbf{q}_i^{\top}$ e la riga $j$ di $\mathbf{K}$ è $\mathbf{k}_j^{\top}$, quindi l'elemento $(i,j)$ del prodotto $\mathbf{Q}\mathbf{K}^{\top}$ è
+
+$$
+(\mathbf{Q}\mathbf{K}^{\top})_{ij}=\sum_{t=1}^{d_k}Q_{it}K_{jt}=\mathbf{q}_i^{\top}\mathbf{k}_j
+$$
+
+cioè tutti i prodotti scalari tra query e key in un'unica moltiplicazione. Indicando con $\operatorname{softmax}_{\text{righe}}$ la softmax applicata a ogni riga:
+
+$$
+\mathbf{S}=\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}},\qquad \mathbf{A}=\operatorname{softmax}_{\text{righe}}(\mathbf{S}),\qquad \mathbf{O}=\mathbf{A}\mathbf{V}
+$$
+
+L'ultimo prodotto fa esattamente quello che serve: la riga $i$ di $\mathbf{O}$ è $\sum_j A_{ij}\,(\text{riga } j \text{ di } \mathbf{V})=\mathbf{o}_i^{\top}$. Le dimensioni tornano tutte, e conviene controllarle ogni volta:
+
+- $\mathbf{Q}$: $n\times d_k$; $\mathbf{K}^{\top}$: $d_k\times n$; quindi $\mathbf{S}$ e $\mathbf{A}$: $n\times n$;
+- $\mathbf{V}$: $n\times d_v$; quindi $\mathbf{O}=\mathbf{A}\mathbf{V}$: $(n\times n)(n\times d_v)=n\times d_v$.
+
+Query e key devono avere la stessa dimensione $d_k$ (per fare il prodotto scalare); i value possono avere un'altra dimensione $d_v$.
+
+### Passo 5: perché si divide per $\sqrt{d_k}$
+
+Supponiamo che le componenti di $\mathbf{q}$ e di $\mathbf{k}$ siano **indipendenti**, con media 0 e varianza 1: è circa la situazione all'inizio dell'addestramento, quando i pesi sono inizializzati a caso. Studiamo il punteggio non scalato $s=\sum_{t=1}^{d_k}q_t k_t$.
+
+Ogni termine ha media zero: $E[q_t k_t]=E[q_t]\,E[k_t]=0$, per l'indipendenza. La sua varianza è
+
+$$
+\operatorname{Var}(q_t k_t)=E[q_t^2k_t^2]-\big(E[q_tk_t]\big)^2=E[q_t^2]\,E[k_t^2]-0=1\cdot 1=1
+$$
+
+I $d_k$ termini sono indipendenti tra loro, e per variabili indipendenti la varianza della somma è la somma delle varianze:
+
+$$
+\operatorname{Var}(s)=\sum_{t=1}^{d_k}\operatorname{Var}(q_tk_t)=d_k,\qquad\text{quindi}\qquad \operatorname{std}(s)=\sqrt{d_k}
+$$
+
+La deviazione standard del punteggio **cresce con la dimensione**: con $d_k=64$ vale 8. Dividere una variabile per una costante $c$ divide la sua deviazione standard per $c$ (e la varianza per $c^2$); scegliendo $c=\sqrt{d_k}$ si ottiene
+
+$$
+\operatorname{Var}\!\left(\frac{s}{\sqrt{d_k}}\right)=\frac{d_k}{d_k}=1
+$$
+
+indipendentemente da $d_k$. Dividere per $d_k$ darebbe varianza $1/d_k$, che tende a 0: i punteggi sarebbero tutti quasi uguali e l'attenzione quasi uniforme. La radice è il giusto compromesso. Nel livello *Difficile* del laboratorio puoi misurarlo: il valore $\mathrm{std}(\mathbf{S})$ del readout (la deviazione standard di tutti i punteggi della matrice) vale circa 9 senza divisione e circa 1 con la divisione, a $d=64$.
+
+### Passo 6: che cosa va storto senza la divisione
+
+Perché una deviazione standard grande è un problema? Per la softmax. Consideriamo il caso più semplice, due soli token con punteggi $s_1,s_2$ e $\Delta=s_1-s_2$:
+
+$$
+\alpha_1=\frac{e^{s_1}}{e^{s_1}+e^{s_2}}=\frac{1}{1+e^{-\Delta}}=\sigma(\Delta)
+$$
+
+cioè la funzione logistica della differenza. Poiché $\alpha_1=\sigma(\Delta)$ e, per il caso $j=l$ del Passo 2, $\sigma'(\Delta)=\sigma(\Delta)(1-\sigma(\Delta))$, la sensibilità di $\alpha_1$ a una variazione dei punteggi è proprio $\sigma(\Delta)(1-\sigma(\Delta))$. Questa quantità vale al massimo $1/4$ (per $\Delta=0$) e decresce come $e^{-|\Delta|}$ per $|\Delta|$ grande: $\sigma(\Delta)(1-\sigma(\Delta))\approx e^{-|\Delta|}$.
+
+Ora i numeri. Senza divisione, $s_1$ e $s_2$ sono indipendenti con deviazione standard $\sqrt{d_k}$, quindi $\operatorname{Var}(\Delta)=2d_k$ e $\operatorname{std}(\Delta)=\sqrt{2d_k}$. Con $d_k=64$ un valore tipico è $|\Delta|\approx 11.3$ e la sensibilità vale circa $e^{-11.3}\approx 1.2\cdot 10^{-5}$: la softmax è **satura** (*saturated*). Il peso è praticamente 0 o 1 e, se il gradiente della loss passa attraverso la softmax, viene moltiplicato per un numero minuscolo (è lo stesso meccanismo dei gradienti che svaniscono, lezione 2.8). Con la divisione, $\operatorname{std}(\Delta)=\sqrt{2}\approx 1.4$ e la sensibilità tipica è dell'ordine di $0.2$, vicina al massimo.
+
+Con più di due token succede lo stesso: se i punteggi hanno deviazione standard grande, il massimo è staccato dal secondo di molte unità e la sua softmax è quasi 1. La norma della Jacobiana $\lVert\operatorname{diag}(\boldsymbol{\alpha})-\boldsymbol{\alpha}\boldsymbol{\alpha}^{\top}\rVert_F$ misura la sensibilità complessiva: vale $\sqrt{n-1}/n$ per l'attenzione uniforme (0.4 con $n=5$) e 0 per quella one-hot. Nel laboratorio, livello *Difficile*, la trovi nel readout: circa 0.36 con la divisione, circa 0.0001 senza.
+
+## Limiti e precisazioni
+
+**La self-attention non conosce l'ordine.** Dimostriamolo. Sia $\mathbf{P}$ una matrice di permutazione (*permutation matrix*, una per ogni riordino dei token) e $\mathbf{X}'=\mathbf{P}\mathbf{X}$ la sequenza rimescolata. Le proiezioni agiscono riga per riga, quindi $\mathbf{Q}'=\mathbf{P}\mathbf{Q}$, $\mathbf{K}'=\mathbf{P}\mathbf{K}$, $\mathbf{V}'=\mathbf{P}\mathbf{V}$. Poiché $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$:
+
+$$
+\mathbf{S}'=\frac{\mathbf{P}\mathbf{Q}\,(\mathbf{P}\mathbf{K})^{\top}}{\sqrt{d_k}}=\frac{\mathbf{P}\mathbf{Q}\mathbf{K}^{\top}\mathbf{P}^{\top}}{\sqrt{d_k}}=\mathbf{P}\mathbf{S}\mathbf{P}^{\top}
+$$
+
+La softmax per righe commuta con la permutazione di righe e colonne, quindi $\mathbf{A}'=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}$, e infine $\mathbf{O}'=\mathbf{A}'\mathbf{V}'=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}\mathbf{P}\mathbf{V}=\mathbf{P}\mathbf{A}\mathbf{V}=\mathbf{P}\mathbf{O}$. Rimescolare l'ingresso rimescola l'uscita allo stesso modo: «il gatto beve il latte» e «latte il beve gatto il» producono gli stessi vettori, solo in ordine diverso. La posizione va quindi *aggiunta* ai vettori d'ingresso (lezione 7.3).
+
+**Il costo.** Per $n$ token la matrice $\mathbf{S}$ ha $n^2$ elementi; per una finestra di 100 000 token sono $10^{10}$ punteggi per ogni testa e ogni strato. Gran parte dell'ingegneria dei modelli moderni (lezione 7.7) serve a ridurre questo costo.
+
+**Pesi e spiegazioni.** Una mappa di attenzione mostra *da dove* un'informazione può arrivare, ma da sola non spiega la decisione del modello: i value sono trasformati dagli strati successivi, e più teste e più strati si combinano. Va letta come un indizio, non come una prova.
+
+**Quello che manca.** Un solo calcolo come questo è una sola «testa»: il Transformer ne usa molte in parallelo (lezione 7.2) e nei modelli che generano testo si impedisce a un token di guardare quelli successivi, ponendo $s_{ij}=-\infty$ per $j>i$ (maschera causale, lezione 7.4).
+
+<Callout type="deep-dive" title="Il gradiente attraverso l'attenzione">
+
+Come si addestrano $\mathbf{W}_Q$, $\mathbf{W}_K$, $\mathbf{W}_V$? Con la backpropagation (lezione 2.3): basta propagare il gradiente della loss $\mathcal{L}$ all'indietro lungo le tre operazioni $\mathbf{S}\to\mathbf{A}\to\mathbf{O}$. Indichiamo con $\mathbf{G}=\partial\mathcal{L}/\partial\mathbf{O}$ (matrice $n\times d_v$) il gradiente che arriva dall'alto.
+
+**(a) Attraverso $\mathbf{O}=\mathbf{A}\mathbf{V}$.** Dalla regola del prodotto tra matrici: $\partial\mathcal{L}/\partial\mathbf{A}=\mathbf{G}\mathbf{V}^{\top}$ e $\partial\mathcal{L}/\partial\mathbf{V}=\mathbf{A}^{\top}\mathbf{G}$. In componenti, $\partial\mathcal{L}/\partial A_{ij}=\mathbf{g}_i^{\top}\mathbf{v}_j$: quanto cambierebbe la loss se la parola $i$ desse un po' più di peso al token $j$.
+
+**(b) Attraverso la softmax di ogni riga.** Per la riga $i$, con $\mathbf{r}_i=\partial\mathcal{L}/\partial\mathbf{A}_{i,:}$ e la Jacobiana del Passo 2 (simmetrica):
+
+$$
+\frac{\partial\mathcal{L}}{\partial s_{il}}=\sum_j r_{ij}\,\alpha_{ij}(\delta_{jl}-\alpha_{il})=\alpha_{il}\Big(r_{il}-\sum_j\alpha_{ij}r_{ij}\Big)
+$$
+
+In forma vettoriale, $\mathbf{d}_i=\boldsymbol{\alpha}_i\odot\big(\mathbf{r}_i-(\boldsymbol{\alpha}_i^{\top}\mathbf{r}_i)\mathbf{1}\big)$: ogni peso riceve il proprio gradiente $r_{il}$ meno la media di tutti i gradienti della riga (pesata con gli $\alpha_{ij}$), e il tutto viene moltiplicato per $\alpha_{il}$. Se la riga è satura ($\alpha_{il}\in\{0,1\}$) il risultato è identicamente zero: lo stesso fenomeno del Passo 6.
+
+**(c) Attraverso $\mathbf{S}=\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k}$.** Detta $\mathbf{D}=\partial\mathcal{L}/\partial\mathbf{S}$ la matrice delle derivate del punto (b):
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{Q}}=\frac{1}{\sqrt{d_k}}\,\mathbf{D}\mathbf{K},\qquad \frac{\partial\mathcal{L}}{\partial\mathbf{K}}=\frac{1}{\sqrt{d_k}}\,\mathbf{D}^{\top}\mathbf{Q}
+$$
+
+e infine, con $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, si ha $\partial\mathcal{L}/\partial\mathbf{W}_Q=\mathbf{X}^{\top}\,\partial\mathcal{L}/\partial\mathbf{Q}$ (e analogamente per $\mathbf{W}_K$ e $\mathbf{W}_V$). Il fattore $1/\sqrt{d_k}$ compare anche nel gradiente, come ci si aspetta.
+
+</Callout>
+
+## Riepilogo
+
+- Ogni token produce una **query** (cosa cerca), una **key** (cosa offre) e un **value** (cosa porta), con tre proiezioni lineari $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, $\mathbf{K}=\mathbf{X}\mathbf{W}_K$, $\mathbf{V}=\mathbf{X}\mathbf{W}_V$.
+- L'attenzione scalata a prodotto scalare è $\operatorname{softmax}\!\big(\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k}\big)\mathbf{V}$: ogni riga di $\mathbf{A}$ è una distribuzione di probabilità sui token e l'output di un token è la media dei value pesata con quella riga.
+- Il punteggio $\mathbf{q}_i^{\top}\mathbf{k}_j$ misura l'allineamento tra query e key; la softmax lo trasforma in pesi positivi che sommano a 1 ed è invariante per traslazione (da cui l'implementazione stabile che sottrae il massimo).
+- Con componenti indipendenti di media 0 e varianza 1, $\operatorname{Var}(\mathbf{q}^{\top}\mathbf{k})=d_k$: dividere per $\sqrt{d_k}$ riporta la varianza a 1. Senza, la softmax satura, la sua Jacobiana si annulla e il gradiente non passa.
+- La self-attention collega ogni coppia di token in un passo, costa $n^2$ e non conosce l'ordine: rimescolare l'ingresso rimescola l'uscita.
+- Prossimi passi: più teste in parallelo (**7.2 Multi-head attention**), la posizione (**7.3 Codifica posizionale**) e il blocco completo con la maschera causale (**7.4 Il blocco Transformer**). Come si sceglie il token successivo a partire dall'output è il tema di **7.5 Generazione**.

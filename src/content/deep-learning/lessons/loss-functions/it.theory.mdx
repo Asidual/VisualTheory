@@ -1,0 +1,280 @@
+## Intuizione
+
+Per imparare, una rete ha bisogno di un voto. Non un giudizio a parole, ma **un solo numero** che dica quanto ha sbagliato: se il numero scende, sta migliorando; se sale, sta peggiorando. Questo numero si chiama **funzione di perdita** (*loss function*) ed è il "paesaggio" su cui la discesa del gradiente (lezione 2.2) cammina. Tutto ciò che la rete impara, lo impara per rendere piccola la perdita: se la perdita è scritta male, la rete impara la cosa sbagliata o impara male.
+
+Una buona perdita deve soddisfare quattro condizioni:
+
+- **vale zero solo quando la predizione è perfetta**, e non è mai negativa;
+- **cresce quando l'errore cresce**: sbagliare di più deve costare di più;
+- **è derivabile**, quasi ovunque, perché la discesa del gradiente ha bisogno di una pendenza;
+- **dà un segnale utile quando il modello sbaglia di brutto.** Se la rete è molto lontana dalla risposta giusta, la pendenza deve essere forte e dire da che parte andare, non sparire.
+
+La quarta condizione è la più sottile, e la vedremo in azione: due perdite possono assegnare quasi lo stesso "voto" a una predizione sbagliata, ma una delle due reagisce con una spinta cento volte più forte.
+
+La scelta della perdita dipende da che tipo di risposta chiedi alla rete:
+
+- se la risposta è **un numero** (il prezzo di una casa, la temperatura di domani), ti interessa *quanto sei lontano*: è la **regressione** (*regression*), e si usano errori come il quadrato o il valore assoluto della differenza;
+- se la risposta è **una classe** (gatto o cane, una cifra da 0 a 9), ti interessa *quanta probabilità hai dato alla risposta giusta*: è la **classificazione** (*classification*), e si usa l'**entropia incrociata** (*cross-entropy*).
+
+Nell'anteprima in cima alla pagina trascina la predizione $\hat y$ e osserva le tre curve: la perdita di un solo esempio, in funzione di ciò che il modello predice quando la risposta giusta è $y = 1$. Il resto della lezione spiega perché le curve hanno proprio quella forma e cosa significa per l'apprendimento.
+
+<Callout type="notation">
+
+- $y$ è il **valore vero** (la risposta giusta, l'*etichetta*, o *target*) e $\hat y$ è la **predizione** del modello; $\hat y = f(\mathbf{x};\boldsymbol{\theta})$ per un ingresso $\mathbf{x}$.
+- $\ell(\hat y, y)$ è la perdita di **un singolo esempio**; $\mathcal{L}(\boldsymbol{\theta})$ è la perdita complessiva, cioè la media di $\ell$ su tutti gli $N$ esempi.
+- $z$ è il **logit**: il numero reale che l'ultimo strato calcola prima di trasformarlo in probabilità. $\sigma(z) = 1/(1 + e^{-z})$ è la sigmoide, e $\mathbf{z} = (z_1, \dots, z_K)$ è il vettore dei logit di $K$ classi.
+- $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ è il vettore delle probabilità e $c$ è l'indice della classe vera; $\mathbf{y}$ è l'etichetta *one-hot*: 1 nella posizione $c$, 0 altrove.
+- $\ln$ è il logaritmo naturale.
+
+</Callout>
+
+## Formalizzazione
+
+La perdita di un singolo esempio misura la distanza tra predizione e valore vero. La perdita che la discesa del gradiente minimizza è la media su tutto l'insieme di addestramento $\{(\mathbf{x}_i, y_i)\}_{i=1}^{N}$:
+
+$$
+\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N} \ell\big(\hat y_i, y_i\big), \qquad \hat y_i = f(\mathbf{x}_i;\boldsymbol{\theta})
+$$
+
+Il gradiente di una media è la media dei gradienti, quindi basta saper derivare $\ell$ per un esempio. Vediamo le perdite più usate.
+
+### Regressione: MSE e MAE
+
+L'**errore quadratico medio** (*mean squared error*, MSE) eleva l'errore al quadrato. È il caso di default per la regressione:
+
+$$
+\ell_{\text{MSE}}(\hat y, y) = (\hat y - y)^2, \qquad \frac{\partial \ell_{\text{MSE}}}{\partial \hat y} = 2(\hat y - y)
+$$
+
+L'**errore assoluto medio** (*mean absolute error*, MAE) usa il valore assoluto:
+
+$$
+\ell_{\text{MAE}}(\hat y, y) = |\hat y - y|, \qquad \frac{\partial \ell_{\text{MAE}}}{\partial \hat y} = \operatorname{sign}(\hat y - y)
+$$
+
+Il segno vale $+1$ se $\hat y > y$, $-1$ se $\hat y < y$; in $\hat y = y$ la curva ha uno spigolo e si sceglie per convenzione 0. Le due perdite si comportano in modo opposto:
+
+- la **pendenza della MSE è proporzionale all'errore**: grande lontano dal bersaglio, che si spegne dolcemente avvicinandosi. La MSE punisce molto gli errori grandi, quindi è sensibile ai valori anomali (*outlier*);
+- la **pendenza della MAE è sempre $\pm 1$**: spinge con la stessa forza lontano e vicino. Pesa gli errori in modo lineare, quindi è più robusta agli outlier, ma non si assesta: vicino al bersaglio continua a spingere con passo fisso.
+
+Un esempio con cinque errori $(1, 1, 1, 1, 10)$, dove l'ultimo è un outlier. La MSE vale $(1 + 1 + 1 + 1 + 100)/5 = 20.8$ e l'outlier da solo ne produce il $100/104 \approx 96\%$; la MAE vale $(1 + 1 + 1 + 1 + 10)/5 = 2.8$ e l'outlier ne produce il $10/14 \approx 71\%$. Con la MSE un solo dato sbagliato domina l'apprendimento. Una via di mezzo è la perdita di Huber: quadratica vicino a zero, lineare lontano.
+
+### Classificazione binaria: entropia incrociata binaria
+
+Con due classi, la rete calcola un logit $z$ e lo trasforma in probabilità con la sigmoide: $\hat y = \sigma(z) \in (0, 1)$ si legge come "la probabilità che la risposta sia $y = 1$". Se il valore vero è $y \in \{0, 1\}$, l'**entropia incrociata binaria** (*binary cross-entropy*, BCE) è
+
+$$
+\ell_{\text{BCE}}(\hat y, y) = -\big[\,y\ln\hat y + (1 - y)\ln(1 - \hat y)\,\big]
+$$
+
+Con $y = 1$ resta solo $-\ln\hat y$; con $y = 0$ resta solo $-\ln(1 - \hat y)$. In entrambi i casi la perdita è $-\ln$ della **probabilità che il modello ha assegnato alla risposta giusta**. Per $y = 1$:
+
+$$
+\begin{array}{c|cccccc}
+\hat y & 0.99 & 0.9 & 0.5 & 0.1 & 0.01 & 0.001 \\ \hline
+\ell_{\text{BCE}} = -\ln\hat y & 0.010 & 0.105 & 0.693 & 2.303 & 4.605 & 6.908 \\
+\ell_{\text{MSE}} = (\hat y - 1)^2 & 0.0001 & 0.01 & 0.25 & 0.81 & 0.980 & 0.998
+\end{array}
+$$
+
+La MSE non può superare 1; la BCE cresce senza limite quando $\hat y \to 0$. Sbagliare con sicurezza costa moltissimo. È proprio il comportamento che vuoi da una perdita che "dà un segnale utile quando il modello sbaglia di brutto". Nel laboratorio, scenario *Facile*, è la curva che esce dal grafico.
+
+### Classificazione a più classi: softmax ed entropia incrociata
+
+Con $K$ classi l'ultimo strato calcola $K$ logit $\mathbf{z}$. La **softmax** li trasforma in probabilità positive che sommano a 1:
+
+$$
+p_k = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}
+$$
+
+L'**entropia incrociata** (*categorical cross-entropy*) confronta il vettore $\mathbf{p}$ con l'etichetta one-hot $\mathbf{y}$ ($y_c = 1$, tutti gli altri 0). Poiché solo il termine con $y_k = 1$ sopravvive:
+
+$$
+\ell_{\text{CE}}(\mathbf{p}, \mathbf{y}) = -\sum_{k=1}^{K} y_k \ln p_k = -\ln p_c
+$$
+
+Esempio con logit $\mathbf{z} = (2, 1, 0)$: gli esponenziali sono $e^2 = 7.389$, $e^1 = 2.718$, $e^0 = 1$, con somma $11.107$, quindi $\mathbf{p} \approx (0.665,\ 0.245,\ 0.090)$. Se la classe vera è la prima, $\ell = -\ln 0.665 \approx 0.408$; se è l'ultima, $\ell = -\ln 0.090 \approx 2.408$. Con tre classi equiprobabili, $p_c = 1/3$ e la perdita vale $\ln 3 \approx 1.099$: è il **livello del caso**, il punteggio di chi tira a indovinare. Una rete che impara deve scendere sotto questo valore.
+
+Nel caso $K = 2$ la softmax e la sigmoide coincidono, e l'entropia incrociata a due classi è la BCE.
+
+### Perché proprio il logaritmo
+
+Tre argomenti convergono sulla stessa risposta.
+
+1. **È la massima verosimiglianza.** Un modello che produce probabilità assegna all'intero insieme di addestramento la *verosimiglianza* (*likelihood*) $\prod_i p_{\boldsymbol{\theta}}(y_i \mid \mathbf{x}_i)$. Scegliere i parametri che la massimizzano è un principio statistico naturale. Il logaritmo trasforma il prodotto in una somma (stabile numericamente e facile da derivare) e, cambiando il segno, il massimo in un minimo: ne viene fuori esattamente l'entropia incrociata. Lo mostriamo nella derivazione.
+2. **È la sorpresa.** In teoria dell'informazione $-\ln p$ è la quantità di informazione (*surprisal*) di un evento di probabilità $p$: un evento certo ($p = 1$) non sorprende (0), un evento rarissimo sorprende molto. La perdita è quanto il modello si sorprende vedendo la risposta giusta.
+3. **Ha il gradiente giusto.** Moltiplicata per la derivata della sigmoide o della softmax, la derivata del logaritmo semplifica tutto in un'espressione limpida: "predizione meno bersaglio". Lo vedremo ai passi 4 e 6: è il vero motivo per cui la classificazione usa la BCE e non la MSE.
+
+<Callout type="insight">
+
+Il gradiente dell'entropia incrociata rispetto ai logit è semplicemente **$\mathbf{p} - \mathbf{y}$**: la predizione meno il bersaglio. La rete riceve una spinta proporzionale a *quanto si è sbagliata*, indipendentemente da quanto è satura la sigmoide o la softmax. Più sbagli, più forte è il segnale: esattamente ciò che vuoi.
+
+</Callout>
+
+## Derivazione
+
+Qui ricaviamo da principi primi (1) perché MSE ed entropia incrociata sono perdite "naturali", (2) i loro gradienti, (3) perché per classificare la MSE funziona male, (4) come calcolarle senza errori numerici.
+
+### Passo 1: la MSE è la massima verosimiglianza con rumore gaussiano
+
+Supponiamo che il valore vero sia la predizione più un rumore gaussiano di media 0 e varianza $\tau^2$: $y = \hat y + \varepsilon$, $\varepsilon \sim \mathcal{N}(0, \tau^2)$. La densità di probabilità di $y$ dato $\mathbf{x}$ è
+
+$$
+p(y \mid \mathbf{x};\boldsymbol{\theta}) = \frac{1}{\sqrt{2\pi\tau^2}}\exp\!\Big(-\frac{(y - \hat y)^2}{2\tau^2}\Big)
+$$
+
+Prendiamo $-\ln$ (la *log-verosimiglianza negativa*, *negative log-likelihood*, NLL). Il logaritmo di un'esponenziale è il suo esponente:
+
+$$
+-\ln p(y \mid \mathbf{x};\boldsymbol{\theta}) = \frac{(y - \hat y)^2}{2\tau^2} + \tfrac{1}{2}\ln(2\pi\tau^2)
+$$
+
+Sommando sugli $N$ esempi, il secondo termine è una costante che non dipende da $\boldsymbol{\theta}$, e $1/(2\tau^2)$ è un fattore positivo che non sposta il minimo. Rimane $\sum_i (y_i - \hat y_i)^2$, cioè $N$ volte la MSE. **Minimizzare la MSE equivale a massimizzare la verosimiglianza sotto rumore gaussiano.** Con un rumore di Laplace, $p \propto \exp(-|y - \hat y|/b)$, lo stesso calcolo dà la MAE.
+
+### Passo 2: l'entropia incrociata è la massima verosimiglianza per le classi
+
+Per una variabile a due esiti, il modello dice $P(y = 1 \mid \mathbf{x}) = \hat y$, e quindi $P(y = 0 \mid \mathbf{x}) = 1 - \hat y$. Le due formule si compattano in $P(y \mid \mathbf{x}) = \hat y^{\,y}(1 - \hat y)^{1 - y}$ (con $y \in \{0, 1\}$ solo uno dei due fattori è diverso da 1). Per $N$ esempi indipendenti la verosimiglianza è il prodotto, e prendendo $-\ln$ e dividendo per $N$:
+
+$$
+-\frac{1}{N}\ln\prod_{i=1}^{N} \hat y_i^{\,y_i}(1 - \hat y_i)^{1 - y_i} = \frac{1}{N}\sum_{i=1}^{N}\Big(-y_i\ln\hat y_i - (1 - y_i)\ln(1 - \hat y_i)\Big)
+$$
+
+che è la media della BCE. Per $K$ classi il ragionamento è identico con $P(y = c \mid \mathbf{x}) = p_c$, e $-\ln p_c$ è l'entropia incrociata. Quindi **la perdita di classificazione è la log-verosimiglianza negativa del modello**.
+
+### Passo 3: il gradiente della BCE rispetto alla probabilità
+
+Deriviamo $\ell_{\text{BCE}} = -y\ln\hat y - (1 - y)\ln(1 - \hat y)$ rispetto a $\hat y$, ricordando che $(\ln u)' = u'/u$ e che la derivata di $\ln(1 - \hat y)$ è $-1/(1 - \hat y)$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial\hat y} = -\frac{y}{\hat y} + \frac{1 - y}{1 - \hat y} = \frac{-y(1 - \hat y) + (1 - y)\hat y}{\hat y(1 - \hat y)} = \frac{\hat y - y}{\hat y(1 - \hat y)}
+$$
+
+Per $y = 1$ è $-1/\hat y$: con $\hat y = 0.1$ vale $-10$, con $\hat y = 0.01$ vale $-100$. La pendenza esplode quando il modello è sicuro e sbaglia, come si vede nel laboratorio. Per confronto $\partial\ell_{\text{MSE}}/\partial\hat y = 2(\hat y - y)$ vale al massimo $2$ in modulo: rispetto a $\hat y$, la MSE ha una pendenza $2\hat y(1 - \hat y)$ volte quella della BCE, cioè al più la metà.
+
+### Passo 4: dalla probabilità al logit
+
+La rete non regola $\hat y$ direttamente: regola i pesi che producono il logit $z$, con $\hat y = \sigma(z)$. Il gradiente che si propaga all'indietro (lezione 2.3) è quindi la derivata rispetto a $z$. Serve la derivata della sigmoide. Da $\sigma(z) = (1 + e^{-z})^{-1}$:
+
+$$
+\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}}\cdot\frac{e^{-z}}{1 + e^{-z}} = \sigma(z)\big(1 - \sigma(z)\big)
+$$
+
+dove nell'ultimo passaggio si è usato $1 - \sigma(z) = \frac{1 + e^{-z} - 1}{1 + e^{-z}} = \frac{e^{-z}}{1 + e^{-z}}$. Il prodotto $\sigma(1 - \sigma)$ vale al massimo $1/4$ (per $z = 0$) e tende a 0 quando $|z|$ cresce: è la **saturazione** (*saturation*) vista nella lezione 1.2.
+
+Per la regola della catena $\dfrac{\partial\ell}{\partial z} = \dfrac{\partial\ell}{\partial\hat y}\cdot\sigma'(z)$. Con la BCE il denominatore del passo 3 si semplifica con $\sigma'(z)$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = \frac{\hat y - y}{\hat y(1 - \hat y)}\cdot\hat y(1 - \hat y) = \hat y - y
+$$
+
+Con la MSE no, e resta il fattore di saturazione:
+
+$$
+\frac{\partial\ell_{\text{MSE}}}{\partial z} = 2(\hat y - y)\cdot\hat y(1 - \hat y)
+$$
+
+### Passo 5: perché la MSE funziona male per classificare
+
+Mettiamo i numeri. Il valore vero è $y = 1$ e il neurone è sicuro e sbaglia, con $z = -6$: $\hat y = \sigma(-6) \approx 0.00247$, e quindi $\hat y(1 - \hat y) \approx 0.00247$.
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = 0.00247 - 1 \approx -0.9975, \qquad \frac{\partial\ell_{\text{MSE}}}{\partial z} = 2(0.00247 - 1)(0.00247) \approx -0.0049
+$$
+
+La BCE dà la spinta massima possibile (circa $-1$); la MSE una spinta circa **200 volte più piccola**, benché la sua perdita sia $0.995$, quasi il massimo. Il neurone ha commesso l'errore peggiore e la discesa del gradiente quasi non se ne accorge: l'apprendimento si blocca proprio dove servirebbe di più. Provalo nello scenario *Medio* del laboratorio, con il pulsante «Provalo» di $z = -6$. È lo stesso fenomeno dei gradienti che svaniscono (lezione 2.8), con una differenza importante: qui è un difetto della *perdita* e si evita scegliendo quella giusta.
+
+<Callout type="mistake">
+
+**Usare la MSE (o una perdita sbagliata) per classificare.** Con una sigmoide in uscita e la MSE, una rete molto sbagliata impara lentissimo perché la derivata della sigmoide azzera il gradiente (passo 5). Con la BCE il fattore $\sigma'$ si cancella e il segnale resta forte. Un secondo errore frequente è **applicare la softmax due volte**: le funzioni di perdita dei framework (per esempio `CrossEntropyLoss` di PyTorch) vogliono i *logit* e calcolano la softmax al loro interno. Se le passi probabilità già normalizzate, il gradiente diventa debole e l'addestramento stagna senza dare errori.
+
+</Callout>
+
+### Passo 6: softmax ed entropia incrociata, il gradiente
+
+Calcoliamo prima la derivata della softmax. Sia $S = \sum_i e^{z_i}$ e $p_k = e^{z_k}/S$. La derivata di $e^{z_k}$ rispetto a $z_j$ è $\delta_{kj}\,e^{z_k}$ (dove $\delta_{kj}$ vale 1 se $k = j$ e 0 altrimenti) e quella di $S$ è $e^{z_j}$. Con la regola del quoziente:
+
+$$
+\frac{\partial p_k}{\partial z_j} = \frac{\delta_{kj}\,e^{z_k}\,S - e^{z_k}\,e^{z_j}}{S^2} = p_k(\delta_{kj} - p_j)
+$$
+
+Ora $\ell = -\sum_k y_k\ln p_k$, e $\partial\ln p_k/\partial z_j = \frac{1}{p_k}\,\partial p_k/\partial z_j = \delta_{kj} - p_j$. Quindi
+
+$$
+\frac{\partial\ell}{\partial z_j} = -\sum_{k} y_k(\delta_{kj} - p_j) = -y_j + p_j\sum_k y_k = p_j - y_j
+$$
+
+perché $\sum_k y_k = 1$ (è una distribuzione). Il gradiente è dunque $\mathbf{p} - \mathbf{y}$, e **la somma delle sue componenti è 0**: $\sum_j p_j - \sum_j y_j = 1 - 1 = 0$. La spinta è un trasferimento di massa: la componente della classe vera è negativa (alza quel logit), le altre sono positive (abbassa quei logit), in modo bilanciato. Lo vedi nello scenario *Difficile*, nel grafico a barre di destra.
+
+Per $K = 2$ ritrovi il passo 4: $\partial\ell/\partial z = \hat y - y$.
+
+### Passo 7: calcolare senza overflow
+
+Calcolare $e^{z}$ con $z = 1000$ dà `inf`, e $\infty/\infty$ dà `nan`. La soluzione è il **trucco del massimo** (*log-sum-exp trick*). Sia $m = \max_i z_i$. Dividendo numeratore e denominatore per $e^m$ la softmax non cambia:
+
+$$
+p_k = \frac{e^{z_k}}{\sum_j e^{z_j}} = \frac{e^{z_k - m}}{\sum_j e^{z_j - m}}
+$$
+
+e ora tutti gli esponenti sono $\le 0$, quindi nessun overflow. Per la perdita non conviene calcolare prima $\mathbf{p}$ e poi $\ln p_c$ (quando $p_c$ è minuscolo si ottiene $\ln 0 = -\infty$): meglio scrivere $\ell = -\ln p_c = -z_c + \ln\sum_j e^{z_j}$ e usare
+
+$$
+\ln\sum_j e^{z_j} = m + \ln\sum_j e^{z_j - m}
+$$
+
+Con $\mathbf{z} = (1000, 0, 0)$: $m = 1000$, $\ln\sum_j e^{z_j} = 1000 + \ln(1 + 2e^{-1000}) \approx 1000$, quindi $\ell = 0$ se $c = 1$ e $\ell = 1000$ se $c = 2$: valori corretti, finiti. È ciò che farai nell'esercizio di codice. Lo stesso vale per la BCE scritta sul logit. Poiché $\ln\sigma(z) = -\ln(1 + e^{-z})$ e $\ln(1 - \sigma(z)) = -\ln(1 + e^{z})$:
+
+$$
+\ell_{\text{BCE}} = y\ln(1 + e^{-z}) + (1 - y)\ln(1 + e^{z}) = \ln(1 + e^{z}) - y\,z
+$$
+
+dove si è usato $\ln(1 + e^{-z}) = \ln(1 + e^{z}) - z$. La funzione $\ln(1 + e^{z})$ si chiama *softplus* e si calcola in modo stabile come $\max(z, 0) + \ln(1 + e^{-|z|})$. È ciò che fanno le versioni "con logit" delle perdite nei framework.
+
+<Callout type="deep-dive" title="L'entropia incrociata, la divergenza KL e perché la verità è il minimo">
+
+Siano $\mathbf{q}$ la distribuzione vera (nel caso one-hot, l'etichetta) e $\mathbf{p}$ quella del modello. L'**entropia** di $\mathbf{q}$ è $H(\mathbf{q}) = -\sum_k q_k\ln q_k$, l'entropia incrociata è $H(\mathbf{q}, \mathbf{p}) = -\sum_k q_k\ln p_k$, e la **divergenza di Kullback-Leibler** (*KL divergence*) è $D_{\mathrm{KL}}(\mathbf{q}\,\|\,\mathbf{p}) = \sum_k q_k\ln\frac{q_k}{p_k}$ (con la convenzione $0\ln 0 = 0$). Sviluppando il logaritmo del quoziente:
+
+$$
+H(\mathbf{q}, \mathbf{p}) = H(\mathbf{q}) + D_{\mathrm{KL}}(\mathbf{q}\,\|\,\mathbf{p})
+$$
+
+**La KL non è mai negativa** (disuguaglianza di Gibbs). Dimostrazione: per ogni $x > 0$ vale $\ln x \le x - 1$ (la tangente a $\ln x$ in $x = 1$ sta sopra la curva). Sommando solo sugli indici con $q_k > 0$:
+
+$$
+-D_{\mathrm{KL}}(\mathbf{q}\,\|\,\mathbf{p}) = \sum_{k:\,q_k > 0} q_k\ln\frac{p_k}{q_k} \le \sum_{k:\,q_k > 0} q_k\Big(\frac{p_k}{q_k} - 1\Big) = \sum_{k:\,q_k > 0} p_k - 1 \le 0
+$$
+
+L'uguaglianza vale se e solo se $\mathbf{p} = \mathbf{q}$ (negli indici con $q_k > 0$ serve $\ln x = x - 1$, cioè $x = 1$). Conseguenze:
+
+- Poiché $H(\mathbf{q})$ non dipende dal modello, **minimizzare l'entropia incrociata equivale a minimizzare la KL**: il modello è spinto a riprodurre la distribuzione vera. Con etichette one-hot $H(\mathbf{q}) = 0$ e l'entropia incrociata *è* la KL, con minimo 0 raggiunto solo per $\mathbf{p} = \mathbf{q}$ (one-hot), che richiede logit infiniti: per questo con dati separabili i pesi continuano a crescere e si usano regolarizzazione o *label smoothing*.
+- La BCE è una **regola di punteggio propria** (*proper scoring rule*): se $y$ vale 1 con probabilità $q$, la perdita attesa di una predizione $\hat y$ è $-q\ln\hat y - (1 - q)\ln(1 - \hat y)$, la cui derivata $-q/\hat y + (1 - q)/(1 - \hat y)$ si annulla in $\hat y = q$. Il modello migliore, in media, è quello che dice la probabilità vera: l'entropia incrociata premia la **calibrazione**.
+
+</Callout>
+
+## Quale perdita scegliere
+
+La scelta dipende dalla forma dell'uscita e dalla natura dell'errore. In pratica:
+
+- **Un numero reale, errori "normali":** MSE (uscita lineare, senza funzione di attivazione finale).
+- **Un numero reale, con outlier:** MAE o perdita di Huber.
+- **Due classi (o una domanda sì/no):** BCE con un'uscita sigmoidale, scritta sul logit.
+- **Una classe tra $K$ mutuamente esclusive:** entropia incrociata con softmax, scritta sui logit.
+- **Più etichette contemporaneamente (un'immagine può contenere gatto *e* cane):** una BCE per etichetta, ciascuna con la propria sigmoide.
+
+Alcune regole pratiche:
+
+- **Passa alla perdita i logit, non le probabilità**, e lascia che sia lei a calcolare softmax e logaritmo in modo stabile.
+- **Classi sbilanciate.** Se il 99% degli esempi è della classe 0, un modello che risponde sempre 0 ha già un'ottima media. Puoi pesare la perdita per classe: gli errori sulla classe rara contano di più.
+- **Il valore della perdita dipende dal problema.** Una perdita di $0.4$ può essere ottima o pessima: confrontala con il livello del caso ($\ln K$ per $K$ classi) e con una baseline.
+- **La perdita non è la metrica.** Si minimizza una perdita derivabile (entropia incrociata) ma si giudica con una metrica che interessa a te (accuratezza, F1). Le due sono legate, non identiche.
+
+Il [laboratorio completo](#lab) mostra tutto questo, uno scenario alla volta. **Facile** (*Una predizione, tre perdite*) confronta MSE, MAE e BCE su un solo esempio. **Medio** (*Il classificatore*) mette a confronto i gradienti di MSE e BCE rispetto al logit e mostra il blocco dell'apprendimento. **Difficile** (*Tre classi*) mostra softmax, perdita e gradiente $\mathbf{p} - \mathbf{y}$. Usa «Provalo» e poi muovi gli slider.
+
+## Riepilogo
+
+- Una **funzione di perdita** trasforma l'errore in un numero da minimizzare: $\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_i \ell(\hat y_i, y_i)$. Deve valere 0 solo per la predizione perfetta, crescere con l'errore ed essere derivabile.
+- Per la **regressione**: MSE $(\hat y - y)^2$ (gradiente $2(\hat y - y)$, sensibile agli outlier) o MAE $|\hat y - y|$ (gradiente $\pm 1$, robusta ma senza assestamento).
+- Per la **classificazione**: BCE $-[y\ln\hat y + (1 - y)\ln(1 - \hat y)]$ con la sigmoide, entropia incrociata $-\ln p_c$ con la softmax. La perdita è $-\ln$ della probabilità data alla risposta giusta, e sbagliare con sicurezza costa senza limite.
+- Il logaritmo non è arbitrario: l'entropia incrociata è la **log-verosimiglianza negativa** del modello (e la MSE lo è con rumore gaussiano). Minimizzarla equivale a minimizzare la divergenza KL dalla distribuzione vera.
+- Rispetto ai logit il gradiente dell'entropia incrociata è **predizione meno bersaglio**, $\hat y - y$ oppure $\mathbf{p} - \mathbf{y}$, e non soffre della saturazione; la MSE su una sigmoide sì, con un fattore $\hat y(1 - \hat y) \le 1/4$.
+- In pratica: passa i logit alla perdita, usa il trucco del massimo per la stabilità numerica, confronta la perdita con il livello del caso $\ln K$.
+- Ora che abbiamo il numero da minimizzare, la **discesa del gradiente** (lezione 2.2) dice come muovere i parametri, e la **backpropagation** (lezione 2.3) come calcolare il gradiente di una rete intera.

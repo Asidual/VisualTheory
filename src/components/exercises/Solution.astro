@@ -1,0 +1,14 @@
+---
+import type { Lang } from '../../i18n';
+import { t } from '../../i18n';
+import { langFromParams } from '../../lib/astro-lang';
+
+type Props = { lang?: Lang };
+
+const lang = Astro.props.lang ?? langFromParams(Astro.params);
+---
+
+<details class="ex-details ex-solution" data-testid="solution">
+  <summary>{t(lang, 'pen.solution')}</summary>
+  <div class="ex-details-body"><slot /></div>
+</details>

@@ -1,0 +1,104 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import LabMount from '../components/lesson/LabMount.astro';
+import LessonHeader from '../components/lesson/LessonHeader.astro';
+import LessonNav from '../components/lesson/LessonNav.astro';
+import ReadingList from '../components/lesson/ReadingList.astro';
+import Toc, { type TocItem } from '../components/lesson/Toc.astro';
+import VideoEmbed from '../components/lesson/VideoEmbed.astro';
+import type { LessonMeta } from '../content/schemas';
+import { t, type Lang } from '../i18n';
+import type { CurriculumLesson } from '../lib/curriculum';
+
+type Props = {
+  lang: Lang;
+  lesson: CurriculumLesson;
+  meta: LessonMeta;
+  prerequisites: CurriculumLesson[];
+  prev: CurriculumLesson | null;
+  next: CurriculumLesson | null;
+  /** Headings of the theory MDX (depth, slug, text), used for the table of contents. */
+  headings: { depth: number; slug: string; text: string }[];
+  /** Heading slug in this language → slug of the same heading in the other one (language switch). */
+  anchorMap?: Record<string, string>;
+};
+
+const { lang, lesson, meta, prerequisites, prev, next, headings, anchorMap } = Astro.props;
+
+// The block order is fixed here, not by the authors (spec §6). "In a nutshell" opens every lesson.
+const tocItems: TocItem[] = [
+  { id: 'nutshell', label: t(lang, 'lesson.nutshell') },
+  { id: 'preview', label: t(lang, 'lesson.preview') },
+  {
+    id: 'theory',
+    label: t(lang, 'lesson.theory'),
+    children: headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, label: h.text })),
+  },
+  {
+    id: 'exercises',
+    label: t(lang, 'lesson.exercises'),
+    children: [
+      { id: 'ex-conceptual', label: t(lang, 'exercises.conceptual') },
+      { id: 'ex-pen-paper', label: t(lang, 'exercises.penPaper') },
+      { id: 'ex-code', label: t(lang, 'exercises.code') },
+    ],
+  },
+  { id: 'references', label: t(lang, 'lesson.references') },
+  { id: 'lab', label: t(lang, 'lesson.lab') },
+];
+---
+
+<BaseLayout lang={lang} title={lesson.title[lang]} description={meta.oneLiner[lang]} anchorMap={anchorMap}>
+  <article class="lesson container" data-testid="lesson" data-lesson={lesson.slug}>
+    <LessonHeader lang={lang} lesson={lesson} meta={meta} prerequisites={prerequisites} />
+
+    <section id="nutshell" class="lesson-section lesson-nutshell" aria-labelledby="nutshell-title">
+      <h2 id="nutshell-title" class="lesson-section-title">{t(lang, 'lesson.nutshell')}</h2>
+      <div class="prose nutshell-body">
+        <slot name="nutshell" />
+      </div>
+    </section>
+
+    <section id="preview" class="lesson-section lesson-preview" aria-labelledby="preview-title">
+      <h2 id="preview-title" class="lesson-section-title">{t(lang, 'lesson.preview')}</h2>
+      <LabMount id={meta.lab} mode="preview" lang={lang} />
+      <p class="preview-note"><a href="#lab">{t(lang, 'lesson.openLab')}</a></p>
+    </section>
+
+    <div class="lesson-grid">
+      <div class="lesson-main">
+        <section id="theory" class="lesson-section" aria-labelledby="theory-title">
+          <h2 id="theory-title" class="lesson-section-title">{t(lang, 'lesson.theory')}</h2>
+          <div class="prose">
+            <slot name="theory" />
+          </div>
+        </section>
+
+        <section id="exercises" class="lesson-section" aria-labelledby="exercises-title">
+          <h2 id="exercises-title" class="lesson-section-title">{t(lang, 'lesson.exercises')}</h2>
+          <div class="prose">
+            <slot name="exercises" />
+          </div>
+        </section>
+
+        <section id="references" class="lesson-section" aria-labelledby="references-title">
+          <h2 id="references-title" class="lesson-section-title">{t(lang, 'lesson.references')}</h2>
+          <h3 class="refs-heading">{t(lang, 'refs.videos')}</h3>
+          <div class="video-grid" data-testid="video-list">
+            {meta.videos.map((video) => <VideoEmbed lang={lang} video={video} />)}
+          </div>
+          <h3 class="refs-heading">{t(lang, 'refs.readings')}</h3>
+          <ReadingList lang={lang} readings={meta.readings} />
+        </section>
+      </div>
+      <Toc lang={lang} items={tocItems} />
+    </div>
+
+    <section id="lab" class="lesson-section" aria-labelledby="lab-title">
+      <h2 id="lab-title" class="lesson-section-title">{t(lang, 'lesson.lab')}</h2>
+      <LabMount id={meta.lab} mode="full" lang={lang} />
+    </section>
+
+    <LessonNav lang={lang} lesson={lesson} prev={prev} next={next} />
+  </article>
+</BaseLayout>

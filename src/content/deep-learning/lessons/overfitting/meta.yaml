@@ -1,0 +1,44 @@
+slug: overfitting
+level: base
+readingMinutes: 35
+oneLiner:
+  it: "Un modello troppo flessibile impara anche il rumore: l'errore sui dati di addestramento scende sempre, quello sui dati nuovi no."
+  en: "A model that is too flexible learns the noise too: the error on training data always goes down, the error on new data does not."
+prerequisites: [loss-functions, gradient-descent, vectors-matrices]
+knowledge:
+  it:
+    - "Polinomi e grafici di funzioni di una variabile"
+    - "Media e varianza di una variabile casuale (a livello intuitivo)"
+    - "Prodotto matrice-vettore, per seguire la derivazione dei minimi quadrati"
+  en:
+    - "Polynomials and graphs of functions of one variable"
+    - "Mean and variance of a random variable (at an intuitive level)"
+    - "Matrix-vector product, to follow the least-squares derivation"
+lab: overfitting
+videos:
+  - youtubeId: "EuBBz3bI-aA"
+    title: "Machine Learning Fundamentals: Bias and Variance"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega con un esempio di regressione perché un modello troppo semplice ha bias e uno troppo flessibile ha varianza: la stessa U che vedi nel laboratorio."
+      en: "Explains with a regression example why a model that is too simple has bias and one that is too flexible has variance: the same U you see in the lab."
+  - youtubeId: "fSytzGwwBVw"
+    title: "Machine Learning Fundamentals: Cross Validation"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra come scegliere in pratica la capacità del modello quando i dati sono pochi: la convalida incrociata, citata nella sezione sulle reti neurali."
+      en: "Shows how to choose a model's capacity in practice when data are scarce: the cross-validation mentioned in the neural networks section."
+readings:
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §5.2 Capacity, Overfitting and Underfitting"
+    url: "https://www.deeplearningbook.org/contents/ml.html"
+    kind: book
+  - title: "MLU-Explain - The Bias-Variance Tradeoff"
+    url: "https://mlu-explain.github.io/bias-variance/"
+    kind: interactive
+  - title: "Dive into Deep Learning - Generalization"
+    url: "https://d2l.ai/chapter_linear-regression/generalization.html"
+    kind: book

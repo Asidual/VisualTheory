@@ -1,0 +1,34 @@
+---
+tags: [architettura, dati, precalcolo]
+---
+
+# Dati precalcolati
+
+Interpretazione della decisione D5 ([[Decisioni]]):
+- la **matematica leggera** si calcola **dal vivo** in TypeScript: passi del gradiente, convoluzioni, softmax, attenzione, campionamento;
+- l'**addestramento di reti** si **precalcola** in Python e il browser lo riproduce epoca per epoca;
+- in entrambi i casi ogni laboratorio ha **3 scenari** di difficoltà crescente.
+
+## Pipeline
+```mermaid
+graph LR
+  P[scripts/precompute/&lt;lab&gt;.py<br/>numpy, seed fisso] -->|.venv/Scripts/python| J[public/data/&lt;lab&gt;/easy, medium, hard.json]
+  J -->|fetch + useScenarioData| L[Lab.tsx + EpochPlayer]
+  S[data.schema.ts Zod] -->|test| J
+```
+- Tutto si rigenera con `npm run precompute` (`scripts/precompute/run-all.mjs`): esegue ogni script con la `.venv` e si ferma al primo errore.
+- Formato comune `PrecomputedFile`: `{ lab, scenario, seed, version, meta, frames: [{ epoch, trainLoss, valLoss?, …payload }] }`.
+- Budget: **≤ 500 KB** per file. I file attuali pesano tra 7 e 40 KB.
+- I JSON generati vanno **versionati**, così il sito si costruisce senza Python.
+
+## Laboratori con dati precalcolati
+| Laboratorio | Cosa c'è nei dati | Peso |
+|---|---|---|
+| [[1.4 Le reti deformano lo spazio]] | pesi di una rete tanh addestrata con Adam (seed 20261012) per ogni epoca salvata, sui 3 dataset separabile, XOR e due spirali; il browser ricalcola il forward per deformare la griglia | 25 / 29 / 40 KB |
+| [[3.1 Overfitting e underfitting]] | fit polinomiali di grado 1–15 ed errori train/validation su 3 dataset (rumore e dimensione diversi) | circa 7 KB ciascuno |
+| [[6.1 Word embedding]] | spazio didattico di circa 60 parole (`src/labs/word-embeddings/embeddings.ts` + copia in `public/data/word-embeddings/embeddings.json`) | circa 9 KB |
+
+> [!note] Eccezione
+> `word-embeddings` non segue lo schema `easy`/`medium`/`hard.json`: ha un unico insieme di vettori condiviso dai 3 scenari.
+
+Collegamenti: [[Lab kit e contratto dei laboratori]] · [[Comandi utili]]

@@ -1,0 +1,222 @@
+## Intuition
+
+Imagine standing on a hillside holding a map with **level curves** (also called *contour lines*): each curve joins the points at the same height. At your position you want to know how steep the ground is. But "steep" depends on the direction: if you walk along a level curve you stay at the same height, while if you walk perpendicular to it you climb or descend as much as possible.
+
+A tidy way to answer is to ask two simple questions. If I take a tiny step east, how much does the height change? And if I take it north? The two answers are two numbers, the **partial derivatives**: each measures the slope along a single axis, holding the other one fixed. Put together in a vector, they give the **gradient**: an arrow that starts at your point, points in the direction where the ground rises fastest, and is as long as that climb is steep.
+
+This is why the gradient is the protagonist of machine learning. The loss $\mathcal{L}$ of a network is a function of thousands or billions of parameters: you cannot draw it, but at any point you can compute its gradient, and that arrow tells you how to change every parameter to make the error rise (or, going the opposite way, fall). Here we work with just two variables, because those can be drawn, but everything you will see holds equally with a million variables.
+
+In the preview at the top of the page, move the slider: the point travels along a level curve and the gradient arrow changes length and direction, yet it always stays perpendicular to the curve. The rest of the lesson explains *why*, and how to use this arrow.
+
+<Callout type="notation">
+
+- $f(x, y)$ is a function of two variables; $\mathbf{x} = (x, y)$ is the point, written as a vector. For a network the function is the loss $\mathcal{L}(\boldsymbol{\theta})$ and the point is the parameters $\boldsymbol{\theta}$.
+- $\dfrac{\partial f}{\partial x}$ reads "partial derivative of $f$ with respect to $x$": differentiate with respect to $x$ treating $y$ as a constant.
+- $\nabla f$ (read "nabla $f$" or "del $f$") is the gradient: the vector of partial derivatives. When the function is the loss it is $\nabla_{\boldsymbol{\theta}}\mathcal{L}$, the same object the gradient descent lesson will use.
+- $\mathbf{u}$ is a unit vector (length $\|\mathbf{u}\| = 1$) giving a direction; $D_{\mathbf{u}} f$ is the directional derivative of $f$ along $\mathbf{u}$.
+- $\|\cdot\|$ is the norm (length) of a vector; $\mathbf{J}$ is the Jacobian matrix.
+
+</Callout>
+
+## Formalization
+
+### Partial derivatives
+
+The derivative of a one-variable function is the limit of the difference quotient. The **partial derivative** with respect to $x$ is the same thing, with $y$ held fixed:
+
+$$
+\frac{\partial f}{\partial x}(x, y) = \lim_{h \to 0} \frac{f(x + h,\, y) - f(x, y)}{h}, \qquad
+\frac{\partial f}{\partial y}(x, y) = \lim_{h \to 0} \frac{f(x,\, y + h) - f(x, y)}{h}
+$$
+
+In practice you do not compute the limit: you use the usual differentiation rules (lesson 0.3), thinking of the other variable as a fixed number. For $f(x, y) = x^2 y$:
+
+$$
+\frac{\partial f}{\partial x} = 2xy \quad (y \text{ is a constant factor}), \qquad \frac{\partial f}{\partial y} = x^2 \quad (x^2 \text{ is a constant factor})
+$$
+
+At the point $(2, 3)$ this gives $\partial f/\partial x = 2\cdot 2\cdot 3 = 12$ and $\partial f/\partial y = 2^2 = 4$. A numerical check with the difference quotient: $f(2.001,\ 3) = 12.012003$ and $f(2, 3) = 12$, so $(12.012003 - 12)/0.001 = 12.003$, close to $12$.
+
+### The gradient
+
+The **gradient** is the vector whose components are all the partial derivatives:
+
+$$
+\nabla f(\mathbf{x}) = \left(\frac{\partial f}{\partial x},\ \frac{\partial f}{\partial y}\right)
+\qquad\text{and, with } n \text{ variables,}\qquad
+\nabla f(\mathbf{x}) = \left(\frac{\partial f}{\partial x_1},\ \dots,\ \frac{\partial f}{\partial x_n}\right)
+$$
+
+Every point $\mathbf{x}$ gets a vector $\nabla f(\mathbf{x})$ (a **vector field**). The gradient lives in the same space as the point: for $f(x, y)$ it is an arrow in the $(x, y)$ plane, not on the surface.
+
+Example. This is the function of the first lab scenario, $f(x, y) = x^2 + 3y^2$. The partial derivatives are $\partial f/\partial x = 2x$ and $\partial f/\partial y = 6y$, so $\nabla f(x, y) = (2x,\ 6y)$. At the point $(1.5,\ 0.5)$:
+
+$$
+f(1.5,\ 0.5) = 1.5^2 + 3\cdot 0.5^2 = 2.25 + 0.75 = 3, \qquad \nabla f(1.5,\ 0.5) = (3,\ 3), \qquad \|\nabla f\| = \sqrt{3^2 + 3^2} = 3\sqrt{2} \approx 4.24
+$$
+
+The gradient is the arrow $(3, 3)$: tilted at $45°$, up and to the right. If you take a small step in $x$ only ($h = 0.1$), $f$ goes from $3$ to $f(1.6,\ 0.5) = 3.31$: the increase is about $0.1\cdot 3 = 0.3$, plus a small remainder due to curvature.
+
+<Callout type="deep-dive" title="What if there are several functions? The Jacobian matrix">
+
+A network often has several outputs: a function $\mathbf{f}: \mathbb{R}^n \to \mathbb{R}^m$ has $m$ components $f_1, \dots, f_m$, each with its own gradient. The **Jacobian** stacks them as rows of an $m \times n$ matrix with $J_{ij} = \partial f_i / \partial x_j$. For $\mathbf{f}(x, y) = (x^2 + y,\ xy)$:
+
+$$
+\mathbf{J} = \begin{pmatrix} 2x & 1 \\ y & x \end{pmatrix}, \qquad \text{at the point } (1, 3):\quad \mathbf{J} = \begin{pmatrix} 2 & 1 \\ 3 & 1 \end{pmatrix}
+$$
+
+If $m = 1$ the Jacobian has a single row: it is the gradient written horizontally. For a linear function $\mathbf{f}(\mathbf{x}) = \mathbf{W}\mathbf{x}$ we have $J_{ij} = W_{ij}$, that is $\mathbf{J} = \mathbf{W}$: the weight matrix of lesson 0.1 is its own Jacobian. For composite functions the chain rule (lesson 0.3) becomes a product of Jacobians: $\mathbf{J}_{g\circ \mathbf{f}} = \mathbf{J}_g\,\mathbf{J}_{\mathbf{f}}$. Multiplying Jacobians layer after layer is exactly what backpropagation will do.
+
+</Callout>
+
+### The directional derivative
+
+The partial derivatives measure the slope along the axes. For any direction, described by a unit vector $\mathbf{u}$, we use the **directional derivative**:
+
+$$
+D_{\mathbf{u}} f(\mathbf{x}) = \lim_{h \to 0} \frac{f(\mathbf{x} + h\,\mathbf{u}) - f(\mathbf{x})}{h} = \nabla f(\mathbf{x}) \cdot \mathbf{u}
+$$
+
+The second equality is the central result of the lesson, proved in the Derivation: the slope in any direction is obtained from the gradient with a dot product. The partial derivatives are the special cases $\mathbf{u} = (1, 0)$ and $\mathbf{u} = (0, 1)$.
+
+In the lab $\mathbf{u} = (\cos\omega,\ \sin\omega)$, where $\omega$ is the angle from the $x$ axis. At the point $(1.5,\ 0.5)$ the gradient is $(3, 3)$ and
+
+$$
+D_{\mathbf{u}} f = 3\cos\omega + 3\sin\omega
+$$
+
+$$
+\begin{aligned}
+\omega = 0^\circ &:\ D_{\mathbf{u}} f = 3 &&\text{(it is }\partial f/\partial x\text{)}\\
+\omega = 45^\circ &:\ D_{\mathbf{u}} f = 3\sqrt{2} \approx 4.24 &&\text{(the gradient direction)}\\
+\omega = 135^\circ &:\ D_{\mathbf{u}} f = 0 &&\text{(perpendicular to the gradient)}\\
+\omega = 225^\circ &:\ D_{\mathbf{u}} f = -3\sqrt{2} \approx -4.24 &&\text{(opposite to the gradient)}
+\end{aligned}
+$$
+
+If $\mathbf{u}$ is along the gradient $D_{\mathbf{u}} f$ is largest, if it is perpendicular it is zero, if it is opposite it is smallest. The Derivation explains why.
+
+<Callout type="mistake">
+
+**The gradient is not a direction "on the surface", and its length is not a distance.** The arrow $\nabla f$ lives in the plane of the inputs $(x, y)$, the same map as the level curves; and $\|\nabla f\|$ is a *slope*, that is "how much $f$ rises per unit travelled", not how far you have to walk. At the point $(1.5,\ 0.5)$ we have $\|\nabla f\| \approx 4.24$, but moving $0.1$ along the gradient does not take $f$ to $3 + 4.24$: it raises it by about $0.1\cdot 4.24 = 0.42$. Check: the arrival point is $(1.5 + 0.0707,\ 0.5 + 0.0707) = (1.5707,\ 0.5707)$, where $f \approx 3.444$, that is $+0.444$ (the small gap from $0.424$ is curvature). The smaller the step, the more accurate the first-order estimate.
+
+</Callout>
+
+## Derivation
+
+We now prove four facts: (1) the formula $D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u}$; (2) the gradient gives the direction of steepest ascent; (3) the gradient is perpendicular to the level curves; (4) a zero gradient is not enough for a minimum. Then we see that the gradient, although it is the direction of steepest ascent, does not in general point toward the minimum.
+
+### Step 1: the change of a function of two variables
+
+If we move from $(x, y)$ to $(x + \Delta x,\ y + \Delta y)$, we can do it in two stages: first horizontally and then vertically. Adding and subtracting $f(x,\ y + \Delta y)$:
+
+$$
+f(x + \Delta x,\ y + \Delta y) - f(x, y) = \underbrace{\big[f(x + \Delta x,\ y + \Delta y) - f(x,\ y + \Delta y)\big]}_{\text{only }x\text{ moves}} + \underbrace{\big[f(x,\ y + \Delta y) - f(x, y)\big]}_{\text{only }y\text{ moves}}
+$$
+
+For small displacements (and continuous partial derivatives) each bracket is approximated by the partial derivative times the displacement: the first term is about $\tfrac{\partial f}{\partial x}\,\Delta x$ and the second about $\tfrac{\partial f}{\partial y}\,\Delta y$:
+
+$$
+f(x + \Delta x,\ y + \Delta y) \approx f(x, y) + \frac{\partial f}{\partial x}\,\Delta x + \frac{\partial f}{\partial y}\,\Delta y = f(\mathbf{x}) + \nabla f(\mathbf{x}) \cdot \Delta\mathbf{x}
+$$
+
+This is the first-order Taylor expansion in two variables: near a point the function looks like its tangent plane, and the change is the dot product of the gradient with the displacement $\Delta\mathbf{x} = (\Delta x,\ \Delta y)$.
+
+### Step 2: the directional derivative
+
+To move in the direction $\mathbf{u}$ by a distance $h$, the displacement is $\Delta\mathbf{x} = h\,\mathbf{u}$. Substituting in Step 1 and dividing by $h$:
+
+$$
+\frac{f(\mathbf{x} + h\,\mathbf{u}) - f(\mathbf{x})}{h} \approx \frac{\nabla f(\mathbf{x}) \cdot (h\,\mathbf{u})}{h} = \nabla f(\mathbf{x}) \cdot \mathbf{u}
+$$
+
+As $h \to 0$ the approximation becomes exact, and we get $D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u}$. Numerical check with $f = x^2 + 3y^2$, point $(1.5,\ 0.5)$, $\mathbf{u} = (1/\sqrt{2},\ 1/\sqrt{2})$: the formula gives $3\cdot 0.7071 + 3\cdot 0.7071 = 4.243$. With $h = 0.01$ we have $f(1.50707,\ 0.50707) \approx 3.04263$, that is $(3.04263 - 3)/0.01 = 4.263$, which approaches $4.243$ as $h$ shrinks.
+
+### Step 3: the direction of steepest ascent
+
+The dot product of two vectors is written with the angle $\varphi$ between them (lesson 0.2): $\mathbf{a} \cdot \mathbf{b} = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi$. Since $\|\mathbf{u}\| = 1$:
+
+$$
+D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u} = \|\nabla f\|\,\cos\varphi
+$$
+
+where $\varphi$ is the angle between the gradient and the direction $\mathbf{u}$. The point $\mathbf{x}$ is fixed, so $\|\nabla f\|$ is a given number; only $\varphi$ can be chosen, and $-1 \le \cos\varphi \le 1$:
+
+- $\varphi = 0$ ($\mathbf{u}$ parallel to the gradient): $D_{\mathbf{u}} f = \|\nabla f\|$, the **largest** possible. The gradient is the direction of steepest ascent and its length is the maximum slope.
+- $\varphi = 180^\circ$ ($\mathbf{u}$ opposite): $D_{\mathbf{u}} f = -\|\nabla f\|$, the **smallest**: the direction of steepest descent is $-\nabla f$.
+- $\varphi = 90^\circ$ (perpendicular): $D_{\mathbf{u}} f = 0$: along that direction $f$ does not change, to first order.
+
+In the example, for $\omega = 45^\circ$ we have $\varphi = 0$ and $D_{\mathbf{u}} f = 3\sqrt{2}$; for $\omega = 135^\circ$ we have $\varphi = 90^\circ$ and $D_{\mathbf{u}} f = 0$; for $\omega = 225^\circ$ we have $\varphi = 180^\circ$ and $D_{\mathbf{u}} f = -3\sqrt{2}$, as in the list above.
+
+### Step 4: the gradient is perpendicular to the level curves
+
+A level curve is the set of points with $f(x, y) = c$. Describe it with a path $\mathbf{r}(s) = (x(s),\ y(s))$ along which $f$ is always $c$: $f(\mathbf{r}(s)) = c$ for every $s$. Differentiating both sides with respect to $s$ with the chain rule (which follows from Step 1 with $\Delta\mathbf{x} = \mathbf{r}'(s)\,\Delta s$):
+
+$$
+\frac{d}{ds} f(\mathbf{r}(s)) = \nabla f(\mathbf{r}(s)) \cdot \mathbf{r}'(s) = \frac{d}{ds}\,c = 0
+$$
+
+The vector $\mathbf{r}'(s)$ is tangent to the curve. The dot product of $\nabla f$ with the tangent is zero: the gradient is **perpendicular** to the level curve.
+
+Check on the example. The point $(1.5,\ 0.5)$ lies on the curve $x^2 + 3y^2 = 3$, because $2.25 + 0.75 = 3$. Differentiating implicitly, $2x + 6y\,y' = 0$, so $y' = -x/(3y) = -1.5/1.5 = -1$: the tangent has direction $(1, -1)$. The gradient is $(3, 3)$ and $(3, 3)\cdot(1, -1) = 3 - 3 = 0$. Yes, they are perpendicular: in the lab, the little square where the arrow meets the dashed segment reminds you of it.
+
+<Callout type="insight">
+
+Where the level curves are close together the ground is steep and the gradient is long; where they are far apart it is flat and the gradient is short. In the *Easy* scenario of the lab, for example, between $(1.5, 0.5)$ and the center the function falls from $3$ to $0$, but the slope is not uniform: at $(0.2, 0)$ we have $\|\nabla f\| = 0.4$, at $(1.5, 0.5)$ we have $4.24$.
+
+</Callout>
+
+### Step 5: a zero gradient does not mean a minimum
+
+A smooth minimum (or maximum) must have a zero gradient: if the gradient were not zero, moving a little along $-\nabla f$ would lower the function further, so the point would not be a minimum (and the same holds for a maximum, along $+\nabla f$). The converse is false. Take the saddle $f(x, y) = x^2 - y^2$, the second scenario. The gradient is $(2x,\ -2y)$, which vanishes only at $(0, 0)$. And yet:
+
+$$
+f(0.5,\ 0) = 0.25 > f(0, 0) = 0 > f(0,\ 0.5) = -0.25
+$$
+
+In some directions $f$ rises and in others it falls. Such a point is called a **saddle point**. To tell the cases apart you need the second derivatives, collected in the Hessian matrix $\mathbf{H}$, which you will meet again in the gradient descent lesson: here $\mathbf{H} = \mathrm{diag}(2,\ -2)$, with one positive and one negative eigenvalue. Along the line $y = x$ the function is always $0$: in the lab, at the point $(1, 1)$ the directional derivative with $\omega = 45^\circ$ is $2\cos 45^\circ - 2\sin 45^\circ = 0$, the tangent to the level curve $f = 0$.
+
+### Step 6: the gradient does not point toward the minimum
+
+For climbing fastest the gradient is optimal, but *locally*: it says how $f$ changes around the point, not where the minimum is. We measure the gap with the angle between $-\nabla f$ and the direction from the point to the minimum $\mathbf{x}^{*}$, using the same dot-product formula.
+
+In the *Easy* scenario, at $(1.5,\ 0.5)$, the minimum is $(0, 0)$ and the direction toward it is $(-1.5,\ -0.5)$. With $-\nabla f = (-3, -3)$:
+
+$$
+\cos\alpha = \frac{(-3)(-1.5) + (-3)(-0.5)}{3\sqrt{2}\cdot\sqrt{2.5}} = \frac{6}{6.708} \approx 0.894 \quad\Rightarrow\quad \alpha \approx 26.6^\circ
+$$
+
+Not zero, because the curves are ellipses, not circles. In the *Hard* scenario, $f(x, y) = (1 - x)^2 + 10(y - x^2)^2$ is a narrow valley along the parabola $y = x^2$, with the minimum at $(1, 1)$. The gradient is
+
+$$
+\nabla f = \Big(-2(1 - x) - 40x(y - x^2),\ \ 20(y - x^2)\Big)
+$$
+
+At the three points of the guided examples:
+
+$$
+\begin{aligned}
+(0,\ 1) &:\ \nabla f = (-2,\ 20), &&\|\nabla f\| \approx 20.1, &&\alpha \approx 84.3^\circ \\
+(0.5,\ 0.25) &:\ \nabla f = (-1,\ 0), &&\|\nabla f\| = 1, &&\alpha \approx 56.3^\circ \\
+(-1.5,\ 2.5) &:\ \nabla f = (10,\ 5), &&\|\nabla f\| \approx 11.2, &&\alpha \approx 122.5^\circ
+\end{aligned}
+$$
+
+For example, at $(0, 1)$: $-\nabla f = (2, -20)$ and the direction toward the minimum is $(1, 0)$, so $\cos\alpha = 2/\sqrt{404} \approx 0.0995$, $\alpha \approx 84.3^\circ$. On the wall of the valley the gradient is huge and almost perpendicular to the floor; on the floor it is small (twenty times less). At the last point $\alpha > 90^\circ$: a small step against the gradient lowers $f$ (the directional derivative along $-\nabla f$ is $-\|\nabla f\| < 0$) but takes you farther from the minimum. This mismatch between "direction of steepest descent" and "direction of the minimum" is why optimizing a network is hard.
+
+## From the gradient to descent
+
+You now have all the ingredients of the next lesson. The gradient $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ says in which direction the loss rises fastest; the opposite direction, $-\nabla_{\boldsymbol{\theta}}\mathcal{L}$, is the steepest descent; its length says how steep the terrain is. **Gradient descent** takes a small step in that direction, recomputes the gradient, and repeats: how to choose the step length and what can go wrong is the subject of lesson 2.2.
+
+The [full lab](#lab) has three scenarios, one per idea. **Easy** (*The oval bowl*) to see the gradient perpendicular to the curves and to check with the $\omega$ slider that $D_{\mathbf{u}} f$ is largest along the gradient, zero along the tangent and smallest in the opposite direction. **Medium** (*The saddle*) for the point where the gradient vanishes without being a minimum. **Hard** (*The narrow curved valley*) to see that the gradient can be almost perpendicular to the direction of the minimum. Use the "Try it" buttons, then move the point freely: click on the chart, or use the sliders.
+
+## Summary
+
+- The **partial derivative** $\partial f/\partial x$ measures how much $f$ changes if only $x$ moves, holding the other variables fixed. It is computed with the usual differentiation rules.
+- The **gradient** $\nabla f = (\partial f/\partial x,\ \partial f/\partial y)$ collects the partial derivatives into a vector; with $n$ variables it has $n$ components. For a network, $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ has one component per parameter.
+- The **directional derivative** along a unit vector $\mathbf{u}$ is $D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u} = \|\nabla f\|\cos\varphi$.
+- Consequently the gradient is the direction of **steepest ascent**, $-\nabla f$ is that of steepest descent, and $\|\nabla f\|$ is the maximum slope. The gradient is **perpendicular to the level curves**.
+- A minimum has a zero gradient, but a zero gradient can also be a maximum or a saddle.
+- The gradient describes only the neighborhood of the point: in general $-\nabla f$ does not point toward the minimum, and can make an angle of more than $90^\circ$ with the direction of the minimum.
+- The **Jacobian** generalizes the gradient to functions with several outputs; it is the matrix of partial derivatives of each output with respect to each input.
+- Next steps: **gradient descent** (lesson 2.2) uses $-\nabla\mathcal{L}$ to minimize the loss; **backpropagation** (lesson 2.3) computes the gradient of all the weights using the chain rule.

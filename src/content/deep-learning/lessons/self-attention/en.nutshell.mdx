@@ -1,0 +1,7 @@
+This lesson explains how a model understands a word **based on the words around it**. In the sentence "the cat did not drink the milk because it was too hot", what is "it"? The milk. Change a couple of words and it becomes the cat. Meaning depends on context. So every word looks at all the other words and decides which ones deserve more weight, then rebuilds itself mostly from those. This mechanism is called **self-attention**, and it is the heart of Transformers, the models behind today's chatbots.
+
+<Example title="the library search">
+
+You are looking for a book about volcanoes. You hold a question in your head and every shelf has a label. You compare your question with the labels: "geography" is an okay match, "volcanoes" a great one, "cooking" none at all. Then you read a bit from every shelf, but far more where the label matched. In self-attention every word does the same with the other words of the sentence: its **question** (*query*) is compared with their **labels** (*keys*), and it takes more content from the best matches.
+
+</Example>

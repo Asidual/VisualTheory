@@ -1,0 +1,309 @@
+import starter from './code/conv.starter.py?raw';
+import solution from './code/conv.solution.py?raw';
+import tests from './code/conv.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un'immagine $32\times 32$ viene filtrata con un kernel $5\times 5$, senza padding e con passo 1. Che dimensione ha la mappa di uscita?"
+  options={[
+    {
+      text: "$32\\times 32$, come l'ingresso.",
+      explanation: "No: questo accade solo se si aggiunge padding attorno all'immagine (lezione 4.2). Senza padding la finestra può stare solo dove il kernel entra per intero nell'immagine."
+    },
+    {
+      text: "$28\\times 28$.",
+      correct: true,
+      explanation: "Giusto: $H - k + 1 = 32 - 5 + 1 = 28$ in ciascuna direzione. L'angolo in alto a sinistra della finestra assume 28 posizioni per riga e 28 per colonna."
+    },
+    {
+      text: "$27\\times 27$.",
+      explanation: "No: $H - k = 27$ conta le posizioni a cui si arriva spostandosi, ma bisogna contare anche la posizione di partenza: sono $H - k + 1$."
+    },
+    {
+      text: "$30\\times 30$.",
+      explanation: "No: $30 = 32 - 2$ è la dimensione che si avrebbe con un kernel $3\\times 3$. Con $k = 5$ si perdono $k - 1 = 4$ pixel per direzione."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Il kernel di Sobel $x$, con pesi $(-1, 0, 1 \,/\, -2, 0, 2 \,/\, -1, 0, 1)$, viene applicato a una zona dell'immagine in cui tutti i pixel valgono $0.6$. Quanto vale l'uscita?"
+  options={[
+    {
+      text: "$0$.",
+      correct: true,
+      explanation: "Giusto: se tutti i pixel valgono $c$ l'uscita è $c\\sum K_{uv}$, e i pesi di Sobel sommano a $0$. I kernel a somma zero non rispondono alle zone uniformi, qualunque sia la loro luminosità."
+    },
+    {
+      text: "$0.6$.",
+      explanation: "Sarebbe il risultato di un kernel che sommi a 1, come l'identità o la sfocatura: conserva il livello medio di grigio. Sobel somma a 0."
+    },
+    {
+      text: "$2.4$.",
+      explanation: "Questo numero è $0.6\\times 4$, la somma dei soli pesi positivi (o di quelli negativi, in valore assoluto) per $0.6$. Ma i pesi negativi ne tolgono altrettanto: il totale è $2.4 - 2.4 = 0$."
+    },
+    {
+      text: "Dipende dalla posizione della zona nell'immagine.",
+      explanation: "No: la convoluzione usa gli stessi pesi in ogni posizione e il risultato dipende solo dai nove pixel sotto la finestra, non da dove si trova la finestra."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali di queste proprietà valgono per uno strato di convoluzione (cross-correlazione, senza bias)? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Gli stessi pesi del kernel vengono usati in tutte le posizioni della finestra.",
+      correct: true,
+      explanation: "Corretto: è la condivisione dei pesi. Per questo i parametri sono $k^2$ e non dipendono dalla dimensione dell'immagine."
+    },
+    {
+      text: "Se si sposta l'immagine di due pixel a destra, la mappa di uscita si sposta di due pixel a destra (lontano dai bordi).",
+      correct: true,
+      explanation: "Corretto: è l'equivarianza alla traslazione, $\\mathbf{K}\\star(\\mathcal{T}\\mathbf{X}) = \\mathcal{T}(\\mathbf{K}\\star\\mathbf{X})$, che segue da un semplice cambio di indici."
+    },
+    {
+      text: "L'uscita è una funzione lineare dei pixel di ingresso.",
+      correct: true,
+      explanation: "Corretto: ogni $Y_{ij}$ è una somma pesata di pixel. La non linearità arriva solo dall'attivazione applicata dopo il filtro."
+    },
+    {
+      text: "La mappa di uscita non cambia se l'oggetto nell'immagine si sposta: lo strato è invariante alla traslazione.",
+      explanation: "No: la mappa cambia, si sposta insieme all'oggetto. Questo è equivarianza. L'invarianza si ottiene con operazioni successive, come il pooling."
+    },
+    {
+      text: "PyTorch ribalta di $180^{\\circ}$ il kernel prima di farlo scorrere, come richiede la definizione matematica di convoluzione.",
+      explanation: "No: le librerie implementano la cross-correlazione, senza ribaltamento. Per pesi appresi è equivalente, ma se importi un kernel asimmetrico da un libro di segnali devi ribaltarlo tu."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Applichi a un'immagine con rumore indipendente il kernel di nitidezza $(0, -1, 0 \,/\, -1, 5, -1 \,/\, 0, -1, 0)$. Come cambia la deviazione standard del rumore?"
+  options={[
+    {
+      text: "Diminuisce di circa un terzo, come con la sfocatura a scatola.",
+      explanation: "No: la sfocatura ha pesi $1/9$ e norma $1/3$. Qui i pesi sono grandi e di segno opposto."
+    },
+    {
+      text: "Resta invariata, perché i pesi sommano a 1.",
+      explanation: "La somma dei pesi governa il livello medio di grigio, non il rumore. Il rumore dipende dalla somma dei quadrati dei pesi, $\\sum K_{uv}^2$."
+    },
+    {
+      text: "Viene moltiplicata per circa $5.4$.",
+      correct: true,
+      explanation: "Giusto: per rumori indipendenti la deviazione standard si moltiplica per $\\lVert\\mathbf{K}\\rVert = \\sqrt{\\sum K_{uv}^2} = \\sqrt{1 + 1 + 1 + 1 + 25} = \\sqrt{29} \\approx 5.4$. Per questo l'immagine «nitida» è anche più rumorosa."
+    },
+    {
+      text: "Viene moltiplicata per $9$, il numero di pesi.",
+      explanation: "No: il fattore è la norma euclidea dei pesi, non il loro numero. Con $9$ pesi tutti uguali a $1$ la norma sarebbe $3$; qui è $\\sqrt{29}$."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Calcolare a mano una mappa 3 × 3">
+
+Considera l'immagine $5\times 5$ e il kernel $3\times 3$ (con bias $b = 0$):
+
+$$
+\mathbf{X}=\begin{bmatrix}1&0&2&1&0\\0&1&1&0&2\\2&1&0&1&1\\1&2&1&0&0\\0&1&2&1&1\end{bmatrix},\qquad
+\mathbf{K}=\begin{bmatrix}0&1&0\\1&-4&1\\0&1&0\end{bmatrix}
+$$
+
+**(a)** Che dimensione ha la mappa $\mathbf{Y}$ (senza padding, passo 1)?
+
+**(b)** Calcola tutti i suoi elementi.
+
+**(c)** Il kernel somma a zero. Che cosa ti aspetti di vedere in una zona uniforme dell'immagine? Un elemento della mappa è grande e positivo: che cosa significa per il patch corrispondente?
+
+<Hint>
+
+Con questo kernel quattro pesi valgono 1, uno vale $-4$ e quattro valgono 0: ogni elemento è la somma dei quattro vicini (sopra, sotto, sinistra, destra) del pixel centrale del patch, meno quattro volte il pixel centrale.
+
+</Hint>
+
+<Solution>
+
+**(a)** $H - k + 1 = 5 - 3 + 1 = 3$, quindi $\mathbf{Y}$ è $3\times 3$.
+
+**(b)** Il patch con angolo in alto a sinistra in $(i, j)$ ha pixel centrale $X_{i+1,\,j+1}$, quindi
+
+$$
+Y_{ij} = X_{i,\,j+1} + X_{i+2,\,j+1} + X_{i+1,\,j} + X_{i+1,\,j+2} - 4\,X_{i+1,\,j+1}
+$$
+
+(sopra + sotto + sinistra + destra $-$ 4 volte il centro). Calcolo uno per uno:
+
+- $Y_{00} = X_{0,1} + X_{2,1} + X_{1,0} + X_{1,2} - 4X_{1,1} = 0 + 1 + 0 + 1 - 4\cdot 1 = -2$
+- $Y_{01} = X_{0,2} + X_{2,2} + X_{1,1} + X_{1,3} - 4X_{1,2} = 2 + 0 + 1 + 0 - 4\cdot 1 = -1$
+- $Y_{02} = X_{0,3} + X_{2,3} + X_{1,2} + X_{1,4} - 4X_{1,3} = 1 + 1 + 1 + 2 - 4\cdot 0 = 5$
+- $Y_{10} = X_{1,1} + X_{3,1} + X_{2,0} + X_{2,2} - 4X_{2,1} = 1 + 2 + 2 + 0 - 4\cdot 1 = 1$
+- $Y_{11} = X_{1,2} + X_{3,2} + X_{2,1} + X_{2,3} - 4X_{2,2} = 1 + 1 + 1 + 1 - 4\cdot 0 = 4$
+- $Y_{12} = X_{1,3} + X_{3,3} + X_{2,2} + X_{2,4} - 4X_{2,3} = 0 + 0 + 0 + 1 - 4\cdot 1 = -3$
+- $Y_{20} = X_{2,1} + X_{4,1} + X_{3,0} + X_{3,2} - 4X_{3,1} = 1 + 1 + 1 + 1 - 4\cdot 2 = -4$
+- $Y_{21} = X_{2,2} + X_{4,2} + X_{3,1} + X_{3,3} - 4X_{3,2} = 0 + 2 + 2 + 0 - 4\cdot 1 = 0$
+- $Y_{22} = X_{2,3} + X_{4,3} + X_{3,2} + X_{3,4} - 4X_{3,3} = 1 + 1 + 1 + 0 - 4\cdot 0 = 3$
+
+$$
+\mathbf{Y}=\begin{bmatrix}-2&-1&5\\1&4&-3\\-4&0&3\end{bmatrix}
+$$
+
+**(c)** Se tutti i pixel del patch valgono $c$, $Y = c\,(1 + 1 + 1 + 1 - 4) = 0$: in una zona uniforme la mappa è zero. Un valore grande e positivo, come $Y_{02} = 5$ o $Y_{11} = 4$, significa che il pixel centrale è molto *più scuro* della media dei suoi quattro vicini (il kernel calcola «vicini meno centro»): è un punto isolato più scuro di ciò che lo circonda. Con il segno opposto, come $Y_{20} = -4$, il centro è molto più chiaro dei vicini. Questo è il comportamento del laplaciano: rileva variazioni locali in tutte le direzioni.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Contare i parametri e le dimensioni">
+
+Un'immagine in scala di grigi $28\times 28$ passa attraverso uno strato che produce una mappa $26\times 26$.
+
+**(a)** Se lo strato è denso (ogni uscita collegata a ogni pixel), quanti pesi servono? Quanti con una convoluzione $3\times 3$, contando il bias?
+
+**(b)** Uno strato convoluzionale ha ingresso $28\times 28$ con 1 canale, 8 filtri $3\times 3$. Quanti parametri ha, bias compresi? Cambiano se l'immagine diventa $224\times 224$?
+
+**(c)** Ora l'ingresso è RGB ($C = 3$ canali) e i filtri sono 16, ancora $3\times 3$. Quanti parametri, bias compresi?
+
+<Hint>
+
+Per (a) conta quante uscite ci sono e quanti ingressi ciascuna deve vedere. Per (b) e (c) ricorda la formula $C'(Ck^2 + 1)$: ogni filtro ha un kernel $k\times k$ per ogni canale di ingresso, più un bias.
+
+</Hint>
+
+<Solution>
+
+**(a)** Strato denso: gli ingressi sono $28\cdot 28 = 784$ e le uscite $26\cdot 26 = 676$, e ogni uscita ha un peso per ogni ingresso, quindi
+
+$$
+784\cdot 676 = 529\,984 \text{ pesi}
+$$
+
+(più $676$ bias). Convoluzione $3\times 3$: un solo kernel con $3\cdot 3 = 9$ pesi, più 1 bias, cioè $10$ parametri. Il rapporto tra i pesi è $529\,984/9 \approx 58\,900$.
+
+**(b)** Ogni filtro ha $1\cdot 3^2 = 9$ pesi e un bias, cioè $10$ parametri; con 8 filtri sono $8\cdot 10 = 80$. Non cambiano per un'immagine $224\times 224$: i parametri dipendono da $k$, $C$ e $C'$, non da $H$ e $W$ (cambia solo la dimensione delle mappe, che diventano $222\times 222$).
+
+**(c)** Ogni filtro ha un kernel $3\times 3$ per ciascuno dei 3 canali, cioè $3\cdot 9 = 27$ pesi, più 1 bias: $28$ parametri. Con 16 filtri:
+
+$$
+C'(Ck^2 + 1) = 16\cdot(3\cdot 9 + 1) = 16\cdot 28 = 448
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il gradiente di un kernel (caso 1D)">
+
+Un'immagine unidimensionale $\mathbf{x} = (1, 2, 3, 4)$ viene filtrata con il kernel $\mathbf{k} = (a, b)$ senza padding: $y_i = a\,x_i + b\,x_{i+1}$ per $i = 0, 1, 2$. La loss è $\mathcal{L} = \tfrac12\sum_i y_i^2$. Parti da $a = 1$, $b = -1$.
+
+**(a)** Calcola $\mathbf{y}$ e $\mathcal{L}$.
+
+**(b)** Calcola $\partial\mathcal{L}/\partial a$ e $\partial\mathcal{L}/\partial b$.
+
+**(c)** Esegui un passo di discesa del gradiente con $\eta = 0.01$ e ricalcola la loss: è diminuita?
+
+<Hint>
+
+Il peso $a$ compare in tutte e tre le uscite, con coefficiente $x_i$ in $y_i$. Per la regola della catena, $\partial\mathcal{L}/\partial a = \sum_i y_i\,x_i$ perché $\partial\mathcal{L}/\partial y_i = y_i$. Per $b$ il coefficiente è $x_{i+1}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $a = 1$ e $b = -1$:
+
+$$
+y_0 = 1 - 2 = -1,\qquad y_1 = 2 - 3 = -1,\qquad y_2 = 3 - 4 = -1
+$$
+
+La loss è $\mathcal{L} = \tfrac12\big((-1)^2 + (-1)^2 + (-1)^2\big) = \tfrac32 = 1.5$.
+
+**(b)** Si ha $\partial\mathcal{L}/\partial y_i = y_i$, $\partial y_i/\partial a = x_i$ e $\partial y_i/\partial b = x_{i+1}$. Ciascun peso compare in tutte le uscite, quindi la regola della catena somma i contributi di tutte le posizioni:
+
+$$
+\frac{\partial\mathcal{L}}{\partial a} = \sum_{i=0}^{2} y_i\,x_i = (-1)\cdot 1 + (-1)\cdot 2 + (-1)\cdot 3 = -6
+$$
+
+$$
+\frac{\partial\mathcal{L}}{\partial b} = \sum_{i=0}^{2} y_i\,x_{i+1} = (-1)\cdot 2 + (-1)\cdot 3 + (-1)\cdot 4 = -9
+$$
+
+**(c)** L'aggiornamento è $a \leftarrow a - \eta\,\partial\mathcal{L}/\partial a$ e $b \leftarrow b - \eta\,\partial\mathcal{L}/\partial b$:
+
+$$
+a = 1 - 0.01\cdot(-6) = 1.06,\qquad b = -1 - 0.01\cdot(-9) = -0.91
+$$
+
+Le nuove uscite sono $y_0 = 1.06 - 2\cdot 0.91 = -0.76$, $y_1 = 2\cdot 1.06 - 3\cdot 0.91 = -0.61$, $y_2 = 3\cdot 1.06 - 4\cdot 0.91 = -0.46$, e la loss è
+
+$$
+\mathcal{L} = \tfrac12\,(0.5776 + 0.3721 + 0.2116) = 0.58065
+$$
+
+È scesa da $1.5$ a circa $0.58$. Nota che il passo deve essere piccolo: i pixel sono grandi e le curvature $\sum x_i^2$ pure, quindi un $\eta$ come $0.1$ supererebbe il limite di stabilità visto nella lezione 2.2.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Kernel separabili">
+
+Il kernel di Sobel $x$ è $\mathbf{K} = \mathbf{s}\,\mathbf{d}^{\top}$ con $\mathbf{s} = (1, 2, 1)^{\top}$ e $\mathbf{d} = (-1, 0, 1)^{\top}$.
+
+**(a)** Verifica che $\mathbf{s}\,\mathbf{d}^{\top}$ dà il kernel
+
+$$
+\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}
+$$
+
+**(b)** Applica Sobel $x$ al patch
+
+$$
+\begin{bmatrix}3&1&4\\1&5&9\\2&6&5\end{bmatrix}
+$$
+
+in due modi: con la definizione (nove moltiplicazioni) e in due passi, prima il filtro orizzontale $\mathbf{d}^{\top}$ su ogni riga, poi la media pesata $\mathbf{s}$ dei tre risultati.
+
+<Hint>
+
+Il prodotto esterno ha elemento $(u, v)$ uguale a $s_u\,d_v$. Per (b) il filtro orizzontale applicato a una riga $(r_0, r_1, r_2)$ dà $-r_0 + r_2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** L'elemento $(u, v)$ del prodotto esterno è $s_u d_v$: la riga $u = 0$ è $1\cdot(-1, 0, 1) = (-1, 0, 1)$, la riga $u = 1$ è $2\cdot(-1, 0, 1) = (-2, 0, 2)$, la riga $u = 2$ è $1\cdot(-1, 0, 1) = (-1, 0, 1)$. È il kernel di Sobel $x$.
+
+**(b)** *Definizione.* Moltiplicando elemento per elemento e sommando:
+
+$$
+(-1)\cdot 3 + 0\cdot 1 + 1\cdot 4 \;+\; (-2)\cdot 1 + 0\cdot 5 + 2\cdot 9 \;+\; (-1)\cdot 2 + 0\cdot 6 + 1\cdot 5 = 1 + 16 + 3 = 20
+$$
+
+*In due passi.* Il filtro orizzontale $-r_0 + r_2$ dà, riga per riga, $-3 + 4 = 1$, $-1 + 9 = 8$ e $-2 + 5 = 3$. La media pesata con $\mathbf{s} = (1, 2, 1)$ è $1\cdot 1 + 2\cdot 8 + 1\cdot 3 = 20$. Stesso risultato. Su un singolo patch non si risparmia nulla, ma su un'immagine intera sì: i risultati del filtro orizzontale si calcolano una volta sola e si riusano per tutte le righe che li condividono, così restano $2k = 6$ moltiplicazioni per pixel invece di $k^2 = 9$. Il vantaggio cresce con $k$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa conv2d con NumPy" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `conv2d(image, kernel)` che calcola la cross-correlazione «valid» (senza padding, passo 1) di un'immagine 2D con un kernel 2D $k_h\times k_w$, e restituisce la mappa di forma $(H - k_h + 1,\ W - k_w + 1)$.
+
+Il doppio ciclo sulle posizioni $(i, j)$ e l'estrazione del patch sono già scritti: devi calcolare `out[i, j]`, cioè la somma dei prodotti elemento per elemento tra `patch` e `kernel` (il prodotto scalare della lezione). **Non ribaltare il kernel.** Premi *Esegui* per provare l'esempio $4\times 4$ della lezione, dove devi ottenere `[[3, 0], [-1, 5]]`, e *Verifica* per lanciare i test.
+
+Poi sperimenta: prova i kernel di sfocatura e di Sobel sull'immagine che preferisci, e controlla che un kernel a somma zero dia tutti zeri su un'immagine costante.
+
+</CodeExercise>
+
+</ExerciseGroup>

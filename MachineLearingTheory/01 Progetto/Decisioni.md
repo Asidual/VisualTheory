@@ -1,0 +1,45 @@
+---
+tags: [progetto, decisioni, adr]
+---
+
+# Decisioni
+
+Registro delle scelte prese, con il motivo. Le decisioni D1–D7 vengono dalle domande aperte del piano dei contenuti v1.
+
+## Decisioni dell'utente (piano v1)
+| # | Domanda | Decisione |
+|---|---|---|
+| D1 | Dove mettere la grafica interattiva | **Anteprima in cima alla teoria** e **laboratorio completo in fondo** |
+| D2 | Video | **Incorporati** nella pagina |
+| D3 | Modulo 0 (matematica) | Pagine vere **più** riferimenti a risorse esterne |
+| D4 | Esercizi di codice | **Eseguibili nel browser** ("il massimo per apprendere") |
+| D5 | Addestramenti di reti | **Precalcolati**, con **3 esempi** di difficoltà crescente |
+| D6 | Stack | "Astro o React, scegli tu pensando al deploy futuro" → **Astro + isole React** |
+| D7 | Reinforcement Learning | **Area separata**; il sito è pensato per più aree |
+| — | Lingue | **Italiano e inglese**, contenuti equivalenti |
+| — | Indirizzi | **Slug in inglese, uguali** nelle due lingue (`/it/deep-learning/gradient-descent/`) |
+| — | Area per le novità | **"Frontiera"** (`frontier`), approvata |
+| — | Git | Il repository **lo crea l'utente** più avanti: niente `git init` né commit |
+| — | Apertura di ogni lezione (13/10) | Prima di qualsiasi introduzione, un blocco **In breve**: spiegazione molto semplice + un esempio quotidiano → [[Template della lezione]] |
+| — | Automazione (13/10) | Skill di progetto **`scrivi-lezione`** (`.claude/skills/scrivi-lezione/`) per scrivere le lezioni con la pipeline completa → [[Metodo di sviluppo con agenti]] |
+| — | Metodo di sviluppo | **Agenti Sonnet in parallelo**, uno per capitolo o area di lavoro, poi **controllo** indipendente |
+
+## Decisioni tecniche (specifica e piano)
+- **Astro 7 statico + MDX + isole React** (`client:visible`): HTML veloce, il JS si carica solo dove serve. → [[Stack tecnico]]
+- **Teoria ed esercizi in file separati** (`it.theory.mdx`, `it.exercises.mdx`): così è il layout a imporre l'ordine dei blocchi. → [[Template della lezione]]
+- **Titolo, codice e modulo solo in `modules.yaml`**, non ripetuti nel `meta.yaml` della lezione (un solo punto da aggiornare). → [[Modello dei contenuti]]
+- **Matematica dei laboratori separata dalla grafica**: `model.ts` puro e testato, `Lab.tsx` solo presentazione. → [[Lab kit e contratto dei laboratori]]
+- **Calcolo dal vivo o precalcolato** (interpretazione di D5): la matematica leggera si calcola dal vivo in TypeScript; solo l'addestramento di reti è precalcolato in Python. → [[Dati precalcolati]]
+- **Pyodide in un Web Worker**, caricato al primo clic su «Esegui», con timeout di 10 s che non conta durante il caricamento. → [[Esercizi e runner Python]]
+- **Video con "facciata"**: si vede la miniatura e l'iframe `youtube-nocookie` si carica al clic, partendo dal secondo indicato.
+- **Formule KaTeX renderizzate al build** (remark-math + rehype-katex), nessun costo a runtime per la teoria.
+
+## Decisioni emerse durante lo sviluppo
+- **Curve di livello a spaziatura uniforme**, non per quantili: altrimenti la regola "linee vicine = pendenza ripida" non vale.
+- **Opzioni dei quiz mescolate al build** con un seed deterministico (il testo della domanda): la risposta giusta era quasi sempre la prima.
+- **Messaggi dei test Python bilingui** (`it: …` / `en: …`): lo studente vede l'errore nella sua lingua.
+- **Chiave `code.crashed`** aggiunta alle stringhe: distingue un crash di Python da un errore di caricamento.
+- **Mappa delle ancore tra lingue**: cambiando lingua da una sottosezione della teoria si arriva alla sottosezione corrispondente.
+- **Quarto esempio guidato (η = 0.5)** nella lezione pilota: il cursore logaritmico non riesce a impostare esattamente 0.5.
+
+Collegamenti: [[Cronologia]] · [[Revisioni e correzioni]]

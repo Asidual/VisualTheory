@@ -1,0 +1,554 @@
+/* Lesson page: header, sections, prose, references, navigation and table of contents. */
+
+.lesson {
+  padding-bottom: 2rem;
+}
+
+/* ---------- Lesson header ---------- */
+
+.lesson-header {
+  padding-block: clamp(2rem, 6vw, 3.5rem) 1.5rem;
+}
+
+.lesson-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lesson-title {
+  max-width: 20ch;
+  margin: 0 0 0.75rem;
+  font-size: clamp(2.2rem, 6vw, 3.8rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.lesson-oneliner {
+  max-width: 40rem;
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+  font-size: clamp(1.1rem, 2.4vw, 1.3rem);
+  line-height: 1.5;
+}
+
+.lesson-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.prereq {
+  display: grid;
+  gap: 1rem 2rem;
+  max-width: 44rem;
+  padding: 1.1rem 1.4rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+@media (min-width: 40rem) {
+  .prereq {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.prereq h2 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.prereq ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.97rem;
+}
+
+.prereq-pending {
+  color: var(--muted);
+}
+
+.prereq-pending .soon {
+  margin-left: 0.25rem;
+}
+
+/* ---------- Sections ---------- */
+
+.lesson-section {
+  margin-top: clamp(2.5rem, 7vw, 4.5rem);
+  min-width: 0;
+}
+
+.lesson-section-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.lesson-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.lesson-preview {
+  max-width: var(--content);
+}
+
+.preview-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.95rem;
+}
+
+/* Main column + sticky table of contents (>= 1100px). */
+.lesson-grid {
+  display: block;
+}
+
+.lesson-main {
+  min-width: 0;
+  max-width: var(--content);
+}
+
+.lesson-toc {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .lesson-grid {
+    display: grid;
+    grid-template-columns: minmax(0, var(--content)) 14rem;
+    gap: 4rem;
+    align-items: start;
+    justify-content: start;
+  }
+
+  .lesson-toc {
+    display: block;
+    position: sticky;
+    top: 5rem;
+    order: 2;
+    font-size: 0.9rem;
+  }
+
+  .lesson-main {
+    order: 1;
+  }
+}
+
+.toc-title {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.toc-list,
+.toc-sub {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc-list {
+  border-left: 1px solid var(--border);
+}
+
+.toc-list a {
+  display: block;
+  padding: 0.2rem 0 0.2rem 0.9rem;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  line-height: 1.35;
+}
+
+.toc-list a:hover {
+  color: var(--text);
+}
+
+.toc-list a[aria-current='true'] {
+  border-left-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.toc-sub a {
+  padding-left: 1.7rem;
+  font-size: 0.85rem;
+}
+
+/* ---------- Prose (MDX body) ---------- */
+
+.prose {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose h2 {
+  margin: 2.5em 0 0.6em;
+  font-size: 1.75rem;
+}
+
+.prose h3 {
+  margin: 2em 0 0.5em;
+  font-size: 1.3rem;
+}
+
+.prose h4 {
+  margin: 1.6em 0 0.4em;
+  font-size: 1.1rem;
+}
+
+.prose p {
+  margin: 0 0 1.1em;
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 1.1em;
+  padding-left: 1.4em;
+}
+
+.prose li {
+  margin-bottom: 0.35em;
+}
+
+.prose li > p {
+  margin-bottom: 0.4em;
+}
+
+.prose blockquote {
+  margin: 1.5em 0;
+  padding: 0.1em 1.25em;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+  font-family: var(--font-serif);
+  font-size: 1.1em;
+}
+
+.prose hr {
+  margin: 2.5em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.prose code:not(pre code) {
+  padding: 0.1em 0.35em;
+  background: var(--surface-2);
+  border-radius: 0.3em;
+  font-size: 0.88em;
+}
+
+.prose pre {
+  margin: 1.4em 0;
+  padding: 1rem 1.2rem;
+  overflow-x: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.prose pre code {
+  background: none;
+  padding: 0;
+}
+
+.prose table {
+  display: block;
+  max-width: 100%;
+  margin: 1.4em 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.97rem;
+}
+
+.prose th,
+.prose td {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.prose th {
+  background: var(--surface-2);
+}
+
+.prose img {
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.prose .katex-display {
+  margin: 1.3em 0;
+  padding-block: 0.3em;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.prose .katex-display > .katex {
+  max-width: 100%;
+}
+
+.prose strong {
+  font-weight: 650;
+}
+
+/* Section 2 (exercises) and 4 (references) reuse .prose widths. */
+
+/* ---------- References ---------- */
+
+.refs-heading {
+  margin: 0 0 1rem;
+  font-size: 1.35rem;
+}
+
+.refs-heading:not(:first-child) {
+  margin-top: 2.5rem;
+}
+
+.video-grid {
+  display: grid;
+  gap: 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.video-card {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  border-radius: calc(var(--radius) * 1.5);
+}
+
+.video-facade,
+.video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-facade {
+  display: block;
+  padding: 0;
+  background: #000;
+  cursor: pointer;
+}
+
+.video-facade img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.88;
+  transition: opacity 0.2s;
+}
+
+.video-facade:hover img {
+  opacity: 1;
+}
+
+.video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 3rem;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: 0.9rem;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+}
+
+.video-play svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: currentColor;
+}
+
+.video-meta h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.video-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.video-why {
+  margin: 0;
+  font-size: 0.97rem;
+}
+
+.video-why strong {
+  font-weight: 650;
+}
+
+.reading-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reading-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.reading-item a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Lesson navigation ---------- */
+
+.lesson-nav {
+  display: grid;
+  gap: 1rem;
+  margin-top: clamp(3rem, 8vw, 5rem);
+  padding-top: 2rem;
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 40rem) {
+  .lesson-nav {
+    grid-template-columns: 1fr auto 1fr;
+    align-items: stretch;
+  }
+}
+
+.lesson-nav a,
+.lesson-nav .lesson-nav-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.lesson-nav a:hover {
+  border-color: var(--accent);
+}
+
+.lesson-nav .lesson-nav-empty {
+  visibility: hidden;
+}
+
+.lesson-nav-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.lesson-nav-title {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.lesson-nav-next {
+  text-align: right;
+}
+
+.lesson-nav-map {
+  justify-content: center;
+  text-align: center;
+}
+
+/* ---------- In a nutshell (plain explanation + everyday example) ---------- */
+
+.lesson-nutshell {
+  max-width: var(--content);
+}
+
+.nutshell-body {
+  font-size: 1.05rem;
+}
+
+.example {
+  margin: 1.25rem 0 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--good);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.example-title {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.example-body > :first-child { margin-top: 0; }
+.example-body > :last-child { margin-bottom: 0; }

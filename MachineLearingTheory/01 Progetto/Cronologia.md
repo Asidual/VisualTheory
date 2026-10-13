@@ -1,0 +1,58 @@
+---
+tags: [progetto, cronologia]
+---
+
+# Cronologia
+
+## 12 ottobre 2026: pianificazione
+1. **Brief letto**: pagine sull'IA con supporto grafico ai meccanismi matematici.
+2. **Piano dei contenuti v1** (`docs/piano-v1-deep-learning.md`):
+   - template fisso di pagina;
+   - mappa di circa 50 lezioni in 10 moduli;
+   - percorso MVP di 12 lezioni;
+   - 7 domande aperte.
+3. **Risposte dell'utente** alle domande D1–D7, più bilinguismo e prerequisiti espliciti → [[Decisioni]]
+4. **Specifica di design** (`docs/superpowers/specs/2026-10-12-visual-theory-deep-learning-design.md`): obiettivi, stack, modello dei contenuti, template, componenti, standard, lezione pilota, test, rischi. Approvata con le scelte: slug in inglese, area Frontiera, git creato più tardi dall'utente.
+5. **Verifiche tecniche** con progetti di prova:
+   - Astro 7 + MDX + KaTeX + isole React + i18n funziona;
+   - in Astro 7 i plugin markdown passano da `unified()`;
+   - `z` va importato da `astro/zod`;
+   - Pyodide 314.0.7 è raggiungibile dal CDN e include NumPy;
+   - ID dei video verificati.
+6. **Simulazione Python** dei 3 scenari del laboratorio della discesa del gradiente, per fissare gli esiti degli esempi guidati.
+7. **Base del progetto**: dipendenze a versioni fisse, configurazione Astro/Vitest/Playwright, `.venv` con NumPy.
+8. **Piano di implementazione con interfacce comuni** (`docs/superpowers/plans/2026-10-12-fondazione-mvp.md`) → [[Metodo di sviluppo con agenti]]
+
+## 12 ottobre 2026: fase 1, fondazione e lezione pilota
+- **1a, 3 agenti Sonnet in parallelo:**
+  - WS-A: contenuti e i18n;
+  - WS-B: esercizi e runner Python;
+  - WS-C: lab kit e laboratorio della discesa del gradiente.
+- **1b, 2 agenti in parallelo:**
+  - WS-D: layout e pagine;
+  - WS-E: testo della lezione 2.2.
+- **1c, integrazione**: tutto verde al primo colpo; README e script `run-all.mjs`.
+- **1d, controllo**: 3 revisori indipendenti, **20 segnalazioni** (1 grave), tutte corrette → [[Revisioni e correzioni]]
+- Mia verifica: 323 test unitari e 51 end-to-end verdi, screenshot della pagina pilota.
+
+## 12–13 ottobre 2026: fase 2, capitoli MVP
+- **6 agenti Sonnet in parallelo**, uno per capitolo (1, 2, 3, 4, 6, 7): 11 lezioni.
+- **Integrazione**: precalcoli rigenerati; 1342 test unitari e 444 end-to-end verdi al primo colpo.
+- **Controllo**: 2 revisori, matematica e contenuti da un lato, qualità dei laboratori dall'altro. **15 segnalazioni**, tutte confermate e corrette.
+- **Mia verifica finale**:
+  - controllo dei tipi senza errori;
+  - **1359 test unitari**, **451 end-to-end** (compresi quelli lenti con Pyodide);
+  - **13/13 esercizi di codice** eseguiti nel vero Pyodide (le soluzioni passano, le versioni di partenza falliscono);
+  - screenshot dei laboratori.
+- Ho corretto io un'etichetta tagliata nel piano dei vettori della self-attention.
+
+## 13 ottobre 2026
+- Avvio locale su Windows: risolto il blocco degli script di PowerShell (`npm.ps1`) → [[Comandi utili]]
+- Creata questa knowledge base Obsidian.
+- Nuova regola dell'utente: ogni lezione si apre con **In breve**, una spiegazione molto semplice più un esempio quotidiano. Aggiunti la sezione `#nutshell`, il componente `<Example>`, il controllo `checkNutshell` e i testi per le 12 lezioni (scritti da 3 agenti Sonnet e riletti).
+- Creata la skill di progetto **`scrivi-lezione`** per automatizzare la scrittura delle lezioni → [[Metodo di sviluppo con agenti]]
+- **Modulo 0 pubblicato** con la skill (workflow di 13 agenti, circa 53 minuti): [[0.1 Vettori e matrici come trasformazioni]], [[0.2 Prodotto scalare e similarità]], [[0.3 Derivate e regola della catena]], [[0.4 Gradiente e derivate parziali]], [[0.5 Probabilità e informazione]]. 15 segnalazioni dei revisori, tutte corrette → [[Revisioni e correzioni]]
+- Verifica finale: tipi 0 errori, 1766 unitari, 41 pagine, 624 end-to-end, 19/19 esercizi in Pyodide.
+- Test end-to-end: porta configurabile con `E2E_PORT` (un `astro dev` aperto sulla 4321 veniva riusato dai test).
+
+Collegamenti: [[Stato attuale]] · [[Roadmap]]

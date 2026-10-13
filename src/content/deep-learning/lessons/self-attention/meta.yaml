@@ -1,0 +1,52 @@
+slug: self-attention
+level: intermediate
+readingMinutes: 35
+oneLiner:
+  it: "Ogni parola formula una domanda (query), la confronta con le etichette (key) di tutte le altre e prende una media pesata dei loro contenuti (value)."
+  en: "Every word asks a question (query), compares it with the labels (keys) of all the others and takes a weighted average of their contents (values)."
+prerequisites: [vectors-matrices, dot-product, word-embeddings]
+knowledge:
+  it:
+    - "Prodotto tra matrici e le sue dimensioni: (n × d)·(d × m) dà una matrice n × m"
+    - "Funzione esponenziale e idea di softmax: trasformare dei numeri in probabilità positive che sommano a 1"
+    - "Varianza di una variabile casuale e sua additività per variabili indipendenti"
+  en:
+    - "Matrix products and their shapes: (n × d)·(d × m) gives an n × m matrix"
+    - "The exponential function and the idea of softmax: turning numbers into positive probabilities that sum to 1"
+    - "Variance of a random variable and its additivity for independent variables"
+lab: self-attention
+videos:
+  - youtubeId: "eMlx5fFNoYc"
+    title: "Attention in transformers, step-by-step | Deep Learning Chapter 6"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "La spiegazione visiva di riferimento di query, key e value e della formula softmax(QKᵀ/√d)V, con la stessa notazione di questa lezione."
+      en: "The reference visual explanation of queries, keys and values and of the softmax(QKᵀ/√d)V formula, with the same notation as this lesson."
+  - youtubeId: "PSs6nxngL6k"
+    title: "Attention for Neural Networks, Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Introduce l'attenzione in un modello encoder-decoder, con un esempio numerico passo passo (similarità a prodotto scalare, softmax, somma pesata): un antefatto della self-attention di questa lezione."
+      en: "Introduces attention in an encoder-decoder model with a step-by-step numeric example (dot-product similarity, softmax, weighted sum): a precursor to the self-attention of this lesson."
+  - youtubeId: "wjZofJX0v4M"
+    title: "Transformers, the tech behind LLMs | Deep Learning Chapter 5"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Il quadro d'insieme: dove si colloca l'attenzione dentro un Transformer, prima di entrare nei dettagli."
+      en: "The big picture: where attention sits inside a Transformer, before going into the details."
+readings:
+  - title: "Vaswani et al., Attention Is All You Need (2017), §3.2 Attention"
+    url: "https://arxiv.org/abs/1706.03762"
+    kind: article
+  - title: "Jay Alammar - The Illustrated Transformer"
+    url: "https://jalammar.github.io/illustrated-transformer/"
+    kind: article
+  - title: "Dive into Deep Learning - Self-Attention and Positional Encoding"
+    url: "https://d2l.ai/chapter_attention-mechanisms-and-transformers/self-attention-and-positional-encoding.html"
+    kind: book

@@ -1,0 +1,269 @@
+import starter from './code/dot.starter.py?raw';
+import solution from './code/dot.solution.py?raw';
+import tests from './code/dot.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="What is the dot product of $\mathbf{a} = (3, -1)$ and $\mathbf{b} = (2, 6)$, and what does it mean?"
+  options={[
+    {
+      text: "$0$: the two vectors are perpendicular.",
+      correct: true,
+      explanation: "Right: $3\\cdot 2 + (-1)\\cdot 6 = 6 - 6 = 0$. Neither is the zero vector ($\\|\\mathbf{a}\\| = \\sqrt{10}$, $\\|\\mathbf{b}\\| = \\sqrt{40}$), so $\\cos\\varphi = 0$ and the angle is $90^{\\circ}$."
+    },
+    {
+      text: "$6$: the two vectors form an acute angle.",
+      explanation: "No: $6 = 3\\cdot 2$ is only the first term. The dot product is the sum of all the products of components in the same position, including $(-1)\\cdot 6 = -6$."
+    },
+    {
+      text: "$-6$: the two vectors form an obtuse angle.",
+      explanation: "No: $-6$ is only the second term. You must add $3\\cdot 2 = 6$ too, and the sum is $0$."
+    },
+    {
+      text: "$0$: one of them is the zero vector.",
+      explanation: "No: a zero dot product can come from a zero vector, but here the two vectors have lengths $\\sqrt{10}$ and $\\sqrt{40}$. The result $0$ comes from perpendicularity."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You double the length of the vector $\mathbf{b}$ without changing its direction, and keep $\mathbf{a}$ fixed. What happens?"
+  options={[
+    {
+      text: "The dot product doubles, the cosine stays the same.",
+      correct: true,
+      explanation: "Right: $\\mathbf{a}\\cdot(2\\mathbf{b}) = 2\\,(\\mathbf{a}\\cdot\\mathbf{b})$, while in the cosine the factor $2$ appears both in the numerator and in the norm $\\|2\\mathbf{b}\\| = 2\\|\\mathbf{b}\\|$, and cancels."
+    },
+    {
+      text: "Both the dot product and the cosine double.",
+      explanation: "No: the cosine always lies between $-1$ and $1$ and cannot double at will. It depends only on the angle, which has not changed."
+    },
+    {
+      text: "Neither the dot product nor the cosine changes.",
+      explanation: "No: the dot product contains the lengths of the vectors ($\\mathbf{a}\\cdot\\mathbf{b} = \\|\\mathbf{a}\\|\\|\\mathbf{b}\\|\\cos\\varphi$), so doubling $\\|\\mathbf{b}\\|$ doubles it too."
+    },
+    {
+      text: "The dot product stays the same, the cosine doubles.",
+      explanation: "It is the other way around: the cosine is precisely the quantity that ignores lengths."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements are true for cosine similarity but NOT in general for the dot product? Select all that apply."
+  options={[
+    {
+      text: "Its value always lies between $-1$ and $1$.",
+      correct: true,
+      explanation: "Correct: $|\\cos\\varphi| \\le 1$. The dot product is $\\|\\mathbf{a}\\|\\|\\mathbf{b}\\|\\cos\\varphi$ instead and can be as large as the lengths allow."
+    },
+    {
+      text: "Two parallel vectors pointing the same way always have the same value, $1$, whatever their lengths.",
+      correct: true,
+      explanation: "Correct: for $\\varphi = 0^{\\circ}$ the cosine is $1$. The dot product of two parallel vectors pointing the same way is $\\|\\mathbf{a}\\|\\|\\mathbf{b}\\|$ instead, which changes with the lengths."
+    },
+    {
+      text: "It does not change when one of the two vectors is multiplied by $7$.",
+      correct: true,
+      explanation: "Correct: the factor $7$ cancels between the numerator and the norm. The dot product, instead, is multiplied by $7$."
+    },
+    {
+      text: "It is $0$ for two perpendicular vectors.",
+      explanation: "True, but it also holds for the dot product: $\\cos 90^{\\circ} = 0$ and therefore $\\|\\mathbf{a}\\|\\|\\mathbf{b}\\|\\cos 90^{\\circ} = 0$ as well. It does not tell the two measures apart."
+    },
+    {
+      text: "It is positive when the angle between the vectors is less than $90^{\\circ}$.",
+      explanation: "True, but also for the dot product: norms are positive, so the two always have the same sign."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Two vectors have $\mathbf{a}\cdot\mathbf{b} = -4$, $\|\mathbf{a}\| = 2$ and $\|\mathbf{b}\| = 4$. What is the angle $\varphi$ between them?"
+  options={[
+    {
+      text: "$120^{\\circ}$",
+      correct: true,
+      explanation: "Right: $\\cos\\varphi = -4/(2\\cdot 4) = -0.5$, and the angle whose cosine is $-0.5$ is $120^{\\circ}$. It is obtuse, consistent with the negative dot product."
+    },
+    {
+      text: "$60^{\\circ}$",
+      explanation: "No: $60^{\\circ}$ has cosine $+0.5$. The minus sign of the dot product means an obtuse angle."
+    },
+    {
+      text: "$150^{\\circ}$",
+      explanation: "No: $\\cos 150^{\\circ} \\approx -0.866$, not $-0.5$."
+    },
+    {
+      text: "$90^{\\circ}$",
+      explanation: "No: at $90^{\\circ}$ the dot product would be $0$, here it is $-4$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why does the scalar projection of $\mathbf{b}$ onto $\mathbf{a}$, that is $(\mathbf{a}\cdot\mathbf{b})/\|\mathbf{a}\|$, not change if you stretch $\mathbf{a}$ while keeping its direction?"
+  options={[
+    {
+      text: "Because it equals $\\|\\mathbf{b}\\|\\cos\\varphi$, which depends only on $\\mathbf{b}$ and the angle.",
+      correct: true,
+      explanation: "Right: if $\\mathbf{a}$ becomes $s\\,\\mathbf{a}$ with $s > 0$, the numerator and $\\|\\mathbf{a}\\|$ are both multiplied by $s$ and the ratio does not change. The dot product does change, since it is the projection times $\\|\\mathbf{a}\\|$."
+    },
+    {
+      text: "Because $\\mathbf{a}$ does not appear in the formula.",
+      explanation: "No: $\\mathbf{a}$ appears both in the numerator and in the norm. It is its direction that matters, not its length."
+    },
+    {
+      text: "Because the dot product $\\mathbf{a}\\cdot\\mathbf{b}$ does not change when $\\mathbf{a}$ is stretched.",
+      explanation: "No: $(s\\,\\mathbf{a})\\cdot\\mathbf{b} = s\\,(\\mathbf{a}\\cdot\\mathbf{b})$ certainly changes. It is the division by $\\|\\mathbf{a}\\|$ that compensates."
+    },
+    {
+      text: "Because the projection is always equal to $\\|\\mathbf{b}\\|$.",
+      explanation: "No: the projection is $\\|\\mathbf{b}\\|\\cos\\varphi$, equal to $\\|\\mathbf{b}\\|$ only when the vectors are parallel and point the same way, and it can be negative."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Every quantity by hand">
+
+Let $\mathbf{a} = (3, 4)$ and $\mathbf{b} = (2, -1)$.
+
+**(a)** Compute the dot product $\mathbf{a}\cdot\mathbf{b}$.
+
+**(b)** Compute the norms $\|\mathbf{a}\|$ and $\|\mathbf{b}\|$, the cosine similarity and the angle $\varphi$ (in degrees, one decimal).
+
+**(c)** Compute the scalar and the vector projection of $\mathbf{b}$ onto $\mathbf{a}$, and check that the remainder $\mathbf{b}-\mathbf{p}$ is perpendicular to $\mathbf{a}$.
+
+<Hint>
+
+For (b) you need $\|\mathbf{a}\| = \sqrt{3^2 + 4^2}$ and $\|\mathbf{b}\| = \sqrt{2^2 + (-1)^2}$. For (c) use $\mathbf{p} = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Multiply the components in the same position and add:
+
+$$
+\mathbf{a}\cdot\mathbf{b} = 3\cdot 2 + 4\cdot(-1) = 6 - 4 = 2
+$$
+
+**(b)** The norms are $\|\mathbf{a}\| = \sqrt{9 + 16} = 5$ and $\|\mathbf{b}\| = \sqrt{4 + 1} = \sqrt{5} \approx 2.236$. The cosine is
+
+$$
+\cos\varphi = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\,\|\mathbf{b}\|} = \frac{2}{5\sqrt{5}} = \frac{2}{11.18} \approx 0.179
+$$
+
+and the angle is $\varphi = \arccos(0.179) \approx 79.7^{\circ}$: an acute angle, close to a right angle, consistent with a positive but small dot product.
+
+**(c)** The scalar projection is $(\mathbf{a}\cdot\mathbf{b})/\|\mathbf{a}\| = 2/5 = 0.4$. The factor of the vector projection is $t = (\mathbf{a}\cdot\mathbf{b})/(\mathbf{a}\cdot\mathbf{a}) = 2/25 = 0.08$, so
+
+$$
+\mathbf{p} = 0.08\,(3, 4) = (0.24,\ 0.32)
+$$
+
+The remainder is $\mathbf{b}-\mathbf{p} = (2 - 0.24,\ -1 - 0.32) = (1.76,\ -1.32)$ and its dot product with $\mathbf{a}$ is $3\cdot 1.76 + 4\cdot(-1.32) = 5.28 - 5.28 = 0$ ✓. Check: the length of $\mathbf{p}$ is $0.08\cdot 5 = 0.4$, equal to the scalar projection.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="When the dot product is zero">
+
+Consider $\mathbf{a} = (t, 2)$ and $\mathbf{b} = (3, -6)$, where $t$ is a number to find.
+
+**(a)** Write $\mathbf{a}\cdot\mathbf{b}$ as a function of $t$ and find the value of $t$ for which the two vectors are perpendicular.
+
+**(b)** For which values of $t$ is the dot product negative? What does this say about the angle?
+
+**(c)** For $t = 0$ compute the cosine similarity and the angle.
+
+<Hint>
+
+The dot product is a sum of two products, so (a) is a first-degree equation in $t$. For (b) solve an inequality.
+
+</Hint>
+
+<Solution>
+
+**(a)** The dot product is
+
+$$
+\mathbf{a}\cdot\mathbf{b} = 3t + 2\cdot(-6) = 3t - 12
+$$
+
+Two nonzero vectors are perpendicular if and only if the dot product is zero: $3t - 12 = 0$, that is, $t = 4$. Check: $(4, 2)\cdot(3, -6) = 12 - 12 = 0$ ✓.
+
+**(b)** $3t - 12 < 0$ is equivalent to $t < 4$. For every $t < 4$ the dot product is negative, so $\cos\varphi < 0$ and the angle is **obtuse** (greater than $90^{\circ}$).
+
+**(c)** For $t = 0$ we have $\mathbf{a} = (0, 2)$, $\mathbf{a}\cdot\mathbf{b} = -12$, $\|\mathbf{a}\| = 2$ and $\|\mathbf{b}\| = \sqrt{9 + 36} = \sqrt{45} \approx 6.708$. The cosine is
+
+$$
+\cos\varphi = \frac{-12}{2\cdot 6.708} \approx -0.894, \qquad \varphi = \arccos(-0.894) \approx 153.4^{\circ}
+$$
+
+An obtuse angle, as the sign predicted.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Dot product or cosine?">
+
+A query is $\mathbf{q} = (1, 0)$. Two candidates are $\mathbf{x} = (3, 3)$ and $\mathbf{y} = (1, 0.2)$.
+
+**(a)** Compute $\mathbf{q}\cdot\mathbf{x}$ and $\mathbf{q}\cdot\mathbf{y}$. Which candidate wins according to the dot product?
+
+**(b)** Compute the two cosine similarities. Which candidate wins according to the cosine?
+
+**(c)** Replace $\mathbf{y}$ with $\mathbf{y}' = 10\,\mathbf{y} = (10, 2)$. How do the dot product and the cosine change?
+
+**(d)** Normalize $\mathbf{q}$, $\mathbf{x}$ and $\mathbf{y}$ and check that the dot product of the normalized vectors equals the cosines of (b).
+
+<Hint>
+
+The norms you need are $\|\mathbf{q}\| = 1$, $\|\mathbf{x}\| = \sqrt{18}$ and $\|\mathbf{y}\| = \sqrt{1.04}$. For (d) divide each vector by its norm.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{q}\cdot\mathbf{x} = 1\cdot 3 + 0\cdot 3 = 3$ and $\mathbf{q}\cdot\mathbf{y} = 1\cdot 1 + 0\cdot 0.2 = 1$. According to the dot product $\mathbf{x}$ wins ($3 > 1$).
+
+**(b)** The norms are $\|\mathbf{x}\| = \sqrt{18} \approx 4.243$ and $\|\mathbf{y}\| = \sqrt{1.04} \approx 1.020$. The cosines are
+
+$$
+\cos\varphi_x = \frac{3}{1\cdot 4.243} \approx 0.707, \qquad \cos\varphi_y = \frac{1}{1\cdot 1.020} \approx 0.981
+$$
+
+According to the cosine $\mathbf{y}$ wins ($0.981 > 0.707$): it points almost in the direction of $\mathbf{q}$ (an angle of about $11.3^{\circ}$ against $45^{\circ}$ for $\mathbf{x}$).
+
+**(c)** The dot product becomes $\mathbf{q}\cdot\mathbf{y}' = 10$: it has been multiplied by $10$. The cosine is $10/(1\cdot\sqrt{104}) = 10/10.198 \approx 0.981$: unchanged. Now the dot product would give the win to $\mathbf{y}'$ ($10 > 3$), but only because $\mathbf{y}'$ became longer, not because it points a different way. The cosine noticed nothing.
+
+**(d)** The normalized vectors are $\hat{\mathbf{q}} = (1, 0)$, $\hat{\mathbf{x}} = (3, 3)/4.243 \approx (0.707,\ 0.707)$ and $\hat{\mathbf{y}} = (1, 0.2)/1.020 \approx (0.981,\ 0.196)$. Their dot products with $\hat{\mathbf{q}}$ are $0.707$ and $0.981$: they coincide with the cosines of (b), as they must since $\cos\varphi = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Cosine and projection" starter={starter} solution={solution} tests={tests}>
+
+The dot product `dot(u, v)` is already written. Complete two functions: `cosine_similarity(u, v)`, which returns $\cos\varphi = \dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}$ (or `0.0` if one of the vectors is zero), and `project(b, a)`, which returns the vector projection $\dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a}$ (a vector of zeros if `a` is zero).
+
+Remember that the norm is $\|\mathbf{u}\| = \sqrt{\mathbf{u}\cdot\mathbf{u}}$, so you can use `dot` to compute it as well. Press *Run* to see the results on the lesson's example and *Check* to run the tests.
+
+Then experiment: replace `b` with `10 * b` and see which of the two quantities, dot product or cosine, changes.
+
+</CodeExercise>
+
+</ExerciseGroup>

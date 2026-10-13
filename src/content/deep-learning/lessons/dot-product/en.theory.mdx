@@ -1,0 +1,211 @@
+## Intuition
+
+A vector is a list of numbers, but in the plane (or in space) you can also draw it as an **arrow** starting at the origin. Two arrows may point roughly the same way, be perpendicular, or point in opposite directions. The **dot product** turns that difference into a single number.
+
+The easiest way to see it is the **shadow**. Imagine lighting the arrow $\mathbf{b}$ from above, along a direction perpendicular to the line that carries the arrow $\mathbf{a}$: the shadow of $\mathbf{b}$ falls on that line and has a length, with a sign. The dot product is the length of the shadow of $\mathbf{b}$ times the length of $\mathbf{a}$. So:
+
+- if $\mathbf{b}$ has a shadow in the direction of $\mathbf{a}$, the dot product is **positive**;
+- if $\mathbf{b}$ is perpendicular to $\mathbf{a}$, the shadow shrinks to a point and the dot product is **zero**;
+- if the shadow falls on the side opposite to $\mathbf{a}$, the dot product is **negative**.
+
+In the preview at the top of the page, move the slider for the angle of $\mathbf{b}$ and watch the green segment (the shadow) get shorter, vanish and then flip over.
+
+There is a catch, though: the number also depends on how long the arrows are. If you stretch $\mathbf{b}$ to twice its length, the shadow doubles and so does the dot product, even though $\mathbf{b}$ points in exactly the same direction. When only the direction matters, you rescale both arrows to length 1 before multiplying them: the result is the **cosine of the angle** between them, or **cosine similarity**. The two measures are close relatives but **they are not the same thing**: the difference is the heart of this lesson, and the section "Dot product or cosine?" gives it a place of its own.
+
+<Callout type="notation">
+
+- $\mathbf{a} = (a_1, a_2, \dots, a_n)$ and $\mathbf{b} = (b_1, b_2, \dots, b_n)$ are vectors; $a_i$ is their $i$-th component. In the plane $n = 2$.
+- $\mathbf{a}\cdot\mathbf{b}$ is the **dot product**; it is also written $\mathbf{a}^{\top}\mathbf{b}$ (the row vector $\mathbf{a}^{\top}$ times the column vector $\mathbf{b}$). The two notations mean the same thing and you will find both in the other lessons.
+- $\|\mathbf{a}\|$ is the **norm** (length) of $\mathbf{a}$.
+- $\varphi$ is the angle between the two vectors, between $0^{\circ}$ and $180^{\circ}$; $\cos\varphi$ is the cosine similarity.
+- $\hat{\mathbf{a}} = \mathbf{a}/\|\mathbf{a}\|$ is the **normalized** vector: same direction as $\mathbf{a}$, length 1.
+
+</Callout>
+
+## Formalization
+
+The dot product of two vectors with the same number $n$ of components is computed by multiplying the components in the same position and adding up:
+
+$$
+\mathbf{a}\cdot\mathbf{b} = a_1b_1 + a_2b_2 + \dots + a_nb_n = \sum_{i=1}^{n} a_i b_i
+$$
+
+The result is a number (a **scalar**, hence the name), not a vector. A worked example: for $\mathbf{a} = (2, 1)$ and $\mathbf{b} = (1, 3)$,
+
+$$
+\mathbf{a}\cdot\mathbf{b} = 2\cdot 1 + 1\cdot 3 = 5
+$$
+
+The same number can be obtained geometrically. If $\varphi$ is the angle between the two vectors,
+
+$$
+\mathbf{a}\cdot\mathbf{b} = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi
+$$
+
+The Derivation proves that the two formulas always give the same result. Three properties can be read off at once. The dot product is **symmetric**, $\mathbf{a}\cdot\mathbf{b} = \mathbf{b}\cdot\mathbf{a}$. It is **linear** in each vector: $(s\,\mathbf{a})\cdot\mathbf{b} = s\,(\mathbf{a}\cdot\mathbf{b})$ for any number $s$ and $(\mathbf{a}+\mathbf{c})\cdot\mathbf{b} = \mathbf{a}\cdot\mathbf{b} + \mathbf{c}\cdot\mathbf{b}$. And its sign is the sign of $\cos\varphi$, because norms are positive: positive for $\varphi < 90^{\circ}$, zero for $\varphi = 90^{\circ}$, negative for $\varphi > 90^{\circ}$.
+
+### The norm of a vector
+
+The dot product of a vector with itself is the sum of the squares of its components, that is, the square of its length (Pythagoras):
+
+$$
+\mathbf{a}\cdot\mathbf{a} = a_1^2 + \dots + a_n^2 = \|\mathbf{a}\|^2, \qquad \|\mathbf{a}\| = \sqrt{\mathbf{a}\cdot\mathbf{a}}
+$$
+
+For $\mathbf{a} = (2, 1)$: $\|\mathbf{a}\| = \sqrt{4 + 1} = \sqrt{5} \approx 2.236$. For $\mathbf{b} = (1, 3)$: $\|\mathbf{b}\| = \sqrt{10} \approx 3.162$.
+
+### Cosine and projection
+
+From the geometric formula, solving for $\cos\varphi$ (when neither vector is zero):
+
+$$
+\cos\varphi = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\,\|\mathbf{b}\|} = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}
+$$
+
+With the numbers of the example: $\cos\varphi = 5/(\sqrt{5}\cdot\sqrt{10}) = 5/\sqrt{50} \approx 0.7071$, that is, $\varphi = 45^{\circ}$. If one of the vectors is zero the angle is undefined; in code the value $0$ is used by convention.
+
+The **scalar projection** of $\mathbf{b}$ onto $\mathbf{a}$ is the signed length of the "shadow" of $\mathbf{b}$ on the line of $\mathbf{a}$, and the **vector projection** is the shadow itself, seen as an arrow along $\mathbf{a}$:
+
+$$
+\text{scalar projection} = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|} = \|\mathbf{b}\|\cos\varphi, \qquad \text{vector projection} = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}\,\mathbf{a}
+$$
+
+For the example: the scalar projection is $5/\sqrt{5} = \sqrt{5} \approx 2.236$ and the vector projection is $(5/5)\,(2, 1) = (2, 1)$. The dot product is the scalar projection times $\|\mathbf{a}\|$: $\sqrt{5}\cdot\sqrt{5} = 5$. The green segment in the lab is the vector projection.
+
+<Callout type="mistake" title="A zero dot product does not mean a zero vector">
+
+$\mathbf{a}\cdot\mathbf{b} = 0$ happens in two cases: one of the vectors is the zero vector, or the two vectors are **perpendicular** (*orthogonal*). For example $(2, 3)\cdot(3, -2) = 6 - 6 = 0$ with two nonzero vectors, each of length $\sqrt{13}$. If you need a vector perpendicular to $(p, q)$ in the plane, swap the components and change the sign of one: $(-q, p)$.
+
+</Callout>
+
+## Derivation
+
+We show that the two formulas for the dot product, the one with components and the one with the angle, give the same number. Any two vectors, in any dimension, lie in a common plane through the origin; the proof therefore holds for vectors of any dimension, even though we only draw the plane. We start from the definition with components.
+
+### Step 1: expand the squared distance
+
+The difference $\mathbf{a}-\mathbf{b}$ is the third side of the triangle whose other two sides are $\mathbf{a}$ and $\mathbf{b}$. Its square is computed by expanding component by component:
+
+$$
+\begin{aligned}
+\|\mathbf{a}-\mathbf{b}\|^2 &= \sum_{i}(a_i-b_i)^2 = \sum_i\big(a_i^2 - 2a_ib_i + b_i^2\big) \\
+&= \|\mathbf{a}\|^2 - 2\,\mathbf{a}\cdot\mathbf{b} + \|\mathbf{b}\|^2
+\end{aligned}
+$$
+
+### Step 2: the law of cosines
+
+In the triangle with sides of length $\|\mathbf{a}\|$, $\|\mathbf{b}\|$ and $\|\mathbf{a}-\mathbf{b}\|$, the angle between the first two sides is $\varphi$. The law of cosines (a generalization of Pythagoras' theorem) says that the square of the side opposite to that angle is
+
+$$
+\|\mathbf{a}-\mathbf{b}\|^2 = \|\mathbf{a}\|^2 + \|\mathbf{b}\|^2 - 2\,\|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi
+$$
+
+### Step 3: compare the two results
+
+The left-hand side is the same in Steps 1 and 2, so the right-hand sides are equal. The terms $\|\mathbf{a}\|^2$ and $\|\mathbf{b}\|^2$ cancel and what is left is
+
+$$
+-2\,\mathbf{a}\cdot\mathbf{b} = -2\,\|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi \quad\Longrightarrow\quad \mathbf{a}\cdot\mathbf{b} = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi
+$$
+
+Check with the numbers: for $\mathbf{a} = (2, 1)$ and $\mathbf{b} = (1, 3)$, $\mathbf{a}-\mathbf{b} = (1, -2)$ and $\|\mathbf{a}-\mathbf{b}\|^2 = 1 + 4 = 5$. The right-hand side of Step 1 gives $5 - 2\cdot 5 + 10 = 5$ ✓. From Step 2: $5 + 10 - 2\sqrt{5}\sqrt{10}\cos\varphi = 5$, so $\cos\varphi = 10/(2\sqrt{50}) = 5/\sqrt{50} \approx 0.7071$ ✓, matching $\varphi = 45^{\circ}$.
+
+An immediate consequence: since $-1 \le \cos\varphi \le 1$, for every pair of vectors
+
+$$
+-\|\mathbf{a}\|\,\|\mathbf{b}\| \;\le\; \mathbf{a}\cdot\mathbf{b} \;\le\; \|\mathbf{a}\|\,\|\mathbf{b}\|
+$$
+
+The dot product is largest, equal to $\|\mathbf{a}\|\|\mathbf{b}\|$, when the vectors are parallel and point the same way ($\varphi = 0^{\circ}$); it is smallest, $-\|\mathbf{a}\|\|\mathbf{b}\|$, when they are parallel and point opposite ways ($\varphi = 180^{\circ}$). It is not a number between $-1$ and $1$: its range depends on the lengths.
+
+<Callout type="deep-dive" title="Why the cosine always lies between −1 and 1, in any dimension">
+
+In 300 dimensions an angle cannot be drawn: it is **defined** as $\varphi = \arccos\dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\|\mathbf{b}\|}$. For the definition to make sense the ratio must really lie in $[-1, 1]$, which is the **Cauchy–Schwarz inequality** $|\mathbf{a}\cdot\mathbf{b}| \le \|\mathbf{a}\|\|\mathbf{b}\|$. It can be proved from the algebraic definition alone. Let $\mathbf{a} \neq \mathbf{0}$ and let $t$ be any number. A squared norm is never negative, so
+
+$$
+0 \le \|\mathbf{b}-t\,\mathbf{a}\|^2 = \|\mathbf{b}\|^2 - 2t\,\mathbf{a}\cdot\mathbf{b} + t^2\|\mathbf{a}\|^2
+$$
+
+Choose $t = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}$. The second and third terms become $-2\dfrac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2} + \dfrac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2} = -\dfrac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2}$, and the inequality becomes
+
+$$
+0 \le \|\mathbf{b}\|^2 - \frac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2} \quad\Longrightarrow\quad (\mathbf{a}\cdot\mathbf{b})^2 \le \|\mathbf{a}\|^2\|\mathbf{b}\|^2
+$$
+
+Taking the square root gives the claim. Equality holds if and only if $\mathbf{b} = t\,\mathbf{a}$ for some $t$, that is, if the vectors are parallel. The vector $t\,\mathbf{a}$ with this $t$ is exactly the vector projection of Step 4.
+
+</Callout>
+
+### Step 4: the projection
+
+We look for the vector $\mathbf{p} = t\,\mathbf{a}$, parallel to $\mathbf{a}$, such that $\mathbf{b}-\mathbf{p}$ is perpendicular to $\mathbf{a}$ (it is the dashed segment in the lab). Perpendicularity is a zero dot product:
+
+$$
+\mathbf{a}\cdot(\mathbf{b}-t\,\mathbf{a}) = 0 \;\Longrightarrow\; \mathbf{a}\cdot\mathbf{b} - t\,\|\mathbf{a}\|^2 = 0 \;\Longrightarrow\; t = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}
+$$
+
+So $\mathbf{p} = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}\,\mathbf{a}$, and its signed length in the direction of $\mathbf{a}$ is $t\,\|\mathbf{a}\| = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|}$. With the numbers: $t = 5/5 = 1$, $\mathbf{p} = (2, 1)$ and the remainder is $\mathbf{b}-\mathbf{p} = (-1, 2)$, whose dot product with $\mathbf{a}$ is $2\cdot(-1) + 1\cdot 2 = 0$ ✓. Note that $\mathbf{p}$ does not depend on the length of $\mathbf{a}$, only on its direction: if you replace $\mathbf{a}$ with $s\,\mathbf{a}$ ($s \neq 0$) you get the same $\mathbf{p}$.
+
+### Step 5: what changes when a vector is stretched
+
+Let $s > 0$ be a number and replace $\mathbf{b}$ with $s\,\mathbf{b}$. By linearity the dot product becomes $\mathbf{a}\cdot(s\,\mathbf{b}) = s\,(\mathbf{a}\cdot\mathbf{b})$: it is multiplied by $s$. The norm becomes $\|s\,\mathbf{b}\| = s\,\|\mathbf{b}\|$, and the cosine
+
+$$
+\cos\varphi' = \frac{s\,(\mathbf{a}\cdot\mathbf{b})}{\|\mathbf{a}\|\,s\,\|\mathbf{b}\|} = \cos\varphi
+$$
+
+does not change, because $s$ cancels. With $s < 0$ the arrow turns around by $180^{\circ}$ and the cosine changes sign. With numbers: $\mathbf{b} = (1, 3)$ becomes $3\mathbf{b} = (3, 9)$; the dot product with $\mathbf{a} = (2, 1)$ goes from $5$ to $2\cdot 3 + 1\cdot 9 = 15$, while the cosine stays $15/(\sqrt{5}\sqrt{90}) = 15/\sqrt{450} \approx 0.7071$.
+
+## Dot product or cosine?
+
+They are two different numbers, with different properties. The cosine is the dot product of the **normalized** vectors: $\cos\varphi = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$. The dot product, instead, is affected both by direction and by lengths. Here is what holds for which:
+
+- **Changes when you stretch a vector**: the dot product does (it is multiplied by the scale factor), the cosine does not (with a positive factor).
+- **Always lies between $-1$ and $1$**: only the cosine. The dot product can be any real number, and a value such as $6$ says nothing on its own: it depends on the lengths.
+- **Equals 1 for two parallel vectors pointing the same way**: only the cosine. The dot product of two parallel vectors pointing the same way is $\|\mathbf{a}\|\|\mathbf{b}\|$.
+- **Is zero for perpendicular vectors**: both.
+- **Has the same sign**: the two always have the same sign, positive below $90^{\circ}$, negative above.
+- **Needs no square roots**: only the dot product. The cosine requires two norms.
+- **Coincide** when both vectors have length 1.
+
+An example where the two measures say opposite things. A query is $\mathbf{q} = (1, 0)$. Two candidates are $\mathbf{x} = (3, 3)$ and $\mathbf{y} = (1, 0.2)$.
+
+$$
+\mathbf{q}\cdot\mathbf{x} = 3,\quad \cos\varphi_x = \frac{3}{1\cdot 4.243} \approx 0.707 \qquad\qquad \mathbf{q}\cdot\mathbf{y} = 1,\quad \cos\varphi_y = \frac{1}{1\cdot 1.020} \approx 0.981
+$$
+
+The dot product ranks $\mathbf{x}$ first ($3 > 1$), the cosine ranks $\mathbf{y}$ first ($0.981 > 0.707$): $\mathbf{y}$ points almost the same way as $\mathbf{q}$ ($11.3^{\circ}$ apart) but it is short; $\mathbf{x}$ makes a $45^{\circ}$ angle but it is $4.243$ long. In the lab, *Hard* scenario, you reproduce a similar situation by moving the sliders for lengths and angles.
+
+<Callout type="mistake" title="A high dot product does not mean “very similar”">
+
+Saying that two vectors are "very similar" because their dot product is large is a mistake: the number grows just by stretching a vector. To compare **directions** you need the cosine (or, equivalently, the dot product of vectors that are already normalized). The opposite mistake exists too: "lies between $-1$ and $1$", "equals 1 for parallel vectors" and "does not change if I stretch a vector" are statements that hold only for the cosine, not for the dot product.
+
+</Callout>
+
+Compared with Euclidean distance, too, the two measures behave differently. Expanding as in Step 1,
+
+$$
+\|\mathbf{a}-\mathbf{b}\|^2 = \|\mathbf{a}\|^2 + \|\mathbf{b}\|^2 - 2\,\mathbf{a}\cdot\mathbf{b}
+$$
+
+and, if both vectors have length 1, $\|\hat{\mathbf{a}}-\hat{\mathbf{b}}\|^2 = 2 - 2\cos\varphi$. Only for normalized vectors, therefore, ranking by largest cosine or by smallest distance is the same thing (the lesson on *word embeddings* uses this). For vectors of different lengths it is not.
+
+## Where you will meet it again
+
+The dot product is the operation that recurs most in the whole course.
+
+- **The perceptron** (lesson 1.1). The weighted sum $z = \mathbf{w}\cdot\mathbf{x} + b$ is a dot product between the weights and the inputs, plus the bias. With $\mathbf{w} = (1, 1)$, $b = -1.5$ and $\mathbf{x} = (1, 1)$ we get $z = 2 - 1.5 = 0.5$. The decision boundary $\mathbf{w}\cdot\mathbf{x} + b = 0$ is perpendicular to $\mathbf{w}$, because two points $\mathbf{p}$ and $\mathbf{q}$ on the boundary have $\mathbf{w}\cdot(\mathbf{p}-\mathbf{q}) = 0$.
+- **Multilayer networks** (lesson 1.3). The matrix-vector product $\mathbf{W}\mathbf{x}$ of lesson 0.1 is a stack of dot products: entry $i$ of the result is the dot product of row $i$ of $\mathbf{W}$ with $\mathbf{x}$. Every neuron of a layer computes one of them.
+- **Convolution** (lesson 4.1). The value at one position of the image is the dot product between the kernel and the small piece of image under it.
+- **Word embeddings** (lesson 6.1). Words are vectors and the closeness of two words is measured with cosine similarity, precisely so as not to be affected by lengths.
+- **Self-attention** (lesson 7.1). The score between a query $\mathbf{q}_i$ and a key $\mathbf{k}_j$ is the dot product $\mathbf{q}_i^{\top}\mathbf{k}_j$ divided by $\sqrt{d_k}$: it is a dot product, **not** a cosine, and the length of the keys really matters. Why the division by $\sqrt{d_k}$ is in its lesson.
+
+## Summary
+
+- The **dot product** is $\mathbf{a}\cdot\mathbf{b} = \sum_i a_ib_i = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi$: a number that combines the direction **and** the length of the two vectors.
+- It is positive for an acute angle, zero for a right angle, negative for an obtuse one. It equals $\|\mathbf{a}\|\|\mathbf{b}\|$ for parallel vectors pointing the same way and $-\|\mathbf{a}\|\|\mathbf{b}\|$ for parallel vectors pointing opposite ways; it is not limited to $[-1, 1]$.
+- The **cosine similarity** $\cos\varphi = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\|\mathbf{b}\|} = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$ looks only at direction: it lies between $-1$ and $1$ and does not change when a vector is stretched by a positive factor.
+- The **projection** of $\mathbf{b}$ onto $\mathbf{a}$ has signed length $\dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|}$ and equals $\mathbf{p} = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}\mathbf{a}$; the remainder $\mathbf{b}-\mathbf{p}$ is perpendicular to $\mathbf{a}$.
+- Dot product and cosine have the same sign and vanish together, but they are not interchangeable: a high dot product does not guarantee a similar direction.
+- The dot product is the building block of the perceptron, dense layers, convolution and self-attention; the cosine is the similarity measure of embeddings.

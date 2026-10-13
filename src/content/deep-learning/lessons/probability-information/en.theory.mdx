@@ -1,0 +1,239 @@
+## Intuition
+
+Imagine you have to guess the outcome of a coin toss. If the coin is fair, before the toss you know nothing: heads and tails are equally likely, and finding out the result gives you "full" information. If instead the coin is rigged to land heads 99 times out of 100, finding out that it landed heads teaches you almost nothing: you already knew. Finding out that it landed tails, however, is a big surprise.
+
+The information you receive from an event depends on how *unlikely* it was: the rarer it is, the more it surprises you. This quantity is called **surprisal** and is measured in **bits**. One bit is the surprise of a fair coin toss (probability $1/2$); an event of probability $1/8$ is worth 3 bits, because it is like guessing three fair tosses in a row. **Entropy** is the *average* surprise of a situation: it says how unpredictable, on average, what is about to happen is.
+
+Now an example that contains the whole lesson. A sensor transmits one of four outcomes, A, B, C, D, with probabilities $1/2$, $1/4$, $1/8$, $1/8$. To save bits it pays to give short codewords to frequent outcomes: A $=0$ (1 bit), B $=10$ (2 bits), C $=110$ and D $=111$ (3 bits). The average length is
+
+$$
+0.5\cdot 1 + 0.25\cdot 2 + 0.125\cdot 3 + 0.125\cdot 3 = 1.75 \text{ bits}
+$$
+
+This is the entropy of the situation. If instead you do not know the probabilities and use a code made for four equally likely outcomes, every outcome takes 2 bits, always: 2 bits on average. This is the **cross-entropy** between the true distribution and the wrong model "all equal". The $0.25$ bits of difference are the price of describing reality with the wrong distribution, and they are called the **Kullback-Leibler divergence** (*KL divergence*).
+
+A network that classifies does exactly this: it produces a distribution $Q$ over the classes, reality is a distribution $P$ (usually all on one class), and training makes the cross-entropy between the two small. In the preview at the top of the page, move the slider for $p$: it is the entropy of a coin as its probability of heads varies, the simplest case of all. The rest of the lesson gives the three numbers (1.75, 2, 0.25) a name, a formula and a proof.
+
+<Callout type="notation">
+
+- $P$ is the **true** distribution and $Q$ is the **model**; $p_i$ and $q_i$ are their probabilities for outcome $i$ out of $n$ possible outcomes. We have $p_i \ge 0$ and $\sum_i p_i = 1$ (and the same for $Q$). In the loss functions lesson (2.1) the letters are swapped: there $\mathbf{q}$ is the true distribution and $\mathbf{p}$ is the model's.
+- $H(P)$ is the **entropy**, $H(P, Q)$ the **cross-entropy**, $D_{\mathrm{KL}}(P\,\|\,Q)$ the **KL divergence**. The order of the arguments matters.
+- $\log_2$ is the base-2 logarithm and measures in **bits**; $\ln$ is the natural logarithm and measures in **nats**. Where we write $\log$ without a base, the formula holds with either, as long as the same one is used throughout. Unless stated otherwise, this lesson uses bits.
+- Convention: $0\log 0 = 0$. An impossible outcome adds nothing to a sum weighted by its own probability.
+- $\mathbb{E}_P[f]$ is the expected value of $f$ under $P$, that is $\sum_i p_i f_i$.
+
+</Callout>
+
+## Formalization
+
+### Probability distributions
+
+A **discrete distribution** over $n$ outcomes is a list of numbers $P = (p_1, \dots, p_n)$ with $p_i \ge 0$ and $p_1 + \dots + p_n = 1$. The number $p_i$ is the probability that outcome $i$ comes up. A coin with 90% heads is $P = (0.9, 0.1)$; a fair die is $P = (1/6, \dots, 1/6)$; the output of a 10-class softmax is a distribution with $n = 10$. In this lesson the outcomes are always finitely many, from 2 to 6 in the lab.
+
+### Surprisal
+
+The **surprisal** of an outcome of probability $p_i$ is
+
+$$
+I(i) = -\log_2 p_i = \log_2 \frac{1}{p_i}
+$$
+
+The base-2 logarithm of $x$ is the exponent $y$ such that $2^y = x$, for instance $\log_2 8 = 3$ because $2^3 = 8$. Some values:
+
+$$
+\begin{array}{c|cccccc}
+p & 1 & 1/2 & 1/4 & 1/8 & 0.9 & 0.1 \\ \hline
+-\log_2 p & 0 & 1 & 2 & 3 & 0.152 & 3.322
+\end{array}
+$$
+
+A certain event ($p = 1$) has surprisal 0; the lower $p$ gets, the higher the surprisal, without limit as $p \to 0$. The logarithm is not an arbitrary choice: for two independent events the probabilities multiply, $p_a\,p_b$, and the surprisals must *add*. Only the logarithm turns a product into a sum: $-\log(p_a p_b) = -\log p_a - \log p_b$.
+
+### Entropy
+
+**Entropy** is the average surprisal under the distribution itself, that is each surprisal weighted by the probability of its outcome:
+
+$$
+H(P) = \mathbb{E}_P\big[-\log_2 p_i\big] = -\sum_{i=1}^{n} p_i \log_2 p_i
+$$
+
+For the biased coin $P = (0.9, 0.1)$:
+
+$$
+H(P) = 0.9\cdot 0.152 + 0.1\cdot 3.322 = 0.137 + 0.332 = 0.469 \text{ bits}
+$$
+
+The frequent case (heads) weighs a lot but surprises little; the rare case (tails) weighs little but surprises a lot. For the fair coin $H = 1$ bit; for $P = (0.99, 0.01)$ it drops to $0.081$ bits; for a certain outcome it is $0$. A fair die has $H = \log_2 6 \approx 2.585$ bits. In general
+
+$$
+0 \le H(P) \le \log_2 n
+$$
+
+with $H = 0$ only if one outcome has probability 1 and $H = \log_2 n$ only for the uniform distribution: we prove it in step 3. With $n$ outcomes, uncertainty is largest when they are all equally likely.
+
+<Callout type="insight">
+
+The number $2^{H(P)}$ reads as the **effective number of outcomes**: how many equally likely outcomes have the same uncertainty as $P$ (in language models it is called *perplexity*). A fair die has $2^{2.585} = 6$; the coin $(0.9, 0.1)$ has $2^{0.469} = 1.38$, so it behaves like a choice among about 1.4 equally likely outcomes; the distribution $(1/2, 1/4, 1/8, 1/8)$ has $2^{1.75} = 3.36$.
+
+</Callout>
+
+### Cross-entropy
+
+**Cross-entropy** is the average surprisal when outcomes come from the true distribution $P$, but the surprisal is computed with the probabilities of the model $Q$:
+
+$$
+H(P, Q) = -\sum_{i=1}^{n} p_i \log_2 q_i
+$$
+
+Compared with entropy only the logarithm changes: $q_i$ in place of $p_i$. With $P = (1/2, 1/4, 1/8, 1/8)$ and the uniform model $Q = (1/4, 1/4, 1/4, 1/4)$ every $\log_2 q_i$ equals $-2$, so $H(P, Q) = 2$ bits, as in the code example. With a less naive model, $Q = (0.4, 0.3, 0.2, 0.1)$:
+
+$$
+H(P, Q) = 0.5\cdot 1.322 + 0.25\cdot 1.737 + 0.125\cdot 2.322 + 0.125\cdot 3.322 = 1.801 \text{ bits}
+$$
+
+If $Q$ gives probability $0$ to an outcome that $P$ can produce ($q_i = 0$ with $p_i > 0$), the term $-p_i\log_2 0$ is infinite and $H(P, Q) = \infty$: the model said "it will never happen" and yet it does.
+
+### KL divergence
+
+The **Kullback-Leibler divergence** measures how much the cross-entropy exceeds the minimum possible:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = \sum_{i=1}^{n} p_i \log_2 \frac{p_i}{q_i} = H(P, Q) - H(P)
+$$
+
+For the model $(0.4, 0.3, 0.2, 0.1)$ it equals $0.0507$ bits (it is $1.8007 - 1.75$, without rounding the intermediate steps): a reasonable model that wastes little. For the uniform model it is $2 - 1.75 = 0.25$ bits. The properties, proved in the derivation, are four:
+
+- $D_{\mathrm{KL}}(P\,\|\,Q) \ge 0$ for every pair of distributions;
+- $D_{\mathrm{KL}}(P\,\|\,Q) = 0$ if and only if $Q = P$;
+- in general $D_{\mathrm{KL}}(P\,\|\,Q) \ne D_{\mathrm{KL}}(Q\,\|\,P)$;
+- it can be $\infty$.
+
+<Callout type="mistake">
+
+**The KL divergence is not a distance.** A distance is symmetric: from A to B as from B to A. The KL is not. With $P = (0.9, 0.1)$ and $Q = (0.5, 0.5)$ we have $D_{\mathrm{KL}}(P\,\|\,Q) = 0.531$ bits but $D_{\mathrm{KL}}(Q\,\|\,P) = 0.737$ bits (the computation is in step 4). The roles differ: $P$ weights the sum, $Q$ sits inside the logarithm. That is why we speak of the divergence of $Q$ *from* $P$, and in training what counts is exactly $D_{\mathrm{KL}}(P\,\|\,Q)$, with the data on the left.
+
+</Callout>
+
+### Bits and nats
+
+The natural logarithm $\ln$ (base $e \approx 2.718$) is the one used by deep learning frameworks and by the loss functions lesson. Changing base multiplies every quantity by a constant: $\log_2 x = \ln x / \ln 2$, so
+
+$$
+H_{\text{bit}} = \frac{H_{\text{nat}}}{\ln 2}, \qquad H_{\text{nat}} = H_{\text{bit}}\cdot \ln 2, \qquad \ln 2 \approx 0.693
+$$
+
+One **nat** is therefore worth $1/\ln 2 \approx 1.443$ bits. The fair coin has $H = 1$ bit $= \ln 2 \approx 0.693$ nats; the coin $(0.9, 0.1)$ has $0.469$ bits $= 0.325$ nats. All the relations in the lesson (the sum $H(P,Q) = H(P) + D_{\mathrm{KL}}$, positivity, the maximum $\log n$) hold in any base, as long as the same one is used for every term. The lab has a bit/nat switch to see it.
+
+## Derivation
+
+Here we prove five facts: (1) cross-entropy is entropy plus KL; (2) the KL is never negative, hence $H(P, Q) \ge H(P)$; (3) entropy is largest for the uniform distribution; (4) the KL is not symmetric and can be infinite; (5) minimizing a network's loss is minimizing a cross-entropy. We write $\log$ without a base: it holds for bits and for nats. Sums run over the outcomes with $p_i > 0$ (the others contribute nothing).
+
+### Step 1: cross-entropy is entropy plus KL
+
+We write $q_i = p_i \cdot (q_i / p_i)$ inside the logarithm and split the two terms:
+
+$$
+\begin{aligned}
+H(P, Q) &= -\sum_i p_i \log q_i \\
+&= -\sum_i p_i \log\!\Big(p_i\cdot\frac{q_i}{p_i}\Big) \\
+&= -\sum_i p_i \log p_i \;-\; \sum_i p_i \log\frac{q_i}{p_i} \\
+&= H(P) + \sum_i p_i \log\frac{p_i}{q_i} \\
+&= H(P) + D_{\mathrm{KL}}(P\,\|\,Q)
+\end{aligned}
+$$
+
+in the last step we used $-\log(q_i/p_i) = \log(p_i/q_i)$. Check with the sensor numbers: $2 = 1.75 + 0.25$.
+
+### Step 2: the KL is never negative
+
+We need an elementary inequality: for every $x > 0$ we have $\ln x \le x - 1$, with equality only for $x = 1$. Indeed $g(x) = x - 1 - \ln x$ has derivative $g'(x) = 1 - 1/x$, negative for $x < 1$ and positive for $x > 1$: the minimum is $g(1) = 0$, so $g(x) \ge 0$. We work with $\ln$; for another base we multiply by a positive constant and the sign does not change. With $x = q_i/p_i$:
+
+$$
+-D_{\mathrm{KL}}(P\,\|\,Q) = \sum_{i} p_i \ln\frac{q_i}{p_i} \;\le\; \sum_{i} p_i\Big(\frac{q_i}{p_i} - 1\Big) = \sum_{i} q_i - \sum_{i} p_i = \sum_{i} q_i - 1 \;\le\; 0
+$$
+
+The last step holds because the sum of only those $q_i$ with $p_i > 0$ cannot exceed the sum of all the $q_i$, which is 1. Hence $D_{\mathrm{KL}} \ge 0$. Equality requires $q_i/p_i = 1$ for every $i$ with $p_i > 0$ and that $Q$ has no mass elsewhere, that is $Q = P$. If instead some $q_i = 0$ with $p_i > 0$ the KL is $\infty$ and the inequality is obvious.
+
+By step 1 it follows that
+
+$$
+H(P, Q) \ge H(P), \quad \text{with equality if and only if } Q = P
+$$
+
+Cross-entropy, used as a loss, is smallest when the model reproduces the true distribution, and its minimum is not $0$ but $H(P)$: if the data are intrinsically uncertain, the loss cannot fall below their entropy. For the coin $(0.9, 0.1)$ no model does better than $0.469$ bits; the model $(0.5, 0.5)$ gets $1$.
+
+### Step 3: entropy is largest for the uniform distribution
+
+Let $U = (1/n, \dots, 1/n)$. We compute the KL of $P$ from $U$, remembering that $\sum_i p_i = 1$:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,U) = \sum_i p_i \log (n\,p_i) = \sum_i p_i \log p_i + \log n \sum_i p_i = \log n - H(P)
+$$
+
+By step 2 this quantity is $\ge 0$, so $H(P) \le \log n$, with equality if and only if $P = U$. Also $H(P) \ge 0$, because each term $-p_i\log p_i$ is non-negative (since $p_i \le 1$ we have $\log p_i \le 0$), and it is $0$ only if every $p_i \in \{0, 1\}$, that is if one outcome has probability 1.
+
+A useful corollary: the cross-entropy of *any* $P$ against the uniform model is $H(P, U) = -\sum_i p_i \log(1/n) = \log n$. A model that knows nothing always pays $\log_2 n$ bits, whatever the truth: 1 bit for the coin, $2.585$ for the die. It is the "chance level" of the loss functions lesson.
+
+### Step 4: asymmetry and infinity
+
+Take $P = (0.9, 0.1)$ and $Q = (0.5, 0.5)$ and compute the two KLs:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = 0.9\log_2\frac{0.9}{0.5} + 0.1\log_2\frac{0.1}{0.5} = 0.9\cdot 0.848 + 0.1\cdot(-2.322) = 0.763 - 0.232 = 0.531
+$$
+
+$$
+D_{\mathrm{KL}}(Q\,\|\,P) = 0.5\log_2\frac{0.5}{0.9} + 0.5\log_2\frac{0.5}{0.1} = 0.5\cdot(-0.848) + 0.5\cdot 2.322 = -0.424 + 1.161 = 0.737
+$$
+
+The two values differ: the KL is not symmetric. Now the limiting case. Let $P = (1/2, 1/2)$ and $Q = (1, 0)$, a model that is certain of the first outcome. In the sum $\sum_i p_i\log(p_i/q_i)$ the second term is $\tfrac12\log(\tfrac12 / 0)$, which grows without limit as $q_2 \to 0$: $D_{\mathrm{KL}}(P\,\|\,Q) = H(P, Q) = \infty$. In the opposite direction, instead, the term with $q_2 = 0$ vanishes (weight $0$) and what is left is $D_{\mathrm{KL}}(Q\,\|\,P) = 1\cdot\log_2\frac{1}{1/2} = 1$ bit, finite.
+
+The meaning is in the words: infinity appears when the model rules out (probability $0$) an outcome that the truth can produce. This is the practical reason why implementations never compute $\log q$ with a $q$ that can reach $0$: they add a small $\varepsilon$ or work on logits (as in the loss functions lesson).
+
+### Step 5: from cross-entropy to a network's loss
+
+Two cases connect the formula to what a network computes.
+
+**(a) One-hot label.** If the right class is $c$, the true distribution has $p_c = 1$ and all the others $0$. Then $H(P) = 0$ and
+
+$$
+H(P, Q) = -\sum_i p_i \log q_i = -\log q_c
+$$
+
+that is $-\log$ of the probability the model gave to the right class. In the example of lesson 2.1 the softmax gives $Q = (0.665, 0.245, 0.090)$ and the true class is the first: the loss is $-\ln 0.665 = 0.408$ nats, which in bits is $0.408/\ln 2 = 0.589$. The number is the same, only the unit changes. Here $D_{\mathrm{KL}} = H(P, Q)$, because $H(P) = 0$.
+
+**(b) Average over the dataset.** Let $x_1, \dots, x_N$ be the observed outcomes and $\hat P(x)$ their empirical distribution, that is the fraction of times $x$ appears. Grouping equal terms, the model's average loss is
+
+$$
+\frac{1}{N}\sum_{k=1}^{N} -\log Q(x_k) = -\sum_{x} \hat P(x)\log Q(x) = H(\hat P, Q)
+$$
+
+So minimizing the average negative log-likelihood is minimizing the cross-entropy between the data and the model, and it is equivalent to minimizing $D_{\mathrm{KL}}(\hat P\,\|\,Q)$, because $H(\hat P)$ does not depend on the model. Example: four tosses, three heads and one tail, $\hat P = (3/4, 1/4)$. The fair model $Q = (1/2, 1/2)$ has average loss $(3\cdot 1 + 1\cdot 1)/4 = 1$ bit. The model $Q = \hat P$ has $(3\cdot 0.415 + 1\cdot 2)/4 = 0.811$ bits $= H(\hat P)$, the minimum possible by step 2.
+
+<Callout type="deep-dive" title="Why entropy is exactly the number of bits of a code">
+
+The code in the intuition is no accident. Shannon's **source coding theorem** says that no uniquely decodable binary code can have an average length below $H(P)$ bits per outcome, and that there exists a prefix code (no codeword is the beginning of another) with average length below $H(P) + 1$. When the probabilities are powers of $1/2$, as in $(1/2, 1/4, 1/8, 1/8)$, the ideal length $-\log_2 p_i$ is an integer and the limit is reached exactly: 1.75 bits. A code built for a model $Q$ (ideally, codewords of length $-\log_2 q_i$) has average length $H(P, Q)$ when the data come from $P$: the KL is precisely the bits wasted by using the wrong model. The full proof uses the Kraft inequality and goes beyond this lesson.
+
+</Callout>
+
+## When things go wrong
+
+**Mixing up bits and nats.** The same model has loss $0.693$ in one lesson and $1$ in another, and it looks like a bug: it is only the unit. A 10-class classifier that guesses at random has loss $\ln 10 = 2.303$ nats in frameworks, but $\log_2 10 = 3.322$ bits in information theory texts. When you read a number, always ask which base it is in. The lab lets you switch between the two with one click.
+
+**The $\log$ of zero.** A model that assigns exactly probability $0$ to an outcome that occurs has infinite cross-entropy; in code $\log 0$ gives $-\infty$ and, multiplied by $0$, `NaN`. You avoid it by working with logits and the log-softmax function, or by adding a small $\varepsilon$ inside the logarithm. In the lab you see it in the *Hard* scenario: with $Q(D) = 0$ the values become $\infty$, with $Q(D) = 0.01$ they are finite again.
+
+**A non-zero loss is not a defect.** The minimum of the cross-entropy is $H(P)$, not $0$. If you predict the toss of a fair coin, the best possible model has loss $1$ bit. Before judging a value, compare it with the entropy of the data and with the chance level $\log n$.
+
+**Swapping the two arguments.** $H(P, Q) \ne H(Q, P)$ and $D_{\mathrm{KL}}(P\,\|\,Q) \ne D_{\mathrm{KL}}(Q\,\|\,P)$. In the loss the first argument is the data (or the label), the second is the model; swapping them can give a very different number, or an infinite one.
+
+The [full lab](#lab) stages all of this. **Easy** (*The biased coin*): move $p$ and watch the entropy curve, largest at $p = 0.5$, with the cross-entropy touching the entropy when $q = p$. **Medium** (*The die*): a fair die has entropy $\log_2 6 = 2.585$ bits, a concentrated one much less, and impossible faces do not count. **Hard** (*Model versus truth*): with $P = (1/2, 1/4, 1/8, 1/8)$ move $Q$, watch $H(P, Q) = H(P) + D_{\mathrm{KL}}$, the asymmetry and the case $Q(D) = 0$. Use the "Try it" buttons and then change the sliders.
+
+## Summary
+
+- The **surprisal** of an outcome of probability $p$ is $-\log_2 p$ bits; the **entropy** $H(P) = -\sum_i p_i\log_2 p_i$ is the average surprisal. It satisfies $0 \le H(P) \le \log_2 n$: zero for a certain outcome, largest for the uniform distribution.
+- The **cross-entropy** $H(P, Q) = -\sum_i p_i\log q_i$ is the average surprisal when the data come from $P$ but you reason with $Q$. It satisfies $H(P, Q) = H(P) + D_{\mathrm{KL}}(P\,\|\,Q)$.
+- The **KL divergence** is always $\ge 0$ and is $0$ only for $Q = P$. It is not symmetric, so it is not a distance, and it is $\infty$ if $Q$ rules out an outcome that $P$ can produce.
+- Hence $H(P, Q) \ge H(P)$: as a loss, the cross-entropy is minimized at $Q = P$, and that minimum is the entropy of the data, not zero.
+- With one-hot labels the cross-entropy is $-\log q_c$; averaged over the dataset it is the negative log-likelihood. Minimizing it brings the model close to the data in the KL sense.
+- **Bits** (base 2) and **nats** (base $e$) differ by the factor $\ln 2$: $1$ nat $= 1.443$ bits. The formulas do not change, only the unit does: always check which one you are reading.
+- Next steps: the **Loss functions** lesson (2.1) uses cross-entropy, in nats, to train a classifier, and the **Generation** lesson (7.5) uses entropy to describe how random the next-token distribution is.

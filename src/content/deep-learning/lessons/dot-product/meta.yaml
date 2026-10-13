@@ -1,0 +1,52 @@
+slug: dot-product
+level: base
+readingMinutes: 25
+oneLiner:
+  it: "Il prodotto scalare misura quanto due frecce vanno nella stessa direzione; il coseno lo fa ignorando le lunghezze."
+  en: "The dot product measures how much two arrows point the same way; the cosine does it while ignoring the lengths."
+prerequisites: [vectors-matrices]
+knowledge:
+  it:
+    - "Un vettore come lista di numeri (le sue componenti) e come freccia nel piano"
+    - "Somma di due vettori e moltiplicazione di un vettore per un numero, componente per componente"
+    - "Il coseno di un angolo: vale 1 a 0°, 0 a 90° e −1 a 180°"
+  en:
+    - "A vector as a list of numbers (its components) and as an arrow in the plane"
+    - "Adding two vectors and multiplying a vector by a number, component by component"
+    - "The cosine of an angle: it is 1 at 0°, 0 at 90° and −1 at 180°"
+lab: dot-product
+videos:
+  - youtubeId: "LyGKycYT2v0"
+    title: "Dot products and duality | Chapter 9, Essence of linear algebra"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra con animazioni perché il prodotto scalare è la lunghezza della proiezione di un vettore sull'altro moltiplicata per la lunghezza del secondo, e come il segno dipende dall'angolo."
+      en: "Shows with animations why the dot product is the length of the projection of one vector onto the other times the length of the other, and how its sign depends on the angle."
+  - youtubeId: "e9U0QAFbfLI"
+    title: "Cosine Similarity, Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega la similarità coseno come misura dell'angolo tra due vettori e come si calcola, in un esempio numerico lento: utile per confrontarla con il prodotto scalare."
+      en: "Explains cosine similarity as a measure of the angle between two vectors and how to compute it, in a slow numerical example: useful for comparing it with the dot product."
+  - youtubeId: "eMlx5fFNoYc"
+    title: "Attention in transformers, step-by-step | Deep Learning Chapter 6"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Guardalo dopo la lezione di self-attention: i punteggi tra query e key sono prodotti scalari, esattamente quelli di questa lezione."
+      en: "Watch it after the self-attention lesson: the scores between queries and keys are dot products, exactly the ones in this lesson."
+readings:
+  - title: "Mathematics for Machine Learning (Deisenroth, Faisal, Ong), chapter 3: Analytic Geometry"
+    url: "https://mml-book.github.io/"
+    kind: book
+  - title: "Dive into Deep Learning - Linear Algebra (dot products, norms)"
+    url: "https://d2l.ai/chapter_preliminaries/linear-algebra.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), chapter 2: Linear Algebra"
+    url: "https://www.deeplearningbook.org/contents/linear_algebra.html"
+    kind: book

@@ -1,0 +1,149 @@
+## Intuizione
+
+Un singolo neurone sa tracciare una retta. Per fare di più, li si dispone in **strati** (*layers*): molti neuroni affiancati che leggono gli stessi ingressi, ciascuno con i suoi pesi, e producono insieme un nuovo vettore di valori. Poi l'uscita di uno strato diventa l'ingresso del successivo. Una **rete multistrato** (*multilayer perceptron*, **MLP**, detta anche rete *feedforward* o *fully connected*) è proprio questa catena.
+
+Perché funziona? Immagina una catena di montaggio. Il primo strato guarda i dati grezzi e calcola poche domande semplici ("quanto è accesa questa zona?", "x₁ supera x₂?"). Il secondo strato non vede più i dati grezzi: vede le risposte alle domande del primo, e ne compone di più astratte. Così, strato dopo strato, caratteristiche semplici si combinano in caratteristiche sempre più ricche, fino all'ultimo strato che dà la risposta. Nella lezione precedente abbiamo visto che l'XOR non si può risolvere con una sola retta; in questa lezione una rete con due neuroni nascosti lo calcola esattamente, con pesi che si possono verificare a mano.
+
+C'è un'immagine che rende tutto concreto, ed è il filo conduttore: **ogni strato è una matrice**. Tutti i pesi di uno strato stanno in una matrice $\mathbf{W}$ le cui righe sono i neuroni; il passaggio dell'informazione attraverso lo strato è un prodotto matrice per vettore, seguito da un'attivazione. Un'intera rete è allora una sequenza di prodotti di matrici separati da non linearità, e le **dimensioni** di queste matrici (righe per colonne) permettono di capire che cosa fa la rete, di contarne i parametri e di scoprire gli errori di programmazione prima ancora di eseguire il codice.
+
+Nell'anteprima in cima alla pagina muovi $x_1$ (con $x_2 = 1$): i valori scorrono da sinistra a destra attraverso la rete XOR. Nel laboratorio completo passi il mouse sui neuroni per vedere il loro calcolo, rivelerai gli strati uno alla volta e vedrai lo stesso calcolo scritto come prodotto di matrici con le forme di ogni fattore.
+
+<Callout type="notation">
+
+- Una rete ha $L$ strati di pesi: lo strato $l = 1, \dots, L$ trasforma $n_{l-1}$ valori in $n_l$ valori. Lo strato $0$ è l'ingresso (non ha pesi), quindi una rete 3-4-2 ha $L = 2$ strati di pesi. Gli strati intermedi si chiamano **nascosti** (*hidden*).
+- $\mathbf{a}^{(0)} = \mathbf{x}$ è il vettore di ingresso; $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}$ la preattivazione e $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$ l'attivazione dello strato $l$. L'uscita della rete è $\hat{\mathbf{y}} = \mathbf{a}^{(L)}$.
+- $\mathbf{W}^{(l)}$ è una matrice $n_l \times n_{l-1}$: l'elemento $W^{(l)}_{jk}$ è il peso dal neurone $k$ dello strato $l-1$ al neurone $j$ dello strato $l$ (**prima la destinazione, poi la sorgente**). $\mathbf{b}^{(l)}$ è un vettore di $n_l$ elementi.
+- I parametri della rete, tutti insieme, sono $\boldsymbol{\theta} = \{\mathbf{W}^{(l)}, \mathbf{b}^{(l)}\}_{l=1}^{L}$. In un batch di $B$ esempi, $\mathbf{A}^{(l)}$ e $\mathbf{Z}^{(l)}$ sono matrici con una colonna per esempio, quindi di forma $n_l \times B$.
+- Usiamo vettori **colonna**: $\mathbf{x}\in\mathbb{R}^{n_0}$ è una matrice $n_0 \times 1$. Alcune librerie (come PyTorch) impilano invece gli esempi per righe e calcolano $\mathbf{X}\mathbf{W}^\top$: stessa matematica, trasposta.
+
+</Callout>
+
+## Formalizzazione
+
+### Il calcolo di uno strato
+
+Un neurone $j$ dello strato $l$ calcola la somma pesata di tutti i valori dello strato precedente più il proprio bias, e poi applica l'attivazione:
+
+$$
+z^{(l)}_j = \sum_{k=1}^{n_{l-1}} W^{(l)}_{jk}\,a^{(l-1)}_k + b^{(l)}_j, \qquad a^{(l)}_j = \sigma\bigl(z^{(l)}_j\bigr)
+$$
+
+Scrivendo i neuroni dello strato uno sotto l'altro, tutte queste somme sono le righe di un unico prodotto matrice per vettore. Lo strato, con $\sigma$ applicata componente per componente, diventa
+
+$$
+\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}, \qquad \mathbf{a}^{(l)} = \sigma\bigl(\mathbf{z}^{(l)}\bigr)
+$$
+
+Applicando questa regola per $l = 1, 2, \dots, L$ partendo da $\mathbf{a}^{(0)} = \mathbf{x}$ si ottiene il **passaggio in avanti** (*forward pass*). L'intera rete è la composizione di $L$ funzioni, $\hat{\mathbf{y}} = f_L\bigl(f_{L-1}(\cdots f_1(\mathbf{x})\cdots)\bigr)$ con $f_l(\mathbf{a}) = \sigma\bigl(\mathbf{W}^{(l)}\mathbf{a} + \mathbf{b}^{(l)}\bigr)$. Nell'ultimo strato l'attivazione dipende dal problema: nessuna per la regressione, sigmoide o softmax per la classificazione (lezione 1.2).
+
+### Le dimensioni
+
+La regola del prodotto di matrici è: $(r \times k)\cdot(k \times c)$ ha senso solo se le dimensioni "interne" coincidono, e dà una matrice $r \times c$. Applicata a uno strato:
+
+$$
+\underbrace{\mathbf{Z}^{(l)}}_{n_l \times B} = \underbrace{\mathbf{W}^{(l)}}_{n_l \times n_{l-1}}\;\underbrace{\mathbf{A}^{(l-1)}}_{n_{l-1} \times B} + \underbrace{\mathbf{b}^{(l)}}_{n_l \times 1}
+$$
+
+Le dimensioni interne sono entrambe $n_{l-1}$, quindi il prodotto è definito, e il risultato ha tante righe quanti sono i neuroni dello strato e tante colonne quanti gli esempi. Il bias $\mathbf{b}^{(l)}$, una colonna, viene sommato a *ogni* colonna del risultato (si dice che viene "trasmesso", *broadcast*). Il numero di neuroni $n_l$ si chiama **larghezza** (*width*) dello strato, il numero di strati di pesi $L$ è la **profondità** (*depth*).
+
+Un esempio, la rete 3-4-2 del laboratorio ($n_0 = 3,\ n_1 = 4,\ n_2 = 2$). Per un solo esempio ($B = 1$):
+
+- strato 1: $\mathbf{W}^{(1)}$ è $4\times 3$, $\mathbf{a}^{(0)}$ è $3\times 1$, il prodotto è $4\times 1$; $\mathbf{b}^{(1)}$ è $4\times 1$;
+- strato 2: $\mathbf{W}^{(2)}$ è $2\times 4$, $\mathbf{a}^{(1)}$ è $4\times 1$, il prodotto è $2\times 1$;
+- se $B = 8$, ogni vettore diventa una matrice con 8 colonne ($\mathbf{A}^{(0)}$ è $3\times 8$, $\mathbf{Z}^{(1)}$ è $4\times 8$, $\mathbf{Z}^{(2)}$ è $2\times 8$) mentre le matrici dei pesi non cambiano.
+
+### Contare i parametri
+
+Ogni strato ha una matrice $n_l\times n_{l-1}$ di pesi e un vettore di $n_l$ bias, in totale $n_l n_{l-1} + n_l = n_l(n_{l-1} + 1)$ parametri. L'intera rete ne ha
+
+$$
+|\boldsymbol{\theta}| = \sum_{l=1}^{L} n_l\,(n_{l-1} + 1)
+$$
+
+Per la rete 3-4-2: $4\cdot 4 + 2\cdot 5 = 26$. Per la 4-5-4-3 del terzo scenario: $5\cdot 5 + 4\cdot 6 + 3\cdot 5 = 25 + 24 + 15 = 64$. Per una rete 784-128-10 (immagini $28\times 28$, dieci classi): $128\cdot 785 + 10\cdot 129 = 100\,480 + 1\,290 = 101\,770$. Il conto dei parametri è il primo controllo di coerenza che si fa su una rete.
+
+### Un esempio completo: XOR
+
+Nel primo scenario del laboratorio la rete ha $\mathbf{W}^{(1)} = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}$, $\mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ -1 \end{pmatrix}$, $\mathbf{W}^{(2)} = \begin{pmatrix} 1 & -2 \end{pmatrix}$, $b^{(2)} = 0$, attivazione ReLU nello strato nascosto e nessuna in uscita. Per l'ingresso $\mathbf{x} = (1, 1)$:
+
+$$
+\mathbf{z}^{(1)} = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1 \\ 1 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} 2 \\ 1 \end{pmatrix}, \quad \mathbf{a}^{(1)} = \mathrm{ReLU}\begin{pmatrix} 2 \\ 1 \end{pmatrix} = \begin{pmatrix} 2 \\ 1 \end{pmatrix}, \quad \hat y = \begin{pmatrix} 1 & -2 \end{pmatrix}\begin{pmatrix} 2 \\ 1 \end{pmatrix} = 0
+$$
+
+Con $\mathbf{x} = (1, 0)$: $\mathbf{z}^{(1)} = (1, 0)$, $\mathbf{a}^{(1)} = (1, 0)$ e $\hat y = 1$. Ripetendo per $(0,0)$ e $(0,1)$ si ottengono $0$ e $1$: la rete calcola XOR.
+
+<Callout type="mistake">
+
+**Confondere righe e colonne di $\mathbf{W}$, e contare male gli strati.** $\mathbf{W}^{(l)}$ ha una *riga per ogni neurone di uscita* e una *colonna per ogni ingresso*: è $n_l \times n_{l-1}$, non $n_{l-1}\times n_l$. Si ricorda con l'indice $W_{jk}$: prima la destinazione $j$, poi la sorgente $k$. Scambiarle dà l'errore classico "shapes cannot be multiplied" (o, peggio, nessun errore se le dimensioni sono quadrate e un risultato sbagliato). In PyTorch `nn.Linear(in, out)` memorizza `weight` con forma `(out, in)` e calcola $\mathbf{X}\mathbf{W}^\top$ perché gli esempi sono per righe. Quanto al conteggio: "rete a 3 strati" è ambiguo, perché c'è chi conta lo strato di ingresso e chi no. In questo sito si conta il numero $L$ di matrici di pesi e si scrivono le dimensioni, per esempio 784-128-10.
+
+</Callout>
+
+## Derivazione
+
+Dimostriamo che lo strato è davvero un prodotto di matrici, che il batch aggiunge solo colonne, il conteggio dei parametri, e perché due neuroni nascosti bastano per XOR e che cosa guadagna una rete aggiungendone altri.
+
+### Passo 1: dal neurone alla matrice
+
+Fissiamo lo strato $l$ e scriviamo $\mathbf{W}$ per $\mathbf{W}^{(l)}$, $\mathbf{a}$ per $\mathbf{a}^{(l-1)}$. L'elemento $j$ del vettore $\mathbf{W}\mathbf{a}$ è, per la definizione di prodotto matrice per vettore, il prodotto scalare della riga $j$ di $\mathbf{W}$ con $\mathbf{a}$:
+
+$$
+(\mathbf{W}\mathbf{a})_j = \sum_{k=1}^{n_{l-1}} W_{jk}\,a_k
+$$
+
+La riga $j$ di $\mathbf{W}$ contiene esattamente i pesi $W_{j1}, \dots, W_{jn_{l-1}}$ del neurone $j$. Aggiungendo $b_j$ si ottiene $z_j$ della formula per il singolo neurone. Poiché questo vale per ogni $j = 1, \dots, n_l$, le $n_l$ somme pesate sono le componenti del vettore $\mathbf{W}\mathbf{a} + \mathbf{b}$: lo strato è un solo prodotto matrice per vettore, e non $n_l$ calcoli separati.
+
+### Passo 2: il batch aggiunge colonne
+
+Sia $\mathbf{A}$ una matrice $n_{l-1}\times B$ le cui colonne sono i vettori $\mathbf{a}_1, \dots, \mathbf{a}_B$ di $B$ esempi. Per la definizione di prodotto matrice-matrice, la colonna $c$ di $\mathbf{W}\mathbf{A}$ è il prodotto di $\mathbf{W}$ per la colonna $c$ di $\mathbf{A}$:
+
+$$
+(\mathbf{W}\mathbf{A})_{:,c} = \mathbf{W}\,\mathbf{A}_{:,c} = \mathbf{W}\mathbf{a}_c
+$$
+
+Sommando $\mathbf{b}$ a ogni colonna, la colonna $c$ di $\mathbf{Z}$ è $\mathbf{W}\mathbf{a}_c + \mathbf{b}$: esattamente la preattivazione dell'esempio $c$ calcolata da sola. E poiché le attivazioni agiscono componente per componente (e la softmax, se c'è, agisce su ogni colonna separatamente), le colonne restano indipendenti fino all'uscita. Quindi elaborare un batch in un solo prodotto dà *gli stessi numeri* che elaborare gli esempi uno a uno, ma in un'unica operazione che l'hardware (GPU) esegue in parallelo. Il test del laboratorio verifica questa uguaglianza su tutte e tre le reti.
+
+### Passo 3: il conteggio dei parametri
+
+Lo strato $l$ contiene $\mathbf{W}^{(l)}$, con $n_l\times n_{l-1}$ elementi, e $\mathbf{b}^{(l)}$, con $n_l$ elementi; i parametri non dipendono dal batch. Sommando sugli $L$ strati si ottiene $|\boldsymbol{\theta}| = \sum_l n_l(n_{l-1} + 1)$, la formula data sopra. Lo strato di ingresso non ha parametri propri. Si noti che il numero di parametri cresce con il *prodotto* delle larghezze di strati consecutivi: raddoppiare la larghezza di due strati vicini quadruplica i pesi tra loro.
+
+### Passo 4: XOR con due neuroni nascosti
+
+Con ingressi $x_1, x_2 \in \{0, 1\}$ i due neuroni nascosti della rete leggono entrambi la stessa quantità $s = x_1 + x_2$ (il secondo con bias $-1$), che può valere $0$, $1$ oppure $2$. L'uscita è allora una funzione di $s$ soltanto:
+
+$$
+\hat y(s) = \mathrm{ReLU}(s) - 2\,\mathrm{ReLU}(s - 1) = \begin{cases} s & \text{se } s \le 1 \\ s - 2(s - 1) = 2 - s & \text{se } s \ge 1 \end{cases}
+$$
+
+Per $s = 0, 1, 2$ questo dà $0, 1, 0$: è XOR (la somma vale 1 esattamente quando solo un ingresso è acceso). La funzione $\hat y(s)$ è un **triangolo** che sale con pendenza $+1$ fino a $s=1$ e poi scende con pendenza $-1$. Un singolo neurone con gradino non poteva farlo, perché il gradino è una funzione *monotona* di $s$: per XOR l'uscita deve salire e poi scendere. I due ReLU creano la "piega" in $s=1$: il secondo neurone si accende solo oltre $s=1$ e, con peso $-2$, inverte la pendenza. È il primo esempio di un fatto generale, nel passo successivo.
+
+### Passo 5: che cosa guadagna ogni neurone nascosto
+
+Consideriamo una rete con un solo ingresso reale $x$, uno strato nascosto di $m$ neuroni ReLU e uscita lineare:
+
+$$
+\hat y(x) = c + \sum_{i=1}^{m} v_i\,\mathrm{ReLU}(w_i x + b_i)
+$$
+
+Ogni termine $\mathrm{ReLU}(w_i x + b_i)$ è una funzione lineare a tratti con un solo punto di piega, in $x_i^{\ast} = -b_i/w_i$ (se $w_i \ne 0$): vale $0$ da un lato e $w_i x + b_i$ dall'altro. Una somma di funzioni lineari a tratti è lineare a tratti, e può cambiare pendenza solo nei punti di piega dei suoi termini. Quindi $\hat y$ ha **al più $m$ punti di piega**, cioè al più $m + 1$ tratti lineari. Aumentando la larghezza si aggiungono pieghe, e con esse la capacità di approssimare curve; è l'idea della lezione 1.5. La profondità, invece, *compone* le pieghe: nella lezione 1.4 vedremo come, uno strato dopo l'altro, lo spazio viene piegato in modi che un solo strato largo farebbe molta più fatica a ottenere.
+
+<Callout type="insight">
+
+Una rete è una catena di matrici, e **le forme sono il linguaggio con cui si controlla**. Davanti a una rete sconosciuta: (1) scrivi le dimensioni degli strati, per esempio 784-128-64-10; (2) deduci le forme delle matrici di pesi, $128\times 784$, $64\times 128$, $10\times 64$; (3) conta i parametri; (4) verifica che le dimensioni interne di ogni prodotto coincidano. Quasi tutti gli errori di implementazione di una rete si riconoscono già a questo livello.
+
+</Callout>
+
+<Callout type="deep-dive" title="Righe o colonne? La convenzione dei framework e il broadcasting del bias">
+
+In NumPy e PyTorch gli esempi di un batch sono quasi sempre le *righe* di una matrice $\mathbf{X}$ di forma $B\times n_{l-1}$. Trasponendo la relazione $\mathbf{Z} = \mathbf{W}\mathbf{A} + \mathbf{b}\mathbf{1}^\top$ si ottiene la forma usata nel codice: $\mathbf{Z}^\top = \mathbf{A}^\top\mathbf{W}^\top + \mathbf{1}\mathbf{b}^\top$, cioè `Z = X @ W.T + b`, con $\mathbf{Z}^\top$ di forma $B\times n_l$ e $\mathbf{b}$ che viene sommato a ogni riga. In NumPy il broadcasting "allarga" automaticamente un vettore di forma $(n_l,)$ per sommarlo a ogni riga di una matrice $(B, n_l)$; nella notazione matematica lo stesso passo si scrive moltiplicando $\mathbf{b}$ per il vettore di uni $\mathbf{1}^\top$ (di forma $1\times B$), cioè $\mathbf{b}\mathbf{1}^\top$ ha $B$ colonne uguali a $\mathbf{b}$. Le due convenzioni sono equivalenti: cambia solo se $\mathbf{W}$ moltiplica a sinistra o a destra. Nell'esercizio di codice usi la convenzione per righe, come nei framework.
+
+</Callout>
+
+## Riepilogo
+
+- Un **MLP** è una catena di strati: $\mathbf{a}^{(0)} = \mathbf{x}$, poi $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}$ e $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$ per $l = 1, \dots, L$; l'uscita è $\hat{\mathbf{y}} = \mathbf{a}^{(L)}$.
+- $\mathbf{W}^{(l)}$ ha forma $n_l \times n_{l-1}$ (righe = neuroni di uscita); con un batch di $B$ esempi, $\mathbf{A}^{(l)}$ e $\mathbf{Z}^{(l)}$ hanno forma $n_l\times B$ e il bias è sommato a ogni colonna.
+- Lo strato è un prodotto matrice per vettore perché ogni riga di $\mathbf{W}$ è un neurone; il batch aggiunge solo colonne e dà gli stessi risultati degli esempi calcolati uno a uno.
+- I parametri sono $\sum_l n_l(n_{l-1}+1)$: 9 nella rete XOR, 26 nella 3-4-2, 64 nella 4-5-4-3, 101 770 nella 784-128-10.
+- Con due neuroni nascosti ReLU una rete calcola XOR: l'uscita è la funzione triangolare $\mathrm{ReLU}(s) - 2\,\mathrm{ReLU}(s-1)$ di $s = x_1 + x_2$. In generale, ogni neurone ReLU nascosto aggiunge al più una piega alla funzione.
+- Controlla sempre le forme: dimensioni interne uguali nei prodotti, parametri contati, convenzione righe/colonne dichiarata.
+- Resta da capire *come trovare* i pesi giusti: è l'apprendimento (modulo 2). Prima, la lezione 1.4 mostra con un laboratorio che cosa fa una rete ai dati: li deforma finché le classi diventano separabili.

@@ -1,0 +1,222 @@
+## Intuizione
+
+Immagina di essere su un pendio e di avere in mano una mappa con le **curve di livello** (*level curves*, o *contour lines*): ogni curva collega i punti alla stessa altezza. Nel punto in cui ti trovi vuoi sapere quanto è ripido il terreno. Ma «ripido» dipende dalla direzione: se ti muovi lungo una curva di livello resti alla stessa quota, se ti muovi in direzione perpendicolare sali o scendi il più possibile.
+
+Un modo ordinato per rispondere è fare due domande semplici. Se faccio un passetto verso est, di quanto cambia l'altezza? E se lo faccio verso nord? Le due risposte sono due numeri, le **derivate parziali** (*partial derivatives*): ciascuna misura la pendenza lungo un solo asse, tenendo fermo l'altro. Messe insieme in un vettore, danno il **gradiente** (*gradient*): una freccia che parte dal tuo punto, punta verso la direzione in cui il terreno sale più in fretta, ed è lunga tanto quanto è ripida quella salita.
+
+Questo è il motivo per cui il gradiente è il protagonista dell'apprendimento automatico. La loss $\mathcal{L}$ di una rete è una funzione di migliaia o miliardi di parametri: non puoi disegnarla, ma in ogni punto puoi calcolarne il gradiente, e quella freccia ti dice come cambiare ciascun parametro per far salire (o, andando dalla parte opposta, scendere) l'errore. Qui lavoriamo con due sole variabili, perché si possono disegnare, ma tutto quello che vedrai vale uguale con un milione di variabili.
+
+Nell'anteprima in cima alla pagina muovi lo slider: il punto percorre una curva di livello e la freccia del gradiente cambia lunghezza e direzione, ma resta sempre perpendicolare alla curva. Il resto della lezione serve a capire *perché* e a usare questa freccia.
+
+<Callout type="notation">
+
+- $f(x, y)$ è una funzione di due variabili; $\mathbf{x} = (x, y)$ è il punto, scritto come vettore. Per una rete la funzione è la loss $\mathcal{L}(\boldsymbol{\theta})$ e il punto sono i parametri $\boldsymbol{\theta}$.
+- $\dfrac{\partial f}{\partial x}$ si legge «derivata parziale di $f$ rispetto a $x$»: si deriva rispetto a $x$ trattando $y$ come una costante.
+- $\nabla f$ (si legge «nabla $f$») è il gradiente: il vettore delle derivate parziali. Se la funzione è la loss, è $\nabla_{\boldsymbol{\theta}}\mathcal{L}$, lo stesso oggetto che la lezione sulla discesa del gradiente userà.
+- $\mathbf{u}$ è un vettore unitario (lunghezza $\|\mathbf{u}\| = 1$) che indica una direzione; $D_{\mathbf{u}} f$ è la derivata direzionale di $f$ lungo $\mathbf{u}$.
+- $\|\cdot\|$ è la norma (lunghezza) di un vettore; $\mathbf{J}$ è la matrice jacobiana.
+
+</Callout>
+
+## Formalizzazione
+
+### Derivate parziali
+
+La derivata di una funzione di una variabile è il limite del rapporto incrementale. La **derivata parziale** rispetto a $x$ è la stessa cosa, con $y$ tenuta ferma:
+
+$$
+\frac{\partial f}{\partial x}(x, y) = \lim_{h \to 0} \frac{f(x + h,\, y) - f(x, y)}{h}, \qquad
+\frac{\partial f}{\partial y}(x, y) = \lim_{h \to 0} \frac{f(x,\, y + h) - f(x, y)}{h}
+$$
+
+In pratica non si calcola il limite: si usano le regole di derivazione di sempre (lezione 0.3), pensando all'altra variabile come a un numero fisso. Per $f(x, y) = x^2 y$:
+
+$$
+\frac{\partial f}{\partial x} = 2xy \quad (y \text{ è una costante moltiplicativa}), \qquad \frac{\partial f}{\partial y} = x^2 \quad (x^2 \text{ è una costante moltiplicativa})
+$$
+
+Nel punto $(2, 3)$ si ottiene $\partial f/\partial x = 2\cdot 2\cdot 3 = 12$ e $\partial f/\partial y = 2^2 = 4$. Un controllo numerico con il rapporto incrementale: $f(2.001,\ 3) = 12.012003$ e $f(2, 3) = 12$, quindi $(12.012003 - 12)/0.001 = 12.003$, vicino a $12$.
+
+### Il gradiente
+
+Il **gradiente** è il vettore che ha come componenti tutte le derivate parziali:
+
+$$
+\nabla f(\mathbf{x}) = \left(\frac{\partial f}{\partial x},\ \frac{\partial f}{\partial y}\right)
+\qquad\text{e, con } n \text{ variabili,}\qquad
+\nabla f(\mathbf{x}) = \left(\frac{\partial f}{\partial x_1},\ \dots,\ \frac{\partial f}{\partial x_n}\right)
+$$
+
+A ogni punto $\mathbf{x}$ è associato un vettore $\nabla f(\mathbf{x})$ (un **campo vettoriale**, *vector field*). Il gradiente vive nello stesso spazio del punto: per $f(x, y)$ è una freccia nel piano $(x, y)$, non sulla superficie.
+
+Esempio. È la funzione del primo scenario del laboratorio, $f(x, y) = x^2 + 3y^2$. Le derivate parziali sono $\partial f/\partial x = 2x$ e $\partial f/\partial y = 6y$, quindi $\nabla f(x, y) = (2x,\ 6y)$. Nel punto $(1.5,\ 0.5)$:
+
+$$
+f(1.5,\ 0.5) = 1.5^2 + 3\cdot 0.5^2 = 2.25 + 0.75 = 3, \qquad \nabla f(1.5,\ 0.5) = (3,\ 3), \qquad \|\nabla f\| = \sqrt{3^2 + 3^2} = 3\sqrt{2} \approx 4.24
+$$
+
+Il gradiente è la freccia $(3, 3)$: inclinata a $45°$, verso l'alto e a destra. Se fai un passo piccolo solo in $x$ ($h = 0.1$), $f$ passa da $3$ a $f(1.6,\ 0.5) = 3.31$: l'aumento è circa $0.1\cdot 3 = 0.3$, più un piccolo resto dovuto alla curvatura.
+
+<Callout type="deep-dive" title="E se le funzioni sono più di una? La matrice jacobiana">
+
+Una rete ha spesso più uscite: una funzione $\mathbf{f}: \mathbb{R}^n \to \mathbb{R}^m$ ha $m$ componenti $f_1, \dots, f_m$, ciascuna con il suo gradiente. Il **jacobiano** (*Jacobian*) li impila come righe in una matrice $m \times n$ con $J_{ij} = \partial f_i / \partial x_j$. Per $\mathbf{f}(x, y) = (x^2 + y,\ xy)$:
+
+$$
+\mathbf{J} = \begin{pmatrix} 2x & 1 \\ y & x \end{pmatrix}, \qquad \text{nel punto } (1, 3):\quad \mathbf{J} = \begin{pmatrix} 2 & 1 \\ 3 & 1 \end{pmatrix}
+$$
+
+Se $m = 1$ il jacobiano ha una sola riga: è il gradiente scritto in orizzontale. Per una funzione lineare $\mathbf{f}(\mathbf{x}) = \mathbf{W}\mathbf{x}$ si ha $J_{ij} = W_{ij}$, cioè $\mathbf{J} = \mathbf{W}$: la matrice dei pesi della lezione 0.1 è il suo stesso jacobiano. Per le funzioni composte la regola della catena (lezione 0.3) diventa un prodotto di jacobiani: $\mathbf{J}_{g\circ \mathbf{f}} = \mathbf{J}_g\,\mathbf{J}_{\mathbf{f}}$. Moltiplicare jacobiani strato dopo strato è proprio ciò che farà la backpropagation.
+
+</Callout>
+
+### La derivata direzionale
+
+Le derivate parziali misurano la pendenza lungo gli assi. Per una direzione qualunque, descritta da un vettore unitario $\mathbf{u}$, si usa la **derivata direzionale** (*directional derivative*):
+
+$$
+D_{\mathbf{u}} f(\mathbf{x}) = \lim_{h \to 0} \frac{f(\mathbf{x} + h\,\mathbf{u}) - f(\mathbf{x})}{h} = \nabla f(\mathbf{x}) \cdot \mathbf{u}
+$$
+
+La seconda uguaglianza è il risultato centrale della lezione, dimostrato nella Derivazione: la pendenza in qualunque direzione si ottiene dal gradiente con un prodotto scalare. Le derivate parziali sono il caso particolare $\mathbf{u} = (1, 0)$ e $\mathbf{u} = (0, 1)$.
+
+Nel laboratorio $\mathbf{u} = (\cos\omega,\ \sin\omega)$, dove $\omega$ è l'angolo dall'asse $x$. Nel punto $(1.5,\ 0.5)$ il gradiente è $(3, 3)$ e si ha
+
+$$
+D_{\mathbf{u}} f = 3\cos\omega + 3\sin\omega
+$$
+
+$$
+\begin{aligned}
+\omega = 0^\circ &:\ D_{\mathbf{u}} f = 3 &&\text{(è }\partial f/\partial x\text{)}\\
+\omega = 45^\circ &:\ D_{\mathbf{u}} f = 3\sqrt{2} \approx 4.24 &&\text{(la direzione del gradiente)}\\
+\omega = 135^\circ &:\ D_{\mathbf{u}} f = 0 &&\text{(perpendicolare al gradiente)}\\
+\omega = 225^\circ &:\ D_{\mathbf{u}} f = -3\sqrt{2} \approx -4.24 &&\text{(opposta al gradiente)}
+\end{aligned}
+$$
+
+Se $\mathbf{u}$ è lungo la direzione del gradiente $D_{\mathbf{u}} f$ è massima, se è perpendicolare è nulla, se è opposta è minima. La Derivazione spiega perché.
+
+<Callout type="mistake">
+
+**Il gradiente non è una direzione «sulla superficie», e la sua lunghezza non è una distanza.** La freccia $\nabla f$ vive nel piano degli ingressi $(x, y)$, la stessa mappa con le curve di livello; e $\|\nabla f\|$ è una *pendenza*, cioè «di quanto sale $f$ per ogni unità percorsa», non quanto devi camminare. Nel punto $(1.5,\ 0.5)$ si ha $\|\nabla f\| \approx 4.24$, ma muoversi di $0.1$ lungo il gradiente non porta $f$ a $3 + 4.24$: la fa salire di circa $0.1\cdot 4.24 = 0.42$. Controllo: il punto di arrivo è $(1.5 + 0.0707,\ 0.5 + 0.0707) = (1.5707,\ 0.5707)$, dove $f \approx 3.444$, cioè $+0.444$ (il piccolo scarto con $0.424$ è la curvatura). Più il passo è piccolo, più la stima al primo ordine è accurata.
+
+</Callout>
+
+## Derivazione
+
+Dimostriamo ora quattro fatti: (1) la formula $D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u}$; (2) il gradiente indica la direzione di massima salita; (3) il gradiente è perpendicolare alle curve di livello; (4) il gradiente nullo non basta per avere un minimo. Poi vediamo che il gradiente, pur essendo la direzione di massima salita, non punta in generale verso il massimo.
+
+### Passo 1: la variazione di una funzione di due variabili
+
+Se ci muoviamo da $(x, y)$ a $(x + \Delta x,\ y + \Delta y)$, possiamo andare in due tempi: prima in orizzontale e poi in verticale. Aggiungendo e sottraendo $f(x,\ y + \Delta y)$:
+
+$$
+f(x + \Delta x,\ y + \Delta y) - f(x, y) = \underbrace{\big[f(x + \Delta x,\ y + \Delta y) - f(x,\ y + \Delta y)\big]}_{\text{si muove solo }x} + \underbrace{\big[f(x,\ y + \Delta y) - f(x, y)\big]}_{\text{si muove solo }y}
+$$
+
+Per spostamenti piccoli (e derivate parziali continue) ogni parentesi è approssimata dalla derivata parziale per lo spostamento, cioè il primo termine vale circa $\tfrac{\partial f}{\partial x}\,\Delta x$ e il secondo circa $\tfrac{\partial f}{\partial y}\,\Delta y$:
+
+$$
+f(x + \Delta x,\ y + \Delta y) \approx f(x, y) + \frac{\partial f}{\partial x}\,\Delta x + \frac{\partial f}{\partial y}\,\Delta y = f(\mathbf{x}) + \nabla f(\mathbf{x}) \cdot \Delta\mathbf{x}
+$$
+
+È lo sviluppo di Taylor al primo ordine in due variabili: la funzione, vicino a un punto, somiglia al suo piano tangente, e la variazione è il prodotto scalare tra il gradiente e lo spostamento $\Delta\mathbf{x} = (\Delta x,\ \Delta y)$.
+
+### Passo 2: la derivata direzionale
+
+Per muoverci nella direzione $\mathbf{u}$ di una distanza $h$, lo spostamento è $\Delta\mathbf{x} = h\,\mathbf{u}$. Sostituendo nel Passo 1 e dividendo per $h$:
+
+$$
+\frac{f(\mathbf{x} + h\,\mathbf{u}) - f(\mathbf{x})}{h} \approx \frac{\nabla f(\mathbf{x}) \cdot (h\,\mathbf{u})}{h} = \nabla f(\mathbf{x}) \cdot \mathbf{u}
+$$
+
+Per $h \to 0$ l'approssimazione diventa esatta, e si ottiene $D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u}$. Verifica numerica con $f = x^2 + 3y^2$, punto $(1.5,\ 0.5)$, $\mathbf{u} = (1/\sqrt{2},\ 1/\sqrt{2})$: la formula dà $3\cdot 0.7071 + 3\cdot 0.7071 = 4.243$. Con $h = 0.01$ si ha $f(1.50707,\ 0.50707) \approx 3.04263$, cioè $(3.04263 - 3)/0.01 = 4.263$, che si avvicina a $4.243$ al ridursi di $h$.
+
+### Passo 3: la direzione di massima salita
+
+Il prodotto scalare di due vettori si scrive con l'angolo $\varphi$ tra di essi (lezione 0.2): $\mathbf{a} \cdot \mathbf{b} = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi$. Poiché $\|\mathbf{u}\| = 1$:
+
+$$
+D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u} = \|\nabla f\|\,\cos\varphi
+$$
+
+dove $\varphi$ è l'angolo tra il gradiente e la direzione $\mathbf{u}$. Il punto $\mathbf{x}$ è fissato, quindi $\|\nabla f\|$ è un numero dato; si può scegliere solo $\varphi$, e $-1 \le \cos\varphi \le 1$:
+
+- $\varphi = 0$ ($\mathbf{u}$ parallelo al gradiente): $D_{\mathbf{u}} f = \|\nabla f\|$, il **massimo** possibile. Il gradiente è la direzione di massima salita e la sua lunghezza è la pendenza massima.
+- $\varphi = 180^\circ$ ($\mathbf{u}$ opposto): $D_{\mathbf{u}} f = -\|\nabla f\|$, il **minimo**: la direzione di massima discesa è $-\nabla f$.
+- $\varphi = 90^\circ$ (perpendicolare): $D_{\mathbf{u}} f = 0$: lungo quella direzione $f$ non cambia, al primo ordine.
+
+Nell'esempio, per $\omega = 45^\circ$ si ha $\varphi = 0$ e $D_{\mathbf{u}} f = 3\sqrt{2}$; per $\omega = 135^\circ$ si ha $\varphi = 90^\circ$ e $D_{\mathbf{u}} f = 0$; per $\omega = 225^\circ$ si ha $\varphi = 180^\circ$ e $D_{\mathbf{u}} f = -3\sqrt{2}$, come nell'elenco sopra.
+
+### Passo 4: il gradiente è perpendicolare alle curve di livello
+
+Una curva di livello è l'insieme dei punti con $f(x, y) = c$. Descriviamola con un percorso $\mathbf{r}(s) = (x(s),\ y(s))$ su cui $f$ vale sempre $c$: $f(\mathbf{r}(s)) = c$ per ogni $s$. Derivando entrambi i membri rispetto a $s$ con la regola della catena (che segue dal Passo 1 con $\Delta\mathbf{x} = \mathbf{r}'(s)\,\Delta s$):
+
+$$
+\frac{d}{ds} f(\mathbf{r}(s)) = \nabla f(\mathbf{r}(s)) \cdot \mathbf{r}'(s) = \frac{d}{ds}\,c = 0
+$$
+
+Il vettore $\mathbf{r}'(s)$ è tangente alla curva. Il prodotto scalare di $\nabla f$ con la tangente è zero: il gradiente è **perpendicolare** alla curva di livello.
+
+Verifica sull'esempio. Il punto $(1.5,\ 0.5)$ sta sulla curva $x^2 + 3y^2 = 3$, perché $2.25 + 0.75 = 3$. Derivando implicitamente, $2x + 6y\,y' = 0$, quindi $y' = -x/(3y) = -1.5/1.5 = -1$: la tangente ha direzione $(1, -1)$. Il gradiente è $(3, 3)$ e $(3, 3)\cdot(1, -1) = 3 - 3 = 0$. Sì, sono perpendicolari: nel laboratorio il quadratino all'incrocio tra la freccia e il segmento tratteggiato lo ricorda.
+
+<Callout type="insight">
+
+Dove le curve di livello sono vicine il terreno è ripido, e il gradiente è lungo; dove sono distanti è piatto, e il gradiente è corto. Nello scenario *Facile* del laboratorio, per esempio, tra $(1.5, 0.5)$ e il centro la funzione scende da $3$ a $0$, ma la pendenza non è uniforme: in $(0.2, 0)$ si ha $\|\nabla f\| = 0.4$, in $(1.5, 0.5)$ si ha $4.24$.
+
+</Callout>
+
+### Passo 5: gradiente nullo non vuol dire minimo
+
+Un minimo (o un massimo) liscio deve avere gradiente nullo: se il gradiente non fosse nullo, spostandosi di poco lungo $-\nabla f$ la funzione scenderebbe ancora, quindi il punto non sarebbe un minimo (e per un massimo vale lo stesso, lungo $+\nabla f$). Il viceversa è falso. Prendiamo la sella $f(x, y) = x^2 - y^2$, il secondo scenario. Il gradiente è $(2x,\ -2y)$, che si annulla solo in $(0, 0)$. Eppure:
+
+$$
+f(0.5,\ 0) = 0.25 > f(0, 0) = 0 > f(0,\ 0.5) = -0.25
+$$
+
+In alcune direzioni $f$ sale e in altre scende. Un punto così si chiama **punto di sella** (*saddle point*). Per distinguere i casi servono le derivate seconde, raccolte nella matrice hessiana $\mathbf{H}$, che ritroverai nella lezione sulla discesa del gradiente: qui $\mathbf{H} = \mathrm{diag}(2,\ -2)$, con un autovalore positivo e uno negativo. Lungo la linea $y = x$ la funzione è sempre $0$: nel laboratorio, nel punto $(1, 1)$ la derivata direzionale con $\omega = 45^\circ$ è $2\cos 45^\circ - 2\sin 45^\circ = 0$, la tangente alla curva di livello $f = 0$.
+
+### Passo 6: il gradiente non punta verso il minimo
+
+Per salire più in fretta il gradiente è ottimo, ma *localmente*: dice come cambia $f$ nell'intorno del punto, non dove sta il minimo. Misuriamo lo scarto con l'angolo tra $-\nabla f$ e la direzione che va dal punto al minimo $\mathbf{x}^{*}$, usando la stessa formula del prodotto scalare.
+
+Nello scenario *Facile*, in $(1.5,\ 0.5)$, il minimo è $(0, 0)$ e la direzione verso di esso è $(-1.5,\ -0.5)$. Con $-\nabla f = (-3, -3)$:
+
+$$
+\cos\alpha = \frac{(-3)(-1.5) + (-3)(-0.5)}{3\sqrt{2}\cdot\sqrt{2.5}} = \frac{6}{6.708} \approx 0.894 \quad\Rightarrow\quad \alpha \approx 26.6^\circ
+$$
+
+Non zero perché le curve sono ellissi, non cerchi. Nello scenario *Difficile*, $f(x, y) = (1 - x)^2 + 10(y - x^2)^2$ è una valle stretta lungo la parabola $y = x^2$, con il minimo in $(1, 1)$. Il gradiente è
+
+$$
+\nabla f = \Big(-2(1 - x) - 40x(y - x^2),\ \ 20(y - x^2)\Big)
+$$
+
+Nei tre punti degli esempi guidati:
+
+$$
+\begin{aligned}
+(0,\ 1) &:\ \nabla f = (-2,\ 20), &&\|\nabla f\| \approx 20.1, &&\alpha \approx 84.3^\circ \\
+(0.5,\ 0.25) &:\ \nabla f = (-1,\ 0), &&\|\nabla f\| = 1, &&\alpha \approx 56.3^\circ \\
+(-1.5,\ 2.5) &:\ \nabla f = (10,\ 5), &&\|\nabla f\| \approx 11.2, &&\alpha \approx 122.5^\circ
+\end{aligned}
+$$
+
+Per esempio, in $(0, 1)$: $-\nabla f = (2, -20)$ e la direzione verso il minimo è $(1, 0)$, quindi $\cos\alpha = 2/\sqrt{404} \approx 0.0995$, $\alpha \approx 84.3^\circ$. Sulla parete della valle il gradiente è enorme e quasi perpendicolare al fondo; sul fondo è piccolo (venti volte meno). Nell'ultimo punto $\alpha > 90^\circ$: un piccolo passo contro il gradiente abbassa $f$ (la derivata direzionale lungo $-\nabla f$ è $-\|\nabla f\| < 0$) ma ti allontana dal minimo. Questa discrepanza tra «direzione di massima discesa» e «direzione del minimo» è la ragione per cui l'ottimizzazione di una rete è difficile.
+
+## Dal gradiente alla discesa
+
+Hai ora tutti gli ingredienti della prossima lezione. Il gradiente $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ dice in che direzione la loss sale più in fretta; la direzione opposta, $-\nabla_{\boldsymbol{\theta}}\mathcal{L}$, è quella di massima discesa; la sua lunghezza dice quanto è ripido il terreno. La **discesa del gradiente** fa un piccolo passo in quella direzione, ricalcola il gradiente, e ripete: come si sceglie la lunghezza del passo e che cosa può andare storto è l'argomento della lezione 2.2.
+
+Il [laboratorio completo](#lab) ha tre scenari, uno per idea. **Facile** (*La ciotola ovale*) per vedere il gradiente perpendicolare alle curve e per verificare con lo slider $\omega$ che $D_{\mathbf{u}} f$ è massima lungo il gradiente, nulla lungo la tangente e minima in verso opposto. **Medio** (*La sella*) per il punto in cui il gradiente si annulla senza essere un minimo. **Difficile** (*La valle stretta e curva*) per vedere che il gradiente può essere quasi perpendicolare alla direzione del minimo. Usa i pulsanti «Provalo» e poi sposta liberamente il punto: clicca sul grafico, oppure usa gli slider.
+
+## Riepilogo
+
+- La **derivata parziale** $\partial f/\partial x$ misura quanto cambia $f$ se si muove solo $x$, tenendo ferme le altre variabili. Si calcola con le solite regole di derivazione.
+- Il **gradiente** $\nabla f = (\partial f/\partial x,\ \partial f/\partial y)$ raccoglie le derivate parziali in un vettore; con $n$ variabili ha $n$ componenti. Per una rete, $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ ha una componente per ogni parametro.
+- La **derivata direzionale** lungo un vettore unitario $\mathbf{u}$ è $D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u} = \|\nabla f\|\cos\varphi$.
+- Di conseguenza il gradiente è la direzione di **massima salita**, $-\nabla f$ è quella di massima discesa, e $\|\nabla f\|$ è la pendenza massima. Il gradiente è **perpendicolare alle curve di livello**.
+- Un minimo ha gradiente nullo, ma un gradiente nullo può anche indicare un massimo o una sella.
+- Il gradiente descrive solo l'intorno del punto: in generale $-\nabla f$ non punta verso il minimo, e può formare con la direzione del minimo un angolo di oltre $90^\circ$.
+- Il **jacobiano** generalizza il gradiente alle funzioni con più uscite; è la matrice delle derivate parziali di ogni uscita rispetto a ogni ingresso.
+- Prossimi passi: la **discesa del gradiente** (lezione 2.2) usa $-\nabla\mathcal{L}$ per minimizzare la loss; la **backpropagation** (lezione 2.3) calcola il gradiente di tutti i pesi usando la regola della catena.

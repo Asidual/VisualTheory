@@ -1,0 +1,7 @@
+This lesson explains how a neural network **learns**. It does not find the right answer in one go: it improves it a little at a time. First it measures how wrong it is, then it works out which way to change its internal numbers to be a bit less wrong, and it takes a small step that way. Then it repeats, thousands of times. The method is called **gradient descent**, and the most delicate question is: how long should each step be?
+
+<Example title="the shower knob">
+
+You have to set the shower without looking at the knob. The water is cold: you turn it a little toward hot and feel again. Still cold? Turn a bit more. If instead you crank it all the way, the water gets scalding and you have to turn back, maybe overdoing it the other way. With small turns you reach the right temperature in a few tries; with tiny turns it takes forever. The network does the same: how far the water is from the right temperature is its **error**, and each turn of the knob is a **step**.
+
+</Example>

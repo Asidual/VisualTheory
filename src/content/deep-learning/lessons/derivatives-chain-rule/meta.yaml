@@ -1,0 +1,52 @@
+slug: derivatives-chain-rule
+level: base
+readingMinutes: 25
+oneLiner:
+  it: "La derivata è la pendenza di una curva in un punto; la regola della catena dice che, in una composizione, le pendenze dei pezzi si moltiplicano."
+  en: "The derivative is the slope of a curve at a point; the chain rule says that, in a composition, the slopes of the parts multiply."
+prerequisites: []
+knowledge:
+  it:
+    - "Funzioni di una variabile e il loro grafico"
+    - "Sostituire un numero in una formula e calcolare potenze ed esponenziali"
+    - "Idea intuitiva di limite: avvicinarsi a un valore senza raggiungerlo"
+  en:
+    - "Functions of one variable and their graph"
+    - "Plugging a number into a formula and computing powers and exponentials"
+    - "Intuitive idea of a limit: getting close to a value without reaching it"
+lab: derivatives-chain-rule
+videos:
+  - youtubeId: "9vKqVkMQHKk"
+    title: "The paradox of the derivative | Chapter 2, Essence of calculus"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce la derivata dall'idea di velocità istantanea e dalle secanti che diventano tangenti: è la stessa immagine dell'anteprima e dello scenario Facile."
+      en: "Builds the derivative from instantaneous speed and secants turning into tangents: the same picture as the preview and the Easy scenario."
+  - youtubeId: "YG15m2VwSjA"
+    title: "Visualizing the chain rule and product rule | Chapter 4, Essence of calculus"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra la regola della catena come una catena di piccoli spostamenti che si moltiplicano, la stessa idea degli ingranaggi del laboratorio."
+      en: "Shows the chain rule as a chain of small changes that multiply, the same idea as the lab's gears."
+  - youtubeId: "tIeHLnjs5U8"
+    title: "Backpropagation calculus | Deep Learning Chapter 4"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Applica la regola della catena a un neurone con peso e bias, come nello scenario Difficile: per ora guardane l'inizio, il resto torna con la backpropagation."
+      en: "Applies the chain rule to a neuron with weight and bias, as in the Hard scenario: for now watch the beginning, the rest comes back with backpropagation."
+readings:
+  - title: "3Blue1Brown - Essence of calculus (serie completa)"
+    url: "https://www.3blue1brown.com/topics/calculus"
+    kind: course
+  - title: "Dive into Deep Learning - Calculus"
+    url: "https://d2l.ai/chapter_preliminaries/calculus.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §6.5 Back-Propagation and Other Differentiation Algorithms"
+    url: "https://www.deeplearningbook.org/contents/mlp.html"
+    kind: book

@@ -1,0 +1,50 @@
+slug: word-embeddings
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Ogni parola diventa un punto in uno spazio: le parole che compaiono negli stessi contesti stanno vicine, e le relazioni diventano spostamenti."
+  en: "Every word becomes a point in a space: words that appear in the same contexts sit close together, and relations become offsets."
+prerequisites: [vectors-matrices, dot-product, loss-functions]
+knowledge:
+  it:
+    - "Probabilità condizionata P(a | b) e distribuzione di probabilità su un insieme finito"
+    - "Esponenziale e logaritmo: log(a·b) = log a + log b e la derivata di log x"
+  en:
+    - "Conditional probability P(a | b) and a probability distribution over a finite set"
+    - "Exponential and logarithm: log(a·b) = log a + log b and the derivative of log x"
+lab: word-embeddings
+videos:
+  - youtubeId: "viZrOnJclY0"
+    title: "Word Embedding and Word2Vec, Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce passo per passo la rete di word2vec con numeri piccoli: ottimo per collegare la matrice di embedding alla rete che la addestra."
+      en: "Builds the word2vec network step by step with tiny numbers: ideal for connecting the embedding matrix to the network that trains it."
+  - youtubeId: "ISPId9Lhc1g"
+    title: "The Illustrated Word2vec - A Gentle Intro to Word Embeddings in Machine Learning"
+    channel: "Jay Alammar"
+    lang: en
+    start: 0
+    why:
+      it: "Il famoso articolo illustrato in versione parlata: dai vettori di parole alle analogie, con molte immagini e quasi nessuna formula."
+      en: "The famous illustrated article in spoken form: from word vectors to analogies, with many pictures and almost no formulas."
+  - youtubeId: "wjZofJX0v4M"
+    title: "Transformers, the tech behind LLMs | Deep Learning Chapter 5"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 747
+    why:
+      it: "Il segmento sugli embedding di parole (da 12:27): spazio ad alta dimensione, direzioni che codificano il significato e l'esempio re − uomo + donna."
+      en: "The segment on word embeddings (from 12:27): high-dimensional space, directions that encode meaning, and the king − man + woman example."
+readings:
+  - title: "Speech and Language Processing (Jurafsky, Martin), ch. 6 Vector Semantics and Embeddings"
+    url: "https://web.stanford.edu/~jurafsky/slp3/6.pdf"
+    kind: book
+  - title: "Mikolov et al. - Efficient Estimation of Word Representations in Vector Space (2013)"
+    url: "https://arxiv.org/abs/1301.3781"
+    kind: article
+  - title: "TensorFlow Embedding Projector - explore real embeddings in 3D"
+    url: "https://projector.tensorflow.org/"
+    kind: interactive

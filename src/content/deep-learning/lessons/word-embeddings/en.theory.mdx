@@ -1,0 +1,233 @@
+## Intuition
+
+“You shall know a word by the company it keeps,” wrote the linguist John Firth in 1957. It is the idea behind this whole chapter. What does “cat” mean? A dictionary explains it with other words; a computer, which only sees strings of letters, can do nothing with that. But read millions of sentences and you notice that “cat” shows up next to “purrs”, “fur”, “sofa”, “milk”, just as “dog” shows up next to “barks”, “fur”, “sofa”, “bone”. The two words keep similar company, so they have similar meanings. The company does not say what a word *is*, but it says who it gets mistaken for.
+
+The first attempt at feeding a word to a network is the most naive label: number the vocabulary and represent each word by a **one-hot vector**, all zeros with a single 1 at the word's position. It is a label, not a description: any two different words are equally far apart, so “cat” is as distant from “dog” as from “taxes”. And the vector is enormous: as many numbers as there are words in the vocabulary.
+
+A **word embedding** fixes both problems with one move: each word becomes a point in a space with a few hundred dimensions (instead of the tens of thousands of a one-hot vector), and the coordinates are not chosen by hand, they are **learned** from text, so that words with similar company end up at nearby points. Something surprising happens: not only do the neighbours make sense, the *differences* between points make sense too. The step from “man” to “woman” is almost the same as from “king” to “queen”; the step from “France” to “Paris” is almost the same as from “Italy” to “Rome”. A relation becomes an arrow, and an arrow can be added to another word.
+
+In the preview at the top of the page, move the λ slider from 0 to 1: the arrow starting at “king” applies the “woman − man” difference and lands next to “queen”. The rest of the lesson explains how the coordinates are learned, how closeness is measured, and why the arrow lands exactly there.
+
+<Callout type="mistake" title="This is not real word2vec">
+
+Real spaces have 100 to 300 dimensions and are learned from billions of words. The lab in this lesson uses a **toy space** instead: 60 words in just 3 dimensions, **designed by hand** so that the relations of the lesson are visible and only approximately true. These are not numbers computed by word2vec, and the figures you read (cosine 0.997, and so on) should not be taken as measurements of a real model. It exists to let you manipulate the idea; to explore real spaces open the *Embedding Projector* in the readings.
+
+</Callout>
+
+<Callout type="notation">
+
+- $\mathcal{V}$ is the **vocabulary**, $|\mathcal{V}|$ the number of words; $d$ is the embedding dimension, much smaller than $|\mathcal{V}|$.
+- $\mathbf{e}_i$ is the one-hot vector of word $i$; $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ is the **embedding matrix**, one row per word.
+- $\mathbf{v}_w$ is the vector of $w$ when it is the *center* word, $\mathbf{u}_w$ when it is a *context* word; $\mathbf{V}$ and $\mathbf{U}$ are the matrices collecting them, and $\boldsymbol{\theta}=(\mathbf{V},\mathbf{U})$ the model's parameters.
+- $\varphi$ is the angle between two vectors (we use $\varphi$ rather than $\theta$, which on this site denotes the parameters). $\hat{\mathbf{u}}=\mathbf{u}/\|\mathbf{u}\|$ is the normalized vector.
+- $\mathcal{L}$ is the loss and $\eta$ the learning rate, as in earlier lessons; $\nabla$ denotes the gradient.
+
+</Callout>
+
+## Formalization
+
+### From symbols to vectors
+
+Let $\mathcal{V}=\{w_1,\dots,w_{|\mathcal{V}|}\}$ be the vocabulary. The one-hot vector of word $w_i$ has length $|\mathcal{V}|$, equals $1$ at position $i$ and $0$ elsewhere. The dot product of two one-hot vectors is
+
+$$
+\mathbf{e}_i\cdot\mathbf{e}_j=\begin{cases}1 & i=j\\ 0 & i\neq j\end{cases}
+$$
+
+so every pair of different words is **orthogonal**: the representation holds no similarity information at all. An embedding matrix $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ replaces it: row $i$ is the dense vector $\mathbf{v}_{w_i}\in\mathbb{R}^d$ of word $w_i$. Getting that vector is the same as multiplying the matrix by the one-hot vector:
+
+$$
+\mathbf{v}_{w_i}=\mathbf{E}^{\top}\mathbf{e}_i
+$$
+
+because multiplying by a vector with a single $1$ **selects a row**. In practice nobody performs the multiplication: the embedding is a lookup table from which row $i$ is read, and the table itself holds the parameters to be learned. With $|\mathcal{V}|=50\,000$ words and $d=300$ dimensions that is $15\cdot 10^{6}$ numbers; each word, however, is described by only $300$ numbers rather than $50\,000$.
+
+### Cosine similarity
+
+To say how alike two vectors are, we look at the **cosine of the angle** between them. From the dot-product formula, $\mathbf{u}\cdot\mathbf{v}=\|\mathbf{u}\|\,\|\mathbf{v}\|\cos\varphi$ (lesson 0.2), we solve for $\cos\varphi$:
+
+$$
+\cos\varphi=\frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}=\hat{\mathbf{u}}\cdot\hat{\mathbf{v}}\in[-1,\,1]
+$$
+
+It is $1$ if the vectors point the same way, $0$ if they are orthogonal, $-1$ if they are opposite. We divide by the lengths because we care about direction, not magnitude: multiplying a vector by $5$ does not change its cosine with anything. A worked example: $\mathbf{u}=(3,4)$ and $\mathbf{v}=(4,3)$ have $\mathbf{u}\cdot\mathbf{v}=24$ and $\|\mathbf{u}\|=\|\mathbf{v}\|=5$, so
+
+$$
+\cos\varphi=\frac{24}{5\cdot 5}=0.96\qquad\Longrightarrow\qquad \varphi=\arccos(0.96)\approx 16.3^{\circ}
+$$
+
+In the lab, the “Ranking by cosine similarity” list sorts all the words by this number, from highest to lowest: the **nearest word** to a point $\mathbf{q}$ is $\arg\max_w\cos(\mathbf{v}_w,\mathbf{q})$. The values are exact in the 3D space, even when two points look close or far on the 2D map because of perspective.
+
+<Callout type="mistake" title="Close does not mean synonym">
+
+Two words are close if they appear in the same contexts, and opposites appear in the same contexts: “a ___ day” accepts “hot” as readily as “cold”. In the toy space, the nearest neighbour of “hot” is precisely “cold” (cosine 0.987). An embedding measures **similarity of use**, not identity of meaning: to tell “good” from “bad” you need extra information (for example a supervised task on top of the embeddings).
+
+</Callout>
+
+### The training task: skip-gram
+
+How do we find the coordinates? We invent a prediction task that can only be solved if words with similar contexts have similar vectors. In **skip-gram** (the word2vec variant introduced by Mikolov and colleagues in 2013) we take a text $w_1,\dots,w_T$ and a **context window** of width $m$. For each position $t$, the center word $w_t$ must predict each word $w_{t+j}$ with $j\in\{-m,\dots,-1,1,\dots,m\}$. With $m=1$ the sentence “the cat drinks the milk” produces $8$ (center $\to$ context) pairs: the$\to$cat, cat$\to$the, cat$\to$drinks, drinks$\to$cat, drinks$\to$the, the$\to$drinks, the$\to$milk, milk$\to$the.
+
+Every word has two vectors, $\mathbf{v}_w$ when it is the center and $\mathbf{u}_w$ when it is a context word. The **score** of a candidate word $y$ for a center $w$ is the dot product $s_y=\mathbf{u}_y^{\top}\mathbf{v}_w$ (large when the two vectors point the same way), and the probability of observing $x$ as a context of $w$ comes from a softmax over the whole vocabulary:
+
+$$
+P(x\mid w)=\frac{\exp(\mathbf{u}_x^{\top}\mathbf{v}_w)}{\sum_{y\in\mathcal{V}}\exp(\mathbf{u}_y^{\top}\mathbf{v}_w)}
+$$
+
+The loss is the average, over the observed pairs, of minus the log of the probability given to the true context word, that is, the cross-entropy from lesson 2.1:
+
+$$
+\mathcal{L}(\boldsymbol{\theta})=-\frac{1}{T}\sum_{t=1}^{T}\ \sum_{\substack{-m\le j\le m\\ j\neq 0}}\log P(w_{t+j}\mid w_t),\qquad \boldsymbol{\theta}=(\mathbf{V},\mathbf{U})
+$$
+
+It is a tiny network: a one-hot vector goes in, a first linear layer with no activation ($\mathbf{V}$) turns it into $\mathbf{v}_w$, a second linear layer ($\mathbf{U}$) computes one score per word, and the softmax turns the scores into probabilities. It is trained with gradient descent (lesson 2.2). At the end we throw away the part that predicts and **keep the table**: $\mathbf{v}_w$ is the embedding of word $w$. (A variant, CBOW, does the opposite: it predicts the center word from its context.)
+
+### Analogy arithmetic
+
+A relation reads as a difference between two words: $\mathbf{v}_c-\mathbf{v}_b$ is the arrow from $b$ (“man”) to $c$ (“woman”). To answer “man is to woman as $a$ (“king”) is to ?”, we add the arrow to $a$ and look for the word closest to the point we reach:
+
+$$
+\mathbf{q}=\mathbf{v}_a-\mathbf{v}_b+\mathbf{v}_c,\qquad \hat w=\arg\max_{w\in\mathcal{V}\setminus\{a,b,c\}}\cos(\mathbf{v}_w,\mathbf{q})
+$$
+
+The three input words are **excluded** from the candidates: without that rule the result is often one of them (in the lab, with $\lambda=0$ the word closest to $\mathbf{q}=\mathbf{v}_a$ is $a$ itself). In the lab the $\lambda$ slider sets how much of the arrow to apply, $\mathbf{q}=\mathbf{v}_a+\lambda(\mathbf{v}_c-\mathbf{v}_b)$: with $\lambda=0$ you stay at $a$, with $\lambda=1$ you get the classical arithmetic. On the map you see a **parallelogram**: the dashed arrow $b\to c$ and its copy $a\to\mathbf{q}$ are parallel and of equal length.
+
+<Callout type="insight" title="A relation is a direction">
+
+If every “male → female” pair shows (roughly) the same offset, then gender is a **direction** of the space, and it can be added to any word. The same goes for “country → capital” or “present → past”. Nobody taught these directions to the network: they emerge because, in text, the difference between “king” and “queen” is the same as between “man” and “woman”. The Derivation shows where this regularity comes from and how far you can rely on it.
+
+</Callout>
+
+## Derivation
+
+We answer two questions: (1) how does the skip-gram loss move the vectors of words that appear in similar contexts towards each other? (2) why do differences between vectors encode relations, that is, why does the parallelogram exist?
+
+### Step 1: the loss of one (center, context) pair
+
+Fix an observed pair: center word $w$, context word $x$. Call $s_y=\mathbf{u}_y^{\top}\mathbf{v}_w$ the score of a candidate word $y$ and $Z=\sum_{y\in\mathcal{V}}e^{s_y}$ the softmax denominator. The loss of the pair is $\ell(w,x)=-\log P(x\mid w)$. Substituting $P(x\mid w)=e^{s_x}/Z$ and using $\log(a/b)=\log a-\log b$:
+
+$$
+\ell(w,x)=-\log\frac{e^{s_x}}{Z}=-s_x+\log Z
+$$
+
+The total loss is the average of such terms over the pairs, so it is enough to differentiate one term at a time.
+
+### Step 2: the gradient with respect to the scores, then the vectors
+
+We start with the scores. The term $-s_x$ has derivative $-1$ with respect to $s_x$ and $0$ with respect to the other scores, that is, $-\mathbb{1}[y=x]$, where $\mathbb{1}[\cdot]$ equals $1$ if the condition holds and $0$ otherwise. For $\log Z$ we use the chain rule, $\partial\log Z/\partial s_y=\tfrac{1}{Z}\,\partial Z/\partial s_y=e^{s_y}/Z=P(y\mid w)$. Adding up:
+
+$$
+\frac{\partial\ell}{\partial s_y}=P(y\mid w)-\mathbb{1}[y=x]
+$$
+
+This is the familiar softmax-with-cross-entropy result (“predicted probability minus the one-hot target”): it equals $P(y\mid w)>0$ for every wrong word and $P(x\mid w)-1<0$ for the right one. Now the scores depend linearly on the vectors: $\partial s_y/\partial\mathbf{v}_w=\mathbf{u}_y$ and $\partial s_y/\partial\mathbf{u}_y=\mathbf{v}_w$. The chain rule gives, summing over all words $y$ because $\mathbf{v}_w$ influences every score,
+
+$$
+\nabla_{\mathbf{v}_w}\ell=\sum_{y\in\mathcal{V}}\big(P(y\mid w)-\mathbb{1}[y=x]\big)\mathbf{u}_y=-\mathbf{u}_x+\sum_{y\in\mathcal{V}}P(y\mid w)\,\mathbf{u}_y,\qquad \nabla_{\mathbf{u}_y}\ell=\big(P(y\mid w)-\mathbb{1}[y=x]\big)\,\mathbf{v}_w
+$$
+
+### Step 3: what the update does
+
+Write $\bar{\mathbf{u}}_w=\sum_{y}P(y\mid w)\,\mathbf{u}_y$ for the **predicted average** context vector that the model expects for the center word $w$. One gradient descent step with learning rate $\eta$ on the center vector gives
+
+$$
+\mathbf{v}_w\ \leftarrow\ \mathbf{v}_w-\eta\,\nabla_{\mathbf{v}_w}\ell=\mathbf{v}_w+\eta\,\big(\mathbf{u}_x-\bar{\mathbf{u}}_w\big)
+$$
+
+It reads easily: $\mathbf{v}_w$ **moves towards the true context vector** $\mathbf{u}_x$ and **away from the average of what the model expected**. The step vanishes when $\bar{\mathbf{u}}_w=\mathbf{u}_x$, that is, when the model predicts, on average, the right context. Now the key point: two center words, “cat” and “dog”, receive during training pulls towards the same context vectors $\mathbf{u}_{\text{purrs}}$, $\mathbf{u}_{\text{fur}}$, $\mathbf{u}_{\text{sofa}}\dots$, because those contexts appear next to both. Vectors pulled towards the same directions become similar: this is the formula that turns Firth's idea into geometry. Pen-and-paper exercise 3 works through one step with small numbers.
+
+A practical warning: the gradient sums over all $|\mathcal{V}|$ words, and with vocabularies of millions of words that is too slow. That is why word2vec uses a variant called *negative sampling*, which compares the true context with a handful of random words instead of the whole vocabulary (see the deep dive below).
+
+### Step 4: cosine and Euclidean distance
+
+Why does the lab sort by cosine and not by distance? For two normalized vectors ($\|\hat{\mathbf{u}}\|=\|\hat{\mathbf{v}}\|=1$) expand the squared distance:
+
+$$
+\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^{2}=\|\hat{\mathbf{u}}\|^{2}+\|\hat{\mathbf{v}}\|^{2}-2\,\hat{\mathbf{u}}\cdot\hat{\mathbf{v}}=2-2\cos\varphi
+$$
+
+The distance is a decreasing function of the cosine: sorting by largest cosine or by smallest distance between normalized vectors gives the **same ranking**. The cosine has the advantage of not depending on lengths, which in real models are affected by things such as how frequent the word is. Check it with numbers: for $\hat{\mathbf{u}}=(0.6,0.8)$ and $\hat{\mathbf{v}}=(0.8,0.6)$ (the vectors $(3,4)$ and $(4,3)$ divided by $5$) we get $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2=0.04+0.04=0.08=2-2\cdot0.96$.
+
+### Step 5: why analogies work
+
+We need two ingredients. The first is a result by Levy and Goldberg (2014): at its optimum, skip-gram with *negative sampling* (with $k$ negative examples per pair) satisfies, for every pair of words $(w,x)$,
+
+$$
+\mathbf{u}_x^{\top}\mathbf{v}_w=\mathrm{PMI}(w,x)-\log k,\qquad \mathrm{PMI}(w,x)=\log\frac{P(w,x)}{P(w)\,P(x)}
+$$
+
+where the **pointwise mutual information** (PMI) measures by how much $w$ and $x$ appear together more (or less) than they would by chance. The proof is in the deep dive below. Here we use it: the dot product between a word's vector and a context's vector *is* their PMI, up to a constant.
+
+The second ingredient is an assumption about text. Note that $\mathrm{PMI}(w,x)-\mathrm{PMI}(w',x)=\log\dfrac{P(x\mid w)}{P(x\mid w')}$, because $P(w,x)/P(w)=P(x\mid w)$ and $P(x)$ cancels. Suppose that going from “man” to “king” changes the probability of *every* context $x$ by the same factor, regardless of gender: if “throne” is, say, $20$ times more likely next to “king” than next to “man”, it is roughly as much more likely next to “queen” than next to “woman”. In formulas, for every $x$:
+
+$$
+\mathrm{PMI}(\text{king},x)-\mathrm{PMI}(\text{man},x)\approx\mathrm{PMI}(\text{queen},x)-\mathrm{PMI}(\text{woman},x)
+$$
+
+Replace PMI with the dot product and factor out $\mathbf{u}_x$ (the constant $-\log k$ cancels in the difference):
+
+$$
+\mathbf{u}_x^{\top}\,\underbrace{\big(\mathbf{v}_{\text{king}}-\mathbf{v}_{\text{man}}-\mathbf{v}_{\text{queen}}+\mathbf{v}_{\text{woman}}\big)}_{\mathbf{r}}\approx 0\qquad\text{for every context }x
+$$
+
+The vector $\mathbf{r}$ is orthogonal to all the context vectors. Since the $|\mathcal{V}|\gg d$ vectors $\mathbf{u}_x$ span all of $\mathbb{R}^d$, the only vector orthogonal to all of them is the zero vector: $\mathbf{r}\approx\mathbf{0}$, that is,
+
+$$
+\mathbf{v}_{\text{queen}}\approx\mathbf{v}_{\text{king}}-\mathbf{v}_{\text{man}}+\mathbf{v}_{\text{woman}}
+$$
+
+The parallelogram, then, is not something the model intends: it follows from the PMI and from an assumption about text. The assumption holds only roughly, and the $\approx$ sign all along the chain is essential: where the regularity does not hold (the pair is rare, the relation is irregular, the context is ambiguous) the analogy fails. In the lab you see it in the *Hard* scenario.
+
+<Callout type="deep-dive" title="Proof: negative sampling factorizes the PMI">
+
+*Negative sampling* replaces the softmax with a binary classifier, “true pair or fake pair?”. For every observed pair $(w,x)$ we draw $k$ words $n_1,\dots,n_k$ at random from the word-frequency distribution, and maximize
+
+$$
+\log\sigma(\mathbf{u}_x^{\top}\mathbf{v}_w)+\sum_{i=1}^{k}\log\sigma(-\mathbf{u}_{n_i}^{\top}\mathbf{v}_w)
+$$
+
+with $\sigma(s)=1/(1+e^{-s})$. Let $D$ be the set of pairs in the corpus and $\#(\cdot)$ the counts. A pair $(w,x)$ appears as a positive $\#(w,x)$ times; as a negative it appears on average $\#(w)\cdot k\cdot\#(x)/|D|$ times, because each occurrence of $w$ draws $k$ negatives and $x$ is drawn with probability $\#(x)/|D|$. Call $s=\mathbf{u}_x^{\top}\mathbf{v}_w$. That pair's contribution to the total objective is
+
+$$
+\ell(s)=A\log\sigma(s)+B\log\sigma(-s),\qquad A=\#(w,x),\quad B=\frac{k\,\#(w)\,\#(x)}{|D|}
+$$
+
+If the dimension $d$ is large enough to choose $s$ freely for every pair, each term is maximized on its own. The derivatives are $\tfrac{d}{ds}\log\sigma(s)=1-\sigma(s)=\sigma(-s)$ and $\tfrac{d}{ds}\log\sigma(-s)=-\sigma(s)$, hence
+
+$$
+\ell'(s)=A\,\sigma(-s)-B\,\sigma(s)=0\quad\Longleftrightarrow\quad\frac{\sigma(s)}{\sigma(-s)}=\frac{A}{B}
+$$
+
+But $\sigma(s)/\sigma(-s)=\dfrac{e^{s}/(1+e^{s})}{1/(1+e^{s})}=e^{s}$. Therefore
+
+$$
+s=\log\frac{A}{B}=\log\frac{\#(w,x)\,|D|}{k\,\#(w)\,\#(x)}=\log\frac{\#(w,x)\,|D|}{\#(w)\,\#(x)}-\log k=\mathrm{PMI}(w,x)-\log k
+$$
+
+The last step recognizes the empirical PMI. With finite $d$ the factorization is only approximate (a rank-$d$ matrix): that is why analogies are approximate too.
+
+</Callout>
+
+## When things go wrong
+
+Static embeddings are powerful but have precise limits, and the lab stages three of them in the *Hard* scenario (*Where the geometry fails*).
+
+**One word, one vector (polysemy).** The vector of “apple” is a single one, even though the word has two meanings, the fruit and the company. Since the vector is learned from the average of all its contexts, it ends up halfway: its neighbours are both food and technology. The same happens to “mouse” between animals and computers. The remedy, which you will meet in lesson 7.1, is to give every *occurrence* a different vector, computed from the context of the sentence (contextual embeddings). This also means an embedding like this one cannot tell which sense you mean.
+
+**Bias.** Embeddings learn from text, and text reflects stereotypes. In the work of Bolukbasi and colleagues (2016), analogies such as “man : computer programmer = woman : ?” returned stereotyped answers. In the toy space the effect was built in on purpose: “doctor − man + woman” gives “nurse”. Not because it is true, but because the vector of “doctor” sits slightly closer to the male side of the gender direction and the vector of “nurse” to the female side. Measuring and correcting these effects is a research area; the first rule is to know they exist.
+
+**Analogies are approximate.** The first result is not always the right one. In the lab, “Madrid − Spain + Russia” does not return “Moscow” in first place but in third: the Russia → Moscow pair is irregular in the toy space, as many real relations are, only less visibly. Always look at the ranking and not just the first item, and remember to exclude the input words. Standard benchmarks show that, even with well-trained embeddings, a non-negligible share of analogies fail.
+
+**The map is a shadow.** A 2D projection of a many-dimensional space distorts distances and angles: two points that are close on the map can be far apart in the space and vice versa (rotate the view in the lab to see it). Sums of vectors survive because the projection is linear; distances do not. The numbers in the ranking are computed in the real space. Techniques such as PCA and t-SNE (lesson 6.3) choose the projection so as to lose as little as possible.
+
+The [full lab](#lab) has three scenarios. **Easy** (*Who is close to whom*): look up the neighbours of a word and notice that opposites are as close as synonyms. **Medium** (*Word arithmetic*): apply different relations (gender, capital, verb tense, age) with the λ slider. **Hard** (*Where the geometry fails*): polysemy, bias, and an analogy whose first place is wrong. Use the “Try it” buttons, then change the words with the menus.
+
+## Summary
+
+- An **embedding** gives each word a dense vector of a few hundred numbers; a one-hot vector is as long as the vocabulary and only says “who”: every pair of words is orthogonal.
+- **Cosine similarity** $\cos\varphi=\dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\|\mathbf{v}\|}$ compares directions; for normalized vectors it ranks like Euclidean distance, because $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2=2-2\cos\varphi$.
+- **Skip-gram** learns the vectors by predicting context words from the center word: the softmax over scores $\mathbf{u}_y^{\top}\mathbf{v}_w$ with cross-entropy has gradient $-\mathbf{u}_x+\sum_yP(y\mid w)\mathbf{u}_y$ with respect to $\mathbf{v}_w$, which pulls $\mathbf{v}_w$ towards the true contexts; words with the same contexts become close.
+- **Analogies** are solved with $\mathbf{q}=\mathbf{v}_a-\mathbf{v}_b+\mathbf{v}_c$ and the largest cosine, excluding $a$, $b$, $c$. They work because the dot product is (up to a constant) the PMI and because a relation acts similarly on all contexts: an approximation, not a law.
+- Limits: one vector per word (polysemy), biases inherited from text, irregular relations, and 2D maps are shadows. Neighbours measure similarity of use, not synonymy.
+- The lab space is a 3-dimensional hand-designed **toy**, not word2vec output.
+- Next steps: **tokenization** (lesson 6.2) explains what the “words” entering the model really are, **latent spaces** (6.3) covers projecting embeddings, and **self-attention** (7.1) produces embeddings that depend on context.

@@ -1,0 +1,239 @@
+import starter from './code/activations.starter.py?raw';
+import solution from './code/activations.solution.py?raw';
+import tests from './code/activations.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="What is the maximum value of the derivative of the sigmoid $\sigma'(z)$, and where is it reached?"
+  options={[
+    {
+      text: "$1/4$, at $z = 0$.",
+      correct: true,
+      explanation: "Right: $\\sigma' = \\sigma(1 - \\sigma)$ equals $s(1 - s) = \\tfrac14 - (s - \\tfrac12)^2$ with $s = \\sigma(z)$, maximal for $s = \\tfrac12$, i.e. $z = 0$. Even at its best point the sigmoid passes on at most a quarter of the gradient."
+    },
+    {
+      text: "$1$, at $z = 0$.",
+      explanation: "No: the value $1$ is the maximum of the derivative of the tanh (at $z = 0$) and of the ReLU (for $z > 0$). For the sigmoid $\\sigma'(0) = 0.5\\cdot 0.5 = 0.25$."
+    },
+    {
+      text: "$1/2$, at $z = 0$.",
+      explanation: "No: $1/2$ is the value of the sigmoid at $z=0$, not of its derivative. The derivative is $\\sigma(0)(1 - \\sigma(0)) = 1/4$."
+    },
+    {
+      text: "It grows without bound for very large $z$.",
+      explanation: "No: on the contrary, for large $|z|$ the curve becomes flat and $\\sigma'(z) \\to 0$ (saturation). At $z = 5$ it is about $0.0066$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="A deep network has 10 hidden layers with sigmoid activation and its gradients become tiny in the layers close to the input. Which statements are correct?"
+  options={[
+    {
+      text: "At every layer the gradient is multiplied by $\\sigma'(z) \\le 1/4$, so it decays exponentially with depth (unless the weights are large).",
+      correct: true,
+      explanation: "Correct: the chain rule contains one factor $\\sigma'$ per layer, each at most $1/4$; the product of ten factors $\\le 1/4$ is at most $0.25^{10} \\approx 10^{-6}$ (if the weights do not compensate)."
+    },
+    {
+      text: "Replacing the sigmoid with the ReLU in the hidden layers alleviates the problem, because for $z > 0$ the derivative is 1.",
+      correct: true,
+      explanation: "Correct: a product of derivatives equal to 1 does not vanish. The ReLU does not saturate for $z > 0$; this is one of the reasons for its success."
+    },
+    {
+      text: "The problem disappears if the number of training epochs is increased.",
+      explanation: "No: more epochs do not change the size of the gradients in the first layers; they just update very slowly. The cause is structural (the product of factors), not time."
+    },
+    {
+      text: "The problem is due to the sigmoid not being differentiable.",
+      explanation: "No: the sigmoid is differentiable everywhere, with a continuous derivative. The trouble is that the derivative is small, not that it does not exist."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The softmax is applied to the logit vector $\mathbf{z} = (0,\ \ln 2,\ \ln 3)$. Which probabilities come out?"
+  options={[
+    {
+      text: "$(1/6,\\ 1/3,\\ 1/2)$",
+      correct: true,
+      explanation: "Right: $e^{0} = 1$, $e^{\\ln 2} = 2$, $e^{\\ln 3} = 3$, sum $6$, so the probabilities are $1/6,\\ 2/6,\\ 3/6$. The exponential «cancels» the logarithm."
+    },
+    {
+      text: "$(0,\\ 0.69,\\ 1.10)$ normalized by dividing by the sum of the logits.",
+      explanation: "No: the softmax does not normalize the logits but their exponentials. Besides, the logit $0$ would get probability $0$, whereas the softmax always returns strictly positive values."
+    },
+    {
+      text: "$(1/3,\\ 1/3,\\ 1/3)$, because the softmax flattens differences.",
+      explanation: "No: the softmax *amplifies* the differences between logits (through the exponential). Uniform is obtained only with equal logits, or with a very high temperature."
+    },
+    {
+      text: "$(0,\\ 2/5,\\ 3/5)$, because the logit $0$ corresponds to zero probability.",
+      explanation: "No: all the probabilities of a softmax are strictly positive. The logit $0$ does not mean «absent»: $e^0 = 1$, so the first class has probability $1/6$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A network must predict the price of a house (any positive real number). Which activation makes the most sense in the last layer?"
+  options={[
+    {
+      text: "None (identity), possibly with an external positivity constraint.",
+      correct: true,
+      explanation: "Right: for regression the output must be able to take any real value. Sigmoid and tanh confine the output to a small interval, and the softmax produces probabilities."
+    },
+    {
+      text: "Sigmoid.",
+      explanation: "No: the sigmoid returns values in $(0, 1)$, suitable for a probability but not for a price (unless the target variable is rescaled)."
+    },
+    {
+      text: "Softmax.",
+      explanation: "No: the softmax produces a vector of probabilities that add up to 1, suitable for classification, not for a single real value."
+    },
+    {
+      text: "Tanh.",
+      explanation: "No: the tanh confines the output to $(-1, 1)$, so it cannot represent a price of thousands of euros and can return negative values."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Computing a softmax by hand">
+
+Let $\mathbf{z} = (2,\ 1,\ 0)$.
+
+**(a)** Compute $\mathrm{softmax}(\mathbf{z})$ to three decimals, using $e \approx 2.718$.
+
+**(b)** Redo the computation after subtracting the maximum, $\mathbf{z} - 2 = (0, -1, -2)$: do you get the same result?
+
+**(c)** Compute the softmax of $\mathbf{z}$ with temperature $T = 2$. Is the distribution more or less concentrated?
+
+<Hint>
+
+The softmax divides each $e^{z_i}$ by the sum of all the exponentials. For (c) divide the logits by $T$ *before* exponentiating.
+
+</Hint>
+
+<Solution>
+
+**(a)** The exponentials are $e^{2} \approx 7.389$, $e^{1} \approx 2.718$, $e^{0} = 1$. The sum is $S = 7.389 + 2.718 + 1 = 11.107$. Therefore
+
+$$
+p = \left(\frac{7.389}{11.107},\ \frac{2.718}{11.107},\ \frac{1}{11.107}\right) \approx (0.665,\ 0.245,\ 0.090)
+$$
+
+Check: $0.665 + 0.245 + 0.090 = 1.000$. ✓
+
+**(b)** With $\mathbf{z} - 2 = (0, -1, -2)$ the exponentials are $1,\ e^{-1} \approx 0.368,\ e^{-2} \approx 0.135$, sum $1.503$:
+
+$$
+p = \left(\frac{1}{1.503},\ \frac{0.368}{1.503},\ \frac{0.135}{1.503}\right) \approx (0.665,\ 0.245,\ 0.090)
+$$
+
+Same result, as expected: adding (or subtracting) a constant to all the logits, the factor $e^{c}$ cancels between numerator and denominator. The version with the maximum subtracted is the one used in code because all the exponents are $\le 0$ and there is no overflow.
+
+**(c)** With $T = 2$ the logits become $\mathbf{z}/T = (1,\ 0.5,\ 0)$. The exponentials are $e^{1} \approx 2.718$, $e^{0.5} \approx 1.649$, $e^{0} = 1$, sum $5.367$:
+
+$$
+p \approx (0.506,\ 0.307,\ 0.186)
+$$
+
+The distribution is *less* concentrated (the maximum drops from $0.665$ to $0.506$): a high temperature flattens the probabilities, a low one concentrates them on the largest logit.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The gradient through a sigmoid neuron">
+
+A neuron has a single input $x = 2$, weight $w = 0.5$, bias $b = -1$ and sigmoid activation: $a = \sigma(wx + b)$. The target is $y = 1$ and the loss is $\mathcal{L} = (a - y)^2$.
+
+**(a)** Compute $z$, $a$ and $\mathcal{L}$.
+
+**(b)** Compute $\partial\mathcal{L}/\partial w$ with the chain rule, writing the three factors.
+
+**(c)** Take one gradient descent step with $\eta = 0.5$ and compute the new $w$.
+
+<Hint>
+
+The chain is $\mathcal{L} \to a \to z \to w$: $\dfrac{\partial\mathcal{L}}{\partial w} = \dfrac{\partial\mathcal{L}}{\partial a}\cdot\dfrac{\partial a}{\partial z}\cdot\dfrac{\partial z}{\partial w}$. Remember $\sigma'(z) = \sigma(z)(1 - \sigma(z))$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = wx + b = 0.5\cdot 2 - 1 = 0$. So $a = \sigma(0) = 0.5$ and $\mathcal{L} = (0.5 - 1)^2 = 0.25$.
+
+**(b)** The three factors:
+
+- $\dfrac{\partial\mathcal{L}}{\partial a} = 2(a - y) = 2(0.5 - 1) = -1$;
+- $\dfrac{\partial a}{\partial z} = \sigma'(z) = \sigma(0)(1 - \sigma(0)) = 0.25$;
+- $\dfrac{\partial z}{\partial w} = x = 2$.
+
+The product is
+
+$$
+\frac{\partial\mathcal{L}}{\partial w} = (-1)\cdot 0.25\cdot 2 = -0.5
+$$
+
+The negative sign says that increasing $w$ lowers the loss. Note that the factor $\sigma'(0) = 0.25$ is the *maximum* possible: at a saturated point the gradient would be much smaller.
+
+**(c)** The descent step is $w \leftarrow w - \eta\,\dfrac{\partial\mathcal{L}}{\partial w} = 0.5 - 0.5\cdot(-0.5) = 0.75$. With the new weight $z = 0.75\cdot 2 - 1 = 0.5$, $a = \sigma(0.5) \approx 0.622$ and $\mathcal{L} \approx (0.622 - 1)^2 \approx 0.143$: the loss went down from $0.25$ to about $0.143$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Why activations are needed">
+
+A two-layer network has $\mathbf{W}^{(1)} = \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}$, $\mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ 1 \end{pmatrix}$, $\mathbf{W}^{(2)} = \begin{pmatrix} 1 & -1 \end{pmatrix}$, $b^{(2)} = 2$.
+
+**(a)** Without activations, $y = \mathbf{W}^{(2)}(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}) + b^{(2)}$. Find the matrix $\mathbf{W}' = \mathbf{W}^{(2)}\mathbf{W}^{(1)}$ and the bias $b'$ such that $y = \mathbf{W}'\mathbf{x} + b'$.
+
+**(b)** Check the formula for $\mathbf{x} = (1, -3)$.
+
+**(c)** Insert a ReLU between the two layers, $y = \mathbf{W}^{(2)}\,\mathrm{ReLU}(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}) + b^{(2)}$, and compute $y$ for the same $\mathbf{x}$. Is it still equal to the result of (b)?
+
+<Hint>
+
+The product of a $1\times 2$ matrix and a $2\times 2$ matrix is a $1\times 2$ matrix. For the bias: $b' = \mathbf{W}^{(2)}\mathbf{b}^{(1)} + b^{(2)}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The matrix product is
+
+$$
+\mathbf{W}' = \begin{pmatrix} 1 & -1 \end{pmatrix}\begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 1\cdot 1 + (-1)\cdot 0 & 1\cdot 2 + (-1)\cdot 1 \end{pmatrix} = \begin{pmatrix} 1 & 1 \end{pmatrix}
+$$
+
+and the bias is $b' = \mathbf{W}^{(2)}\mathbf{b}^{(1)} + b^{(2)} = 1\cdot 0 + (-1)\cdot 1 + 2 = 1$. So $y = x_1 + x_2 + 1$: the two-layer linear network is one single linear function.
+
+**(b)** For $\mathbf{x} = (1, -3)$ the compact formula gives $y = 1 - 3 + 1 = -1$. As a check, layer by layer: $\mathbf{a}^{(1)} = \mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)} = (1 - 6 + 0,\ 0 - 3 + 1) = (-5,\ -2)$, then $y = 1\cdot(-5) + (-1)\cdot(-2) + 2 = -5 + 2 + 2 = -1$. ✓
+
+**(c)** With the ReLU, $\mathrm{ReLU}(-5, -2) = (0, 0)$ and therefore $y = 1\cdot 0 + (-1)\cdot 0 + 2 = 2 \ne -1$. The non-linearity broke the equality: the network with ReLU is no longer reducible to $x_1 + x_2 + 1$ and can represent functions that no linear transformation can express.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Activation functions and softmax in NumPy" starter={starter} solution={solution} tests={tests}>
+
+Implement four functions that work on both numbers and NumPy arrays: `sigmoid(z)`, its derivative `sigmoid_prime(z)`, `leaky_relu(z, alpha)` and `softmax(z, T)`. The skeleton currently returns `z` unchanged: replace each `TODO` with the right formula.
+
+For the softmax remember the two details from the lesson: divide by the temperature `T` and subtract the maximum before exponentiating (otherwise `np.exp(1000)` overflows); it must also act on the *last axis*, so that it works on a matrix with one logit vector per row (`np.max(z, axis=-1, keepdims=True)`). Press *Run* to compare the results with the numbers in the lesson and *Check* to run the tests.
+
+Then experiment: compute `sigmoid_prime(5.0)` and compare it with `sigmoid_prime(0.0)`, and try `softmax([1000, 1000, 0])` without subtracting the maximum to see the `nan`s.
+
+</CodeExercise>
+
+</ExerciseGroup>

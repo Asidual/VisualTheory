@@ -1,0 +1,42 @@
+slug: perceptron
+level: base
+readingMinutes: 25
+oneLiner:
+  it: "Un neurone somma i suoi ingressi pesati, aggiunge un bias e risponde sì o no: geometricamente, traccia una retta che divide il piano in due."
+  en: "A neuron adds up its weighted inputs, adds a bias and answers yes or no: geometrically, it draws a line that splits the plane in two."
+prerequisites: [vectors-matrices, dot-product]
+knowledge:
+  it:
+    - "Equazione di una retta nel piano e significato di pendenza e intercetta"
+    - "Prodotto scalare di due vettori a livello intuitivo: somma dei prodotti componente per componente"
+  en:
+    - "The equation of a line in the plane and the meaning of slope and intercept"
+    - "The dot product of two vectors at an intuitive level: the sum of component-wise products"
+lab: perceptron
+videos:
+  - youtubeId: "aircAruvnKk"
+    title: "But what is a neural network? | Deep learning chapter 1"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra il neurone come funzione: ingressi pesati, bias come soglia e perché si sommano molti di questi neuroni. È la cornice in cui il percettrone trova posto."
+      en: "Shows the neuron as a function: weighted inputs, the bias as a threshold, and why many of them are stacked. It is the frame in which the perceptron sits."
+  - youtubeId: "ntKn5TPHHAk"
+    title: "10.2: Neural Networks: Perceptron Part 1 - The Nature of Code"
+    channel: "The Coding Train"
+    lang: en
+    start: 0
+    why:
+      it: "Presenta il percettrone con un esempio concreto (punti sopra o sotto una retta): ingressi, pesi e funzione di attivazione, e come tutto si traduce in codice."
+      en: "Introduces the perceptron through a concrete example (points above or below a line): inputs, weights and the activation function, and how it all translates into code."
+readings:
+  - title: "Neural Networks and Deep Learning (Nielsen), cap. 1: Perceptrons"
+    url: "http://neuralnetworksanddeeplearning.com/chap1.html"
+    kind: book
+  - title: "Perceptron (Wikipedia)"
+    url: "https://en.wikipedia.org/wiki/Perceptron"
+    kind: article
+  - title: "TensorFlow Playground"
+    url: "https://playground.tensorflow.org/"
+    kind: interactive

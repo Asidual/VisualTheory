@@ -1,0 +1,188 @@
+## Intuition
+
+A **vector** can be pictured in two ways that are really the same object. The first is an **arrow** that starts at the center of the plane, the origin, and ends at a point. The second is a **list of numbers**: the point $(1, 2)$ is "one step right and two steps up". When a neural network processes an image, a word or a sentence, it turns it into a list of numbers of this kind, only much longer.
+
+The plane has two special arrows: $\hat{\imath} = (1, 0)$, of length one pointing right, and $\hat{\jmath} = (0, 1)$, of length one pointing up. They are called **basis vectors** because every other arrow is built from them: $(1, 2)$ is "one times $\hat{\imath}$ plus two times $\hat{\jmath}$". A sum of arrows scaled this way is called a **linear combination**.
+
+Now imagine deforming the whole plane: you stretch it, rotate it, slant it. A **linear transformation** is a deformation with three properties: the origin stays put, straight lines stay straight, and the lines of a grid stay parallel and evenly spaced. Rotations, stretches and shears do; moving the origin or folding the plane does not.
+
+The central point of the lesson is this: **to describe a linear transformation it is enough to say where $\hat{\imath}$ and $\hat{\jmath}$ end up.** The rest of the plane follows, because every point is a combination of those two arrows and the deformed grid keeps the same proportions. Writing the two destinations side by side, as columns, gives the **matrix**.
+
+In the preview at the top of the page, move the slider $b$: the grid deforms and the two arrows move. At $b = 2$ the arrows become parallel and the whole plane is squashed onto a line. The rest of the lesson explains why, and how to do it with numbers.
+
+<Callout type="notation">
+
+- $\mathbf{x} = (x_1, x_2)$ is a vector (bold lowercase); $x_1$ and $x_2$ are its components.
+- $\hat{\imath}$ and $\hat{\jmath}$ are the basis vectors of the plane.
+- $\mathbf{M} = \begin{pmatrix} a & b \\ c & d \end{pmatrix}$ is a $2\times 2$ matrix (bold uppercase). For generic matrices in this lesson we use $\mathbf{M}$, $\mathbf{A}$, $\mathbf{B}$; in neural networks the weight matrices will be $\mathbf{W}$, as in the rest of the site.
+- $\mathbf{M}\mathbf{x}$ is the matrix applied to the vector; $\mathbf{A}\mathbf{B}$ is the product of two matrices.
+- $\det\mathbf{M}$ is the determinant, defined below.
+
+</Callout>
+
+## Formalization
+
+A $2\times 2$ matrix is a table with two rows and two columns. Its **columns** are the images of the basis vectors:
+
+$$
+\mathbf{M} = \begin{pmatrix} a & b \\ c & d \end{pmatrix}, \qquad \mathbf{M}\hat{\imath} = \begin{pmatrix} a \\ c \end{pmatrix}, \qquad \mathbf{M}\hat{\jmath} = \begin{pmatrix} b \\ d \end{pmatrix}
+$$
+
+Since $\mathbf{x} = x_1\hat{\imath} + x_2\hat{\jmath}$ and the transformation respects linear combinations, the image of any vector is the same combination of the two columns. This is the **matrix-vector product**:
+
+$$
+\mathbf{M}\mathbf{x} = x_1\begin{pmatrix} a \\ c \end{pmatrix} + x_2\begin{pmatrix} b \\ d \end{pmatrix} = \begin{pmatrix} a\,x_1 + b\,x_2 \\ c\,x_1 + d\,x_2 \end{pmatrix}
+$$
+
+An example with numbers. The **shear** $\mathbf{M} = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$ keeps $\hat{\imath}$ fixed, so it stays $(1, 0)$, and tilts $\hat{\jmath}$ to $(1, 1)$. Where does $(1, 2) = 1\,\hat{\imath} + 2\,\hat{\jmath}$ end up?
+
+$$
+\mathbf{M}\begin{pmatrix} 1 \\ 2 \end{pmatrix} = 1\begin{pmatrix} 1 \\ 0 \end{pmatrix} + 2\begin{pmatrix} 1 \\ 1 \end{pmatrix} = \begin{pmatrix} 3 \\ 2 \end{pmatrix}
+$$
+
+The formulas give the same result: $a x_1 + b x_2 = 1\cdot 1 + 1\cdot 2 = 3$ and $c x_1 + d x_2 = 0\cdot 1 + 1\cdot 2 = 2$. In the lab, *Medium* scenario, the guided example about the shear reproduces exactly this computation.
+
+<Callout type="mistake">
+
+**The images of the basis vectors are the columns, not the rows.** For $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$ the vector $\hat{\imath}$ goes to the first column, $(2, 1)$, not to the first row $(2, -1)$. Reading rows instead of columns gives the wrong transformation (that of the transposed matrix): for $(1, 2)$ you would get $(2\cdot 1 + 1\cdot 2,\ -1\cdot 1 + 3\cdot 2) = (4, 5)$ instead of the correct $(0, 7)$.
+
+</Callout>
+
+### The determinant: how areas change
+
+The unit square, with vertices $(0,0)$, $(1,0)$, $(1,1)$, $(0,1)$, becomes a parallelogram with sides $\mathbf{M}\hat{\imath}$ and $\mathbf{M}\hat{\jmath}$. Its value is the **determinant**:
+
+$$
+\det\mathbf{M} = ad - bc
+$$
+
+It is the **signed** area of the image of the unit square, and since the transformation is linear every area is multiplied by the same factor $|\det\mathbf{M}|$. For $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$ it is $2\cdot 3 - (-1)\cdot 1 = 7$: every shape becomes 7 times larger. The sign tells the orientation: if positive, $\mathbf{M}\hat{\jmath}$ stays on the "left" of $\mathbf{M}\hat{\imath}$ as before; if negative, the grid has been flipped, as in a mirror. If it is zero the two columns are parallel and the parallelogram is flattened into a segment: **the plane collapses onto a line**.
+
+### When you can go back
+
+If $\det\mathbf{M} \neq 0$ the transformation can be undone by the **inverse matrix**, which has a closed form for $2\times 2$ matrices:
+
+$$
+\mathbf{M}^{-1} = \frac{1}{ad - bc}\begin{pmatrix} d & -b \\ -c & a \end{pmatrix}
+$$
+
+For $\mathbf{M} = \begin{pmatrix} 2 & 1 \\ 1 & 3 \end{pmatrix}$ the determinant is $5$ and $\mathbf{M}^{-1} = \tfrac{1}{5}\begin{pmatrix} 3 & -1 \\ -1 & 2 \end{pmatrix}$. The point $(1, 2)$ goes to $\mathbf{M}(1, 2) = (4, 7)$ and $\mathbf{M}^{-1}(4, 7) = \tfrac{1}{5}(3\cdot 4 - 7,\ -4 + 2\cdot 7) = \tfrac{1}{5}(5, 10) = (1, 2)$: we are back at the starting point. If $\det\mathbf{M} = 0$ the formula divides by zero: the transformation is **not invertible**, because different points land on the same point and the information is lost.
+
+### Composing two transformations
+
+Applying $\mathbf{B}$ first and then $\mathbf{A}$ is still a linear transformation, described by the **product** $\mathbf{A}\mathbf{B}$. It is written this way because it is read from right to left: $(\mathbf{A}\mathbf{B})\mathbf{x} = \mathbf{A}(\mathbf{B}\mathbf{x})$, that is, $\mathbf{B}$ acts first. Take the shear $\mathbf{S} = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$ and the counter-clockwise rotation by $90^\circ$, $\mathbf{R} = \begin{pmatrix} 0 & -1 \\ 1 & 0 \end{pmatrix}$, which sends $\hat{\imath}$ to $(0, 1)$ and $\hat{\jmath}$ to $(-1, 0)$. The two products are
+
+$$
+\mathbf{S}\mathbf{R} = \begin{pmatrix} 1 & -1 \\ 1 & 0 \end{pmatrix}, \qquad \mathbf{R}\mathbf{S} = \begin{pmatrix} 0 & -1 \\ 1 & 1 \end{pmatrix}
+$$
+
+and the point $(1, 2)$ lands in two different places: $\mathbf{S}\mathbf{R}(1, 2) = (-1, 1)$ (first it rotates to $(-2, 1)$, then the shear takes it to $(-1, 1)$) and $\mathbf{R}\mathbf{S}(1, 2) = (-2, 3)$ (first the shear takes it to $(3, 2)$, then the rotation to $(-2, 3)$). Matrix multiplication is **not commutative**: the order matters. The *Hard* scenario of the lab shows it with the same pair of transformations.
+
+<Callout type="mistake">
+
+**$\mathbf{A}\mathbf{B}$ does not mean "first $\mathbf{A}$, then $\mathbf{B}$".** In a product the matrix on the right acts first, as in function notation: $f(g(x))$ applies $g$ first. Swapping the factors changes the result, as $\mathbf{S}\mathbf{R} \neq \mathbf{R}\mathbf{S}$ above shows. Some pairs do commute (two rotations, two scalings along the axes), but they are the exception.
+
+</Callout>
+
+## Derivation
+
+Here we justify the four statements the lesson rests on: (1) a linear transformation is determined by its two columns; (2) the determinant is the area of the parallelogram; (3) the matrix product is computed column by column and determinants multiply; (4) a matrix with zero determinant flattens the plane.
+
+### Step 1: two columns are enough
+
+A transformation $T$ of the plane is **linear** if for every pair of vectors $\mathbf{u}$, $\mathbf{v}$ and every number $k$
+
+$$
+T(\mathbf{u} + \mathbf{v}) = T(\mathbf{u}) + T(\mathbf{v}), \qquad T(k\,\mathbf{u}) = k\,T(\mathbf{u})
+$$
+
+These two rules immediately imply that the origin stays fixed: $T(\mathbf{0}) = T(0\cdot\mathbf{v}) = 0\cdot T(\mathbf{v}) = \mathbf{0}$. Now write any vector as $\mathbf{x} = x_1\hat{\imath} + x_2\hat{\jmath}$ and apply the two rules, the sum first and then the multiplication by a number:
+
+$$
+T(\mathbf{x}) = T(x_1\hat{\imath} + x_2\hat{\jmath}) = x_1\,T(\hat{\imath}) + x_2\,T(\hat{\jmath})
+$$
+
+Calling $T(\hat{\imath}) = (a, c)$ and $T(\hat{\jmath}) = (b, d)$, the result is exactly $\mathbf{M}\mathbf{x}$ with $\mathbf{M}$ having these two vectors as columns. So **every linear transformation of the plane is a $2\times 2$ matrix**, and the four numbers $a, b, c, d$ are all the information needed. Conversely, every $\mathbf{M}\mathbf{x}$ is linear: from the formula $\mathbf{M}\mathbf{x} = (a x_1 + b x_2,\ c x_1 + d x_2)$ one checks directly that sums and multiples are preserved.
+
+### Step 2: the determinant is an area
+
+The unit square becomes the parallelogram with sides $\mathbf{u} = (a, c)$ and $\mathbf{v} = (b, d)$. One idea is enough to compute its area: **sliding one side along the direction of the other does not change the area**. The base $\mathbf{u}$ stays the same, and so does the height, the distance from the line of $\mathbf{u}$: it is like pushing a deck of cards sideways.
+
+Assume $a \neq 0$ and replace $\mathbf{v}$ with $\mathbf{v}' = \mathbf{v} - \tfrac{b}{a}\,\mathbf{u}$, that is, $\mathbf{v}$ slid along $\mathbf{u}$. Its components are
+
+$$
+\mathbf{v}' = \left(b - \tfrac{b}{a}\,a,\ \ d - \tfrac{b}{a}\,c\right) = \left(0,\ \frac{ad - bc}{a}\right)
+$$
+
+Now $\mathbf{v}'$ is vertical. The parallelogram with sides $\mathbf{u}$ and $\mathbf{v}'$ has two vertical sides of length $\left|\tfrac{ad - bc}{a}\right|$, a horizontal distance $|a|$ apart, because that is how far $\mathbf{u}$ moves horizontally. Taking a vertical side as the base, the height is $|a|$:
+
+$$
+\text{area} = |a|\cdot\left|\frac{ad - bc}{a}\right| = |ad - bc|
+$$
+
+If instead $a = 0$, the side $\mathbf{u} = (0, c)$ is already vertical with length $|c|$, and the other side moves $|b|$ horizontally: the area is $|bc|$, which for $a = 0$ is again $|ad - bc|$.
+
+Check with $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$: $\mathbf{u} = (2, 1)$, $\mathbf{v} = (-1, 3)$ and $\mathbf{v}' = (-1, 3) + \tfrac{1}{2}(2, 1) = \left(0, \tfrac{7}{2}\right)$, so the area is $2\cdot\tfrac{7}{2} = 7$, the same as $\det\mathbf{M}$.
+
+It remains to go from the unit square to any region. A small square of side $\varepsilon$ is the unit square shrunk by a factor $\varepsilon$ and moved. By linearity, $\mathbf{M}(\varepsilon\,\mathbf{x}) = \varepsilon\,\mathbf{M}\mathbf{x}$, so its image is the parallelogram above shrunk by the same factor and moved, with area $\varepsilon^2\,|\det\mathbf{M}|$. Any region can be approximated as closely as you like by smaller and smaller squares, and each one changes area by the same factor. So **every** region changes area by the factor $|\det\mathbf{M}|$. The sign comes from swapping the columns: swapping $\mathbf{u}$ and $\mathbf{v}$ gives $bc - ad = -(ad - bc)$, and the orientation reverses.
+
+### Step 3: the product, column by column
+
+To apply $\mathbf{A}$ after $\mathbf{B}$ we compute the columns of the result, that is, the images of $\hat{\imath}$ and $\hat{\jmath}$. The first column of $\mathbf{A}\mathbf{B}$ is $\mathbf{A}(\mathbf{B}\hat{\imath})$: the matrix $\mathbf{A}$ applied to the first column of $\mathbf{B}$. Same for the second. Writing the entries of $\mathbf{A}$ and $\mathbf{B}$ as $a_{ij}$ and $b_{ij}$ (row $i$, column $j$):
+
+$$
+\mathbf{A}\mathbf{B} = \begin{pmatrix} a_{11}b_{11} + a_{12}b_{21} & a_{11}b_{12} + a_{12}b_{22} \\ a_{21}b_{11} + a_{22}b_{21} & a_{21}b_{12} + a_{22}b_{22} \end{pmatrix}
+$$
+
+With numbers: the columns of $\mathbf{R}$ are $(0, 1)$ and $(-1, 0)$. Applying $\mathbf{S}$ to the first gives $\mathbf{S}(0, 1) = (0 + 1,\ 0 + 1) = (1, 1)$, to the second $\mathbf{S}(-1, 0) = (-1, 0)$. So $\mathbf{S}\mathbf{R}$ has columns $(1, 1)$ and $(-1, 0)$, that is, exactly $\begin{pmatrix} 1 & -1 \\ 1 & 0 \end{pmatrix}$. For $\mathbf{R}\mathbf{S}$: the columns of $\mathbf{S}$ are $(1, 0)$ and $(1, 1)$, and $\mathbf{R}$ sends them to $(0, 1)$ and $(-1, 1)$, hence $\begin{pmatrix} 0 & -1 \\ 1 & 1 \end{pmatrix}$.
+
+The determinant of a product is the product of the determinants, $\det(\mathbf{A}\mathbf{B}) = \det\mathbf{A}\,\det\mathbf{B}$, for a geometric reason: $\mathbf{B}$ multiplies every area by $|\det\mathbf{B}|$, then $\mathbf{A}$ multiplies it by $|\det\mathbf{A}|$. With $\mathbf{A} = \begin{pmatrix} 2 & 0 \\ 0 & 3 \end{pmatrix}$ and $\mathbf{B} = \mathbf{S}$: $\mathbf{A}\mathbf{B} = \begin{pmatrix} 2 & 2 \\ 0 & 3 \end{pmatrix}$ and $\det(\mathbf{A}\mathbf{B}) = 2\cdot 3 - 2\cdot 0 = 6 = 6\cdot 1$. In particular, if one factor has determinant $0$ so does the product, **in either order**: in the lab, with the singular matrix, the composition with the rotation collapses anyway.
+
+### Step 4: why $\det = 0$ flattens the plane
+
+If $ad - bc = 0$ the columns $(a, c)$ and $(b, d)$ are parallel: one is a multiple of the other, say $(b, d) = k\,(a, c)$ (or the first column is zero). Then for every $\mathbf{x}$
+
+$$
+\mathbf{M}\mathbf{x} = x_1\begin{pmatrix} a \\ c \end{pmatrix} + x_2\,k\begin{pmatrix} a \\ c \end{pmatrix} = (x_1 + k\,x_2)\begin{pmatrix} a \\ c \end{pmatrix}
+$$
+
+All the images are multiples of a single vector, so they lie on a line (or at a point, if that vector is zero too). Example: $\begin{pmatrix} 1 & 2 \\ 2 & 4 \end{pmatrix}$ has $k = 2$, sends $(x_1, x_2)$ to $(x_1 + 2x_2)\,(1, 2)$, so $(1, 2)$ goes to $5\,(1, 2) = (5, 10)$. Two different points, $(2, 0)$ and $(0, 1)$, both land on $(2, 4)$: from $(2, 4)$ you cannot tell which one you started from.
+
+This is why a collapse is lost information, and why the inverse formula, which divides by $ad - bc$, makes no sense when it is zero.
+
+<Callout type="insight">
+
+A matrix is a function that takes a vector and returns another. Three questions are enough to "read" it without computing: where do the two columns go? Does the parallelogram they form have area larger or smaller than 1? Does it have the same orientation as before? The determinant answers the last two; the columns answer the first.
+
+</Callout>
+
+<Callout type="deep-dive" title="Rectangular matrices: changing dimension">
+
+The weight matrices of networks are rarely square. A matrix $\mathbf{W}$ with $m$ rows and $n$ columns turns vectors with $n$ components into vectors with $m$ components: its $n$ columns are the images of the $n$ basis vectors, each with $m$ components, and the rule is the same: $\mathbf{W}\mathbf{x} = x_1\,(\text{column } 1) + \dots + x_n\,(\text{column } n)$. For example
+
+$$
+\begin{pmatrix} 1 & 0 & 2 \\ 0 & 1 & -1 \end{pmatrix}\begin{pmatrix} 1 \\ 2 \\ 3 \end{pmatrix} = 1\begin{pmatrix} 1 \\ 0 \end{pmatrix} + 2\begin{pmatrix} 0 \\ 1 \end{pmatrix} + 3\begin{pmatrix} 2 \\ -1 \end{pmatrix} = \begin{pmatrix} 7 \\ -1 \end{pmatrix}
+$$
+
+sends three-dimensional space to the plane. The determinant is defined only for square matrices, but the idea of "lost information" remains: from $(7, -1)$ you cannot recover $(1, 2, 3)$, because three numbers have been squeezed into two.
+
+</Callout>
+
+## Where you will meet this
+
+This lesson does not depend on any other, but it supports many of the ones that follow. You do not need them to understand this one: they are here only to show where what you learned ends up.
+
+- **The perceptron** (lesson 1.1) computes $w_1x_1 + w_2x_2 + b$: a single row of a matrix applied to $\mathbf{x}$, plus a number. That row, read as a dot product, is the topic of lesson 0.2.
+- **Multilayer networks** (lesson 1.3) compute $\mathbf{h} = \sigma(\mathbf{W}\mathbf{x} + \mathbf{b})$ at every layer: a matrix $\mathbf{W}$ that deforms space, a shift $\mathbf{b}$, then a fold $\sigma$ that is not linear.
+- **Networks warp space** (lesson 1.4) shows the whole network as a sequence of transformations of the plane: the same kind of picture as this lesson, with folds added.
+- **Why the fold is needed.** Composing two matrices gives a matrix again: $\mathbf{W}_2(\mathbf{W}_1\mathbf{x}) = (\mathbf{W}_2\mathbf{W}_1)\mathbf{x}$. A network made only of matrices would be equivalent to a single layer, however deep. Activation functions (lesson 1.2) exist precisely to break this rule.
+- **Attention** (lesson 7.1) uses three weight matrices to project each word into three different spaces: the same deformations, applied to much longer vectors.
+
+## Summary
+
+- A **vector** is an arrow from the origin or, equivalently, a list of numbers. Every vector of the plane is a linear combination $x_1\hat{\imath} + x_2\hat{\jmath}$ of the two basis vectors.
+- A **linear transformation** keeps the center fixed and keeps the grid lines straight, parallel and evenly spaced. It is described by a **matrix** whose **columns** are the images of $\hat{\imath}$ and $\hat{\jmath}$.
+- The matrix-vector product is $\mathbf{M}\mathbf{x} = x_1(\text{column 1}) + x_2(\text{column 2})$. Example: the shear $\begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$ sends $(1, 2)$ to $(3, 2)$.
+- The **determinant** $ad - bc$ is the signed area of the image of the unit square: it multiplies every area, a negative sign flips orientation, zero flattens the plane onto a line and makes the transformation non-invertible.
+- Composing two transformations is the **matrix product**: $\mathbf{A}\mathbf{B}$ applies $\mathbf{B}$ first. It is not commutative, and $\det(\mathbf{A}\mathbf{B}) = \det\mathbf{A}\,\det\mathbf{B}$.
+- Every layer of a neural network contains a transformation of this kind: the perceptron, MLP and *space warping* (lessons 1.1, 1.3, 1.4) use it constantly.

@@ -1,0 +1,140 @@
+/* Gradient lab (lesson 0.4). Colors come only from the global tokens; classes are prefixed lab-gradient-. */
+
+/* The overlay sits exactly on top of the ContourPlot (same viewBox and box, minus its 1px border). */
+.lab-gradient-stage {
+  position: relative;
+}
+
+.lab-gradient-overlay {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  pointer-events: none;
+}
+
+.lab-gradient-halo {
+  fill: none;
+  stroke: var(--bg);
+  stroke-opacity: 0.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lab-gradient-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lab-gradient-grad {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+
+.lab-gradient-grad-head {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.lab-gradient-px {
+  stroke: var(--start);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 4;
+}
+
+.lab-gradient-px-head {
+  fill: var(--start);
+}
+
+.lab-gradient-py {
+  stroke: var(--warn);
+  stroke-width: 3;
+  stroke-dasharray: 1 5;
+}
+
+.lab-gradient-py-head {
+  fill: var(--warn);
+}
+
+.lab-gradient-dir {
+  stroke: var(--good);
+  stroke-width: 3;
+}
+
+.lab-gradient-dir-head {
+  fill: var(--good);
+  stroke: var(--bg);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.lab-gradient-tangent {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  stroke-opacity: 0.75;
+}
+
+.lab-gradient-square {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-opacity: 0.85;
+}
+
+/* Legend swatches: shape and pattern differ as well as color. */
+.lk-swatch.lab-gradient-sw-grad {
+  height: 0.25rem;
+  border-radius: 999px;
+  color: var(--accent);
+}
+
+.lk-swatch.lab-gradient-sw-px {
+  height: 0.1875rem;
+  color: var(--start);
+  background: repeating-linear-gradient(90deg, currentColor 0 7px, transparent 7px 11px);
+}
+
+.lk-swatch.lab-gradient-sw-py {
+  height: 0.25rem;
+  color: var(--warn);
+  background: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 6px);
+}
+
+.lk-swatch.lab-gradient-sw-dir {
+  height: 0.1875rem;
+  border-radius: 999px;
+  color: var(--good);
+}
+
+.lk-swatch.lab-gradient-sw-tangent {
+  height: 0.125rem;
+  color: var(--text);
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px);
+}
+
+/* Status badge: the border color tells how the direction relates to the gradient. */
+.lab-gradient-state-ascent {
+  border-inline-start-color: var(--good);
+}
+
+.lab-gradient-state-up {
+  border-inline-start-color: var(--good);
+  border-inline-start-style: dashed;
+}
+
+.lab-gradient-state-descent {
+  border-inline-start-color: var(--bad);
+}
+
+.lab-gradient-state-down {
+  border-inline-start-color: var(--bad);
+  border-inline-start-style: dashed;
+}
+
+.lab-gradient-state-level,
+.lab-gradient-state-flat {
+  border-inline-start-color: var(--warn);
+}

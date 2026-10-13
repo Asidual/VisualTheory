@@ -1,0 +1,23 @@
+---
+import type { Lang } from '../../i18n';
+import { langFromParams } from '../../lib/astro-lang';
+import { renderMathText } from '../../lib/math-text';
+import CodeRunner from './CodeRunner';
+
+type Props = {
+  title?: string;
+  starter: string;
+  solution: string;
+  tests: string;
+  lang?: Lang;
+};
+
+const { title, starter, solution, tests } = Astro.props;
+const lang = Astro.props.lang ?? langFromParams(Astro.params);
+---
+
+<article class="ex-code-exercise" data-testid="code-exercise">
+  {title && <h4 class="ex-title" set:html={renderMathText(title)} />}
+  <div class="ex-statement"><slot /></div>
+  <CodeRunner client:visible lang={lang} starter={starter} solution={solution} tests={tests} />
+</article>

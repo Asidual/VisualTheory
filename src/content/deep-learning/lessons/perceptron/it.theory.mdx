@@ -1,0 +1,196 @@
+## Intuizione
+
+Immagina di dover decidere se andare a un concerto. Ci pensano tre fattori: il tempo è bello? Un amico viene con te? Il locale è raggiungibile in treno? Non hanno la stessa importanza: per te il treno conta molto, il tempo poco. Dai quindi a ciascun fattore un **peso** (*weight*): quanto è importante. Poi fai la somma dei fattori che valgono "sì", ciascuno moltiplicato per il suo peso, e la confronti con la tua **soglia** (*threshold*) di pigrizia: se la somma la supera, vai; altrimenti resti a casa.
+
+Il **percettrone** (*perceptron*), proposto da Frank Rosenblatt nel 1958, è esattamente questa procedura scritta in matematica, ed è il più semplice modello di neurone artificiale. Riceve alcuni numeri in ingresso, li pesa, li somma, aggiunge un numero fisso chiamato **bias** (che fa il lavoro della soglia, con il segno cambiato) e risponde con un solo bit: 1 ("acceso") oppure 0 ("spento").
+
+Con due ingressi $x_1$ e $x_2$ c'è una immagine geometrica molto potente. Ogni esempio è un punto del piano $(x_1, x_2)$. Il percettrone divide il piano con una **retta**: da una parte risponde 1, dall'altra 0. I pesi decidono l'*inclinazione* della retta, il bias la *sposta* senza ruotarla. **Imparare** significa allora trovare la retta giusta, e la regola di apprendimento (*learning rule*) è un modo di spostarla un poco ogni volta che sbaglia un punto.
+
+Nell'anteprima in cima alla pagina muovi lo slider del bias: la retta scorre e i punti cambiano lato. Nel laboratorio completo muoverai anche i pesi e vedrai la regola di apprendimento al lavoro. La domanda che guida la lezione è: **quali problemi una sola retta sa risolvere, e quali no?** La risposta (spoiler: l'XOR) ha cambiato la storia dell'intelligenza artificiale.
+
+<Callout type="notation">
+
+- $\mathbf{x} = (x_1, \dots, x_n)$ è il vettore degli ingressi; $\mathbf{w} = (w_1, \dots, w_n)$ è il vettore dei pesi; $b$ è il bias (uno scalare).
+- $z = \mathbf{w}\cdot\mathbf{x} + b$ è la **somma pesata** o preattivazione (*pre-activation*); $\hat y \in \{0, 1\}$ è la risposta del neurone e $y$ è la risposta *corretta* dei dati.
+- $H(z)$ è la funzione a gradino (*step function*, o di Heaviside): vale 1 se $z \ge 0$ e 0 altrimenti. In generale la funzione di attivazione si indica con $\sigma(\cdot)$; qui è il gradino.
+- $\eta$ è il learning rate. I parametri del modello, presi tutti insieme, sono $\boldsymbol{\theta} = (\mathbf{w}, b)$.
+- L'indice $i$ in $\mathbf{x}_i$, $y_i$ numera gli *esempi* del dataset, quello in $x_1, x_2$ le *componenti* di un ingresso.
+
+</Callout>
+
+## Formalizzazione
+
+### Il modello
+
+Il percettrone calcola prima la somma pesata e poi la passa per il gradino:
+
+$$
+z = \mathbf{w}\cdot\mathbf{x} + b = w_1x_1 + w_2x_2 + \dots + w_nx_n + b, \qquad \hat y = H(z) =
+\begin{cases}
+1 & \text{se } z \ge 0\\
+0 & \text{se } z < 0
+\end{cases}
+$$
+
+Nel laboratorio $n = 2$, quindi $z = w_1x_1 + w_2x_2 + b$. Una convenzione di comodo: per un punto con $z = 0$ esatto si risponde 1 (nel codice si tollera un errore di arrotondamento di $10^{-9}$).
+
+Un esempio con numeri. Prendiamo $\mathbf{w} = (1, 1)$ e $b = -1.5$. Per l'ingresso $(1, 1)$ la somma pesata è $z = 1 + 1 - 1.5 = 0.5 \ge 0$, quindi $\hat y = 1$. Per $(1, 0)$ è $z = 1 + 0 - 1.5 = -0.5 < 0$, quindi $\hat y = 0$; per $(0, 1)$ idem; per $(0, 0)$ è $z = -1.5$, quindi $\hat y = 0$. Questo neurone risponde 1 solo quando *entrambi* gli ingressi valgono 1: realizza la funzione logica **AND**. È la prima configurazione del laboratorio.
+
+### La geometria: una retta che divide il piano
+
+L'insieme dei punti in cui il neurone è "indeciso" è il **confine di decisione** (*decision boundary*), cioè la retta $w_1x_1 + w_2x_2 + b = 0$. Da una parte è $z > 0$ (risposta 1), dall'altra $z < 0$ (risposta 0). Tre fatti, dimostrati nella Derivazione, descrivono come i parametri governano la retta:
+
+- il vettore $\mathbf{w}$ è **perpendicolare** alla retta e punta verso il lato in cui la risposta è 1;
+- la quantità $z/\|\mathbf{w}\|$ è la **distanza con segno** del punto dalla retta;
+- la retta dista $|b|/\|\mathbf{w}\|$ dall'origine: cambiare $b$ la trasla parallelamente a se stessa, mentre cambiare la direzione di $\mathbf{w}$ la ruota.
+
+Nell'esempio sopra, $\mathbf{w} = (1, 1)$ ha norma $\sqrt 2$ e la retta $x_1 + x_2 = 1.5$ dista $1.5/\sqrt 2 \approx 1.06$ dall'origine, sul lato opposto a $\mathbf{w}$ (perché $b < 0$).
+
+### Funzioni logiche
+
+Per ingressi $x_1, x_2 \in \{0, 1\}$ il percettrone realizza molte funzioni logiche, scegliendo i parametri. Con $\mathbf{w} = (1, 1)$:
+
+- $b = -1.5$: AND (serve $x_1 + x_2 \ge 1.5$, cioè entrambi);
+- $b = -0.5$: OR (basta $x_1 + x_2 \ge 0.5$, cioè almeno uno);
+- con un solo ingresso, $w = -1$ e $b = 0.5$: NOT ($z = 0.5 - x \ge 0$ solo se $x = 0$).
+
+Il bias è la soglia con il segno cambiato: alzarlo rende il neurone più facile da accendere. Provalo nel primo scenario del laboratorio: la retta di AND ($b=-1.5$) e quella di OR ($b=-0.5$) sono parallele.
+
+### La regola di apprendimento
+
+Ora vogliamo che il neurone impari da solo i parametri a partire da esempi $(\mathbf{x}_i, y_i)$. La **regola del percettrone** (*perceptron learning rule*) è sorprendentemente semplice. Si parte da pesi qualsiasi (per esempio zero) e si ripete: prendi un esempio, calcola $\hat y$; se è sbagliato, correggi i parametri con
+
+$$
+\mathbf{w} \leftarrow \mathbf{w} + \eta\,(y - \hat y)\,\mathbf{x}, \qquad b \leftarrow b + \eta\,(y - \hat y)
+$$
+
+Poiché $y, \hat y \in \{0, 1\}$, la differenza $y - \hat y$ vale $0$ se la risposta è giusta (nulla cambia), $+1$ se il neurone ha risposto 0 invece di 1 (**falso negativo**: si *somma* $\eta\mathbf{x}$ ai pesi) e $-1$ se ha risposto 1 invece di 0 (**falso positivo**: si *sottrae*). In parole: i pesi vengono avvicinati agli ingressi che dovevano accendere il neurone e allontanati da quelli che dovevano lasciarlo spento.
+
+Un modo comodo per trattare $\mathbf{w}$ e $b$ insieme è aggiungere un ingresso costante: con $\tilde{\mathbf{x}} = (x_1, x_2, 1)$ e $\tilde{\mathbf{w}} = (w_1, w_2, b)$ si ha $z = \tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}}$ e la regola diventa semplicemente $\tilde{\mathbf{w}} \leftarrow \tilde{\mathbf{w}} + \eta\,(y - \hat y)\,\tilde{\mathbf{x}}$.
+
+Ecco i primi aggiornamenti per AND, partendo da $\mathbf{w} = (0,0)$, $b = 0$, con $\eta = 1$ e scorrendo ciclicamente i quattro punti (ordine: $(0,0), (0,1), (1,0), (1,1)$). Con $\mathbf{w} = \mathbf{0}$ il neurone risponde 1 a tutto:
+
+- **Passo 1.** Primo punto sbagliato: $(0, 0)$, classe 0, risposta 1. Falso positivo: $\mathbf{w} \leftarrow (0,0) - (0,0) = (0, 0)$ e $b \leftarrow 0 - 1 = -1$.
+- **Passo 2.** Ora $b = -1$: tutti rispondono 0, ma $(1, 1)$ dovrebbe dare 1. Falso negativo: $\mathbf{w} \leftarrow (0,0) + (1,1) = (1,1)$ e $b \leftarrow -1 + 1 = 0$.
+- **Passo 3.** Con $(1,1)$ e $b=0$, il punto $(0,0)$ ha $z = 0 \ge 0$ e risponde 1: sbagliato. Si corregge $b \leftarrow -1$ (falso positivo, come al passo 1).
+- **Passo 4.** Il punto $(0, 1)$ ha $z = 1 + 0 - 1 = 0$, risposta 1: sbagliato. $\mathbf{w} \leftarrow (1,1) - (0,1) = (1, 0)$ e $b \leftarrow -2$.
+- E così via. Dopo **11 aggiornamenti** nessun punto è più sbagliato: $\mathbf{w} = (2, 1)$, $b = -3$. La retta $2x_1 + x_2 = 3$ passa esattamente per $(1, 1)$ e lascia gli altri tre punti dalla parte dello 0.
+
+Nel laboratorio il pulsante "Allena un passo" esegue esattamente uno di questi aggiornamenti e "Allena fino alla fine" li ripete. Se partendo da zero cambi $\eta$ non succede nulla di diverso: tutti i pesi vengono moltiplicati per lo stesso fattore (dimostrazione nel riquadro di approfondimento della Derivazione).
+
+<Callout type="mistake">
+
+**Dimenticare il bias.** Senza $b$ la retta $w_1x_1 + w_2x_2 = 0$ passa sempre per l'origine, e il punto $(0,0)$ ha $z = 0$: viene sempre classificato 1. Ma in AND l'angolo $(0, 0)$ deve dare 0! Senza bias il percettrone sbaglia almeno due punti su quattro (verificato dai test del laboratorio). Il bias non è un dettaglio: è ciò che permette alla retta di staccarsi dall'origine. Un secondo equivoco frequente: la regola del percettrone *assomiglia* alla discesa del gradiente (si sottrae qualcosa proporzionale all'errore), ma il gradino ha derivata nulla quasi ovunque, quindi non è la discesa del gradiente su una loss derivabile. Questa arriverà con le funzioni di attivazione continue (lezione 1.2) e con la backpropagation (lezione 2.3).
+
+</Callout>
+
+## Derivazione
+
+Qui dimostriamo i tre fatti geometrici, perché XOR non si può risolvere con una retta e perché per i dati separabili il percettrone si ferma sempre.
+
+### Passo 1: $\mathbf{w}$ è perpendicolare alla retta
+
+Siano $\mathbf{p}$ e $\mathbf{q}$ due punti qualsiasi della retta. Entrambi soddisfano l'equazione del confine, quindi $\mathbf{w}\cdot\mathbf{p} + b = 0$ e $\mathbf{w}\cdot\mathbf{q} + b = 0$. Sottraendo membro a membro, $b$ si cancella:
+
+$$
+\mathbf{w}\cdot(\mathbf{p} - \mathbf{q}) = 0
+$$
+
+Il vettore $\mathbf{p} - \mathbf{q}$ è un qualsiasi vettore *parallelo* alla retta, e il suo prodotto scalare con $\mathbf{w}$ è nullo: $\mathbf{w}$ è perpendicolare a ogni direzione della retta. Sul lato verso cui punta, la somma pesata cresce: se $\mathbf{x}' = \mathbf{x} + t\,\mathbf{w}$ con $t > 0$, allora $z' = z + t\,\|\mathbf{w}\|^2 > z$.
+
+### Passo 2: la distanza con segno
+
+Sia $\mathbf{x}_0$ il punto della retta più vicino a un punto $\mathbf{x}$. Il segmento da $\mathbf{x}_0$ a $\mathbf{x}$ è perpendicolare alla retta, quindi parallelo a $\mathbf{w}$: $\mathbf{x} = \mathbf{x}_0 + d\,\dfrac{\mathbf{w}}{\|\mathbf{w}\|}$, dove $d$ è la distanza con segno. Calcoliamo $z$ in $\mathbf{x}$, usando $\mathbf{w}\cdot\mathbf{x}_0 + b = 0$:
+
+$$
+\begin{aligned}
+z &= \mathbf{w}\cdot\mathbf{x} + b = \mathbf{w}\cdot\mathbf{x}_0 + b + d\,\frac{\mathbf{w}\cdot\mathbf{w}}{\|\mathbf{w}\|} \\
+&= 0 + d\,\|\mathbf{w}\|
+\end{aligned}
+\qquad\Longrightarrow\qquad d = \frac{z}{\|\mathbf{w}\|} = \frac{\mathbf{w}\cdot\mathbf{x} + b}{\|\mathbf{w}\|}
+$$
+
+Per l'origine, $\mathbf{x} = \mathbf{0}$, si ottiene $d = b/\|\mathbf{w}\|$: l'origine dista $|b|/\|\mathbf{w}\|$ dalla retta, come affermato. Una conseguenza importante: moltiplicare $\mathbf{w}$ e $b$ per uno stesso numero positivo $c$ non cambia la retta né le risposte (il segno di $z$ resta lo stesso). Solo il *rapporto* tra i parametri conta per la classificazione.
+
+### Passo 3: cosa fa un aggiornamento
+
+Consideriamo un falso negativo: $y = 1$, ma $z < 0$. L'aggiornamento è $\tilde{\mathbf{w}}' = \tilde{\mathbf{w}} + \eta\,\tilde{\mathbf{x}}$. La nuova somma pesata sullo stesso punto è
+
+$$
+z' = \tilde{\mathbf{w}}'\cdot\tilde{\mathbf{x}} = \tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}} + \eta\,\tilde{\mathbf{x}}\cdot\tilde{\mathbf{x}} = z + \eta\,(\|\mathbf{x}\|^2 + 1)
+$$
+
+Poiché $\|\mathbf{x}\|^2 + 1 > 0$, $z$ aumenta *sempre*: l'aggiornamento spinge il punto verso il lato giusto (non è garantito che lo oltrepassi in un solo passo, ma ci va più vicino). Per un falso positivo il calcolo è identico con il segno opposto: $z' = z - \eta(\|\mathbf{x}\|^2 + 1)$ diminuisce. C'è però un effetto collaterale: l'aggiornamento cambia anche la risposta su *altri* punti, e può peggiorarla. Il teorema di convergenza che segue dice che, se una soluzione esiste, i danni collaterali non possono durare per sempre.
+
+### Passo 4: XOR è impossibile
+
+La funzione XOR vale 1 sugli ingressi $(0,1)$ e $(1,0)$, e 0 su $(0,0)$ e $(1,1)$. Supponiamo per assurdo che esistano $w_1, w_2, b$ che la realizzano. Le quattro condizioni sono
+
+$$
+\begin{aligned}
+(0,0):&\quad b < 0 \\
+(0,1):&\quad w_2 + b \ge 0 \\
+(1,0):&\quad w_1 + b \ge 0 \\
+(1,1):&\quad w_1 + w_2 + b < 0
+\end{aligned}
+$$
+
+Sommiamo la seconda e la terza: $w_1 + w_2 + 2b \ge 0$, cioè $w_1 + w_2 + b \ge -b$. Dalla prima, $-b > 0$, quindi $w_1 + w_2 + b > 0$. Ma la quarta condizione dice che $w_1 + w_2 + b < 0$: contraddizione. **Nessuna retta separa XOR.**
+
+Geometricamente: i due punti di classe 1 sono gli estremi di una diagonale del quadrato, quelli di classe 0 gli estremi dell'altra. Le due diagonali si incrociano nel centro $(0.5, 0.5)$, e il centro è la media di entrambe le coppie. Poiché $z$ è una funzione affine, il suo valore nel punto medio di due punti è la media dei valori agli estremi. Se i due punti di classe 1 avessero $z \ge 0$, anche il loro punto medio avrebbe $z \ge 0$; se i due di classe 0 avessero $z < 0$, anche il loro punto medio avrebbe $z < 0$. Ma è lo stesso punto $(0.5, 0.5)$: contraddizione. Nel terzo scenario del laboratorio il miglior risultato possibile è 3 punti su 4, e la regola di apprendimento continua a far girare la retta senza mai fermarsi.
+
+### Passo 5: il teorema di convergenza
+
+Il risultato che motivò l'entusiasmo per il percettrone (Rosenblatt 1962, nella forma di Novikoff) dice: **se i dati sono separabili da una retta, la regola del percettrone si ferma dopo un numero *finito* di aggiornamenti.** Anzi, il numero è limitato da una quantità calcolabile.
+
+*Ipotesi.* Usiamo i vettori estesi $\tilde{\mathbf{x}}_i = (\mathbf{x}_i, 1)$ e le etichette $s_i = +1$ se $y_i = 1$, $s_i = -1$ se $y_i = 0$ (solo per questa dimostrazione). Esiste un vettore $\tilde{\mathbf{w}}^\star$ con norma 1 e un numero $\gamma > 0$ (il **margine**, *margin*) tali che $s_i\,(\tilde{\mathbf{w}}^\star\cdot\tilde{\mathbf{x}}_i) \ge \gamma$ per ogni esempio: la retta $\tilde{\mathbf{w}}^\star$ separa i dati con una fascia di larghezza $\gamma$. Sia $R = \max_i \|\tilde{\mathbf{x}}_i\|$. Partiamo da $\tilde{\mathbf{w}}_0 = \mathbf{0}$.
+
+*Tesi.* Il numero $k$ di aggiornamenti soddisfa $k \le (R/\gamma)^2$.
+
+*Dimostrazione.* Ogni aggiornamento sostituisce $\tilde{\mathbf{w}}$ con $\tilde{\mathbf{w}} + \eta\,s\,\tilde{\mathbf{x}}$ su un esempio sbagliato (per un falso negativo $s = +1$, per un falso positivo $s = -1$: la regola $y-\hat y = s$). Dopo $k$ aggiornamenti, $\tilde{\mathbf{w}}_k$ è la somma di $k$ termini di questo tipo.
+
+(a) *Il vettore si allinea con $\tilde{\mathbf{w}}^\star$.* Moltiplichiamo scalarmente per $\tilde{\mathbf{w}}^\star$ e usiamo il margine:
+
+$$
+\tilde{\mathbf{w}}_{k}\cdot\tilde{\mathbf{w}}^\star = \tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{w}}^\star + \eta\,s\,(\tilde{\mathbf{x}}\cdot\tilde{\mathbf{w}}^\star) \ge \tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{w}}^\star + \eta\gamma
+\quad\Longrightarrow\quad
+\tilde{\mathbf{w}}_k\cdot\tilde{\mathbf{w}}^\star \ge k\,\eta\gamma
+$$
+
+Per la disuguaglianza di Cauchy–Schwarz e $\|\tilde{\mathbf{w}}^\star\| = 1$, anche $\|\tilde{\mathbf{w}}_k\| \ge \tilde{\mathbf{w}}_k\cdot\tilde{\mathbf{w}}^\star \ge k\,\eta\gamma$.
+
+(b) *La norma non cresce troppo.* Sviluppiamo il quadrato:
+
+$$
+\|\tilde{\mathbf{w}}_k\|^2 = \|\tilde{\mathbf{w}}_{k-1}\|^2 + 2\eta\,s\,(\tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{x}}) + \eta^2\|\tilde{\mathbf{x}}\|^2
+$$
+
+L'esempio era sbagliato: se $s = +1$ allora $z < 0$, se $s = -1$ allora $z \ge 0$; in ogni caso $s\,(\tilde{\mathbf{w}}_{k-1}\cdot\tilde{\mathbf{x}}) \le 0$. Il termine centrale è dunque non positivo e $\|\tilde{\mathbf{w}}_k\|^2 \le \|\tilde{\mathbf{w}}_{k-1}\|^2 + \eta^2R^2$, da cui $\|\tilde{\mathbf{w}}_k\|^2 \le k\,\eta^2R^2$.
+
+(c) *Confronto.* Mettendo insieme (a) e (b): $k^2\eta^2\gamma^2 \le \|\tilde{\mathbf{w}}_k\|^2 \le k\,\eta^2R^2$. Dividendo per $k\,\eta^2\gamma^2 > 0$ si ottiene $k \le R^2/\gamma^2$. $\blacksquare$
+
+Osservazioni. Il limite non dipende da $\eta$ (si semplifica!) né dall'ordine degli esempi, e dipende dal margine: più la fascia è stretta, più aggiornamenti possono servire. Per AND con $\tilde{\mathbf{w}}^\star \propto (1, 1, -1.5)$ si ha $\gamma \approx 0.24$, $R = \sqrt 3$ e quindi $k \le 51$; nel laboratorio bastano 11 aggiornamenti: il limite è corretto ma pessimistico. Se i dati *non* sono separabili, nessun $\tilde{\mathbf{w}}^\star$ esiste e la dimostrazione non si applica. Nel caso di XOR i pesi restano limitati ma tornano ciclicamente negli stessi valori, e il test del laboratorio lo verifica.
+
+<Callout type="deep-dive" title="Perché partendo da zero il learning rate non conta">
+
+Partendo da $\tilde{\mathbf{w}}_0 = \mathbf{0}$, per induzione ogni stato $\tilde{\mathbf{w}}_k^{(\eta)}$ ottenuto con learning rate $\eta$ è uguale a $\eta\,\tilde{\mathbf{w}}_k^{(1)}$, cioè i pesi ottenuti con $\eta=1$ moltiplicati per $\eta$. Infatti: per $k=0$ è vero. Se è vero per $k-1$, la risposta $\hat y = H(\tilde{\mathbf{w}}\cdot\tilde{\mathbf{x}})$ non cambia moltiplicando $\tilde{\mathbf{w}}$ per un numero positivo, quindi gli esempi sbagliati sono gli stessi e il passo successivo scelto è lo stesso; l'aggiornamento aggiunge $\eta\,s\,\tilde{\mathbf{x}}$ a $\eta\,\tilde{\mathbf{w}}_{k-1}^{(1)}$, cioè $\eta\,(\tilde{\mathbf{w}}_{k-1}^{(1)} + s\,\tilde{\mathbf{x}}) = \eta\,\tilde{\mathbf{w}}_k^{(1)}$. Quindi il learning rate cambia solo la *scala* dei pesi, mai la retta o il numero di passi. Se invece si parte da pesi non nulli, la scala dei pesi iniziali conta: nel secondo scenario del laboratorio, a partire da $\mathbf{w}=(-1,1)$ e $b=1$, servono 8 aggiornamenti con $\eta = 1$ e 40 con $\eta = 0.1$. Il test del modello controlla anche l'invarianza di scala numericamente (una tolleranza di $10^{-9}$ sul gradino evita che gli errori di arrotondamento di $\eta=0.1$ spezzino i pareggi $z=0$).
+
+</Callout>
+
+## I limiti del percettrone
+
+Il teorema di convergenza e la dimostrazione dell'XOR sono due facce della stessa medaglia. Per i problemi **linearmente separabili** (*linearly separable*) il percettrone funziona, e lo dimostra. Per gli altri no. Nel 1969 Marvin Minsky e Seymour Papert pubblicarono *Perceptrons*, un'analisi rigorosa di ciò che un singolo strato di neuroni non può calcolare, XOR compreso. Il libro contribuì a raffreddare l'entusiasmo e i finanziamenti per le reti neurali negli anni '70, il primo "inverno dell'IA".
+
+Il problema non era il neurone in sé, ma il fatto di averne *uno solo*. Un singolo gradino sa fare una cosa sola: tagliare lo spazio con un iperpiano. Per XOR basta però combinare tre neuroni: uno calcola OR, uno calcola AND, e un terzo risponde "OR e non AND". Il confine finale è fatto di *due* rette. Questa è l'idea delle **reti multistrato**: l'uscita di alcuni neuroni diventa l'ingresso di altri. Nella lezione 1.3 costruiremo proprio una piccola rete che risolve XOR e nella lezione 1.4 vedremo, con un laboratorio, che cosa fa ai dati: li *deforma* finché una sola retta basta.
+
+Resta un ultimo punto. Il gradino è un'attivazione sgradevole per l'apprendimento: la sua derivata è zero ovunque tranne in $z=0$, dove non esiste, e quindi non porta alcuna informazione su *come* cambiare un peso. Per questo le reti moderne usano attivazioni continue e un'altra regola di apprendimento, il gradiente (lezione 2.2). La prossima lezione, 1.2, presenta le attivazioni.
+
+## Riepilogo
+
+- Il **percettrone** calcola $z = \mathbf{w}\cdot\mathbf{x} + b$ e risponde $\hat y = 1$ se $z \ge 0$, altrimenti 0. Con due ingressi, il confine $w_1x_1 + w_2x_2 + b = 0$ è una retta.
+- $\mathbf{w}$ è perpendicolare alla retta e punta verso il lato "1"; $b$ trasla la retta (la distanza dall'origine è $|b|/\|\mathbf{w}\|$); $z/\|\mathbf{w}\|$ è la distanza con segno di un punto dalla retta.
+- La regola di apprendimento $\mathbf{w} \leftarrow \mathbf{w} + \eta(y - \hat y)\mathbf{x}$, $b \leftarrow b + \eta(y - \hat y)$ corregge un esempio sbagliato alla volta; ogni aggiornamento sposta $z$ di $\pm\eta(\|\mathbf{x}\|^2 + 1)$ verso la risposta giusta.
+- **Teorema di convergenza:** se esiste una retta con margine $\gamma$ che separa i dati, la regola si ferma dopo al più $(R/\gamma)^2$ aggiornamenti, qualunque sia $\eta$ (partendo da zero).
+- **XOR non è separabile:** nessuna scelta di $(w_1, w_2, b)$ classifica correttamente tutti e quattro i punti, e la regola non si ferma mai.
+- Senza bias la retta passa per l'origine, e AND diventa impossibile.
+- Per superare il limite servono più neuroni in cascata: reti multistrato (lezione 1.3) e la loro lettura geometrica come deformazioni dello spazio (lezione 1.4); per imparare con il gradiente servono attivazioni continue (lezione 1.2).

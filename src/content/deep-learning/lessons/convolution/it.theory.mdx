@@ -1,0 +1,299 @@
+## Intuizione
+
+Una fotografia in scala di grigi è una griglia di numeri: ogni **pixel** vale 0 se è nero, 1 se è bianco, e un valore intermedio per i grigi. Un'immagine 16 × 16 sono 256 numeri. Per riconoscere un bordo, un occhio o una cifra, una rete deve guardare *pezzi* dell'immagine, non i 256 numeri tutti insieme. Due osservazioni ci dicono come farlo bene:
+
+- **Località.** Un bordo è una questione di pochi pixel vicini: qui scuro, lì chiaro. Per rilevarlo non serve sapere cosa c'è dall'altra parte dell'immagine.
+- **Lo stesso rilevatore, ovunque.** Un bordo verticale ha lo stesso aspetto in alto a sinistra e in basso a destra. Non ha senso imparare un rilevatore diverso per ogni posizione.
+
+La soluzione è un **kernel** (*kernel*, o *filtro*, *filter*): una piccola griglia di pesi, qui 3 × 3. Lo posiamo su un pezzo 3 × 3 dell'immagine, moltiplichiamo ogni pixel per il peso che gli sta sopra e sommiamo i nove prodotti. Il risultato è un solo numero, grande quando il pezzo di immagine *somiglia* al disegno dei pesi. Poi facciamo scorrere il kernel di un pixel e ripetiamo, fino a coprire tutta l'immagine. I numeri ottenuti, messi nella posizione corrispondente, formano una nuova immagine: la **mappa delle feature** (*feature map*).
+
+Il kernel è lo stesso in ogni posizione: i suoi 9 pesi sono usati migliaia di volte. Questa **condivisione dei pesi** (*weight sharing*) è il cuore dell'idea. Un neurone di un MLP (lezione 1.3) collegato a un'immagine 224 × 224 a colori avrebbe un peso per ciascuno dei 150 528 valori in ingresso; un kernel 3 × 3 ne ha 9, e può comunque scorrere su tutta l'immagine.
+
+Nell'anteprima in cima alla pagina scegli un kernel e guarda la finestra arancione costruire la mappa un pixel alla volta. Il resto della lezione serve a rispondere a quattro domande: che formula calcola? Perché conviene rispetto a uno strato denso? Perché i kernel «Sobel» trovano i bordi e quelli «sfocatura» cancellano il rumore? E come fa una rete a *imparare* i pesi del kernel?
+
+<Callout type="notation">
+
+- $\mathbf{X}\in\mathbb{R}^{H\times W}$ è l'immagine in ingresso (una matrice di $H$ righe e $W$ colonne); il pixel in riga $i$ e colonna $j$ è lo scalare $X_{ij}$. Gli indici partono da 0.
+- $\mathbf{K}\in\mathbb{R}^{k\times k}$ è il kernel, con pesi $K_{uv}$. Nel laboratorio $k = 3$.
+- $\mathbf{Y}$ è la mappa delle feature in uscita, con elementi $Y_{ij}$; $b$ è un bias scalare.
+- $\mathbf{p}_{ij}$ è il **patch** (pezzo di immagine) $k\times k$ che parte dal pixel $(i, j)$, scritto come vettore di $k^2$ componenti; $\mathbf{k}$ è il kernel scritto come vettore con lo stesso ordine.
+- $\star$ indica la cross-correlazione (quella che le librerie di deep learning chiamano «convoluzione»), $*$ la convoluzione vera, $\odot$ il prodotto elemento per elemento (prodotto di Hadamard).
+- Qui gli indici in basso sono posizioni di pixel. Gli strati di una rete si indicano, come altrove nel sito, con l'apice tra parentesi: $\mathbf{W}^{(l)}$.
+
+</Callout>
+
+## Formalizzazione
+
+L'operazione che abbiamo descritto si scrive con una doppia somma. Per ogni posizione $(i, j)$ della finestra, si moltiplica il kernel per il patch che parte da $(i, j)$ e si sommano i prodotti, più un bias:
+
+$$
+Y_{ij} = b + \sum_{u=0}^{k-1}\sum_{v=0}^{k-1} K_{uv}\,X_{i+u,\;j+v}, \qquad 0\le i\le H-k,\quad 0\le j\le W-k
+$$
+
+L'angolo in alto a sinistra della finestra può stare in $H-k+1$ righe e $W-k+1$ colonne senza uscire dall'immagine, quindi la mappa è più piccola dell'ingresso:
+
+$$
+\mathbf{Y}\in\mathbb{R}^{(H-k+1)\times(W-k+1)}
+$$
+
+Con $H=W=16$ e $k=3$ si ottiene una mappa $14\times 14$, esattamente quella del laboratorio. Sul bordo mancano pixel su cui centrare la finestra: come aggirare il problema (*padding*) e come saltare posizioni (*stride*) è il tema della lezione 4.2.
+
+La doppia somma è un oggetto già noto. Scrivendo il patch e il kernel come vettori di $k^2$ componenti, nello stesso ordine, ogni elemento della mappa è un **prodotto scalare** (*dot product*, lezione 0.2) più il bias:
+
+$$
+Y_{ij} = \mathbf{k}^{\top}\mathbf{p}_{ij} + b
+$$
+
+Ricordi il significato geometrico del prodotto scalare? Misura quanto due vettori puntano nella stessa direzione. Quindi $Y_{ij}$ è grande e positivo quando il patch ha la stessa «forma» del kernel, vicino a zero quando i due sono scorrelati, negativo quando il patch somiglia al kernel con i segni invertiti.
+
+### Un esempio con i numeri
+
+Prendiamo un'immagine $4\times 4$ e il kernel Sobel $x$ (uno dei preset del laboratorio), con $b = 0$:
+
+$$
+\mathbf{X}=\begin{bmatrix}1&2&0&1\\0&1&3&1\\2&1&0&2\\1&0&1&3\end{bmatrix},\qquad
+\mathbf{K}=\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}
+$$
+
+La mappa è $2\times 2$ perché $4-3+1=2$. Per $Y_{00}$ il patch è l'angolo in alto a sinistra di $\mathbf{X}$. Si moltiplicano i due blocchi elemento per elemento e si sommano i nove risultati:
+
+$$
+\begin{bmatrix}1&2&0\\0&1&3\\2&1&0\end{bmatrix}\odot\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}=\begin{bmatrix}-1&0&0\\0&0&6\\-2&0&0\end{bmatrix}
+\quad\Longrightarrow\quad Y_{00}=-1+6-2=3
+$$
+
+Spostando la finestra di una colonna si ottiene $Y_{01}=0$; di una riga, $Y_{10}=-1$; in basso a destra, $Y_{11}=5$. Dunque
+
+$$
+\mathbf{Y}=\begin{bmatrix}3&0\\-1&5\end{bmatrix}
+$$
+
+Nel laboratorio puoi vedere gli stessi tre blocchi (pixel, pesi, prodotti) per ogni posizione della finestra: il pannello «Passo per passo» mostra proprio questo calcolo.
+
+### Cross-correlazione o convoluzione?
+
+La **convoluzione** matematica (*convolution*) legge il kernel «all'indietro»:
+
+$$
+(\mathbf{X} * \mathbf{K})_{ij} = \sum_{u,v} K_{uv}\,X_{i-u,\;j-v}
+$$
+
+Il segno meno negli indici fa scorrere il kernel in senso opposto: è come ruotarlo di $180^{\circ}$ e poi usare la formula di prima. Indicando con $\mathrm{rot}_{180}(\mathbf{K})$ il kernel ruotato, e a meno di una traslazione degli indici,
+
+$$
+\mathbf{X} * \mathbf{K} = \mathbf{X} \star \mathrm{rot}_{180}(\mathbf{K})
+$$
+
+La formula senza ribaltamento si chiama **cross-correlazione** (*cross-correlation*, simbolo $\star$) ed è quella che PyTorch, TensorFlow e questa lezione implementano, anche se la chiamano «convoluzione». Non è un errore: i pesi di una CNN sono *appresi*. Se la rete trova il kernel $\mathbf{K}$ con la cross-correlazione, con la convoluzione vera troverebbe $\mathrm{rot}_{180}(\mathbf{K})$ e la mappa sarebbe identica. Per i kernel simmetrici (sfocatura, laplaciano) la differenza non esiste; per Sobel il ribaltamento cambia il segno. La casella «convoluzione vera» del laboratorio ti lascia verificarlo.
+
+<Callout type="mistake">
+
+**«Convoluzione» nelle librerie significa cross-correlazione.** Se copi a mano un kernel asimmetrico da un libro di elaborazione dei segnali e lo usi in `torch.nn.Conv2d`, ottieni la mappa ribaltata: i bordi chiaro→scuro diventano scuro→chiaro, e la mappa cambia segno. Per un kernel antisimmetrico come Sobel, ribaltare di $180^{\circ}$ equivale a cambiare segno a tutti i pesi. Nello scenario *Difficile* del laboratorio vedi il fenomeno: lo stesso kernel, con il ribaltamento attivo, produce la mappa con il segno opposto, e l'errore rispetto al bersaglio vale 4 volte l'energia media della mappa bersaglio.
+
+</Callout>
+
+### Un catalogo di kernel
+
+Ecco i kernel predefiniti del laboratorio. Conviene guardarli con questa domanda: *quali pixel vicini si sommano, e con quale segno?*
+
+$$
+\underbrace{\tfrac19\begin{bmatrix}1&1&1\\1&1&1\\1&1&1\end{bmatrix}}_{\text{box blur}}\qquad
+\underbrace{\tfrac1{16}\begin{bmatrix}1&2&1\\2&4&2\\1&2&1\end{bmatrix}}_{\text{gaussiano}}\qquad
+\underbrace{\begin{bmatrix}0&-1&0\\-1&5&-1\\0&-1&0\end{bmatrix}}_{\text{nitidezza}}
+$$
+
+$$
+\underbrace{\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}}_{\text{Sobel }x}\qquad
+\underbrace{\begin{bmatrix}-1&-2&-1\\0&0&0\\1&2&1\end{bmatrix}}_{\text{Sobel }y}\qquad
+\underbrace{\begin{bmatrix}0&-1&0\\-1&4&-1\\0&-1&0\end{bmatrix}}_{\text{laplaciano}}
+$$
+
+- **Identità**: un solo peso 1 al centro. Ogni uscita copia il pixel centrale.
+- **Box blur** e **gaussiano**: pesi non negativi che sommano a 1. Ogni uscita è una media pesata dei vicini: l'immagine si sfoca. Il gaussiano dà più peso al centro.
+- **Sobel $x$** e **Sobel $y$**: pesi che sommano a 0, antisimmetrici. Rispondono ai cambiamenti di luminosità in orizzontale (bordi verticali) e in verticale (bordi orizzontali).
+- **Laplaciano**: pesi che sommano a 0, simmetrici. Risponde ai cambiamenti in tutte le direzioni.
+- **Nitidezza**: è l'identità più il laplaciano. Mantiene l'immagine e vi aggiunge i bordi.
+
+La derivazione spiega perché questi disegni di pesi fanno proprio quello che dicono.
+
+## Derivazione
+
+Costruiamo la teoria in sei passi: il costo di uno strato denso (1), la convoluzione come strato lineare con vincoli (2), l'equivarianza alla traslazione (3), perché i kernel di bordi funzionano (4), l'effetto di sfocatura e nitidezza sul rumore (5), come si impara un kernel (6).
+
+### Passo 1: perché non basta uno strato denso
+
+Un MLP applicato a un'immagine la appiattisce in un vettore $\mathbf{x}\in\mathbb{R}^{n}$ con $n = HW$ e calcola ogni uscita con un vettore di pesi lungo $n$. Per produrre le $m=(H-k+1)(W-k+1)$ uscite di una mappa servono $m$ vettori diversi, cioè una matrice di pesi $m\times n$ con $mn$ elementi. Una convoluzione produce le stesse $m$ uscite con $k^2$ pesi. Con i numeri:
+
+- immagine $16\times 16$, kernel $3\times 3$: $n=256$, $m=196$, strato denso $196\cdot 256=50\,176$ pesi, convoluzione $9$;
+- immagine $28\times 28$ (una cifra MNIST): $n=784$, $m=676$, strato denso $676\cdot 784=529\,984$ pesi, convoluzione $9$: oltre 58 mila volte meno.
+
+Il rapporto cresce come $HW\cdot m/k^2$, cioè con la quarta potenza del lato dell'immagine. Ma il vantaggio non è solo di memoria. Uno strato denso dovrebbe imparare «bordo verticale» una volta per ogni posizione, vedendo esempi di bordi in ognuna; il kernel lo impara una volta e basta. È una **assunzione** sul mondo (le stesse regole valgono in ogni punto dell'immagine) che riduce i parametri e i dati necessari. In inglese si parla di *inductive bias*.
+
+### Passo 2: la convoluzione è uno strato lineare con vincoli
+
+Scriviamo l'ingresso come vettore $\mathbf{x}=\mathrm{vec}(\mathbf{X})$ e l'uscita come $\mathbf{y}=\mathrm{vec}(\mathbf{Y})$. Ogni $Y_{ij}$ è una somma pesata di pixel di $\mathbf{X}$, quindi $\mathbf{y}$ si ottiene da $\mathbf{x}$ con una matrice $\mathbf{M}(\mathbf{K})$ (più il bias): la convoluzione è un caso particolare di strato denso. Vediamo la matrice in una dimensione, con $n=5$ ingressi, kernel $(k_0,k_1,k_2)$ e $m=3$ uscite $y_i = k_0x_i + k_1x_{i+1} + k_2x_{i+2}$:
+
+$$
+\begin{bmatrix}y_0\\y_1\\y_2\end{bmatrix}=
+\begin{bmatrix}k_0&k_1&k_2&0&0\\0&k_0&k_1&k_2&0\\0&0&k_0&k_1&k_2\end{bmatrix}
+\begin{bmatrix}x_0\\x_1\\x_2\\x_3\\x_4\end{bmatrix}
+$$
+
+Rispetto a una matrice generica, questa ha due vincoli: è **sparsa** (ogni riga ha solo $k$ elementi diversi da zero, perché la finestra guarda solo i vicini: località) ed è **a pesi condivisi** (ogni riga è la precedente spostata di una colonna: stessi $k$ numeri, posizione per posizione). Una matrice di questo tipo si chiama di Toeplitz. In due dimensioni la struttura è la stessa, con blocchi.
+
+Ne seguono due fatti importanti. Primo: $\mathbf{Y}$ è **lineare** nell'ingresso, cioè $\mathbf{K}\star(\alpha\mathbf{X}_1+\beta\mathbf{X}_2)=\alpha\,\mathbf{K}\star\mathbf{X}_1+\beta\,\mathbf{K}\star\mathbf{X}_2$ (e lo è anche nel kernel, a parità di ingresso: $(\mathbf{K}_1+\mathbf{K}_2)\star\mathbf{X}=\mathbf{K}_1\star\mathbf{X}+\mathbf{K}_2\star\mathbf{X}$; la nitidezza come «identità più laplaciano» è un'applicazione di questa proprietà). Secondo: la convoluzione da sola non contiene alcuna non linearità, che viene dall'attivazione applicata dopo il filtro (lezione 1.2); senza di essa, impilare due convoluzioni darebbe ancora una convoluzione.
+
+### Passo 3: equivarianza alla traslazione
+
+Chiamiamo $\mathcal{T}_{s,t}$ l'operatore che sposta un'immagine di $s$ righe in basso e $t$ colonne a destra: $(\mathcal{T}_{s,t}\mathbf{X})_{ij}=X_{i-s,\,j-t}$. Mostriamo che spostare l'ingresso sposta l'uscita nello stesso modo:
+
+$$
+\mathbf{K}\star(\mathcal{T}_{s,t}\mathbf{X})=\mathcal{T}_{s,t}(\mathbf{K}\star\mathbf{X})
+$$
+
+(dove gli indici cadono dentro l'immagine). La dimostrazione è un cambio di indici. Per definizione di $\star$ e di $\mathcal{T}_{s,t}$:
+
+$$
+\begin{aligned}
+\big(\mathbf{K}\star\mathcal{T}_{s,t}\mathbf{X}\big)_{ij}
+&=\sum_{u,v}K_{uv}\,(\mathcal{T}_{s,t}\mathbf{X})_{i+u,\;j+v}\\
+&=\sum_{u,v}K_{uv}\,X_{i+u-s,\;j+v-t}\\
+&=Y_{i-s,\;j-t}\;=\;(\mathcal{T}_{s,t}\mathbf{Y})_{ij}
+\end{aligned}
+$$
+
+dove nell'ultimo passo abbiamo riconosciuto la definizione di $Y$ calcolata nella posizione $(i-s,\ j-t)$. Il significato è molto concreto: se l'oggetto si sposta, il suo rilevamento si sposta con lui, e lo stesso kernel lo trova ovunque. Questa proprietà si chiama **equivarianza alla traslazione** (*translation equivariance*).
+
+<Callout type="mistake">
+
+**Equivarianza non è invarianza.** Dopo una convoluzione, spostare il gatto nell'immagine *cambia* la mappa: la sposta. Per ottenere una risposta che non dipende dalla posizione (per esempio «c'è un gatto: sì/no») servono operazioni successive, come il pooling o lo strato finale (lezione 4.3). Inoltre l'equivarianza vale solo per le traslazioni: una rotazione o un ingrandimento dell'oggetto non producono in generale una mappa ruotata o ingrandita.
+
+</Callout>
+
+### Passo 4: perché i kernel di bordi funzionano
+
+Partiamo da una dimensione. Per un segnale $x$ che varia con regolarità, lo sviluppo di Taylor attorno a $j$ dà
+
+$$
+x(j+1)=x(j)+x'(j)+\tfrac12x''(j)+\dots,\qquad x(j-1)=x(j)-x'(j)+\tfrac12x''(j)-\dots
+$$
+
+Sottraendo la seconda uguaglianza dalla prima si cancellano $x(j)$ e il termine con $x''$, e restano il doppio della derivata e termini di ordine superiore trascurabili:
+
+$$
+x(j+1)-x(j-1)\approx 2\,x'(j)
+$$
+
+Il kernel $(-1,\,0,\,1)$ applicato con la cross-correlazione calcola esattamente questa differenza finita: $Y_j = -X_j + 0\cdot X_{j+1} + X_{j+2}$, che stima la derivata nel punto centrale $j+1$. Il risultato è positivo dove la luminosità *sale* verso destra, negativo dove scende, zero dove è costante: ecco un rilevatore di bordi verticali.
+
+Un singolo pixel di rumore sposta molto una differenza di soli due campioni. Per renderla più robusta, si calcola la stessa derivata su tre righe adiacenti e si fa una media pesata con pesi $(1,\,2,\,1)$, che danno più importanza alla riga centrale. Il risultato è il kernel di Sobel come prodotto di due vettori:
+
+$$
+\underbrace{\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}}_{\text{Sobel }x}
+=\underbrace{\begin{bmatrix}1\\2\\1\end{bmatrix}}_{\mathbf{s}\ \text{(smussa in verticale)}}
+\underbrace{\begin{bmatrix}-1&0&1\end{bmatrix}}_{\mathbf{d}^{\top}\ \text{(deriva in orizzontale)}}
+$$
+
+Un kernel di questo tipo, $\mathbf{K}=\mathbf{s}\,\mathbf{d}^{\top}$, si dice **separabile** (*separable*). Il vantaggio pratico è che la doppia somma si fattorizza:
+
+$$
+\sum_{u,v}s_u d_v\,X_{i+u,\,j+v}=\sum_{u}s_u\Big(\sum_{v}d_v\,X_{i+u,\,j+v}\Big)
+$$
+
+cioè prima si applica il filtro $1\times 3$ $\mathbf{d}^{\top}$ a ogni riga e poi il filtro $3\times 1$ $\mathbf{s}$ a ogni colonna: $2k=6$ moltiplicazioni per pixel invece di $k^2=9$. Il kernel gaussiano è anch'esso separabile: $\tfrac1{16}(1,2,1)^{\top}(1,2,1)$. Sobel $y$ si ottiene scambiando i ruoli, cioè trasponendo il kernel.
+
+Una seconda proprietà è decisiva. I pesi di Sobel sommano a zero: $\sum_{u,v}K_{uv}=0$. Se in un patch tutti i pixel valgono lo stesso numero $c$, l'uscita vale
+
+$$
+Y_{ij}=\sum_{u,v}K_{uv}\,c=c\sum_{u,v}K_{uv}=0
+$$
+
+Un kernel con pesi che sommano a zero **non risponde alle zone uniformi**, qualunque sia la loro luminosità: lascia un segno solo dove c'è una variazione. È la ragione per cui sul quadrato del laboratorio Sobel è nero all'interno, nero fuori, e acceso solo sui lati. Un bordo da scuro a chiaro verso destra dà un valore positivo; da chiaro a scuro dà lo stesso valore con il segno opposto. Combinando le due mappe $Y^{x}$ e $Y^{y}$ si ottengono la forza del bordo $\sqrt{(Y^{x})^2+(Y^{y})^2}$ e la sua direzione $\operatorname{atan2}(Y^{y},Y^{x})$.
+
+Il laplaciano è l'analogo del secondo ordine: sommando i due sviluppi di Taylor si ottiene $x(j+1)-2x(j)+x(j-1)\approx x''(j)$, e in due dimensioni la somma delle due derivate seconde. Il kernel del laboratorio è il laplaciano con il segno cambiato, perché così la nitidezza si scrive come identità più laplaciano:
+
+$$
+\begin{bmatrix}0&-1&0\\-1&5&-1\\0&-1&0\end{bmatrix}=\begin{bmatrix}0&0&0\\0&1&0\\0&0&0\end{bmatrix}+\begin{bmatrix}0&-1&0\\-1&4&-1\\0&-1&0\end{bmatrix}
+$$
+
+<Callout type="insight">
+
+**Un kernel è un modello da confrontare con l'immagine.** La disuguaglianza di Cauchy–Schwarz dà $|\mathbf{k}^{\top}\mathbf{p}_{ij}|\le\|\mathbf{k}\|\,\|\mathbf{p}_{ij}\|$, con uguaglianza se e solo se il patch è un multiplo del kernel. A parità di luminosità del patch, la risposta è massima quando il patch ha esattamente il disegno dei pesi. Dividendo per le due norme si ottiene il coseno dell'angolo tra patch e kernel, un indice di somiglianza compreso tra $-1$ e $1$. Per questo una CNN addestrata ha kernel che somigliano ai pezzi di immagine che deve riconoscere: bordi, angoli, macchie di colore.
+
+</Callout>
+
+### Passo 5: sfocatura, nitidezza e rumore
+
+Supponiamo che ogni pixel sia il valore «vero» più un rumore, $X_{ij}=S_{ij}+N_{ij}$, con rumori $N_{ij}$ indipendenti, di media 0 e varianza $\sigma^2$. Sempre per la linearità, la parte di rumore dell'uscita è $\sum_{u,v}K_{uv}N_{i+u,\,j+v}$. La varianza di una somma di variabili indipendenti è la somma delle varianze, e $\mathrm{Var}(aN)=a^2\sigma^2$, quindi
+
+$$
+\mathrm{Var}\Big(\sum_{u,v}K_{uv}N_{i+u,\,j+v}\Big)=\sum_{u,v}K_{uv}^2\,\sigma^2=\|\mathbf{K}\|^2\sigma^2
+\qquad\Longrightarrow\qquad
+\text{deviazione standard}\times\|\mathbf{K}\|
+$$
+
+La deviazione standard del rumore viene moltiplicata per la norma euclidea del kernel $\|\mathbf{K}\|=\sqrt{\sum K_{uv}^2}$. Calcoliamola per i preset:
+
+| Kernel | $\sum K_{uv}^2$ | $\lVert\mathbf{K}\rVert$ | Effetto sul rumore |
+|---|---|---|---|
+| Identità | $1$ | $1$ | invariato |
+| Box blur | $9\cdot\tfrac{1}{81}=\tfrac19$ | $\tfrac13\approx 0.33$ | diviso per 3 |
+| Gaussiano | $\tfrac{1+4+1+4+16+4+1+4+1}{256}=\tfrac{36}{256}$ | $0.375$ | diviso per $\approx 2.7$ |
+| Nitidezza | $1+1+1+1+25=29$ | $\sqrt{29}\approx 5.39$ | **moltiplicato per $\approx 5.4$** |
+
+I kernel di sfocatura hanno pesi non negativi che sommano a 1: è una media, e la media di molti valori indipendenti ha varianza minore. Il prezzo è che la stessa media sporca anche i bordi veri. Il kernel di nitidezza fa l'opposto: pesi grandi e di segno opposto, norma elevata, e il rumore (anch'esso una «differenza locale») viene amplificato quanto i dettagli. Nello scenario *Medio* del laboratorio, su un campione di pochi pixel di sfondo, la deviazione standard misurata passa da circa 0.11 a circa 0.04 con il box e a circa 0.62 con la nitidezza: non coincide esattamente con i fattori teorici (campione piccolo, immagine con valori arrotondati ai decimi), ma l'ordine di grandezza è quello previsto.
+
+### Passo 6: come si impara un kernel
+
+Finora il kernel era dato. In una CNN i nove pesi (e il bias) sono **parametri** $\boldsymbol{\theta}$, da trovare con la discesa del gradiente (lezione 2.2) minimizzando la loss $\mathcal{L}$. Serve quindi il gradiente di $\mathcal{L}$ rispetto a $K_{uv}$. Sia $G_{ij}=\partial\mathcal{L}/\partial Y_{ij}$ il gradiente che arriva dagli strati successivi (la backpropagation, lezione 2.3, lo fornisce). Il peso $K_{uv}$ compare in *tutte* le uscite $Y_{ij}$, ognuna con coefficiente $\partial Y_{ij}/\partial K_{uv}=X_{i+u,\,j+v}$. La regola della catena somma i contributi di tutte le posizioni:
+
+$$
+\frac{\partial\mathcal{L}}{\partial K_{uv}}=\sum_{i,j}\frac{\partial\mathcal{L}}{\partial Y_{ij}}\,\frac{\partial Y_{ij}}{\partial K_{uv}}=\sum_{i,j}G_{ij}\,X_{i+u,\;j+v}
+\qquad\text{e}\qquad
+\frac{\partial\mathcal{L}}{\partial b}=\sum_{i,j}G_{ij}
+$$
+
+Il primo risultato è ancora una cross-correlazione: $\nabla_{\mathbf{K}}\mathcal{L}=\mathbf{X}\star\mathbf{G}$, la correlazione dell'immagine con la mappa dei gradienti, e ha dimensione $k\times k$ come il kernel (infatti $H-(H-k+1)+1=k$). A causa della condivisione dei pesi, il gradiente di ogni peso è una **somma su tutte le posizioni**: ogni posizione «vota» per come cambiare il kernel. L'aggiornamento è la solita regola della discesa del gradiente:
+
+$$
+K_{uv}\leftarrow K_{uv}-\eta\,\frac{\partial\mathcal{L}}{\partial K_{uv}}
+$$
+
+Lo scenario *Difficile* del laboratorio è una versione in miniatura di questo problema: la loss è l'errore quadratico medio (MSE) tra la tua mappa e quella nascosta, e i nove pesi sono i parametri da trovare. Una rete lo fa da sola, con il gradiente, per milioni di pesi.
+
+<Callout type="deep-dive" title="Il gradiente rispetto all'ingresso: la convoluzione vera nella backpropagation">
+
+Per propagare il gradiente agli strati precedenti serve $\partial\mathcal{L}/\partial X_{pq}$. Il pixel $X_{pq}$ compare nell'uscita $Y_{ij}$ solo se esistono indici $u,v\in\{0,\dots,k-1\}$ con $i+u=p$ e $j+v=q$, cioè $i=p-u$ e $j=q-v$, e in quel caso con coefficiente $K_{uv}$. La regola della catena dà quindi
+
+$$
+\frac{\partial\mathcal{L}}{\partial X_{pq}}=\sum_{u,v}\frac{\partial\mathcal{L}}{\partial Y_{p-u,\;q-v}}\,K_{uv}=\sum_{u,v}K_{uv}\,G_{p-u,\;q-v}
+$$
+
+dove si intende $G_{ij}=0$ fuori dalla mappa. Confronta con la definizione di convoluzione: è esattamente $(\mathbf{G}*\mathbf{K})_{pq}$, con il segno meno negli indici. Il gradiente rispetto all'ingresso è dunque una **convoluzione vera** della mappa dei gradienti con il kernel (con gli zeri attorno a $\mathbf{G}$), o equivalentemente una cross-correlazione con il kernel ruotato di $180^{\circ}$. Quindi, nell'addestramento, il passo in avanti usa la cross-correlazione e quello all'indietro la convoluzione: la parola «convoluzione» è giustificata, anche se per il verso opposto a quello che ci si aspetta.
+
+Un fatto verificabile: nell'esempio 1D della matrice di Toeplitz, $\partial\mathcal{L}/\partial\mathbf{x}=\mathbf{M}^{\top}\mathbf{g}$. La trasposta di quella matrice ha, in ogni riga, i pesi in ordine inverso $(k_2,k_1,k_0)$: per esempio $\partial\mathcal{L}/\partial x_2=k_2g_0+k_1g_1+k_0g_2$. È il kernel ribaltato.
+
+</Callout>
+
+## Dalla convoluzione alle reti convoluzionali
+
+Un solo kernel rileva una sola caratteristica. Uno **strato convoluzionale** ne usa molti in parallelo: con $C$ canali in ingresso (per esempio $C=3$ per un'immagine RGB) e $C'$ filtri, ognuno ha un kernel $k\times k$ per ogni canale, e la mappa $c'$ è
+
+$$
+Y^{(c')}_{ij}=b^{(c')}+\sum_{c=1}^{C}\sum_{u,v}K^{(c')}_{c,u,v}\,X^{(c)}_{i+u,\;j+v}
+$$
+
+Il numero di parametri è $C'(Ck^2+1)$, indipendente dalle dimensioni $H$ e $W$ dell'immagine: con $C=3$, $C'=16$, $k=3$ sono $16\cdot(27+1)=448$ pesi, che possono lavorare su una foto di qualsiasi risoluzione. Le $C'$ mappe diventano i canali dello strato successivo, dopo un'attivazione (lezione 1.2). Impilando strati, i primi rilevano bordi, i successivi combinazioni di bordi (angoli, texture), poi parti e oggetti: l'area di immagine che influenza un'uscita (il *campo recettivo*, *receptive field*) cresce con la profondità.
+
+Nel laboratorio, i tre scenari seguono la lezione. *Facile*: un quadrato e i kernel di Sobel, per vedere come la somma dei pesi decide cosa rilevano. *Medio*: un'immagine rumorosa, per misurare l'effetto della sfocatura e della nitidezza (passo 5). *Difficile*: un kernel nascosto da ritrovare, che è il problema dell'apprendimento (passo 6) e mette alla prova la cross-correlazione contro la convoluzione. Come gestire i bordi e la dimensione dell'uscita lo vedremo in **Padding, stride e campo recettivo** (lezione 4.2), e come ridurre le mappe e costruire una CNN completa in **Pooling e architettura CNN** (lezione 4.3).
+
+## Riepilogo
+
+- Una **convoluzione** (nelle librerie, una cross-correlazione) fa scorrere un kernel $k\times k$ sull'immagine: $Y_{ij}=b+\sum_{u,v}K_{uv}X_{i+u,\,j+v}$. Ogni uscita è il **prodotto scalare** tra il kernel e il patch sotto la finestra, ed è grande quando il patch somiglia al kernel.
+- Senza padding la mappa misura $(H-k+1)\times(W-k+1)$.
+- La convoluzione è uno strato lineare con due vincoli: **località** (solo $k^2$ ingressi per uscita) e **pesi condivisi**. Per un'immagine $28\times 28$ servono 9 pesi invece di 529 984; è anche **equivariante alla traslazione**, ma non invariante.
+- La convoluzione vera ribalta il kernel di $180^{\circ}$; per i pesi appresi non fa differenza, per i kernel simmetrici neppure.
+- Un kernel i cui pesi **sommano a zero** non risponde alle zone uniformi (rilevatori di bordi: Sobel è la derivata discreta più una media); uno con pesi **non negativi che sommano a 1** è una media (sfocatura).
+- Con rumore indipendente, la deviazione standard in uscita è $\|\mathbf{K}\|$ volte quella in ingresso: la sfocatura la riduce (box: $1/3$), la nitidezza la amplifica ($\sqrt{29}\approx 5.4$).
+- Il gradiente della loss rispetto a $K_{uv}$ è la somma su tutte le posizioni $\sum_{i,j}G_{ij}X_{i+u,\,j+v}$: così una rete impara i suoi kernel con la discesa del gradiente (lezioni 2.2 e 2.3).
+- Prossimo passo: **padding, stride e campo recettivo** (lezione 4.2) e **pooling e CNN complete** (lezione 4.3).

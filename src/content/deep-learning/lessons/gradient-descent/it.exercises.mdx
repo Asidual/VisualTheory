@@ -1,0 +1,262 @@
+import starter from './code/gd.starter.py?raw';
+import solution from './code/gd.solution.py?raw';
+import tests from './code/gd.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In un punto $\boldsymbol{\theta}$ il gradiente della loss è $\nabla\mathcal{L}(\boldsymbol{\theta}) = (3, -4)$. In quale direzione si sposta un passo di discesa del gradiente con $\eta > 0$?"
+  options={[
+    {
+      text: "Verso $(3, -4)$, la direzione del gradiente.",
+      explanation: "No: il gradiente indica la direzione di massima salita. Muoversi lungo di esso farebbe aumentare la loss. Il passo ha il segno meno: $\\boldsymbol{\\theta}_{t+1} = \\boldsymbol{\\theta}_t - \\eta\\,\\nabla\\mathcal{L}$."
+    },
+    {
+      text: "Verso $(-3, 4)$, la direzione opposta al gradiente.",
+      correct: true,
+      explanation: "Giusto: il passo è $-\\eta\\,(3, -4) = (-3\\eta,\\ 4\\eta)$, parallelo a $(-3, 4)$. La sua lunghezza è $5\\eta$, perché $\\|(3, -4)\\| = 5$."
+    },
+    {
+      text: "Verso $(4, 3)$, perpendicolare al gradiente.",
+      explanation: "No: $(4, 3)$ ha prodotto scalare $3\\cdot 4 + (-4)\\cdot 3 = 0$ con il gradiente, quindi è tangente alla curva di livello. Muovendosi in quella direzione la loss non cambia (al primo ordine): non si scende."
+    },
+    {
+      text: "Dipende dal valore di $\\eta$: con $\\eta$ grande si va nella direzione opposta.",
+      explanation: "No: $\\eta > 0$ cambia la lunghezza del passo, non la direzione. La direzione è fissata dal gradiente. Se $\\eta$ è troppo grande si può scavalcare il minimo, ma il passo punta comunque contro il gradiente."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Su $f(x) = x^2$ si esegue la discesa del gradiente con $\eta = 1.2$ partendo da $x_0 = 1$. Che cosa succede?"
+  options={[
+    {
+      text: "$x_t$ converge a $0$ senza oltrepassarlo.",
+      explanation: "No: la convergenza monotona richiede $\\rho = 1 - \\eta\\lambda \\in (0, 1)$. Qui $\\lambda = 2$ e $\\rho = 1 - 2.4 = -1.4$ è negativo."
+    },
+    {
+      text: "$x_t$ converge a $0$ oscillando attorno ad esso con ampiezza che si riduce.",
+      explanation: "Sarebbe vero per $\\rho \\in (-1, 0)$, cioè $1/\\lambda < \\eta < 2/\\lambda$, qui $0.5 < \\eta < 1$. Con $\\eta = 1.2$ si è oltre il limite: $|\\rho| = 1.4 > 1$."
+    },
+    {
+      text: "$x_t$ oscilla tra $+1$ e $-1$ per sempre.",
+      explanation: "Questo accade solo esattamente al limite $\\eta = 2/\\lambda = 1$, dove $\\rho = -1$. Con $\\eta = 1.2$ siamo già oltre."
+    },
+    {
+      text: "$|x_t|$ cresce a ogni passo e il segno si alterna: l'algoritmo diverge.",
+      correct: true,
+      explanation: "Giusto: $\\rho = 1 - 1.2\\cdot 2 = -1.4$, quindi $x_t = (-1.4)^t$, cioè $1,\\ -1.4,\\ 1.96,\\ -2.74,\\dots$. Poiché $\\eta > 2/\\lambda = 1$ la distanza dal minimo si moltiplica per $1.4$ a ogni passo."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Nella valle allungata $f(x, y) = x^2 + 10\,y^2$ il percorso fa zig-zag tra le due pareti. Quali affermazioni spiegano il fenomeno? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Le curve di livello sono ellissi allungate e il gradiente, perpendicolare ad esse, punta di traverso alla valle e non verso il minimo.",
+      correct: true,
+      explanation: "Corretto: il gradiente è perpendicolare alle curve di livello. Su un'ellisse molto schiacciata quella direzione è quasi quella della parete più vicina, non quella del fondo valle."
+    },
+    {
+      text: "La curvatura lungo $y$ è 10 volte quella lungo $x$: lo stesso $\\eta$ è «grande» per $y$ e «piccolo» per $x$.",
+      correct: true,
+      explanation: "Corretto: la coordinata $y$ si moltiplica per $1 - 20\\eta$ e $x$ per $1 - 2\\eta$. Un passo che va bene per $x$ (lento) è già al limite per $y$."
+    },
+    {
+      text: "Per $\\eta > 0.05$ il fattore $1 - 20\\eta$ lungo $y$ è negativo, quindi $y$ cambia segno a ogni passo.",
+      correct: true,
+      explanation: "Corretto: $1 - 20\\eta < 0$ equivale a $\\eta > 0.05$. A ogni passo il punto passa dall'altra parte della valle; se $|1 - 20\\eta| < 1$ l'ampiezza dello zig-zag si riduce, altrimenti no."
+    },
+    {
+      text: "Il gradiente cambia direzione in modo casuale a ogni passo.",
+      explanation: "No: la discesa del gradiente è deterministica. Lo zig-zag è una conseguenza della forma della funzione, non di un rumore (il rumore compare solo con l'SGD)."
+    },
+    {
+      text: "Il minimo di $f$ è un punto di sella, quindi il punto non sa dove fermarsi.",
+      explanation: "No: $f$ è convessa e ha un solo minimo in $(0, 0)$. Una sella ha curvature di segno opposto, qui sono entrambe positive ($2$ e $20$)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In un punto $\boldsymbol{\theta}^{\star}$ il gradiente è nullo: $\nabla\mathcal{L}(\boldsymbol{\theta}^{\star}) = \mathbf{0}$. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "Una discesa del gradiente che parte esattamente da $\\boldsymbol{\\theta}^{\\star}$ non si muove più.",
+      correct: true,
+      explanation: "Corretto: il passo è $-\\eta\\,\\mathbf{0} = \\mathbf{0}$, quindi $\\boldsymbol{\\theta}_{t+1} = \\boldsymbol{\\theta}_t$. È anche il motivo per cui l'algoritmo si ferma in una sella."
+    },
+    {
+      text: "Il punto può essere un punto di sella.",
+      correct: true,
+      explanation: "Corretto: in $(0, 0)$ la funzione $(x^2 - 1)^2 + y^2$ ha gradiente nullo ma scende lungo $x$ e sale lungo $y$. Per distinguere minimo, massimo e sella servono le derivate seconde."
+    },
+    {
+      text: "Il punto è sicuramente un minimo.",
+      explanation: "No: oltre ai minimi, anche i massimi e le selle hanno gradiente nullo."
+    },
+    {
+      text: "La loss in quel punto vale zero.",
+      explanation: "No: il gradiente nullo riguarda la pendenza, non l'altezza. Una parabola $x^2 + 5$ ha gradiente nullo in $x = 0$ e loss uguale a $5$."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Due passi su una parabola">
+
+Considera $f(x) = x^2$ e la discesa del gradiente con $\eta = 0.1$ a partire da $x_0 = 1$.
+
+**(a)** Calcola $x_1$ e $x_2$ applicando la regola di aggiornamento.
+
+**(b)** Calcola la loss $f(x_0)$, $f(x_1)$, $f(x_2)$: di che fattore si riduce a ogni passo?
+
+**(c)** Dopo quanti passi si ha $|x_t| < 0.01$?
+
+<Hint>
+
+Prima calcola la derivata $f'(x)$ e scrivila nella forma $x_{t+1} = x_t - \eta f'(x_t)$. Per (c) ricorda che a ogni passo $x$ viene moltiplicato per lo stesso numero.
+
+</Hint>
+
+<Solution>
+
+**(a)** La derivata è $f'(x) = 2x$, quindi la regola di aggiornamento diventa
+
+$$
+x_{t+1} = x_t - 0.1\cdot 2x_t = 0.8\,x_t
+$$
+
+Da $x_0 = 1$:
+
+$$
+x_1 = 0.8\cdot 1 = 0.8, \qquad x_2 = 0.8\cdot 0.8 = 0.64
+$$
+
+**(b)** La loss vale $f(x_0) = 1^2 = 1$, $f(x_1) = 0.8^2 = 0.64$, $f(x_2) = 0.64^2 = 0.4096$. Il rapporto tra due valori consecutivi è $0.64/1 = 0.4096/0.64 = 0.64 = 0.8^2$: la loss si moltiplica per $\rho^2$ con $\rho = 0.8$ a ogni passo, come previsto da $f(x_t) = \rho^{2t}f(x_0)$.
+
+**(c)** Dalla forma chiusa $x_t = 0.8^t$ si vuole $0.8^t < 0.01$. Passando ai logaritmi (e ricordando che $\ln 0.8 < 0$, quindi la disuguaglianza si inverte):
+
+$$
+t\,\ln 0.8 < \ln 0.01 \iff t > \frac{\ln 0.01}{\ln 0.8} = \frac{-4.605}{-0.2231} \approx 20.6
+$$
+
+Il primo intero valido è $t = 21$. Verifica: $0.8^{20} \approx 0.0115$ (ancora sopra $0.01$) e $0.8^{21} \approx 0.0092$ (sotto).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La condizione di stabilità">
+
+Sia $f(x) = \tfrac{\lambda}{2}x^2$ con $\lambda > 0$.
+
+**(a)** Scrivi la regola di aggiornamento e ricava $x_t$ in funzione di $x_0$.
+
+**(b)** Dimostra che $x_t\to 0$ per ogni $x_0$ se e solo se $0 < \eta < 2/\lambda$.
+
+**(c)** Per $\lambda = 4$, quali valori di $\eta$ danno convergenza? Quale $\eta$ porta al minimo in un solo passo?
+
+<Hint>
+
+Il passo (a) dà una progressione geometrica $x_t = \rho^t x_0$. Una potenza $\rho^t$ tende a zero se e solo se $|\rho| < 1$. Poi risolvi la disuguaglianza con il valore assoluto in due parti.
+
+</Hint>
+
+<Solution>
+
+**(a)** Poiché $f'(x) = \lambda x$:
+
+$$
+x_{t+1} = x_t - \eta\lambda x_t = (1 - \eta\lambda)\,x_t
+$$
+
+Chiamiamo $\rho = 1 - \eta\lambda$. Applicando la regola $t$ volte, $x_t = \rho\,x_{t-1} = \rho^2 x_{t-2} = \dots = \rho^t x_0$.
+
+**(b)** Se $x_0 = 0$ si è già nel minimo e non c'è nulla da dimostrare; sia $x_0 \neq 0$. Allora $x_t = \rho^t x_0 \to 0$ se e solo se $\rho^t \to 0$, cioè se e solo se $|\rho| < 1$ (se $|\rho| \ge 1$ allora $|\rho^t| \ge 1$ per ogni $t$). Risolviamo:
+
+$$
+|1 - \eta\lambda| < 1 \iff -1 < 1 - \eta\lambda < 1
+$$
+
+Sottraendo $1$ da tutti i membri:
+
+$$
+-2 < -\eta\lambda < 0
+$$
+
+Moltiplicando per $-1$ (le disuguaglianze si invertono):
+
+$$
+0 < \eta\lambda < 2
+$$
+
+Dividendo per $\lambda > 0$ (il verso non cambia) si ottiene $0 < \eta < 2/\lambda$, che è la condizione cercata. Tutti i passaggi sono equivalenze, quindi vale anche il "solo se".
+
+**(c)** Con $\lambda = 4$ la convergenza richiede $0 < \eta < 2/4 = 0.5$. Il minimo si raggiunge in un solo passo quando $\rho = 0$, cioè $1 - 4\eta = 0$, che dà $\eta = 1/\lambda = 0.25$. Verifica: $x_1 = (1 - 0.25\cdot 4)\,x_0 = 0$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Una valle meno ripida">
+
+Considera $f(x, y) = x^2 + 5\,y^2$, con gradiente $(2x,\ 10y)$.
+
+**(a)** Scrivi i fattori $\rho_x$ e $\rho_y$ per cui si moltiplicano $x$ e $y$ a ogni passo.
+
+**(b)** Ricava il valore massimo di $\eta$ per cui l'algoritmo converge.
+
+**(c)** Trova il valore di $\eta$ che rende più piccolo il maggiore tra $|\rho_x|$ e $|\rho_y|$, e il valore di questo massimo.
+
+<Hint>
+
+Le due coordinate evolvono in modo indipendente. Per (c) cerca il punto in cui $\rho_x$ e $\rho_y$ hanno lo stesso modulo e segno opposto.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le derivate parziali sono $2x$ e $10y$, quindi
+
+$$
+x_{t+1} = x_t - \eta\cdot 2x_t = (1 - 2\eta)\,x_t, \qquad y_{t+1} = y_t - \eta\cdot 10y_t = (1 - 10\eta)\,y_t
+$$
+
+cioè $\rho_x = 1 - 2\eta$ e $\rho_y = 1 - 10\eta$ (curvature $\lambda_x = 2$ e $\lambda_y = 10$).
+
+**(b)** Servono $|\rho_x| < 1$ e $|\rho_y| < 1$, cioè $0 < \eta < 2/2 = 1$ e $0 < \eta < 2/10 = 0.2$. Valgono entrambe se e solo se $0 < \eta < 0.2$: il limite è $\eta_{\max} = 2/\lambda_{\max} = 0.2$, fissato dalla curvatura più grande.
+
+**(c)** Per $\eta$ piccolo domina $\rho_x$, il più vicino a $1$; man mano che $\eta$ cresce $\rho_x$ diminuisce, mentre $\rho_y$ passa per zero in $\eta = 0.1$ e poi diventa negativo con modulo crescente. Il massimo dei due moduli è minimo quando $\rho_x = -\rho_y$:
+
+$$
+1 - 2\eta = -(1 - 10\eta) \iff 1 - 2\eta = 10\eta - 1 \iff 2 = 12\eta \iff \eta = \frac{1}{6} \approx 0.167
+$$
+
+Con questo valore $\rho_x = 1 - 2/6 = 2/3$ e $\rho_y = 1 - 10/6 = -2/3$, quindi il maggiore dei due moduli vale $2/3$. È coerente con la formula $\eta^{*} = 2/(\lambda_{\min} + \lambda_{\max}) = 2/12$ e $\rho^{*} = (\kappa - 1)/(\kappa + 1) = 4/6$ con $\kappa = 5$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa la discesa del gradiente" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `gradient_descent(grad, x0, lr, steps)`. Riceve la funzione `grad` che, dato un punto `x` (array NumPy), restituisce il gradiente in quel punto, il punto di partenza `x0`, il learning rate `lr` e il numero di passi `steps`. Deve restituire la **lista di tutti i punti visitati**, dal punto di partenza all'ultimo: `steps + 1` array NumPy.
+
+Il ciclo è già impostato: devi scrivere la riga che aggiorna `x` secondo $\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_t)$. Premi *Esegui* per vedere il percorso di prova sulla ciotola $x^2 + y^2$ e *Verifica* per lanciare i test.
+
+Poi sperimenta: cambia `lr` da `0.1` a `0.5`, a `1.0` e a `1.05` e osserva i punti stampati. Ritrovi i regimi della lezione? Con la ciotola il limite è $2/\lambda = 1$.
+
+</CodeExercise>
+
+</ExerciseGroup>

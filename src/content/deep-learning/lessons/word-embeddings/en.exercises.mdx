@@ -1,0 +1,290 @@
+import cosineStarter from './code/cosine.starter.py?raw';
+import cosineSolution from './code/cosine.solution.py?raw';
+import cosineTests from './code/cosine.tests.py?raw';
+import analogyStarter from './code/analogy.starter.py?raw';
+import analogySolution from './code/analogy.solution.py?raw';
+import analogyTests from './code/analogy.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Two different words, “cat” and “dog”, are represented by one-hot vectors $\mathbf{e}_i$ and $\mathbf{e}_j$ with $i \neq j$. What is their cosine and what does it imply?"
+  options={[
+    {
+      text: "$0$: they are orthogonal, so the representation does not say that “cat” and “dog” are more alike than “cat” and “taxes”.",
+      correct: true,
+      explanation: "Right: $\\mathbf{e}_i\\cdot\\mathbf{e}_j = 0$ for $i \\neq j$, because the two vectors have their single $1$ in different positions. Every pair of different words is equally far apart: this is the limit that dense embeddings overcome."
+    },
+    {
+      text: "$1$: all one-hot vectors point in the same direction.",
+      explanation: "No: each one points along a different axis. The cosine is $1$ only between a vector and itself (or a positive multiple of it)."
+    },
+    {
+      text: "$-1$: two different words are always opposite.",
+      explanation: "No: the cosine is negative only if the dot product is negative, but between two one-hot vectors it is $0$, because all components are non-negative and they do not overlap."
+    },
+    {
+      text: "It depends on how frequent the two words are in the corpus.",
+      explanation: "No: a one-hot vector is just a numbered label and uses no information about the corpus. It is learned embeddings that depend on the text."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which operations change the cosine between two vectors $\mathbf{u}$ and $\mathbf{v}$? Select all correct answers."
+  options={[
+    {
+      text: "Rotating $\\mathbf{u}$ by $30^{\\circ}$ in the plane spanned by $\\mathbf{u}$ and $\\mathbf{v}$.",
+      correct: true,
+      explanation: "Correct: the cosine depends on the angle between the vectors, and a rotation changes it."
+    },
+    {
+      text: "Replacing $\\mathbf{v}$ with $-\\mathbf{v}$.",
+      correct: true,
+      explanation: "Correct: $\\mathbf{u}\\cdot(-\\mathbf{v}) = -\\mathbf{u}\\cdot\\mathbf{v}$ and the norms do not change, so the cosine flips sign."
+    },
+    {
+      text: "Multiplying $\\mathbf{u}$ by $5$.",
+      explanation: "No: both the numerator and $\\|\\mathbf{u}\\|$ get multiplied by $5$, and the ratio stays the same. The cosine ignores lengths."
+    },
+    {
+      text: "Halving both $\\mathbf{u}$ and $\\mathbf{v}$.",
+      explanation: "No: the numerator is divided by $4$ and so is the product of the norms, so the ratio is unchanged."
+    },
+    {
+      text: "Replacing $\\mathbf{u}$ and $\\mathbf{v}$ with $\\hat{\\mathbf{u}}=\\mathbf{u}/\\|\\mathbf{u}\\|$ and $\\hat{\\mathbf{v}}=\\mathbf{v}/\\|\\mathbf{v}\\|$.",
+      explanation: "No: normalizing only changes the lengths (it makes them $1$), and the cosine depends only on directions. In fact $\\cos\\varphi = \\hat{\\mathbf{u}}\\cdot\\hat{\\mathbf{v}}$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In a real embedding you compute $\mathbf{v}_{\text{king}}-\mathbf{v}_{\text{man}}+\mathbf{v}_{\text{woman}}$ and look for the nearest word among all of them, excluding nothing: the result is often “king” itself and not “queen”. Why does this happen and what is usually done?"
+  options={[
+    {
+      text: "The point $\\mathbf{q}$ stays close to $\\mathbf{v}_{\\text{king}}$ because the “woman − man” difference is small compared with the distances between words; that is why benchmarks leave the input words out of the candidates.",
+      correct: true,
+      explanation: "Right: $\\mathbf{q}$ is $\\mathbf{v}_{\\text{king}}$ shifted by a small vector, and “king” can remain the nearest neighbour. Excluding $a$, $b$, $c$ from the candidates is standard practice (in the lab, the case $\\lambda = 0$ with no exclusion shows it)."
+    },
+    {
+      text: "The embedding is wrong and must be retrained from scratch.",
+      explanation: "No: even a good embedding behaves this way, because relations are only approximately constant. There is no training error to fix."
+    },
+    {
+      text: "The cosine cannot be used with differences of vectors: you must use Euclidean distance.",
+      explanation: "No: for normalized vectors cosine and Euclidean distance give the same ranking, because $\\|\\hat{\\mathbf{u}}-\\hat{\\mathbf{v}}\\|^2 = 2 - 2\\cos\\varphi$. Changing the metric does not solve the problem."
+    },
+    {
+      text: "Because $\\mathbf{v}_{\\text{king}}-\\mathbf{v}_{\\text{man}}+\\mathbf{v}_{\\text{woman}} = \\mathbf{v}_{\\text{king}}$ by definition.",
+      explanation: "No: the equality would hold only if $\\mathbf{v}_{\\text{woman}} = \\mathbf{v}_{\\text{man}}$, that is, if the two words were indistinguishable. Here $\\mathbf{q}$ differs from $\\mathbf{v}_{\\text{king}}$, just not enough to get far from the king."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What is the prediction task that skip-gram uses to train the embeddings?"
+  options={[
+    {
+      text: "Given the center word, predict the words that appear in its context window.",
+      correct: true,
+      explanation: "Right: for each (center, context) pair the network assigns a probability, through a softmax, to the true context word, and the loss is the cross-entropy. At the end we keep the table of vectors."
+    },
+    {
+      text: "Given a whole sentence, predict its sentiment (positive or negative).",
+      explanation: "No: that is a supervised classification task, which can use embeddings as input, but it is not the task that trains them."
+    },
+    {
+      text: "Given a word in Italian, predict its English translation.",
+      explanation: "No: skip-gram needs neither parallel texts nor labels. It uses only raw text and nearby words."
+    },
+    {
+      text: "Given the context, predict the center word.",
+      explanation: "That is the inverse task, called CBOW (continuous bag of words). It is another word2vec variant, but it is not skip-gram."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In the lab's toy space “apple” has both food and technology among its neighbours. Which statements are correct?"
+  options={[
+    {
+      text: "The vector is learned from the average of the contexts in which the word appears, so it ends up halfway between the two meanings.",
+      correct: true,
+      explanation: "Correct: a static embedding has one vector per word, and that vector summarizes all uses: the fruit and the company get averaged."
+    },
+    {
+      text: "A contextual embedding (like those obtained with self-attention, lesson 7.1) assigns a different vector to each occurrence and can tell the two senses apart.",
+      correct: true,
+      explanation: "Correct: the vector depends on the sentence the word appears in, so “apple” in “I ate an apple” and in “I bought an Apple computer” gets different vectors."
+    },
+    {
+      text: "Increasing the dimension $d$ is enough for a static embedding to give “apple” one vector per sense.",
+      explanation: "No: the embedding matrix still has one row per word. More dimensions let you describe that vector better, not have more vectors."
+    },
+    {
+      text: "It is a programming bug in the lab: the neighbours of a word should all be in the same group.",
+      explanation: "No: the mixture is exactly what happens in real embeddings with ambiguous words, and here it was built in on purpose to show it."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Cosine by hand">
+
+Let $\mathbf{u}=(3,4)$, $\mathbf{v}=(4,3)$ and $\mathbf{w}=(-6,-8)$.
+
+**(a)** Compute $\cos\varphi$ between $\mathbf{u}$ and $\mathbf{v}$ and the angle $\varphi$ in degrees.
+
+**(b)** Compute the cosine between $\mathbf{u}$ and $\mathbf{w}$. What does it say about their relative position?
+
+**(c)** Normalize $\mathbf{u}$ and $\mathbf{v}$ and check that $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2 = 2 - 2\cos\varphi$.
+
+**(d)** In three dimensions, compute the cosine between $\mathbf{a}=(1,2,2)$ and $\mathbf{b}=(2,0,1)$.
+
+<Hint>
+
+Use $\cos\varphi = \dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}$. For (b), notice that $\mathbf{w}$ is a multiple of $\mathbf{u}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Dot product: $\mathbf{u}\cdot\mathbf{v} = 3\cdot 4 + 4\cdot 3 = 24$. Norms: $\|\mathbf{u}\| = \sqrt{9+16} = 5$ and $\|\mathbf{v}\| = \sqrt{16+9} = 5$. Therefore
+
+$$
+\cos\varphi = \frac{24}{5\cdot 5} = 0.96,\qquad \varphi = \arccos(0.96) \approx 16.26^{\circ}
+$$
+
+**(b)** $\mathbf{u}\cdot\mathbf{w} = 3\cdot(-6) + 4\cdot(-8) = -18 - 32 = -50$ and $\|\mathbf{w}\| = \sqrt{36+64} = 10$, so $\cos = \dfrac{-50}{5\cdot 10} = -1$. Indeed $\mathbf{w} = -2\,\mathbf{u}$: the vectors are parallel and point opposite ways ($\varphi = 180^{\circ}$). $\mathbf{w}$ is twice as long, but the cosine does not see that.
+
+**(c)** $\hat{\mathbf{u}} = \mathbf{u}/5 = (0.6,\ 0.8)$ and $\hat{\mathbf{v}} = \mathbf{v}/5 = (0.8,\ 0.6)$. The difference is $\hat{\mathbf{u}}-\hat{\mathbf{v}} = (-0.2,\ 0.2)$, with squared norm $0.04 + 0.04 = 0.08$. On the other side, $2 - 2\cdot 0.96 = 2 - 1.92 = 0.08$. The two numbers coincide, as predicted by $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2 = \|\hat{\mathbf{u}}\|^2 + \|\hat{\mathbf{v}}\|^2 - 2\hat{\mathbf{u}}\cdot\hat{\mathbf{v}} = 2 - 2\cos\varphi$.
+
+**(d)** $\mathbf{a}\cdot\mathbf{b} = 1\cdot 2 + 2\cdot 0 + 2\cdot 1 = 4$, $\|\mathbf{a}\| = \sqrt{1+4+4} = 3$, $\|\mathbf{b}\| = \sqrt{4+0+1} = \sqrt{5}$. Therefore
+
+$$
+\cos\varphi = \frac{4}{3\sqrt{5}} \approx \frac{4}{6.708} \approx 0.596,\qquad \varphi \approx 53.4^{\circ}
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="An analogy by hand">
+
+In a small two-dimensional space the words have the vectors: man $=(2,1)$, woman $=(2,3)$, king $=(5,2)$, queen $=(5.2,\ 3.8)$, prince $=(4.5,\ 1.5)$, apple $=(-1,\ 3)$.
+
+**(a)** Compute $\mathbf{q}=\mathbf{v}_{\text{king}}-\mathbf{v}_{\text{man}}+\mathbf{v}_{\text{woman}}$.
+
+**(b)** Compute the cosine between $\mathbf{q}$ and the three candidate words queen, prince and apple (the three input words are excluded). What is the answer?
+
+**(c)** Also compute the Euclidean distance between $\mathbf{q}$ and the same three words: does the ranking change?
+
+**(d)** Repeat the computation of the query vector with $\lambda = 0.5$, that is, $\mathbf{q}'=\mathbf{v}_{\text{king}}+0.5\,(\mathbf{v}_{\text{woman}}-\mathbf{v}_{\text{man}})$, now including “king” among the candidates. Who wins, queen or king?
+
+<Hint>
+
+For (d) remember that $\mathbf{q}' = \mathbf{v}_a + \lambda(\mathbf{v}_c - \mathbf{v}_b)$: first compute the difference $\mathbf{v}_{\text{woman}} - \mathbf{v}_{\text{man}}$, which appears in both cases.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{q} = (5,2) - (2,1) + (2,3) = (5,\ 4)$. It is the same as adding to “king” the difference woman $-$ man, which is $(0,\ 2)$.
+
+**(b)** We have $\|\mathbf{q}\| = \sqrt{25+16} = \sqrt{41} \approx 6.403$.
+
+- Queen: $\mathbf{q}\cdot\mathbf{v}_{\text{queen}} = 5\cdot 5.2 + 4\cdot 3.8 = 26 + 15.2 = 41.2$, $\|\mathbf{v}_{\text{queen}}\| = \sqrt{27.04 + 14.44} = \sqrt{41.48} \approx 6.440$, so $\cos \approx \dfrac{41.2}{6.403\cdot 6.440} \approx 0.999$.
+- Prince: $\mathbf{q}\cdot\mathbf{v}_{\text{prince}} = 22.5 + 6 = 28.5$, $\|\mathbf{v}_{\text{prince}}\| = \sqrt{22.5} \approx 4.743$, so $\cos \approx \dfrac{28.5}{6.403\cdot 4.743} \approx 0.938$.
+- Apple: $\mathbf{q}\cdot\mathbf{v}_{\text{apple}} = -5 + 12 = 7$, $\|\mathbf{v}_{\text{apple}}\| = \sqrt{10} \approx 3.162$, so $\cos \approx \dfrac{7}{6.403\cdot 3.162} \approx 0.346$.
+
+The answer is **queen**, with cosine $0.999$.
+
+**(c)** The differences $\mathbf{q}-\mathbf{v}$ are $(-0.2,\ 0.2)$ for queen, $(0.5,\ 2.5)$ for prince and $(6,\ 1)$ for apple, so the distances are $\sqrt{0.08} \approx 0.283$, $\sqrt{6.5} \approx 2.55$ and $\sqrt{37} \approx 6.08$. The ranking is the same: queen, prince, apple. Here the two metrics agree, but with vectors of very different lengths they can give different orders. For normalized vectors they always agree, because $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2 = 2-2\cos\varphi$.
+
+**(d)** The difference is $\mathbf{v}_{\text{woman}} - \mathbf{v}_{\text{man}} = (0,\ 2)$, so $\mathbf{q}' = (5,2) + 0.5\cdot(0,2) = (5,\ 3)$ and $\|\mathbf{q}'\| = \sqrt{34} \approx 5.831$.
+
+- Queen: $\mathbf{q}'\cdot\mathbf{v}_{\text{queen}} = 26 + 11.4 = 37.4$, so $\cos \approx \dfrac{37.4}{5.831\cdot 6.440} \approx 0.996$.
+- King: $\mathbf{q}'\cdot\mathbf{v}_{\text{king}} = 25 + 6 = 31$ and $\|\mathbf{v}_{\text{king}}\| = \sqrt{29} \approx 5.385$, so $\cos \approx \dfrac{31}{5.831\cdot 5.385} \approx 0.987$.
+
+**Queen** still wins ($0.996 > 0.987$), but the margin is much smaller: the closer $\lambda$ gets to $0$, the closer “king” (the starting word) gets to the query point, and in the end it overtakes. That is the reason the input words are excluded from the candidates.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="One skip-gram step">
+
+The vocabulary has $3$ words, with context vectors $\mathbf{u}_1=(1,0)$, $\mathbf{u}_2=(0,1)$, $\mathbf{u}_3=(-1,-1)$. The center word $w$ has vector $\mathbf{v}_w=(1,0)$ and the observed context word is number $2$ (that is, $x=2$).
+
+**(a)** Compute the scores $s_y=\mathbf{u}_y^{\top}\mathbf{v}_w$, the softmax probabilities $P(y\mid w)$ and the loss $\ell=-\log P(2\mid w)$.
+
+**(b)** Compute the predicted average vector $\bar{\mathbf{u}}_w=\sum_yP(y\mid w)\,\mathbf{u}_y$ and the gradient $\nabla_{\mathbf{v}_w}\ell=-\mathbf{u}_2+\bar{\mathbf{u}}_w$.
+
+**(c)** Take one step with $\eta=0.5$ and recompute $P(2\mid w)$ and the loss: have they improved?
+
+<Hint>
+
+For the softmax, first compute $e^{s_y}$ for the three words and divide by their sum. The step is $\mathbf{v}_w \leftarrow \mathbf{v}_w - \eta\,\nabla_{\mathbf{v}_w}\ell$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The scores are $s_1 = 1$, $s_2 = 0$, $s_3 = -1$. The exponentials: $e^{1} \approx 2.718$, $e^{0} = 1$, $e^{-1} \approx 0.368$, with sum $Z \approx 4.086$. The probabilities are
+
+$$
+P(1\mid w) \approx 0.665,\qquad P(2\mid w) \approx 0.245,\qquad P(3\mid w) \approx 0.090
+$$
+
+(they sum to $1$). The loss is $\ell = -\log 0.245 \approx 1.408$. The model gives the right word only $24.5\%$.
+
+**(b)** The predicted average vector is
+
+$$
+\bar{\mathbf{u}}_w = 0.665\,(1,0) + 0.245\,(0,1) + 0.090\,(-1,-1) = (0.665 - 0.090,\ 0.245 - 0.090) \approx (0.575,\ 0.155)
+$$
+
+and the gradient is $\nabla_{\mathbf{v}_w}\ell = -(0,1) + (0.575,\ 0.155) = (0.575,\ -0.845)$.
+
+**(c)** The step is $\mathbf{v}_w' = \mathbf{v}_w - 0.5\,\nabla_{\mathbf{v}_w}\ell = (1,0) - (0.288,\ -0.423) = (0.712,\ 0.423)$. With the new vector the scores become $s_1 = 0.712$, $s_2 = 0.423$, $s_3 = -1.135$, the exponentials $2.039$, $1.526$, $0.321$ (sum $3.886$), so
+
+$$
+P(2\mid w) \approx \frac{1.526}{3.886} \approx 0.393,\qquad \ell' = -\log 0.393 \approx 0.935
+$$
+
+The probability of the right word rose from $0.245$ to $0.393$ and the loss fell from $1.408$ to $0.935$. Geometrically, the vector $\mathbf{v}_w$ moved towards $\mathbf{u}_2 = (0,1)$ (its second component went from $0$ to $0.423$) and away from $\mathbf{u}_1$, the word the model was overrating.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Cosine similarity" starter={cosineStarter} solution={cosineSolution} tests={cosineTests}>
+
+Write the function `cosine_similarity(u, v)`: it returns the cosine of the angle between two vectors, that is, their dot product divided by the product of their norms. If either is the zero vector the angle is undefined: return `0.0` instead of dividing by zero.
+
+The code already converts the inputs to NumPy arrays. You will need `np.dot` and `np.linalg.norm`. Press *Run* to see the two sample calls ($0.96$ and $0$) and *Check* to run the tests.
+
+Then experiment: compute the cosine between `[1, 0]` and `[1, 1]`, between `[1, 0]` and `[1000, 0]`, and between `[1, 1]` and `[-1, -1]`. What do you notice about lengths?
+
+</CodeExercise>
+
+<CodeExercise title="Analogies with vectors" starter={analogyStarter} solution={analogySolution} tests={analogyTests}>
+
+Complete the function `analogy(a, b, c, words, vectors, lam=1.0)`. It receives a list of words, a NumPy array with one vector per row in the same order, and returns the **word** (a string) whose vector has the highest cosine with $\mathbf{q}=\mathbf{v}_a-\lambda\,\mathbf{v}_b+\lambda\,\mathbf{v}_c$, **leaving out** the three input words.
+
+There are two `TODO`s: build the vector `q` and skip the input words in the loop. The function `cosine_similarity` is already written. Press *Run* to try “king − man + woman”, then *Check*.
+
+Then experiment: what happens if you remove the exclusion? And with `lam=0.0`? Try building a small vocabulary of your own with two country–capital pairs and use `analogy` to find the capital of a third country.
+
+</CodeExercise>
+
+</ExerciseGroup>

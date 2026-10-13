@@ -1,0 +1,45 @@
+---
+import type { Lang, UiKey } from '../../i18n';
+import { t } from '../../i18n';
+import { langFromParams } from '../../lib/astro-lang';
+import { renderMathText } from '../../lib/math-text';
+import { notationPath, withBase } from '../../lib/paths';
+
+type CalloutType = 'notation' | 'mistake' | 'insight' | 'deep-dive';
+type Props = { type: CalloutType; title?: string; lang?: Lang };
+
+const { type, title } = Astro.props;
+const lang = Astro.props.lang ?? langFromParams(Astro.params);
+
+const titleKeys: Record<CalloutType, UiKey> = {
+  notation: 'callout.notation',
+  mistake: 'callout.mistake',
+  insight: 'callout.insight',
+  'deep-dive': 'callout.deepDive',
+};
+const heading = title ? renderMathText(title) : t(lang, titleKeys[type]);
+const testId = `callout-${type}`;
+---
+
+{
+  type === 'deep-dive' ? (
+    <details class="callout callout-deep-dive" data-testid={testId}>
+      <summary class="callout-title" set:html={heading} />
+      <div class="callout-body">
+        <slot />
+      </div>
+    </details>
+  ) : (
+    <div class={`callout callout-${type}`} data-testid={testId} role="note">
+      <p class="callout-title" set:html={heading} />
+      <div class="callout-body">
+        <slot />
+      </div>
+      {type === 'notation' && (
+        <p class="callout-link">
+          <a href={withBase(notationPath(lang))}>{t(lang, 'callout.notationLink')}</a>
+        </p>
+      )}
+    </div>
+  )
+}

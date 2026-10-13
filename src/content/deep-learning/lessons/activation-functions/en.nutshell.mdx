@@ -1,0 +1,7 @@
+This lesson answers a simple question: what does a neuron do after adding up its inputs? It applies a small rule that bends the result, called an **activation function**. Without this bend, a network with a thousand layers would be useless: it would only compute sums and multiplications, and chaining many straight operations always gives one straight operation. With the bend, the network can draw curves and learn complicated things. The shape of the bend matters a lot, because it also decides how much signal can flow back during learning.
+
+<Example title="the threshold fare">
+
+An amusement park charges like this: up to 10 rides you pay nothing, then you pay 1 euro for each extra ride. If you plot the cost against the number of rides, you get a flat line that at some point turns upward: a bend. With a single straight fare, say 1 euro per ride always, you could never describe "free up to 10". By combining several fares with bends in different places, though, you can get almost any shape. This threshold bend is exactly one of the most widely used activation functions in networks.
+
+</Example>

@@ -1,0 +1,284 @@
+import starter from './code/grad.starter.py?raw';
+import solution from './code/grad.solution.py?raw';
+import tests from './code/grad.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Sia $f(x, y) = x^2 + 3y^2$. Qual è il gradiente $\nabla f$ nel punto $(1, 2)$?"
+  options={[
+    {
+      text: "$(2,\\ 12)$",
+      correct: true,
+      explanation: "Giusto: $\\partial f/\\partial x = 2x = 2$ e $\\partial f/\\partial y = 6y = 12$. Nel punto $(1, 2)$ la funzione vale $1 + 12 = 13$, e il gradiente è il vettore $(2, 12)$."
+    },
+    {
+      text: "$(2,\\ 6)$",
+      explanation: "No: la derivata di $3y^2$ rispetto a $y$ è $3\\cdot 2y = 6y$, che in $y = 2$ vale $12$, non $6$. Il fattore $3$ resta e va moltiplicato per $2y$."
+    },
+    {
+      text: "$(12,\\ 2)$",
+      explanation: "Le componenti sono invertite: la prima componente del gradiente è la derivata rispetto a $x$ ($2x = 2$), la seconda quella rispetto a $y$ ($6y = 12$)."
+    },
+    {
+      text: "$14$, cioè $2x + 6y$",
+      explanation: "No: il gradiente è un vettore con una componente per variabile, non la loro somma. Una somma sarebbe un solo numero e perderebbe l'informazione sulla direzione."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In un punto il gradiente è $\nabla f = (3, 4)$. Quale vettore unitario $\mathbf{u}$ dà derivata direzionale $D_{\mathbf{u}} f = 0$?"
+  options={[
+    {
+      text: "$\\mathbf{u} = (0.8,\\ -0.6)$",
+      correct: true,
+      explanation: "Giusto: $D_{\\mathbf{u}} f = 3\\cdot 0.8 + 4\\cdot(-0.6) = 2.4 - 2.4 = 0$. È perpendicolare al gradiente, quindi tangente alla curva di livello; ed è un vettore unitario, perché $0.64 + 0.36 = 1$."
+    },
+    {
+      text: "$\\mathbf{u} = (0.6,\\ 0.8)$",
+      explanation: "No: è la direzione del gradiente, e $D_{\\mathbf{u}} f = 3\\cdot 0.6 + 4\\cdot 0.8 = 5 = \\|\\nabla f\\|$, il massimo possibile."
+    },
+    {
+      text: "$\\mathbf{u} = (-0.6,\\ -0.8)$",
+      explanation: "No: è la direzione opposta al gradiente, con $D_{\\mathbf{u}} f = -5$, la discesa più ripida."
+    },
+    {
+      text: "$\\mathbf{u} = (1,\\ 0)$",
+      explanation: "No: lungo l'asse $x$ la derivata direzionale è la derivata parziale $\\partial f/\\partial x = 3$, non zero."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Dove le curve di livello di $f$ sono molto vicine tra loro, che cosa si può dire del gradiente?"
+  options={[
+    {
+      text: "È lungo: la funzione cambia molto in poco spazio, il terreno è ripido.",
+      correct: true,
+      explanation: "Giusto: curve di livello con valori equispaziati che si addensano vogliono dire che $f$ cambia molto per ogni piccolo spostamento, quindi $\\|\\nabla f\\|$ è grande."
+    },
+    {
+      text: "È corto: la funzione è quasi piatta.",
+      explanation: "No: è il contrario. Una zona piatta ha curve di livello distanti tra loro, perché per cambiare valore bisogna percorrere molta strada."
+    },
+    {
+      text: "È nullo: tra due curve vicine la funzione non cambia.",
+      explanation: "No: lungo una curva di livello $f$ non cambia, ma attraversandole cambia, e tanto più quanto sono vicine."
+    },
+    {
+      text: "Non si può dire nulla: la lunghezza del gradiente non dipende dalla distanza tra le curve.",
+      explanation: "No: $\\|\\nabla f\\|$ è la pendenza massima, cioè la variazione di $f$ per unità di spostamento, ed è quella che le curve vicine rendono visibile."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Sia $\nabla f(\mathbf{x})$ il gradiente di $f$ nel punto $\mathbf{x}$. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "$\\nabla f(\\mathbf{x})$ è perpendicolare alla curva di livello di $f$ che passa per $\\mathbf{x}$.",
+      correct: true,
+      explanation: "Corretto: lungo la curva di livello $f$ è costante, quindi $\\nabla f\\cdot\\mathbf{t} = 0$ per ogni vettore $\\mathbf{t}$ tangente."
+    },
+    {
+      text: "$\\|\\nabla f(\\mathbf{x})\\|$ è il massimo valore di $D_{\\mathbf{u}} f$ al variare del vettore unitario $\\mathbf{u}$.",
+      correct: true,
+      explanation: "Corretto: $D_{\\mathbf{u}} f = \\|\\nabla f\\|\\cos\\varphi$, che è massimo, e vale $\\|\\nabla f\\|$, quando $\\varphi = 0$."
+    },
+    {
+      text: "$\\nabla f(\\mathbf{x})$ è un vettore dello stesso spazio del punto $\\mathbf{x}$ (nel piano $(x, y)$ per una funzione di due variabili).",
+      correct: true,
+      explanation: "Corretto: ha tante componenti quante variabili, una per derivata parziale. Non è un vettore «sulla superficie» del grafico."
+    },
+    {
+      text: "$-\\nabla f(\\mathbf{x})$ punta sempre verso il minimo di $f$.",
+      explanation: "No: è la direzione di massima discesa locale. Nella valle stretta del laboratorio, in $(0, 1)$ forma con la direzione del minimo un angolo di circa $84^\\circ$."
+    },
+    {
+      text: "Se $\\nabla f(\\mathbf{x}) = \\mathbf{0}$, allora $\\mathbf{x}$ è un minimo.",
+      explanation: "No: potrebbe essere un massimo o un punto di sella. Per $f = x^2 - y^2$ il gradiente è nullo nell'origine, che non è un minimo."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Considera la sella $f(x, y) = x^2 - y^2$ nell'origine $(0, 0)$. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "Il gradiente è nullo: $\\nabla f(0, 0) = (0, 0)$.",
+      correct: true,
+      explanation: "Corretto: $\\nabla f = (2x,\\ -2y)$, che in $(0, 0)$ vale $(0, 0)$."
+    },
+    {
+      text: "La derivata direzionale $D_{\\mathbf{u}} f$ è nulla in ogni direzione $\\mathbf{u}$.",
+      correct: true,
+      explanation: "Corretto: $D_{\\mathbf{u}} f = \\nabla f\\cdot\\mathbf{u} = \\mathbf{0}\\cdot\\mathbf{u} = 0$ qualunque sia $\\mathbf{u}$."
+    },
+    {
+      text: "Lungo l'asse $y$ la funzione scende: $f(0, 0.5) = -0.25$.",
+      correct: true,
+      explanation: "Corretto: $f(0, y) = -y^2 < 0 = f(0, 0)$ per ogni $y \\neq 0$."
+    },
+    {
+      text: "L'origine è un minimo, perché il gradiente è nullo.",
+      explanation: "No: lungo l'asse $x$ la funzione sale ($f(0.5, 0) = 0.25$) ma lungo $y$ scende. Per essere un minimo $f$ dovrebbe salire in tutte le direzioni."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Calcolare un gradiente">
+
+Sia $f(x, y) = x^2 + 3y^2$.
+
+**(a)** Calcola le derivate parziali $\partial f/\partial x$ e $\partial f/\partial y$ e scrivi il gradiente $\nabla f(x, y)$.
+
+**(b)** Valuta $\nabla f$ nel punto $(2, 1)$ e calcola la sua norma $\|\nabla f\|$.
+
+**(c)** In quali punti si annulla il gradiente? È un minimo?
+
+<Hint>
+
+Per derivare rispetto a $x$ pensa a $y$ come a un numero fisso (e viceversa): il termine $3y^2$ è una costante quando derivi rispetto a $x$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Derivando rispetto a $x$ il termine $3y^2$ è una costante, quindi la sua derivata è $0$; derivando rispetto a $y$ lo è $x^2$:
+
+$$
+\frac{\partial f}{\partial x} = 2x, \qquad \frac{\partial f}{\partial y} = 6y, \qquad \nabla f(x, y) = (2x,\ 6y)
+$$
+
+**(b)** In $(2, 1)$: $\nabla f(2, 1) = (2\cdot 2,\ 6\cdot 1) = (4,\ 6)$, e la norma è
+
+$$
+\|\nabla f\| = \sqrt{4^2 + 6^2} = \sqrt{16 + 36} = \sqrt{52} \approx 7.21
+$$
+
+Come controllo, $f(2, 1) = 4 + 3 = 7$.
+
+**(c)** Il gradiente si annulla quando $2x = 0$ e $6y = 0$, cioè solo in $(0, 0)$. Lì $f = 0$, mentre $f(x, y) = x^2 + 3y^2 \ge 0$ per ogni $(x, y)$: nessun punto ha un valore più basso, quindi l'origine è un **minimo** (anzi, il minimo globale).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La derivata direzionale">
+
+Sia ancora $f(x, y) = x^2 + 3y^2$, nel punto $(2, 1)$, dove $\nabla f = (4, 6)$.
+
+**(a)** Calcola $D_{\mathbf{u}} f$ per $\mathbf{u} = (0.6,\ 0.8)$. Verifica prima che $\mathbf{u}$ sia unitario.
+
+**(b)** Qual è il massimo valore di $D_{\mathbf{u}} f$ al variare di $\mathbf{u}$, e per quale $\mathbf{u}$ si ottiene?
+
+**(c)** Trova un vettore unitario $\mathbf{u}$ per cui $D_{\mathbf{u}} f = 0$.
+
+**(d)** Stima di quanto cambia $f$ se ci si sposta di $h = 0.1$ nella direzione $\mathbf{u}$ del punto (a), e confronta con il valore esatto.
+
+<Hint>
+
+La derivata direzionale è il prodotto scalare $\nabla f\cdot\mathbf{u}$. Per (b) ricorda che è $\|\nabla f\|\cos\varphi$; per (c) cerca un vettore perpendicolare al gradiente scambiando le componenti e cambiando un segno.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\|\mathbf{u}\|^2 = 0.6^2 + 0.8^2 = 0.36 + 0.64 = 1$, quindi $\mathbf{u}$ è unitario. Allora
+
+$$
+D_{\mathbf{u}} f = \nabla f\cdot\mathbf{u} = 4\cdot 0.6 + 6\cdot 0.8 = 2.4 + 4.8 = 7.2
+$$
+
+**(b)** Il massimo si ha per $\varphi = 0$, cioè per $\mathbf{u}$ parallelo al gradiente, e vale $\|\nabla f\| = \sqrt{52} \approx 7.211$ (poco più dei $7.2$ del punto (a), perché $\mathbf{u}$ era già quasi parallelo al gradiente). Il vettore è il gradiente normalizzato:
+
+$$
+\mathbf{u}^{*} = \frac{(4,\ 6)}{\sqrt{52}} \approx (0.555,\ 0.832)
+$$
+
+**(c)** Un vettore perpendicolare a $(4, 6)$ è $(6, -4)$: infatti $4\cdot 6 + 6\cdot(-4) = 0$. Lo normalizziamo:
+
+$$
+\mathbf{u} = \frac{(6,\ -4)}{\sqrt{52}} \approx (0.832,\ -0.555)
+$$
+
+(va bene anche il suo opposto). Questa è la direzione della tangente alla curva di livello.
+
+**(d)** Al primo ordine $\Delta f \approx h\,D_{\mathbf{u}} f = 0.1\cdot 7.2 = 0.72$. Il nuovo punto è $(2 + 0.06,\ 1 + 0.08) = (2.06,\ 1.08)$ e $f(2.06,\ 1.08) = 4.2436 + 3\cdot 1.1664 = 4.2436 + 3.4992 = 7.7428$. Quindi $\Delta f = 7.7428 - 7 = 0.7428$, vicino alla stima $0.72$; il resto $0.0228$ è dovuto alla curvatura (secondo ordine) e diminuisce con $h^2$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Gradiente e curva di livello">
+
+Sia $f(x, y) = x^2 + 3y^2$ e sia $c$ il valore di $f$ nel punto $(1, 1)$.
+
+**(a)** Calcola $c$ e scrivi l'equazione della curva di livello che passa per $(1, 1)$.
+
+**(b)** Trova la direzione della tangente alla curva in $(1, 1)$ derivando l'equazione in modo implicito.
+
+**(c)** Verifica che il gradiente in $(1, 1)$ è perpendicolare a questa tangente.
+
+**(d)** Calcola l'angolo tra $-\nabla f(1, 1)$ e la direzione che va da $(1, 1)$ al minimo $(0, 0)$. Il gradiente punta verso il minimo?
+
+<Hint>
+
+Per (b) considera $y$ come funzione di $x$ lungo la curva: derivando $x^2 + 3y^2 = c$ rispetto a $x$ ottieni $2x + 6y\,y' = 0$. Per (d) usa $\cos\alpha = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\,\|\mathbf{b}\|}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $c = f(1, 1) = 1 + 3 = 4$. La curva di livello è l'ellisse $x^2 + 3y^2 = 4$.
+
+**(b)** Derivando $x^2 + 3y^2 = 4$ rispetto a $x$ con $y = y(x)$: $2x + 6y\,y' = 0$, quindi $y' = -\dfrac{x}{3y}$. In $(1, 1)$ vale $y' = -1/3$, dunque la tangente ha direzione $(1,\ -1/3)$, oppure $(3,\ -1)$ moltiplicando per $3$.
+
+**(c)** Il gradiente è $\nabla f(1, 1) = (2,\ 6)$ e
+
+$$
+(2,\ 6)\cdot(3,\ -1) = 6 - 6 = 0
+$$
+
+Il prodotto scalare è nullo: gradiente e tangente sono perpendicolari.
+
+**(d)** Con $\mathbf{a} = -\nabla f = (-2,\ -6)$ e $\mathbf{b} = (0, 0) - (1, 1) = (-1,\ -1)$:
+
+$$
+\cos\alpha = \frac{(-2)(-1) + (-6)(-1)}{\sqrt{40}\cdot\sqrt{2}} = \frac{8}{\sqrt{80}} \approx 0.894 \quad\Rightarrow\quad \alpha \approx 26.6^\circ
+$$
+
+Il gradiente non punta esattamente verso il minimo: l'angolo non è zero perché le curve di livello sono ellissi e non cerchi. Lungo gli assi, invece, l'angolo è $0^\circ$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Calcola il gradiente numericamente" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `numerical_gradient(f, x, h=1e-5)`. Riceve una funzione `f` che prende un array NumPy e restituisce un numero, un punto `x` (array NumPy) e un passo piccolo `h`. Deve restituire il gradiente di `f` in `x` stimato con la **differenza centrata**: per ogni componente $i$,
+
+$$
+\frac{\partial f}{\partial x_i} \approx \frac{f(\mathbf{x} + h\,\mathbf{e}_i) - f(\mathbf{x} - h\,\mathbf{e}_i)}{2h}
+$$
+
+dove $\mathbf{e}_i$ è il vettore con $1$ nella posizione $i$ e $0$ altrove.
+
+Il ciclo sulle componenti è già impostato: devi scrivere la riga che calcola `grad[i]`. Premi *Esegui* per vedere il gradiente di $x^2 + 3y^2$ in $(1.5, 0.5)$, che dovrebbe essere $(3, 3)$, e *Verifica* per lanciare i test.
+
+Poi sperimenta: cambia `h` da `1e-5` a `1e-1` e a `1e-12` e guarda come cambia il risultato. Con un `h` troppo grande l'approssimazione è grossolana; con un `h` troppo piccolo gli errori di arrotondamento del computer prendono il sopravvento. Questo controllo con la differenza finita è il modo standard per verificare un gradiente calcolato a mano (*gradient check*).
+
+</CodeExercise>
+
+</ExerciseGroup>

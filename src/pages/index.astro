@@ -1,0 +1,21 @@
+---
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+---
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visual Theory</title>
+    <script is:inline define:vars={{ base }}>
+      try {
+        var en = (navigator.language || '').toLowerCase().indexOf('en') === 0;
+        location.replace(base + (en ? 'en/' : 'it/'));
+      } catch (e) {}
+    </script>
+    <meta http-equiv="refresh" content={`1; url=${base}it/`} />
+  </head>
+  <body>
+    <p><a href={`${base}it/`}>Italiano</a> · <a href={`${base}en/`}>English</a></p>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+This lesson is about the smallest building block of a neural network: the **perceptron**. It is a neuron that takes a few numbers as input, gives each one a different importance (its **weight**), adds them up and answers only yes or no. If you draw the inputs as points on a sheet of paper, the perceptron draws a line and tells you which side each point is on. This block matters because every bigger network is built from many neurons like it. It also shows you what a single neuron cannot do.
+
+<Example title="going to the beach">
+
+You are deciding whether to go to the beach. Sun matters a lot: weight 3. Friends coming matters somewhat: weight 2. Homework to do counts against: weight -4. You also add your everyday laziness, a fixed score of -1: that is the **bias**. Tomorrow it is sunny, your friends are coming, but you have homework: 3 + 2 - 4 - 1 = 0, so you are on the fence. With the homework already done, the total rises to 4, and you go. The perceptron does exactly this: it adds the weighted inputs, adds the bias, and says yes if the total is positive, no otherwise.
+
+</Example>

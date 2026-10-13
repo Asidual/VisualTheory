@@ -1,0 +1,7 @@
+Questa lezione risponde a una domanda semplice: cosa fa un neurone dopo aver sommato i suoi ingressi? Applica una piccola regola che piega il risultato, chiamata **funzione di attivazione** (*activation function*). Senza questa piega, una rete con mille strati sarebbe inutile: calcolerebbe solo somme e moltiplicazioni, e mettere in fila tante operazioni dritte dà sempre un'operazione dritta. Con la piega, la rete può disegnare curve e imparare cose complicate. La forma della piega conta molto, perché decide anche quanto segnale riesce a tornare indietro durante l'apprendimento.
+
+<Example title="la tariffa con soglia">
+
+Un parco giochi fa pagare così: fino a 10 giri sulle giostre non paghi niente, poi paghi 1 euro per ogni giro in più. Se disegni il costo in funzione dei giri, ottieni una linea piatta che a un certo punto si alza: una piega. Con una sola tariffa dritta, per esempio 1 euro a giro sempre, non potresti mai descrivere un "gratis fino a 10". Mettendo insieme più tariffe con pieghe in punti diversi, invece, puoi ottenere quasi qualsiasi andamento. Questa piega a soglia è proprio una delle funzioni di attivazione più usate nelle reti.
+
+</Example>

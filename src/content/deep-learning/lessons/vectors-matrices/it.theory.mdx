@@ -1,0 +1,188 @@
+## Intuizione
+
+Un **vettore** (*vector*) si può immaginare in due modi che sono lo stesso oggetto. Il primo è una **freccia** che parte dal centro del piano, l'origine, e arriva in un punto. Il secondo è una **lista di numeri**: il punto $(1, 2)$ è «un passo a destra e due in su». Quando una rete neurale elabora un'immagine, una parola o una frase, la trasforma in una lista di numeri di questo tipo, solo molto più lunga.
+
+Nel piano esistono due frecce speciali: $\hat{\imath} = (1, 0)$, lunga uno verso destra, e $\hat{\jmath} = (0, 1)$, lunga uno verso l'alto. Si chiamano **vettori base** (*basis vectors*) perché ogni altra freccia si ottiene da loro: $(1, 2)$ è «una volta $\hat{\imath}$ più due volte $\hat{\jmath}$». Una somma di frecce scalate così si chiama **combinazione lineare** (*linear combination*).
+
+Ora immagina di deformare l'intero piano: lo allunghi, lo ruoti, lo inclini. Una **trasformazione lineare** (*linear transformation*) è una deformazione con tre proprietà: l'origine resta ferma, le rette restano rette, e le righe di una griglia restano parallele e ugualmente spaziate. Le ultime due valgono finché la deformazione non schiaccia il piano: in quel caso un'intera retta può ridursi a un solo punto. Rotazioni, allungamenti e tagli lo fanno; uno spostamento dell'origine o una piega no.
+
+Il punto centrale della lezione è questo: **per descrivere una trasformazione lineare basta dire dove finiscono $\hat{\imath}$ e $\hat{\jmath}$.** Tutto il resto del piano segue, perché ogni punto è una combinazione di quelle due frecce e la griglia deformata mantiene le stesse proporzioni. Scrivendo le due destinazioni una accanto all'altra, come colonne, si ottiene la **matrice** (*matrix*).
+
+Nell'anteprima in cima alla pagina muovi lo slider $b$: la griglia si deforma e le due frecce si spostano. A $b = 2$ le frecce diventano parallele e l'intero piano si schiaccia su una retta. Il resto della lezione serve a capire perché, e come farlo con i numeri.
+
+<Callout type="notation">
+
+- $\mathbf{x} = (x_1, x_2)$ è un vettore (in grassetto minuscolo); $x_1$ e $x_2$ sono le sue componenti.
+- $\hat{\imath}$ e $\hat{\jmath}$ sono i vettori base del piano.
+- $\mathbf{M} = \begin{pmatrix} a & b \\ c & d \end{pmatrix}$ è una matrice $2\times 2$ (in grassetto maiuscolo). Per le matrici generiche di questa lezione usiamo $\mathbf{M}$, $\mathbf{A}$, $\mathbf{B}$; nelle reti neurali le matrici dei pesi saranno $\mathbf{W}$, come nel resto del sito.
+- $\mathbf{M}\mathbf{x}$ è la matrice applicata al vettore; $\mathbf{A}\mathbf{B}$ è il prodotto di due matrici.
+- $\det\mathbf{M}$ è il determinante, definito più sotto.
+
+</Callout>
+
+## Formalizzazione
+
+Una matrice $2\times 2$ è una tabella con due righe e due colonne. Le sue **colonne** sono le immagini dei vettori base:
+
+$$
+\mathbf{M} = \begin{pmatrix} a & b \\ c & d \end{pmatrix}, \qquad \mathbf{M}\hat{\imath} = \begin{pmatrix} a \\ c \end{pmatrix}, \qquad \mathbf{M}\hat{\jmath} = \begin{pmatrix} b \\ d \end{pmatrix}
+$$
+
+Poiché $\mathbf{x} = x_1\hat{\imath} + x_2\hat{\jmath}$ e la trasformazione rispetta le combinazioni lineari, l'immagine di un qualunque vettore è la stessa combinazione delle due colonne. Questo è il **prodotto matrice-vettore** (*matrix-vector product*):
+
+$$
+\mathbf{M}\mathbf{x} = x_1\begin{pmatrix} a \\ c \end{pmatrix} + x_2\begin{pmatrix} b \\ d \end{pmatrix} = \begin{pmatrix} a\,x_1 + b\,x_2 \\ c\,x_1 + d\,x_2 \end{pmatrix}
+$$
+
+Un esempio con numeri. Il **taglio** (*shear*) $\mathbf{M} = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$ lascia fermo $\hat{\imath}$, che resta $(1, 0)$, e inclina $\hat{\jmath}$ portandolo in $(1, 1)$. Dove finisce $(1, 2) = 1\,\hat{\imath} + 2\,\hat{\jmath}$?
+
+$$
+\mathbf{M}\begin{pmatrix} 1 \\ 2 \end{pmatrix} = 1\begin{pmatrix} 1 \\ 0 \end{pmatrix} + 2\begin{pmatrix} 1 \\ 1 \end{pmatrix} = \begin{pmatrix} 3 \\ 2 \end{pmatrix}
+$$
+
+Lo stesso risultato si ottiene con le formule: $a x_1 + b x_2 = 1\cdot 1 + 1\cdot 2 = 3$ e $c x_1 + d x_2 = 0\cdot 1 + 1\cdot 2 = 2$. Nel laboratorio, scenario *Medio*, l'esempio guidato del taglio ricostruisce proprio questo calcolo.
+
+<Callout type="mistake">
+
+**Le immagini dei vettori base sono le colonne, non le righe.** Per $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$ il vettore $\hat{\imath}$ va nella prima colonna, $(2, 1)$, non nella prima riga $(2, -1)$. Leggere le righe al posto delle colonne dà la trasformazione sbagliata (quella della matrice trasposta): per $(1, 2)$ si otterrebbe $(2\cdot 1 + 1\cdot 2,\ -1\cdot 1 + 3\cdot 2) = (4, 5)$ invece del corretto $(0, 7)$.
+
+</Callout>
+
+### Il determinante: quanto cambia l'area
+
+Il quadrato unitario, quello con vertici $(0,0)$, $(1,0)$, $(1,1)$, $(0,1)$, diventa un parallelogramma con lati $\mathbf{M}\hat{\imath}$ e $\mathbf{M}\hat{\jmath}$. Il suo valore è il **determinante** (*determinant*):
+
+$$
+\det\mathbf{M} = ad - bc
+$$
+
+È l'area **con segno** dell'immagine del quadrato unitario, e poiché la trasformazione è lineare tutte le aree si moltiplicano per lo stesso fattore $|\det\mathbf{M}|$. Per $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$ vale $2\cdot 3 - (-1)\cdot 1 = 7$: ogni figura diventa 7 volte più grande. Il segno racconta l'orientamento: se è positivo, $\mathbf{M}\hat{\jmath}$ resta «a sinistra» di $\mathbf{M}\hat{\imath}$ come prima; se è negativo, la griglia è stata ribaltata, come in uno specchio. Se è zero, le due colonne sono parallele e il parallelogramma è appiattito in un segmento: **il piano collassa su una retta**.
+
+### Quando si può tornare indietro
+
+Se $\det\mathbf{M} \neq 0$ la trasformazione si può annullare con la **matrice inversa** (*inverse matrix*), che esiste in forma chiusa per le matrici $2\times 2$:
+
+$$
+\mathbf{M}^{-1} = \frac{1}{ad - bc}\begin{pmatrix} d & -b \\ -c & a \end{pmatrix}
+$$
+
+Per $\mathbf{M} = \begin{pmatrix} 2 & 1 \\ 1 & 3 \end{pmatrix}$ il determinante è $5$ e $\mathbf{M}^{-1} = \tfrac{1}{5}\begin{pmatrix} 3 & -1 \\ -1 & 2 \end{pmatrix}$. Il punto $(1, 2)$ va in $\mathbf{M}(1, 2) = (4, 7)$ e $\mathbf{M}^{-1}(4, 7) = \tfrac{1}{5}(3\cdot 4 - 7,\ -4 + 2\cdot 7) = \tfrac{1}{5}(5, 10) = (1, 2)$: siamo tornati al punto di partenza. Se $\det\mathbf{M} = 0$ la formula divide per zero: la trasformazione **non è invertibile**, perché punti diversi finiscono nello stesso punto e l'informazione è persa.
+
+### Comporre due trasformazioni
+
+Applicare prima $\mathbf{B}$ e poi $\mathbf{A}$ è ancora una trasformazione lineare, descritta dal **prodotto** $\mathbf{A}\mathbf{B}$. Si scrive così perché si legge da destra a sinistra: $(\mathbf{A}\mathbf{B})\mathbf{x} = \mathbf{A}(\mathbf{B}\mathbf{x})$, cioè $\mathbf{B}$ agisce per prima. Prendiamo il taglio $\mathbf{S} = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$ e la rotazione di $90^\circ$ in senso antiorario $\mathbf{R} = \begin{pmatrix} 0 & -1 \\ 1 & 0 \end{pmatrix}$, che porta $\hat{\imath}$ in $(0, 1)$ e $\hat{\jmath}$ in $(-1, 0)$. I due prodotti sono
+
+$$
+\mathbf{S}\mathbf{R} = \begin{pmatrix} 1 & -1 \\ 1 & 0 \end{pmatrix}, \qquad \mathbf{R}\mathbf{S} = \begin{pmatrix} 0 & -1 \\ 1 & 1 \end{pmatrix}
+$$
+
+e il punto $(1, 2)$ finisce in due posti diversi: $\mathbf{S}\mathbf{R}(1, 2) = (-1, 1)$ (prima ruota in $(-2, 1)$, poi il taglio lo porta in $(-1, 1)$) e $\mathbf{R}\mathbf{S}(1, 2) = (-2, 3)$ (prima il taglio lo porta in $(3, 2)$, poi la rotazione in $(-2, 3)$). Il prodotto di matrici **non è commutativo**: l'ordine conta. Lo scenario *Difficile* del laboratorio lo fa vedere con la stessa coppia di trasformazioni.
+
+<Callout type="mistake">
+
+**$\mathbf{A}\mathbf{B}$ non è «prima $\mathbf{A}$, poi $\mathbf{B}$».** Nel prodotto la matrice a destra agisce per prima, come nella notazione delle funzioni: $f(g(x))$ applica prima $g$. Scambiare i fattori cambia il risultato, come mostrano $\mathbf{S}\mathbf{R} \neq \mathbf{R}\mathbf{S}$ qui sopra. Esistono coppie che commutano (due rotazioni, due scalature lungo gli assi), ma sono l'eccezione.
+
+</Callout>
+
+## Derivazione
+
+Qui giustifichiamo le quattro affermazioni sulle quali poggia la lezione: (1) una trasformazione lineare è determinata dalle due colonne; (2) il determinante è l'area del parallelogramma; (3) il prodotto di matrici si calcola colonna per colonna e il determinante si moltiplica; (4) una matrice con determinante nullo schiaccia il piano.
+
+### Passo 1: due colonne bastano
+
+Una trasformazione $T$ del piano è **lineare** se per ogni coppia di vettori $\mathbf{u}$, $\mathbf{v}$ e ogni numero $k$ vale
+
+$$
+T(\mathbf{u} + \mathbf{v}) = T(\mathbf{u}) + T(\mathbf{v}), \qquad T(k\,\mathbf{u}) = k\,T(\mathbf{u})
+$$
+
+Da queste due regole segue subito che l'origine resta ferma: $T(\mathbf{0}) = T(0\cdot\mathbf{v}) = 0\cdot T(\mathbf{v}) = \mathbf{0}$. Scriviamo ora un vettore qualsiasi come $\mathbf{x} = x_1\hat{\imath} + x_2\hat{\jmath}$ e applichiamo le due regole, prima la somma e poi la moltiplicazione per un numero:
+
+$$
+T(\mathbf{x}) = T(x_1\hat{\imath} + x_2\hat{\jmath}) = x_1\,T(\hat{\imath}) + x_2\,T(\hat{\jmath})
+$$
+
+Se chiamiamo $T(\hat{\imath}) = (a, c)$ e $T(\hat{\jmath}) = (b, d)$, il risultato è esattamente $\mathbf{M}\mathbf{x}$ con $\mathbf{M}$ avente per colonne questi due vettori. Quindi **ogni trasformazione lineare del piano è una matrice $2\times 2$**, e le quattro cifre $a, b, c, d$ sono tutta l'informazione che serve. Viceversa, ogni $\mathbf{M}\mathbf{x}$ è lineare: dalla formula $\mathbf{M}\mathbf{x} = (a x_1 + b x_2,\ c x_1 + d x_2)$ si verifica direttamente che somme e multipli si conservano.
+
+### Passo 2: il determinante è un'area
+
+Il quadrato unitario diventa il parallelogramma con lati $\mathbf{u} = (a, c)$ e $\mathbf{v} = (b, d)$. Per calcolarne l'area basta un'idea: **se fai scivolare un lato nella direzione dell'altro, l'area non cambia**. La base $\mathbf{u}$ resta la stessa, e resta la stessa anche l'altezza, cioè la distanza dalla retta di $\mathbf{u}$: è come spingere di lato un mazzo di carte.
+
+Supponiamo $a \neq 0$ e sostituiamo $\mathbf{v}$ con $\mathbf{v}' = \mathbf{v} - \tfrac{b}{a}\,\mathbf{u}$, cioè $\mathbf{v}$ fatto scivolare lungo $\mathbf{u}$. Le sue componenti sono
+
+$$
+\mathbf{v}' = \left(b - \tfrac{b}{a}\,a,\ \ d - \tfrac{b}{a}\,c\right) = \left(0,\ \frac{ad - bc}{a}\right)
+$$
+
+Ora $\mathbf{v}'$ è verticale. Il parallelogramma con lati $\mathbf{u}$ e $\mathbf{v}'$ ha due lati verticali lunghi $\left|\tfrac{ad - bc}{a}\right|$, a distanza orizzontale $|a|$ l'uno dall'altro, perché tanto si sposta $\mathbf{u}$ in orizzontale. Prendendo il lato verticale come base, l'altezza è $|a|$:
+
+$$
+\text{area} = |a|\cdot\left|\frac{ad - bc}{a}\right| = |ad - bc|
+$$
+
+Se invece $a = 0$, il lato $\mathbf{u} = (0, c)$ è già verticale e lungo $|c|$, e l'altro lato si sposta di $|b|$ in orizzontale: l'area è $|bc|$, che con $a = 0$ è ancora $|ad - bc|$.
+
+Verifica con $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$: $\mathbf{u} = (2, 1)$, $\mathbf{v} = (-1, 3)$ e $\mathbf{v}' = (-1, 3) + \tfrac{1}{2}(2, 1) = \left(0, \tfrac{7}{2}\right)$, quindi l'area è $2\cdot\tfrac{7}{2} = 7$, come $\det\mathbf{M}$.
+
+Resta da passare dal quadrato unitario a una regione qualsiasi. Un quadratino di lato $\varepsilon$ è il quadrato unitario rimpicciolito di un fattore $\varepsilon$ e spostato. Per la linearità, $\mathbf{M}(\varepsilon\,\mathbf{x}) = \varepsilon\,\mathbf{M}\mathbf{x}$, quindi la sua immagine è il parallelogramma di prima rimpicciolito dello stesso fattore e spostato, con area $\varepsilon^2\,|\det\mathbf{M}|$. Ogni regione si approssima bene quanto si vuole con quadratini sempre più piccoli, e ciascuno cambia area dello stesso fattore. Perciò **ogni** regione cambia area del fattore $|\det\mathbf{M}|$. Il segno nasce dallo scambio delle colonne: se scambi $\mathbf{u}$ e $\mathbf{v}$ si ottiene $bc - ad = -(ad - bc)$, e l'orientamento si rovescia.
+
+### Passo 3: il prodotto, colonna per colonna
+
+Per applicare $\mathbf{A}$ dopo $\mathbf{B}$ calcoliamo le colonne del risultato, cioè le immagini di $\hat{\imath}$ e $\hat{\jmath}$. La prima colonna di $\mathbf{A}\mathbf{B}$ è $\mathbf{A}(\mathbf{B}\hat{\imath})$: la matrice $\mathbf{A}$ applicata alla prima colonna di $\mathbf{B}$. Idem per la seconda. Con le entrate di $\mathbf{A}$ e $\mathbf{B}$ scritte $a_{ij}$ e $b_{ij}$ (riga $i$, colonna $j$):
+
+$$
+\mathbf{A}\mathbf{B} = \begin{pmatrix} a_{11}b_{11} + a_{12}b_{21} & a_{11}b_{12} + a_{12}b_{22} \\ a_{21}b_{11} + a_{22}b_{21} & a_{21}b_{12} + a_{22}b_{22} \end{pmatrix}
+$$
+
+Con i numeri: le colonne di $\mathbf{R}$ sono $(0, 1)$ e $(-1, 0)$. Applicare $\mathbf{S}$ alla prima dà $\mathbf{S}(0, 1) = (0 + 1,\ 0 + 1) = (1, 1)$, alla seconda $\mathbf{S}(-1, 0) = (-1, 0)$. Quindi $\mathbf{S}\mathbf{R}$ ha colonne $(1, 1)$ e $(-1, 0)$, cioè proprio $\begin{pmatrix} 1 & -1 \\ 1 & 0 \end{pmatrix}$. Per $\mathbf{R}\mathbf{S}$: le colonne di $\mathbf{S}$ sono $(1, 0)$ e $(1, 1)$, e $\mathbf{R}$ le manda in $(0, 1)$ e $(-1, 1)$, da cui $\begin{pmatrix} 0 & -1 \\ 1 & 1 \end{pmatrix}$.
+
+Il determinante del prodotto è il prodotto dei determinanti, $\det(\mathbf{A}\mathbf{B}) = \det\mathbf{A}\,\det\mathbf{B}$, per una ragione geometrica: $\mathbf{B}$ moltiplica ogni area per $|\det\mathbf{B}|$, poi $\mathbf{A}$ le moltiplica per $|\det\mathbf{A}|$. Con $\mathbf{A} = \begin{pmatrix} 2 & 0 \\ 0 & 3 \end{pmatrix}$ e $\mathbf{B} = \mathbf{S}$: $\mathbf{A}\mathbf{B} = \begin{pmatrix} 2 & 2 \\ 0 & 3 \end{pmatrix}$ e $\det(\mathbf{A}\mathbf{B}) = 2\cdot 3 - 2\cdot 0 = 6 = 6\cdot 1$. In particolare, se un fattore ha determinante $0$ anche il prodotto lo ha, **in qualunque ordine**: nel laboratorio, con la matrice singolare, la composizione con la rotazione collassa comunque.
+
+### Passo 4: perché $\det = 0$ schiaccia il piano
+
+Se $ad - bc = 0$ le colonne $(a, c)$ e $(b, d)$ sono parallele: una è un multiplo dell'altra, per esempio $(b, d) = k\,(a, c)$ (oppure la prima colonna è nulla). Allora per ogni $\mathbf{x}$
+
+$$
+\mathbf{M}\mathbf{x} = x_1\begin{pmatrix} a \\ c \end{pmatrix} + x_2\,k\begin{pmatrix} a \\ c \end{pmatrix} = (x_1 + k\,x_2)\begin{pmatrix} a \\ c \end{pmatrix}
+$$
+
+Tutte le immagini sono multipli di un solo vettore, quindi stanno su una retta (o in un punto, se anche quel vettore è nullo). Esempio: $\begin{pmatrix} 1 & 2 \\ 2 & 4 \end{pmatrix}$ ha $k = 2$, manda $(x_1, x_2)$ in $(x_1 + 2x_2)\,(1, 2)$, quindi $(1, 2)$ va in $5\,(1, 2) = (5, 10)$. Due punti diversi, $(2, 0)$ e $(0, 1)$, finiscono entrambi in $(2, 4)$: da $(2, 4)$ non si può risalire a quale dei due sia partito.
+
+Ecco perché il collasso è un'informazione persa, e perché la formula dell'inverso, che divide per $ad - bc$, non ha senso quando vale zero.
+
+<Callout type="insight">
+
+Una matrice è una funzione che prende un vettore e ne restituisce un altro. Tre domande bastano per «leggerla» senza fare conti: dove finiscono le due colonne? Il parallelogramma che formano ha area maggiore o minore di 1? Ha lo stesso orientamento di prima? Il determinante risponde alle ultime due; le colonne alla prima.
+
+</Callout>
+
+<Callout type="deep-dive" title="Matrici rettangolari: cambiare dimensione">
+
+Le matrici dei pesi delle reti raramente sono quadrate. Una matrice $\mathbf{W}$ con $m$ righe e $n$ colonne trasforma vettori con $n$ componenti in vettori con $m$ componenti: le sue $n$ colonne sono le immagini degli $n$ vettori base, ognuna con $m$ componenti, e la regola è la stessa: $\mathbf{W}\mathbf{x} = x_1\,(\text{colonna } 1) + \dots + x_n\,(\text{colonna } n)$. Per esempio
+
+$$
+\begin{pmatrix} 1 & 0 & 2 \\ 0 & 1 & -1 \end{pmatrix}\begin{pmatrix} 1 \\ 2 \\ 3 \end{pmatrix} = 1\begin{pmatrix} 1 \\ 0 \end{pmatrix} + 2\begin{pmatrix} 0 \\ 1 \end{pmatrix} + 3\begin{pmatrix} 2 \\ -1 \end{pmatrix} = \begin{pmatrix} 7 \\ -1 \end{pmatrix}
+$$
+
+manda lo spazio tridimensionale nel piano. Il determinante è definito solo per le matrici quadrate, ma l'idea di «informazione persa» resta: da $(7, -1)$ non si risale a $(1, 2, 3)$, perché tre numeri sono stati compressi in due.
+
+</Callout>
+
+## Dove lo ritroverai
+
+Questa lezione non dipende da nessun'altra, ma sostiene molte di quelle che seguono. Non ti serve conoscerle per capire questa: sono qui solo per mostrarti dove va a finire ciò che hai imparato.
+
+- **Il percettrone** (lezione 1.1) calcola $w_1x_1 + w_2x_2 + b$: è una sola riga di una matrice applicata a $\mathbf{x}$, più un numero. Quella riga, letta come prodotto scalare, è l'argomento della lezione 0.2.
+- **Le reti multistrato** (lezione 1.3) calcolano $\mathbf{h} = \sigma(\mathbf{W}\mathbf{x} + \mathbf{b})$ a ogni strato: una matrice $\mathbf{W}$ che deforma lo spazio, uno spostamento $\mathbf{b}$, poi una piega $\sigma$ che non è lineare.
+- **Le reti deformano lo spazio** (lezione 1.4) mostra l'intera rete come una sequenza di trasformazioni del piano: è lo stesso tipo di grafico di questa lezione, con in più le pieghe.
+- **Perché serve la piega.** Comporre due matrici dà ancora una matrice: $\mathbf{W}_2(\mathbf{W}_1\mathbf{x}) = (\mathbf{W}_2\mathbf{W}_1)\mathbf{x}$. Una rete fatta solo di matrici sarebbe equivalente a un solo strato, per quanto profonda. Le funzioni di attivazione (lezione 1.2) servono proprio a spezzare questa regola.
+- **L'attenzione** (lezione 7.1) usa tre matrici di pesi per proiettare ogni parola in tre spazi diversi: le stesse deformazioni, applicate a vettori molto più lunghi.
+
+## Riepilogo
+
+- Un **vettore** è una freccia dall'origine o, equivalentemente, una lista di numeri. Ogni vettore del piano è una combinazione lineare $x_1\hat{\imath} + x_2\hat{\jmath}$ dei due vettori base.
+- Una **trasformazione lineare** tiene fermo il centro e mantiene dritte, parallele e ugualmente spaziate le righe della griglia. È descritta da una **matrice** le cui **colonne** sono le immagini di $\hat{\imath}$ e $\hat{\jmath}$.
+- Il prodotto matrice-vettore è $\mathbf{M}\mathbf{x} = x_1(\text{colonna 1}) + x_2(\text{colonna 2})$. Esempio: il taglio $\begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$ manda $(1, 2)$ in $(3, 2)$.
+- Il **determinante** $ad - bc$ è l'area con segno dell'immagine del quadrato unitario: moltiplica tutte le aree, il segno negativo ribalta l'orientamento, lo zero schiaccia il piano su una retta e rende la trasformazione non invertibile.
+- Comporre due trasformazioni è il **prodotto di matrici**: $\mathbf{A}\mathbf{B}$ applica prima $\mathbf{B}$. Non è commutativo, e $\det(\mathbf{A}\mathbf{B}) = \det\mathbf{A}\,\det\mathbf{B}$.
+- Ogni strato di una rete neurale contiene una trasformazione di questo tipo: perceptron, MLP e *space warping* (lezioni 1.1, 1.3, 1.4) la usano continuamente.

@@ -1,0 +1,3 @@
+Questa repo si deve occupare di creare pagine in merito all'intelligenza artificiale fornendo un supporto grafico per capire appieno i meccanismi matematici profondi. 
+Quindi l'obiettivo della repo è fornire varie pagine WEB potendo esplorare insieme il vari contenuti in merito fornendo interazioni e video sul funzionamento.
+ 

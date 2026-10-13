@@ -1,0 +1,7 @@
+A network has millions of internal numbers, the weights. To learn, it must know how much each one contributed to the final error, so it can fix it. Trying them one at a time would be painfully slow. **Backpropagation** solves the problem: it starts from the final error and goes backward, step by step, doing one small simple calculation at each stage. In a single trip backward it gets the **gradient** of all the weights, that is, how much to change each one.
+
+<Example title="the assembly line">
+
+A factory has 4 stations in a row and produces a defective part. To find out how much each station matters, you do not run a thousand tests: you start from the end. The last station knows how much the defect depends on its work. Each station only knows how much its output changes when the work of the one before it changes. Multiplying these small links, one after another, the responsibility climbs back up the line to the start. That is **backpropagation**: every piece does a local calculation, and in the end everyone knows how much to correct itself.
+
+</Example>

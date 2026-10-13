@@ -1,0 +1,249 @@
+import secantStarter from './code/secant.starter.py?raw';
+import secantSolution from './code/secant.solution.py?raw';
+import secantTests from './code/secant.tests.py?raw';
+import neuronStarter from './code/neuron.starter.py?raw';
+import neuronSolution from './code/neuron.solution.py?raw';
+import neuronTests from './code/neuron.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="What is the derivative of $y = (3x+1)^2$ at $x = 0$?"
+  options={[
+    {
+      text: "$6$",
+      correct: true,
+      explanation: "Right: at $x = 0$ we have $u = 3x+1 = 1$. The outer gear gives $dy/du = 2u = 2$, the inner one $du/dx = 3$, and $2 \\cdot 3 = 6$. Check: $y = 9x^2 + 6x + 1$ has derivative $18x + 6$, which is $6$ at $x = 0$."
+    },
+    {
+      text: "$2$",
+      explanation: "No: $2 = 2u$ is only the derivative of the outer gear. The inner factor $du/dx = 3$ is missing: this is the classic mistake of forgetting the chain rule."
+    },
+    {
+      text: "$3$",
+      explanation: "No: $3$ is only the derivative of the inner gear $3x+1$. It must be multiplied by the outer one, $2u = 2$."
+    },
+    {
+      text: "$18$",
+      explanation: "No: $18$ is the derivative of $9x^2$ evaluated at $x = 1$, not at $x = 0$. At $x = 0$ the term $18x$ vanishes and $6$ remains."
+    }
+  ]}
+/>
+
+<Quiz
+  question="For $f(x) = x^2$, what is the slope of the secant between $x = 1$ and $x = 1.5$?"
+  options={[
+    {
+      text: "$2$, the derivative at $x = 1$.",
+      explanation: "No: $2$ is the slope of the tangent, that is the limit as $h \\to 0$. With $h = 0.5$ the secant has slope $2 + h = 2.5$, because the parabola bends upward."
+    },
+    {
+      text: "$2.5$",
+      correct: true,
+      explanation: "Right: $f(1.5) = 2.25$, so the slope is $(2.25 - 1)/0.5 = 1.25/0.5 = 2.5$. It matches $2x + h = 2 + 0.5$."
+    },
+    {
+      text: "$1.25$",
+      explanation: "No: $1.25 = f(1.5) - f(1)$ is the change of $y$. The slope is the change of $y$ divided by the change of $x$, that is by $h = 0.5$."
+    },
+    {
+      text: "$3$",
+      explanation: "No: $3$ is the slope of the secant between $x = 1$ and $x = 2$, that is with $h = 1$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="A neuron computes $y = \sigma(wx+b)$. Which statements about the derivative $dy/dw$ are correct? Select all that apply."
+  options={[
+    {
+      text: "It equals $x\\,\\sigma'(wx+b)$.",
+      correct: true,
+      explanation: "Correct: the inner function $u = wx + b$ has derivative $du/dw = x$, the outer one $\\sigma'(u)$, and the chain rule multiplies them."
+    },
+    {
+      text: "It is practically $0$ when $|wx + b|$ is very large.",
+      correct: true,
+      explanation: "Correct: the sigmoid is flat on its tails. For $u = 5$ we have $\\sigma'(5) \\approx 0.0066$, so a large value of $|u|$ makes the derivative vanish (saturation)."
+    },
+    {
+      text: "It is exactly $0$ when $x = 0$.",
+      correct: true,
+      explanation: "Correct: if the input is $0$ then $u = b$ whatever $w$ is, and the inner factor $x$ is $0$. The weight has no influence on the output."
+    },
+    {
+      text: "It equals $w\\,\\sigma'(wx+b)$.",
+      explanation: "No: this is the derivative with respect to $x$, because $du/dx = w$. With respect to $w$ the inner factor is $x$."
+    },
+    {
+      text: "It does not depend on $b$.",
+      explanation: "No: $b$ shifts $u$ and therefore the point where $\\sigma'$ is evaluated. With $x = 2$, $w = 1$: if $b = -1$ we get $dy/dw \\approx 0.393$, if $b = 2$ we get $u = 4$ and $dy/dw \\approx 0.035$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A chain has three gears in series and each local derivative equals $0.5$ at the point considered. What is the derivative of the whole chain?"
+  options={[
+    {
+      text: "$1.5$, the sum of the local derivatives.",
+      explanation: "No: the chain rule multiplies the local derivatives, it does not add them."
+    },
+    {
+      text: "$0.5$, like each single gear.",
+      explanation: "No: each gear shrinks the nudge further. After the second it is $0.25$ times the initial one, after the third even less."
+    },
+    {
+      text: "$0.125$",
+      correct: true,
+      explanation: "Right: $\\dfrac{dy}{dx} = 0.5 \\cdot 0.5 \\cdot 0.5 = 0.5^3 = 0.125$. With many stages, factors below $1$ make the signal vanish."
+    },
+    {
+      text: "$0.25$",
+      explanation: "No: $0.25 = 0.5^2$ is the product of only two gears. Here there are three."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="From secant to tangent">
+
+Consider $f(x) = 3x^2 - 2x$ at the point $x = 2$.
+
+**(a)** Compute $f(2)$ and the slope of the secant between $x = 2$ and $x = 2.1$.
+
+**(b)** Simplify the difference quotient $\dfrac{f(x+h) - f(x)}{h}$ for a generic $x$ and compute the limit as $h \to 0$.
+
+**(c)** Write the equation of the tangent at $x = 2$.
+
+<Hint>
+
+For (b), expand $f(x+h)$, subtract $f(x)$ and factor out $h$ in the numerator before dividing.
+
+</Hint>
+
+<Solution>
+
+**(a)** $f(2) = 3\cdot 4 - 4 = 8$ and $f(2.1) = 3\cdot 4.41 - 4.2 = 13.23 - 4.2 = 9.03$. The slope of the secant is
+
+$$
+\frac{9.03 - 8}{0.1} = \frac{1.03}{0.1} = 10.3
+$$
+
+**(b)** Expand: $f(x+h) = 3(x^2 + 2xh + h^2) - 2x - 2h = 3x^2 + 6xh + 3h^2 - 2x - 2h$. Subtracting $f(x) = 3x^2 - 2x$ leaves $6xh + 3h^2 - 2h$. Dividing by $h \neq 0$:
+
+$$
+\frac{f(x+h) - f(x)}{h} = 6x + 3h - 2
+$$
+
+As $h \to 0$ the term $3h$ disappears, so $f'(x) = 6x - 2$. At $x = 2$ the derivative is $6\cdot 2 - 2 = 10$. Check with (a): the secant with $h = 0.1$ equals $6\cdot 2 + 3\cdot 0.1 - 2 = 10.3$, as computed.
+
+**(c)** The tangent at $x_0 = 2$ is $y = f(2) + f'(2)\,(x - 2) = 8 + 10(x - 2)$, that is $y = 10x - 12$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="A neuron by hand">
+
+A neuron has input $x = -1$, weight $w = 1$ and bias $b = 0.5$, and computes $y = \sigma(wx+b)$. You need $\sigma(-0.5) \approx 0.3775$ and $\sigma(-0.6) \approx 0.3543$.
+
+**(a)** Compute $u = wx + b$ and $\sigma'(u)$.
+
+**(b)** Compute $\dfrac{dy}{dw}$ and $\dfrac{dy}{db}$.
+
+**(c)** If $w$ goes from $1$ to $1.1$, what change of $y$ does the derivative predict? What is the true one?
+
+<Hint>
+
+For (a) use $\sigma'(u) = \sigma(u)\bigl(1 - \sigma(u)\bigr)$. For (b) remember the two inner factors: $\dfrac{du}{dw} = x$ and $\dfrac{du}{db} = 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $u = 1\cdot(-1) + 0.5 = -0.5$. Since $\sigma(-0.5) \approx 0.3775$:
+
+$$
+\sigma'(-0.5) = 0.3775\cdot(1 - 0.3775) = 0.3775\cdot 0.6225 \approx 0.2350
+$$
+
+**(b)** The inner factors are $du/dw = x = -1$ and $du/db = 1$. By the chain rule:
+
+$$
+\frac{dy}{dw} = \sigma'(u)\cdot x = 0.2350\cdot(-1) = -0.2350, \qquad \frac{dy}{db} = \sigma'(u)\cdot 1 = 0.2350
+$$
+
+The negative sign of $dy/dw$ makes sense: the input is negative, so increasing $w$ *lowers* $u$, and the sigmoid is increasing.
+
+**(c)** The linear prediction is $\Delta y \approx \dfrac{dy}{dw}\cdot \Delta w = -0.2350\cdot 0.1 = -0.0235$. The true value is $\sigma(-0.6) - \sigma(-0.5) \approx 0.3543 - 0.3775 = -0.0232$. The two numbers are very close because the change $\Delta w = 0.1$ is small.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Three gears in series">
+
+Consider $y = \bigl(\sigma(2x)\bigr)^2$. Split it into three stages: $u = 2x$, $v = \sigma(u)$, $y = v^2$.
+
+**(a)** Write $\dfrac{dy}{dx}$ as a product of three local derivatives and compute it at $x = 0$.
+
+**(b)** Repeat at $x = 2$ and explain why the result is much smaller.
+
+<Hint>
+
+The three local derivatives are $\dfrac{du}{dx}$, $\dfrac{dv}{du} = \sigma'(u)$ and $\dfrac{dy}{dv} = 2v$. At $x = 2$ you need $\sigma(4) \approx 0.9820$ and $\sigma'(4) \approx 0.01766$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The three-stage chain rule gives
+
+$$
+\frac{dy}{dx} = \frac{dy}{dv}\cdot\frac{dv}{du}\cdot\frac{du}{dx} = 2v\cdot\sigma'(u)\cdot 2
+$$
+
+At $x = 0$: $u = 0$, $v = \sigma(0) = 0.5$, $\sigma'(0) = 0.25$. Therefore
+
+$$
+\frac{dy}{dx} = 2\cdot 0.5\cdot 0.25\cdot 2 = 0.5
+$$
+
+**(b)** At $x = 2$: $u = 4$, $v = \sigma(4) \approx 0.9820$, $\sigma'(4) \approx 0.01766$. Therefore
+
+$$
+\frac{dy}{dx} \approx 2\cdot 0.9820\cdot 0.01766\cdot 2 \approx 0.0694
+$$
+
+It is more than seven times smaller than $0.5$. The other factors are comparable ($2v$ goes from $1$ to about $1.96$ and the last one stays $2$): what makes it collapse is $\sigma'(4)$, because at $u = 4$ the sigmoid is already in its saturation zone.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The secant that becomes a tangent" starter={secantStarter} solution={secantSolution} tests={secantTests}>
+
+Write the function `secant_slope(f, x, h)`, which returns the slope of the secant of `f` between `x` and `x + h`, that is the difference quotient $\dfrac{f(x+h) - f(x)}{h}$.
+
+Press *Run* to see the secant slopes of $x^2$ at $x = 1$ as `h` shrinks: they approach $2$. Then experiment: try `h = 1e-8`, `1e-12` and `1e-16` and see what happens when `h` gets too small. It is the effect described in the section "When things go wrong".
+
+</CodeExercise>
+
+<CodeExercise title="The gradient of a neuron" starter={neuronStarter} solution={neuronSolution} tests={neuronTests}>
+
+Write the function `neuron_grads(w, x, b)`, which returns the pair $\left(\dfrac{dy}{dw},\ \dfrac{dy}{db}\right)$ for a neuron $y = \sigma(wx+b)$. The sigmoid is already written. Follow the chain: $\sigma'(u) = \sigma(u)\bigl(1-\sigma(u)\bigr)$ is the outer gear, then multiply by the inner one ($x$ for $w$, $1$ for $b$).
+
+Press *Run* to try $w = 1$, $x = 2$, $b = -1$: you should get about $(0.3932,\ 0.1966)$. Then change the values: with $x = 0$ the weight no longer matters, with $x = 3$, $w = 2$ the neuron is saturated and the derivative collapses.
+
+</CodeExercise>
+
+</ExerciseGroup>

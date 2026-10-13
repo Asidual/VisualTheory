@@ -1,0 +1,253 @@
+## Intuizione
+
+La discesa del gradiente (lezione 2.2) ha un requisito: per muovere ogni parametro $\theta_i$ serve sapere **di quanto cambierebbe la loss** se lo ritoccassimo, cioè la derivata parziale $\partial\mathcal{L}/\partial\theta_i$. Una rete moderna ha milioni, a volte miliardi, di parametri. Come si calcolano tutte queste derivate?
+
+Il metodo ingenuo è provare: si sposta un parametro di una quantità minuscola $h$, si rifà il calcolo dell'intera rete, e si guarda quanto è cambiata la loss. Costa **una passata in avanti** (*forward pass*) **per ogni parametro**. Per una rete con 100 mila parametri (la piccola rete 784-128-10 della lezione 1.3 ne ha circa 101 mila) sono 100 mila passate, *per ogni singolo passo di addestramento*. Impraticabile.
+
+La **backpropagation** (*backpropagation*, "propagazione all'indietro") fa la stessa cosa in un tempo paragonabile a **due o tre passate in avanti in tutto**, qualunque sia il numero di parametri. Il trucco è guardare la rete in un altro modo: non come una funzione gigantesca, ma come una lunga **catena di operazioni minuscole** (moltiplica, somma, applica una tanh). Di ogni operazione minuscola sappiamo calcolare a mano la sensibilità: "se questo ingresso cambia di una unità, la mia uscita cambia di tanto". E la regola della catena dice che le sensibilità si **moltiplicano** lungo la catena.
+
+Un'analogia: una fabbrica con una catena di montaggio produce un pezzo difettoso. Vuoi sapere quanta responsabilità ha ciascuna stazione. Parti dalla fine: il difetto finale dipende dall'ultima stazione in una certa misura. Quella stazione sa quanto la sua uscita dipende da ciascuno dei suoi ingressi, e passa "la colpa" alla stazione precedente moltiplicandola per questa sensibilità. Così, stazione dopo stazione, la responsabilità risale la catena fino all'inizio. Questo è il backward, e **ogni stazione fa un solo piccolo conto locale**.
+
+Nell'anteprima in cima alla pagina il grafo di $(w\,x + b - y)^2$ si riempie di valori da sinistra a destra (il **forward**, cioè la passata in avanti) e poi i gradienti rifluiscono da destra a sinistra (il **backward**). Il laboratorio completo ti lascia fermare e avanzare un nodo alla volta, e controlla ogni numero con le differenze finite.
+
+<Callout type="notation">
+
+- Una rete viene scritta come un **grafo computazionale** (*computational graph*): ogni **nodo** è una variabile scalare, ogni **freccia** va da un ingresso al nodo che lo usa. I nodi senza ingressi sono le **foglie** (*leaves*): parametri come $w, b$ e dati come $x, y$.
+- $\mathcal{L}$ è la loss, l'ultimo nodo del grafo (nel laboratorio si chiama semplicemente $L$). Per un nodo qualunque $v$ scriviamo $\bar v = \dfrac{\partial\mathcal{L}}{\partial v}$ e lo chiamiamo **gradiente del nodo**: quanto cambia $\mathcal{L}$ se $v$ cambia di un'unità, a parità delle variabili che non dipendono da $v$.
+- La **derivata locale** $\dfrac{\partial u}{\partial v}$ riguarda una sola operazione: come cambia l'uscita $u$ al variare di un suo ingresso $v$.
+- Per le reti a strati: $\mathbf{W}^{(l)}, \mathbf{b}^{(l)}$ sono pesi e bias dello strato $l$, $\mathbf{z}^{(l)}$ le sue pre-attivazioni, $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$ le attivazioni e $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ l'errore dello strato.
+
+</Callout>
+
+## Formalizzazione
+
+### Il grafo computazionale e il forward
+
+Spezziamo una funzione complicata in operazioni elementari, ciascuna con un nodo. Prendiamo la regressione lineare più piccola possibile: una predizione $w\,x + b$ confrontata con il valore vero $y$ tramite l'errore quadratico (lezione 2.1):
+
+$$
+\mathcal{L} = (w\,x + b - y)^2
+$$
+
+Un nodo per operazione:
+
+$$
+m = w\,x, \qquad p = m + b, \qquad e = p - y, \qquad \mathcal{L} = e^2
+$$
+
+Il **forward** valuta i nodi in **ordine topologico** (*topological order*): ogni nodo dopo i suoi ingressi. Con $w = 2$, $x = 3$, $b = 1$, $y = 10$:
+
+$$
+m = 6, \qquad p = 7, \qquad e = -3, \qquad \mathcal{L} = 9
+$$
+
+Sono i valori che compaiono nello scenario *Facile* del laboratorio. Nota che il forward *salva* tutti i valori intermedi: serviranno nel backward.
+
+### Le derivate locali
+
+Ogni operazione elementare ha una derivata locale che si scrive subito. Per un nodo $u$ calcolato dai suoi ingressi:
+
+- somma $u = a + b$: $\ \partial u/\partial a = 1$, $\ \partial u/\partial b = 1$;
+- differenza $u = a - b$: $\ \partial u/\partial a = 1$, $\ \partial u/\partial b = -1$;
+- prodotto $u = a\,b$: $\ \partial u/\partial a = b$, $\ \partial u/\partial b = a$ (ciascun ingresso "vede" il valore dell'altro);
+- quadrato $u = a^2$: $\ \partial u/\partial a = 2a$;
+- tangente iperbolica $u = \tanh a$: $\ \partial u/\partial a = 1 - u^2$;
+- sigmoide $u = \sigma(a)$: $\ \partial u/\partial a = u\,(1 - u)$;
+- ReLU $u = \max(0, a)$: $\ \partial u/\partial a = 1$ se $a > 0$, $0$ se $a < 0$.
+
+Tutte si calcolano con i valori già salvati dal forward: nessuna derivata richiede di ricalcolare la rete.
+
+### La regola del backward
+
+Il **backward** (la passata all'indietro, *backward pass*) parte dalla loss: la derivata di $\mathcal{L}$ rispetto a sé stessa è $\bar{\mathcal{L}} = 1$ (il **seme**). Poi si visitano i nodi in **ordine topologico inverso**: quando si arriva a un nodo $u$, tutti i nodi che lo usano sono già stati visitati, quindi $\bar u$ è definitivo. Il nodo $u$ manda a ciascun ingresso $v$ il proprio gradiente moltiplicato per la derivata locale e **lo somma** a quello che $v$ ha già:
+
+$$
+\bar v \;\mathrel{+}=\; \bar u\cdot\frac{\partial u}{\partial v}
+$$
+
+In parole: il gradiente di $v$ è la somma, su tutti i nodi $u$ che usano $v$, di (gradiente di $u$) × (derivata locale di $u$ rispetto a $v$). Il perché di quel «somma» è nel passo 2 della derivazione.
+
+Sull'esempio, partendo da $\bar{\mathcal{L}} = 1$ e usando $e = -3$, $x = 3$, $w = 2$:
+
+$$
+\begin{aligned}
+\bar e &= \bar{\mathcal{L}}\cdot 2e = 1\cdot(-6) = -6 \\
+\bar p &= \bar e\cdot 1 = -6, \qquad \bar y = \bar e\cdot(-1) = +6 \\
+\bar m &= \bar p\cdot 1 = -6, \qquad \bar b = \bar p\cdot 1 = -6 \\
+\bar w &= \bar m\cdot x = -6\cdot 3 = -18, \qquad \bar x = \bar m\cdot w = -6\cdot 2 = -12
+\end{aligned}
+$$
+
+Il gradiente $\partial\mathcal{L}/\partial w = -18$ dice che, aumentando $w$ di una piccola quantità, la loss scende di 18 volte quella quantità: coerente con una predizione ($7$) troppo bassa rispetto al bersaglio ($10$). Ogni riga è un solo passo del laboratorio: premi «Un passo» e confronta.
+
+<Callout type="insight">
+
+La backpropagation non è un algoritmo di apprendimento misterioso: è **la regola della catena con un po' di contabilità**. Ogni nodo fa un conto minuscolo con numeri già noti; la complessità emerge dalla *composizione*. E poiché ogni freccia del grafo viene attraversata una sola volta, il costo del backward è dello stesso ordine di quello del forward.
+
+</Callout>
+
+<Callout type="mistake">
+
+**Confondere backpropagation e discesa del gradiente.** La backpropagation *calcola* il gradiente $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ e basta. È la discesa del gradiente (lezione 2.2), o un suo ottimizzatore (lezione 2.5), a *usarlo* per aggiornare i parametri: $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}$. Nel laboratorio sono due azioni distinte: il backward riempie i gradienti, il pulsante «Aggiorna i parametri» li usa.
+
+</Callout>
+
+### Quanto costa
+
+Sia $P$ il numero di parametri. Il metodo delle **differenze finite** (*finite differences*) richiede $P + 1$ passate in avanti (o $2P$ con la differenza centrale, vedi il passo 4). Il backward richiede una sola passata all'indietro, il cui costo è tipicamente circa il doppio di quello del forward: in tutto, **circa tre passate in avanti equivalenti, indipendentemente da $P$**. Il prezzo è la memoria: bisogna conservare i valori intermedi del forward (le *attivazioni*) finché il backward non li ha usati.
+
+## Derivazione
+
+Qui ricaviamo (1) perché moltiplicare le derivate locali dà la derivata giusta, (2) perché i contributi si sommano quando un nodo è usato più volte, (3) come si verifica un gradiente, (4) cosa succede con una tanh, e (5) la forma matriciale per uno strato e per una rete intera.
+
+### Passo 1: la regola della catena in una variabile
+
+Se $\mathcal{L} = h(g(f(x)))$, ponendo $u = f(x)$ e $v = g(u)$ si ha $\mathcal{L} = h(v)$ e la regola della catena dà
+
+$$
+\frac{d\mathcal{L}}{dx} = h'(v)\cdot g'(u)\cdot f'(x)
+$$
+
+Ogni fattore è una derivata locale, valutata nel punto che il forward ha già calcolato ($v$, $u$, $x$). Il backward moltiplica da sinistra: $\bar v = h'(v)$, poi $\bar u = \bar v\cdot g'(u)$, poi $\bar x = \bar u\cdot f'(x)$. È lo stesso prodotto, ma letto a partire dalla loss: ogni passo riusa il risultato del precedente.
+
+### Passo 2: più cammini, la regola si somma
+
+Se $v$ influenza $\mathcal{L}$ attraverso **più nodi** $u_1, \dots, u_k$ (ciascuno calcolato da $v$), la regola della catena in più variabili dice
+
+$$
+\frac{\partial\mathcal{L}}{\partial v} = \sum_{j=1}^{k}\frac{\partial\mathcal{L}}{\partial u_j}\cdot\frac{\partial u_j}{\partial v}
+$$
+
+Perché: una piccola variazione $dv$ cambia ciascun $u_j$ di $du_j = \frac{\partial u_j}{\partial v}\,dv$, e il cambiamento totale di $\mathcal{L}$, al primo ordine, è la somma dei cambiamenti portati dai singoli $u_j$: $d\mathcal{L} = \sum_j \frac{\partial\mathcal{L}}{\partial u_j}\,du_j$. Sostituendo $du_j$ e dividendo per $dv$ si ottiene la formula. È esattamente la regola «$\bar v \mathrel{+}= \bar u\,\partial u/\partial v$», applicata una volta per ogni $u_j$ che usa $v$: **la somma è il motivo per cui si scrive `+=`**.
+
+### Passo 3: ricontrollare a mano l'esempio
+
+Per $\mathcal{L} = (w\,x + b - y)^2$ la regola della catena diretta dà $\dfrac{\partial\mathcal{L}}{\partial w} = 2(w\,x + b - y)\cdot x$. Con i valori dell'esempio: $2\cdot(-3)\cdot 3 = -18$. Identico a $\bar w$ trovato nel backward: backpropagation e derivazione a mano seguono gli stessi passi, solo ordinati nel grafo. Allo stesso modo $\partial\mathcal{L}/\partial b = 2(-3) = -6$ e $\partial\mathcal{L}/\partial y = -2(-3) = 6$.
+
+### Passo 4: controllare un gradiente con le differenze finite
+
+Quando implementi un gradiente è facile sbagliare un segno. Il **controllo del gradiente** (*gradient checking*) confronta il risultato con una stima numerica. La **differenza centrale** (*central difference*) usa un $h$ piccolo:
+
+$$
+\frac{\mathcal{L}(w + h) - \mathcal{L}(w - h)}{2h}
+$$
+
+Perché funziona: lo sviluppo di Taylor dà $\mathcal{L}(w \pm h) = \mathcal{L}(w) \pm h\,\mathcal{L}'(w) + \tfrac{h^2}{2}\mathcal{L}''(w) \pm \tfrac{h^3}{6}\mathcal{L}'''(w) + \dots$. Sottraendo, i termini pari si cancellano e resta $\mathcal{L}(w + h) - \mathcal{L}(w - h) = 2h\,\mathcal{L}'(w) + O(h^3)$, quindi la stima vale $\mathcal{L}'(w) + O(h^2)$. Sull'esempio, $\mathcal{L}(w) = (3w - 9)^2$ e con $h = 0.001$:
+
+$$
+\frac{\mathcal{L}(2.001) - \mathcal{L}(1.999)}{0.002} = \frac{8.982009 - 9.018009}{0.002} = -18
+$$
+
+uguale al $\bar w$ del backward. È ciò che fa la tabella «Verifica numerica» del laboratorio, per ogni foglia, dopo il backward. Il controllo costa due passate in avanti per parametro: si usa per verificare il codice su reti piccole, non per addestrare.
+
+### Passo 5: un neurone con tanh
+
+Aggiungiamo una non linearità: $\mathcal{L} = (\tanh(w\,x + b) - y)^2$, con nodi $m = w\,x$, $z = m + b$, $o = \tanh z$, $e = o - y$, $\mathcal{L} = e^2$. Serve la derivata locale della tangente iperbolica. Da $\tanh z = \sinh z/\cosh z$ e dalla regola del quoziente, usando $(\sinh z)' = \cosh z$, $(\cosh z)' = \sinh z$ e $\cosh^2 z - \sinh^2 z = 1$:
+
+$$
+\frac{d}{dz}\tanh z = \frac{\cosh^2 z - \sinh^2 z}{\cosh^2 z} = \frac{1}{\cosh^2 z} = 1 - \tanh^2 z
+$$
+
+Il backward dà, in catena, $\bar e = 2e$, $\bar o = \bar e$, $\bar z = \bar o\,(1 - o^2)$, $\bar w = \bar z\,x$, $\bar b = \bar z$, $\bar x = \bar z\,w$. Riassunto in una riga:
+
+$$
+\frac{\partial\mathcal{L}}{\partial w} = 2\,(o - y)\,(1 - o^2)\,x
+$$
+
+Con i numeri dello scenario *Medio* ($w = 0.5$, $x = 2$, $b = -0.5$, $y = -1$): $z = 0.5$, $o = 0.4621$, $e = 1.4621$, $\mathcal{L} = 2.138$; $\bar e = 2.9242$; la derivata locale $1 - o^2 = 0.7864$ dà $\bar z = 2.2998$; quindi $\bar w = 2.2998\cdot 2 = 4.5995$, $\bar b = 2.2998$, $\bar x = 2.2998\cdot 0.5 = 1.1499$.
+
+Il fattore $1 - o^2$ merita attenzione. Vale 1 per $z = 0$ ma tende a 0 quando $|z|$ cresce: la tanh **si satura** (lezione 1.2). Con $w = 3$ si ha $z = 5.5$, $o = 0.99997$ e $1 - o^2 \approx 6.7\cdot 10^{-5}$: la loss è quasi al massimo (circa $4$, perché il bersaglio è $-1$), ma $\bar w \approx 5\cdot 10^{-4}$. Il segnale d'errore **muore** nel nodo tanh. Succede con ogni attivazione satura ed è il germe dei gradienti che svaniscono (lezione 2.8).
+
+### Passo 6: un peso usato due volte
+
+Se lo stesso peso entra in due prodotti, il nodo $w$ ha due archi in uscita: $z = w\,x_1 + w\,x_2 + b$, ovvero $m_1 = w\,x_1$, $m_2 = w\,x_2$, $s = m_1 + m_2$, $z = s + b$. Per il passo 2, $w$ riceve due contributi:
+
+$$
+\bar w = \bar m_1\,\frac{\partial m_1}{\partial w} + \bar m_2\,\frac{\partial m_2}{\partial w} = \bar m_1\,x_1 + \bar m_2\,x_2
+$$
+
+La somma $s = m_1 + m_2$ manda lo stesso gradiente a entrambi: $\bar m_1 = \bar m_2 = \bar s = \bar z$ (la derivata locale di una somma è 1). Quindi
+
+$$
+\bar w = \bar z\,(x_1 + x_2)
+$$
+
+Con i valori dello scenario *Difficile* ($w = 0.5$, $x_1 = 1$, $x_2 = 2$, $b = -0.5$, $y = 0$) si ha $z = 1$, $o = 0.7616$, $\bar z = 0.6397$ e $\bar w = 0.6397\cdot 1 + 0.6397\cdot 2 = 1.9191$. Se invece $x_2 = -x_1$ i due contributi sono uguali e opposti e $\bar w = 0$ *esattamente*: $w$ influenza l'uscita solo tramite $x_1 + x_2 = 0$. Lo stesso accade nelle reti convoluzionali (lo stesso filtro in molte posizioni) e ricorrenti (gli stessi pesi in molti istanti): il gradiente di un peso condiviso è la somma dei contributi di tutti i suoi usi.
+
+<Callout type="mistake">
+
+**Scrivere `=` invece di `+=` nel backward.** Se un nodo è usato più volte e ogni uso *sovrascrive* il gradiente invece di sommarlo, resta solo l'ultimo contributo, e il risultato è sbagliato senza dare errori. Nell'esempio $f = a\,b + a$ con $a = 2$, $b = 3$ si ha $\partial f/\partial a = b + 1 = 4$ (un contributo dal prodotto, uno dalla somma): con `=` si otterrebbe $3$ o $1$ a seconda dell'ordine. Il gradient checking del passo 4 serve a scoprire proprio questi errori. Una cosa speculare vale tra un passo di addestramento e l'altro: i framework *accumulano* i gradienti nei parametri, e quindi vanno azzerati ad ogni iterazione (in PyTorch, `optimizer.zero_grad()`).
+
+</Callout>
+
+### Passo 7: la forma matriciale per uno strato
+
+Un neurone alla volta è chiaro, ma una rete usa i **vettori**. Sia uno strato denso $\mathbf{z} = \mathbf{W}\mathbf{x} + \mathbf{b}$, con $\mathbf{W}$ di dimensione $m\times n$, $\mathbf{x}\in\mathbb{R}^n$, $\mathbf{z},\mathbf{b}\in\mathbb{R}^m$. Componente per componente:
+
+$$
+z_i = \sum_{j=1}^{n} W_{ij}\,x_j + b_i
+$$
+
+Le derivate locali sono $\partial z_i/\partial W_{ij} = x_j$, $\partial z_i/\partial b_i = 1$ e $\partial z_i/\partial x_j = W_{ij}$. Supponiamo noto $\bar{\mathbf{z}} = \partial\mathcal{L}/\partial\mathbf{z}$. Il peso $W_{ij}$ influenza solo $z_i$, quindi per il passo 2 c'è un solo termine: $\bar W_{ij} = \bar z_i\,x_j$, e in forma matriciale è il **prodotto esterno** (*outer product*) di $\bar{\mathbf{z}}$ e $\mathbf{x}$. L'ingresso $x_j$ influenza *tutte* le $z_i$, quindi i contributi si sommano su $i$: $\bar x_j = \sum_i \bar z_i\,W_{ij}$, che è la $j$-esima componente di $\mathbf{W}^{\top}\bar{\mathbf{z}}$. Riassumendo:
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{W}} = \bar{\mathbf{z}}\,\mathbf{x}^{\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{b}} = \bar{\mathbf{z}}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{x}} = \mathbf{W}^{\top}\bar{\mathbf{z}}
+$$
+
+Le dimensioni tornano: $\bar{\mathbf{z}}\,\mathbf{x}^{\top}$ è $(m\times 1)(1\times n) = m\times n$, come $\mathbf{W}$; $\mathbf{W}^{\top}\bar{\mathbf{z}}$ è $(n\times m)(m\times 1) = n\times 1$, come $\mathbf{x}$. Un'utile regola mnemonica: un gradiente ha sempre la stessa forma della variabile a cui si riferisce.
+
+**Una rete a $L$ strati.** Poniamo $\mathbf{a}^{(0)} = \mathbf{x}$ e, per $l = 1,\dots,L$,
+
+$$
+\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}, \qquad \mathbf{a}^{(l)} = \sigma\big(\mathbf{z}^{(l)}\big)
+$$
+
+e indichiamo con $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ l'errore dello strato $l$. Nell'ultimo strato, con softmax ed entropia incrociata (lezione 2.1), $\boldsymbol{\delta}^{(L)} = \mathbf{p} - \mathbf{y}$. Dal risultato precedente, applicato allo strato $l + 1$, il gradiente rispetto alle attivazioni dello strato $l$ è $\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}$. L'attivazione $a_i^{(l)} = \sigma(z_i^{(l)})$ dipende solo da $z_i^{(l)}$, quindi si moltiplica *elemento per elemento* ($\odot$) per la derivata locale $\sigma'$. Si ottiene la ricorrenza della backpropagation:
+
+$$
+\boldsymbol{\delta}^{(l)} = \Big(\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}\Big)\odot\sigma'\big(\mathbf{z}^{(l)}\big), \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{W}^{(l)}} = \boldsymbol{\delta}^{(l)}\,\mathbf{a}^{(l-1)\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{b}^{(l)}} = \boldsymbol{\delta}^{(l)}
+$$
+
+Si parte da $\boldsymbol{\delta}^{(L)}$ e si scende fino a $l = 1$: a ogni strato un prodotto con $\mathbf{W}^{\top}$ e uno con $\sigma'$. Ogni strato fa dunque due prodotti matriciali di dimensione pari a quello del forward ($\mathbf{W}\mathbf{a}$): il backward costa circa il doppio del forward, come anticipato. Per la rete 784-128-10: $\boldsymbol{\delta}^{(2)}\in\mathbb{R}^{10}$, $\mathbf{W}^{(2)}\in\mathbb{R}^{10\times 128}$, $\mathbf{W}^{(2)\top}\boldsymbol{\delta}^{(2)}\in\mathbb{R}^{128}$ e $\partial\mathcal{L}/\partial\mathbf{W}^{(2)} = \boldsymbol{\delta}^{(2)}\mathbf{a}^{(1)\top}\in\mathbb{R}^{10\times 128}$.
+
+<Callout type="deep-dive" title="Perché si va all'indietro: modalità inversa e modalità diretta">
+
+Sia $f = f_k\circ\dots\circ f_1$ con $f_i:\mathbb{R}^{n_{i-1}}\to\mathbb{R}^{n_i}$, ingresso $\mathbf{x}\in\mathbb{R}^{n_0}$ (i parametri) e uscita scalare $n_k = 1$ (la loss). Sia $\mathbf{J}_i$ la matrice jacobiana di $f_i$, di dimensione $n_i\times n_{i-1}$. Per la regola della catena, il gradiente (un vettore riga $1\times n_0$) è il prodotto
+
+$$
+\nabla f(\mathbf{x}) = \mathbf{J}_k\,\mathbf{J}_{k-1}\cdots\mathbf{J}_1
+$$
+
+dove ciascuna jacobiana è valutata nel punto calcolato dal forward. La moltiplicazione di matrici è associativa, quindi si può raggruppare in modi diversi, con costi molto diversi.
+
+- **Modalità inversa** (*reverse mode*, la backpropagation): si parte da sinistra. $\mathbf{J}_k$ è $1\times n_{k-1}$; moltiplicandola per $\mathbf{J}_{k-1}$ si ottiene ancora un vettore riga. Ogni passo è un prodotto **vettore × matrice**, di costo pari al numero di elementi della jacobiana. In tutto il costo è proporzionale a $\sum_i n_i\,n_{i-1}$, cioè al costo di una passata in avanti.
+- **Modalità diretta** (*forward mode*): si parte da destra e si propaga una *direzione* alla volta, $\mathbf{J}_i\,\mathbf{v}$. Una passata dà la derivata rispetto a **un solo** ingresso (o direzione). Per avere il gradiente completo servono $n_0$ passate, cioè una per parametro: lo stesso costo del metodo ingenuo, ma esatto.
+
+Quando l'uscita è scalare e gli ingressi sono milioni (il caso dell'apprendimento), la modalità inversa è più economica di un fattore $n_0$. Nel caso opposto (pochi ingressi e molte uscite) conviene la diretta. Questa asimmetria è la ragione per cui la **differenziazione automatica** (*automatic differentiation*, *autodiff*) in modalità inversa è il cuore di PyTorch, TensorFlow e JAX. Il prezzo è la memoria: per calcolare $\mathbf{J}_i$ nel backward servono i valori che il forward ha prodotto, e vanno conservati (oppure ricalcolati, nella tecnica del *gradient checkpointing*).
+
+</Callout>
+
+## Quando le cose vanno storte
+
+La backpropagation è esatta, ma il gradiente che produce può essere inutile o instabile. Quattro situazioni classiche.
+
+**Gradienti che svaniscono** (*vanishing gradients*). Il gradiente di un parametro vicino all'ingresso è un prodotto di molte derivate locali. Se ciascuna è minore di 1 il prodotto si annulla con la profondità. La derivata della sigmoide vale al massimo $1/4$: attraverso 10 sigmoidi il segnale è moltiplicato al più per $0.25^{10}\approx 10^{-6}$, prima ancora di contare i pesi. Nel laboratorio, scenario *Medio*, vedi lo stesso fenomeno in un solo nodo tanh. Le attivazioni non saturanti come la ReLU, l'inizializzazione dei pesi e le connessioni residuali nascono per contrastarlo (lezioni 2.7, 2.8, 3.5).
+
+**Gradienti che esplodono** (*exploding gradients*). Il contrario: se i fattori sono maggiori di 1 (pesi grandi) il prodotto cresce con la profondità. Si limita con il *gradient clipping*, che riduce la norma del gradiente quando supera una soglia.
+
+**Neuroni morti e punti non derivabili.** La ReLU ha derivata 0 per $a < 0$: un neurone che riceve sempre ingressi negativi non propaga mai gradiente e smette di imparare. In $a = 0$ la ReLU non è derivabile; i framework scelgono per convenzione un sottogradiente (di solito 0) e nella pratica non causa problemi.
+
+**Errori di implementazione.** I più comuni sono `=` al posto di `+=` (vedi sopra), dimenticare di azzerare i gradienti tra un'iterazione e l'altra, e modificare un tensore sul posto (*in-place*) dopo che il forward lo ha salvato per il backward. Il gradient checking su un esempio piccolo li trova quasi tutti.
+
+Il [laboratorio completo](#lab) mostra questi comportamenti, uno scenario alla volta. **Facile** (*Una retta e un errore al quadrato*) per fare il backward a mano e vedere perché un ingresso nullo spegne il gradiente del peso. **Medio** (*Un neurone con tanh*) per la saturazione. **Difficile** (*Un peso usato due volte*) per l'accumulo dei gradienti. In ogni scenario, dopo il backward, il pulsante «Aggiorna i parametri» fa un passo di discesa del gradiente e puoi vedere la loss scendere.
+
+## Riepilogo
+
+- Per addestrare una rete servono $\partial\mathcal{L}/\partial\theta_i$ per **tutti** i parametri. Le differenze finite costano una passata in avanti per parametro; la **backpropagation** li calcola tutti in circa tre passate equivalenti.
+- Si scrive la rete come **grafo computazionale** di operazioni elementari. Il **forward** valuta i nodi in ordine topologico e salva i valori; il **backward** parte da $\bar{\mathcal{L}} = 1$ e visita i nodi in ordine inverso.
+- Ogni nodo $u$ manda ai suoi ingressi $v$: $\ \bar v \mathrel{+}= \bar u\cdot\partial u/\partial v$, con la **derivata locale** calcolata sui valori del forward. Somma: $1, 1$; prodotto: l'altro fattore; $\tanh$: $1 - u^2$; ReLU: $0$ o $1$.
+- **Se un nodo è usato più volte, i contributi si sommano** (`+=`): è la regola della catena in più variabili e il motivo per cui il gradiente di un peso condiviso è la somma dei suoi usi.
+- In forma matriciale, per $\mathbf{z} = \mathbf{W}\mathbf{x} + \mathbf{b}$: $\ \bar{\mathbf{W}} = \bar{\mathbf{z}}\mathbf{x}^{\top}$, $\ \bar{\mathbf{b}} = \bar{\mathbf{z}}$, $\ \bar{\mathbf{x}} = \mathbf{W}^{\top}\bar{\mathbf{z}}$; e $\ \boldsymbol{\delta}^{(l)} = (\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)})\odot\sigma'(\mathbf{z}^{(l)})$.
+- Il **gradient checking** con la differenza centrale $\frac{\mathcal{L}(\theta + h) - \mathcal{L}(\theta - h)}{2h}$ verifica un'implementazione.
+- La backpropagation calcola il gradiente, non aggiorna i pesi: lo fa la discesa del gradiente. Prodotti di derivate locali piccole o grandi causano gradienti che svaniscono o esplodono (lezione 2.8).
+- Prossimi passi: **SGD e mini-batch** (lezione 2.4) per usare solo una parte dei dati a ogni passo, **ottimizzatori** (lezione 2.5), **inizializzazione dei pesi** (lezione 2.7).

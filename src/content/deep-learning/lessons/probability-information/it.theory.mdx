@@ -1,0 +1,239 @@
+## Intuizione
+
+Immagina di dover indovinare l'esito di un lancio di moneta. Se la moneta è equa, prima del lancio non sai nulla: testa e croce sono ugualmente probabili, e scoprire il risultato ti dà un'informazione "piena". Se invece la moneta è truccata e dà testa 99 volte su 100, scoprire che è uscita testa non ti insegna quasi niente: lo sapevi già. Scoprire che è uscita croce, però, ti stupisce molto.
+
+L'informazione che ricevi da un evento dipende da quanto era *improbabile*: più è raro, più ti sorprende. Questa quantità si chiama **sorpresa** (*surprisal*) e si misura in **bit**. Un bit è la sorpresa di un lancio di moneta equa (probabilità $1/2$); un evento di probabilità $1/8$ vale 3 bit, perché è come indovinare tre lanci equi di fila. L'**entropia** (*entropy*) è la sorpresa *media* di una situazione: dice quanto è imprevedibile, in media, ciò che sta per succedere.
+
+Ora un esempio che contiene l'intera lezione. Un sensore trasmette uno di quattro esiti, A, B, C, D, con probabilità $1/2$, $1/4$, $1/8$, $1/8$. Per risparmiare bit conviene dare parole brevi agli esiti frequenti: A $=0$ (1 bit), B $=10$ (2 bit), C $=110$ e D $=111$ (3 bit). La lunghezza media è
+
+$$
+0.5\cdot 1 + 0.25\cdot 2 + 0.125\cdot 3 + 0.125\cdot 3 = 1.75 \text{ bit}
+$$
+
+Questa è l'entropia della situazione. Se invece non conosci le probabilità e usi un codice per quattro esiti equiprobabili, servono 2 bit per ogni esito, sempre: 2 bit in media. Questa è l'**entropia incrociata** (*cross-entropy*) tra la distribuzione vera e il modello sbagliato "tutti uguali". I $0.25$ bit di differenza sono il prezzo di aver descritto la realtà con la distribuzione sbagliata, e si chiamano **divergenza di Kullback-Leibler** (*KL divergence*).
+
+Una rete che classifica fa esattamente questo: produce una distribuzione $Q$ sulle classi, la realtà è una distribuzione $P$ (di solito tutta su una classe), e l'addestramento rende piccola la cross-entropy tra le due. Nell'anteprima in cima alla pagina muovi lo slider di $p$: è l'entropia di una moneta al variare della sua probabilità di dare testa, il caso più semplice di tutti. Il resto della lezione dà ai tre numeri (1.75, 2, 0.25) un nome, una formula e una dimostrazione.
+
+<Callout type="notation">
+
+- $P$ è la distribuzione **vera** e $Q$ è quella del **modello**; $p_i$ e $q_i$ sono le loro probabilità per l'esito $i$ di $n$ esiti possibili. Valgono $p_i \ge 0$ e $\sum_i p_i = 1$ (idem per $Q$). Nella lezione sulle funzioni di perdita (2.1) le lettere sono scambiate: lì $\mathbf{q}$ è la distribuzione vera e $\mathbf{p}$ quella del modello.
+- $H(P)$ è l'**entropia**, $H(P, Q)$ l'**entropia incrociata**, $D_{\mathrm{KL}}(P\,\|\,Q)$ la **divergenza KL**. L'ordine degli argomenti conta.
+- $\log_2$ è il logaritmo in base 2 e misura in **bit**; $\ln$ è il logaritmo naturale e misura in **nat**. Dove scriviamo $\log$ senza base, la formula vale con entrambi, purché si usi sempre lo stesso. Salvo avviso contrario, in questa lezione si usano i bit.
+- Convenzione: $0\log 0 = 0$. Un esito impossibile non contribuisce a una somma pesata con la sua probabilità.
+- $\mathbb{E}_P[f]$ è il valore atteso di $f$ sotto $P$, cioè $\sum_i p_i f_i$.
+
+</Callout>
+
+## Formalizzazione
+
+### Distribuzioni di probabilità
+
+Una **distribuzione discreta** (*discrete distribution*) su $n$ esiti è una lista di numeri $P = (p_1, \dots, p_n)$ con $p_i \ge 0$ e $p_1 + \dots + p_n = 1$. Il numero $p_i$ è la probabilità che esca l'esito $i$. Una moneta con testa al 90% è $P = (0.9, 0.1)$; un dado equo è $P = (1/6, \dots, 1/6)$; l'uscita di una softmax a 10 classi è una distribuzione con $n = 10$. In questa lezione gli esiti sono sempre in numero finito, da 2 a 6 nel laboratorio.
+
+### Sorpresa
+
+La **sorpresa** di un esito di probabilità $p_i$ è
+
+$$
+I(i) = -\log_2 p_i = \log_2 \frac{1}{p_i}
+$$
+
+Il logaritmo in base 2 di $x$ è l'esponente $y$ per cui $2^y = x$, per esempio $\log_2 8 = 3$ perché $2^3 = 8$. Alcuni valori:
+
+$$
+\begin{array}{c|cccccc}
+p & 1 & 1/2 & 1/4 & 1/8 & 0.9 & 0.1 \\ \hline
+-\log_2 p & 0 & 1 & 2 & 3 & 0.152 & 3.322
+\end{array}
+$$
+
+Un evento certo ($p = 1$) ha sorpresa 0; più $p$ scende, più la sorpresa cresce, senza limite per $p \to 0$. Il logaritmo non è una scelta arbitraria: per due eventi indipendenti le probabilità si moltiplicano, $p_a\,p_b$, e le sorprese devono *sommarsi*. Solo il logaritmo trasforma un prodotto in una somma: $-\log(p_a p_b) = -\log p_a - \log p_b$.
+
+### Entropia
+
+L'**entropia** è la sorpresa media sotto la distribuzione stessa, cioè ogni sorpresa pesata con la probabilità del suo esito:
+
+$$
+H(P) = \mathbb{E}_P\big[-\log_2 p_i\big] = -\sum_{i=1}^{n} p_i \log_2 p_i
+$$
+
+Per la moneta truccata $P = (0.9, 0.1)$:
+
+$$
+H(P) = 0.9\cdot 0.152 + 0.1\cdot 3.322 = 0.137 + 0.332 = 0.469 \text{ bit}
+$$
+
+Il caso frequente (testa) pesa molto ma sorprende poco; il caso raro (croce) pesa poco ma sorprende molto. Per la moneta equa $H = 1$ bit; per $P = (0.99, 0.01)$ scende a $0.081$ bit; per un esito certo vale $0$. Un dado equo ha $H = \log_2 6 \approx 2.585$ bit. In generale
+
+$$
+0 \le H(P) \le \log_2 n
+$$
+
+con $H = 0$ solo se un esito ha probabilità 1 e $H = \log_2 n$ solo per la distribuzione uniforme: lo dimostriamo al passo 3. Con $n$ esiti, il massimo di incertezza è quando sono tutti equiprobabili.
+
+<Callout type="insight">
+
+Il numero $2^{H(P)}$ si legge come il **numero efficace di esiti** equiprobabili che hanno la stessa incertezza di $P$ (nei modelli di linguaggio si chiama *perplexity*). Il dado equo ha $2^{2.585} = 6$; la moneta $(0.9, 0.1)$ ha $2^{0.469} = 1.38$, cioè si comporta come una scelta tra circa 1.4 esiti equiprobabili; la distribuzione $(1/2, 1/4, 1/8, 1/8)$ ha $2^{1.75} = 3.36$.
+
+</Callout>
+
+### Entropia incrociata
+
+L'**entropia incrociata** è la sorpresa media quando gli esiti vengono dalla distribuzione vera $P$, ma la sorpresa è calcolata con le probabilità del modello $Q$:
+
+$$
+H(P, Q) = -\sum_{i=1}^{n} p_i \log_2 q_i
+$$
+
+Rispetto all'entropia cambia solo il logaritmo: $q_i$ al posto di $p_i$. Con $P = (1/2, 1/4, 1/8, 1/8)$ e il modello uniforme $Q = (1/4, 1/4, 1/4, 1/4)$ ogni $\log_2 q_i$ vale $-2$, quindi $H(P, Q) = 2$ bit, come nell'esempio del codice. Con un modello meno ingenuo, $Q = (0.4, 0.3, 0.2, 0.1)$:
+
+$$
+H(P, Q) = 0.5\cdot 1.322 + 0.25\cdot 1.737 + 0.125\cdot 2.322 + 0.125\cdot 3.322 = 1.801 \text{ bit}
+$$
+
+Se $Q$ dà probabilità $0$ a un esito che $P$ può produrre ($q_i = 0$ con $p_i > 0$), il termine $-p_i\log_2 0$ è infinito e $H(P, Q) = \infty$: il modello ha detto "non succederà mai" e invece succede.
+
+### Divergenza KL
+
+La **divergenza di Kullback-Leibler** misura quanto l'entropia incrociata supera il minimo possibile:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = \sum_{i=1}^{n} p_i \log_2 \frac{p_i}{q_i} = H(P, Q) - H(P)
+$$
+
+Per il modello $(0.4, 0.3, 0.2, 0.1)$ vale $0.0507$ bit (è $1.8007 - 1.75$, senza arrotondare i passaggi): un modello ragionevole, che spreca poco. Per il modello uniforme vale $2 - 1.75 = 0.25$ bit. Le proprietà, dimostrate nella derivazione, sono quattro:
+
+- $D_{\mathrm{KL}}(P\,\|\,Q) \ge 0$ per ogni coppia di distribuzioni;
+- $D_{\mathrm{KL}}(P\,\|\,Q) = 0$ se e solo se $Q = P$;
+- in generale $D_{\mathrm{KL}}(P\,\|\,Q) \ne D_{\mathrm{KL}}(Q\,\|\,P)$;
+- può valere $\infty$.
+
+<Callout type="mistake">
+
+**La divergenza KL non è una distanza.** Una distanza è simmetrica: da A a B come da B ad A. La KL no. Con $P = (0.9, 0.1)$ e $Q = (0.5, 0.5)$ si ha $D_{\mathrm{KL}}(P\,\|\,Q) = 0.531$ bit ma $D_{\mathrm{KL}}(Q\,\|\,P) = 0.737$ bit (il calcolo è al passo 4). Il ruolo è diverso: $P$ pesa la somma, $Q$ sta nel logaritmo. Per questo si parla di divergenza di $Q$ *da* $P$, e nell'addestramento conta proprio $D_{\mathrm{KL}}(P\,\|\,Q)$, con i dati a sinistra.
+
+</Callout>
+
+### Bit e nat
+
+Il logaritmo naturale $\ln$ (base $e \approx 2.718$) è quello usato dai framework di deep learning e dalla lezione sulle funzioni di perdita. Cambiare base moltiplica ogni quantità per una costante: $\log_2 x = \ln x / \ln 2$, quindi
+
+$$
+H_{\text{bit}} = \frac{H_{\text{nat}}}{\ln 2}, \qquad H_{\text{nat}} = H_{\text{bit}}\cdot \ln 2, \qquad \ln 2 \approx 0.693
+$$
+
+Un **nat** vale quindi $1/\ln 2 \approx 1.443$ bit. La moneta equa ha $H = 1$ bit $= \ln 2 \approx 0.693$ nat; la moneta $(0.9, 0.1)$ ha $0.469$ bit $= 0.325$ nat. Tutte le relazioni della lezione (la somma $H(P,Q) = H(P) + D_{\mathrm{KL}}$, la positività, il massimo $\log n$) valgono in qualsiasi base, purché la si usi per tutti i termini. Il laboratorio ha un interruttore bit/nat per vederlo.
+
+## Derivazione
+
+Qui dimostriamo cinque fatti: (1) l'entropia incrociata è entropia più KL; (2) la KL non è mai negativa, quindi $H(P, Q) \ge H(P)$; (3) l'entropia è massima per la distribuzione uniforme; (4) la KL non è simmetrica e può essere infinita; (5) minimizzare la perdita di una rete è minimizzare un'entropia incrociata. Scriviamo $\log$ senza base: vale per bit e per nat. Le somme sono sugli esiti con $p_i > 0$ (gli altri non contribuiscono).
+
+### Passo 1: l'entropia incrociata è entropia più KL
+
+Scriviamo $q_i = p_i \cdot (q_i / p_i)$ dentro il logaritmo e separiamo i due termini:
+
+$$
+\begin{aligned}
+H(P, Q) &= -\sum_i p_i \log q_i \\
+&= -\sum_i p_i \log\!\Big(p_i\cdot\frac{q_i}{p_i}\Big) \\
+&= -\sum_i p_i \log p_i \;-\; \sum_i p_i \log\frac{q_i}{p_i} \\
+&= H(P) + \sum_i p_i \log\frac{p_i}{q_i} \\
+&= H(P) + D_{\mathrm{KL}}(P\,\|\,Q)
+\end{aligned}
+$$
+
+nell'ultimo passaggio si è usato $-\log(q_i/p_i) = \log(p_i/q_i)$. Verifica con i numeri del sensore: $2 = 1.75 + 0.25$.
+
+### Passo 2: la KL non è mai negativa
+
+Serve una disuguaglianza elementare: per ogni $x > 0$ vale $\ln x \le x - 1$, con uguaglianza solo per $x = 1$. Infatti $g(x) = x - 1 - \ln x$ ha derivata $g'(x) = 1 - 1/x$, negativa per $x < 1$ e positiva per $x > 1$: il minimo è $g(1) = 0$, quindi $g(x) \ge 0$. Lavoriamo con $\ln$; per un'altra base si moltiplica per una costante positiva e il segno non cambia. Con $x = q_i/p_i$:
+
+$$
+-D_{\mathrm{KL}}(P\,\|\,Q) = \sum_{i} p_i \ln\frac{q_i}{p_i} \;\le\; \sum_{i} p_i\Big(\frac{q_i}{p_i} - 1\Big) = \sum_{i} q_i - \sum_{i} p_i = \sum_{i} q_i - 1 \;\le\; 0
+$$
+
+L'ultimo passaggio vale perché la somma dei soli $q_i$ con $p_i > 0$ non supera la somma di tutti i $q_i$, cioè 1. Quindi $D_{\mathrm{KL}} \ge 0$. L'uguaglianza richiede $q_i/p_i = 1$ per ogni $i$ con $p_i > 0$ e che $Q$ non abbia massa altrove, cioè $Q = P$. Se invece qualche $q_i = 0$ con $p_i > 0$ la KL è $\infty$ e la disuguaglianza è ovvia.
+
+Per il passo 1 ne segue
+
+$$
+H(P, Q) \ge H(P), \quad \text{con uguaglianza se e solo se } Q = P
+$$
+
+L'entropia incrociata, usata come perdita, è minima quando il modello riproduce la distribuzione vera, e il suo minimo non è $0$ ma $H(P)$: se i dati sono intrinsecamente incerti, la perdita non può scendere sotto la loro entropia. Per la moneta $(0.9, 0.1)$ nessun modello fa meglio di $0.469$ bit; il modello $(0.5, 0.5)$ ottiene $1$.
+
+### Passo 3: l'entropia è massima per la distribuzione uniforme
+
+Sia $U = (1/n, \dots, 1/n)$. Calcoliamo la KL di $P$ da $U$, ricordando che $\sum_i p_i = 1$:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,U) = \sum_i p_i \log (n\,p_i) = \sum_i p_i \log p_i + \log n \sum_i p_i = \log n - H(P)
+$$
+
+Per il passo 2 questa quantità è $\ge 0$, quindi $H(P) \le \log n$, con uguaglianza se e solo se $P = U$. Inoltre $H(P) \ge 0$, perché ogni termine $-p_i\log p_i$ è non negativo (essendo $p_i \le 1$ si ha $\log p_i \le 0$), e vale $0$ solo se ogni $p_i \in \{0, 1\}$, cioè se un esito ha probabilità 1.
+
+Un corollario utile: l'entropia incrociata di *qualsiasi* $P$ contro il modello uniforme è $H(P, U) = -\sum_i p_i \log(1/n) = \log n$. Un modello che non sa nulla paga sempre $\log_2 n$ bit, qualunque sia la verità: 1 bit per la moneta, $2.585$ per il dado. È il "livello del caso" della lezione sulle funzioni di perdita.
+
+### Passo 4: asimmetria e infinito
+
+Prendiamo $P = (0.9, 0.1)$ e $Q = (0.5, 0.5)$ e calcoliamo le due KL:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = 0.9\log_2\frac{0.9}{0.5} + 0.1\log_2\frac{0.1}{0.5} = 0.9\cdot 0.848 + 0.1\cdot(-2.322) = 0.763 - 0.232 = 0.531
+$$
+
+$$
+D_{\mathrm{KL}}(Q\,\|\,P) = 0.5\log_2\frac{0.5}{0.9} + 0.5\log_2\frac{0.5}{0.1} = 0.5\cdot(-0.848) + 0.5\cdot 2.322 = -0.424 + 1.161 = 0.737
+$$
+
+I due valori sono diversi: la KL non è simmetrica. Ora il caso limite. Sia $P = (1/2, 1/2)$ e $Q = (1, 0)$, un modello certo del primo esito. Nella somma $\sum_i p_i\log(p_i/q_i)$ il secondo termine è $\tfrac12\log(\tfrac12 / 0)$, che cresce senza limite quando $q_2 \to 0$: $D_{\mathrm{KL}}(P\,\|\,Q) = H(P, Q) = \infty$. Nella direzione opposta, invece, il termine con $q_2 = 0$ sparisce (peso $0$) e resta $D_{\mathrm{KL}}(Q\,\|\,P) = 1\cdot\log_2\frac{1}{1/2} = 1$ bit, finita.
+
+Il significato è nelle parole: l'infinito compare quando il modello esclude (probabilità $0$) un esito che la verità può produrre. È il motivo pratico per cui le implementazioni non calcolano mai $\log q$ con un $q$ che può arrivare a $0$: sommano un piccolo $\varepsilon$ o lavorano sui logit (come nella lezione sulle funzioni di perdita).
+
+### Passo 5: dalla cross-entropy alla perdita di una rete
+
+Due casi collegano la formula a ciò che una rete calcola.
+
+**(a) Etichetta one-hot.** Se la classe giusta è $c$, la distribuzione vera ha $p_c = 1$ e tutte le altre $0$. Allora $H(P) = 0$ e
+
+$$
+H(P, Q) = -\sum_i p_i \log q_i = -\log q_c
+$$
+
+cioè $-\log$ della probabilità che il modello ha dato alla classe giusta. Nell'esempio della lezione 2.1 la softmax dà $Q = (0.665, 0.245, 0.090)$ e la classe vera è la prima: la perdita è $-\ln 0.665 = 0.408$ nat, che in bit sono $0.408/\ln 2 = 0.589$. Il numero è lo stesso, solo l'unità cambia. Qui $D_{\mathrm{KL}} = H(P, Q)$, perché $H(P) = 0$.
+
+**(b) Media sul dataset.** Siano $x_1, \dots, x_N$ gli esiti osservati e $\hat P(x)$ la loro distribuzione empirica, cioè la frazione di volte in cui compare $x$. Raggruppando i termini uguali, la perdita media del modello è
+
+$$
+\frac{1}{N}\sum_{k=1}^{N} -\log Q(x_k) = -\sum_{x} \hat P(x)\log Q(x) = H(\hat P, Q)
+$$
+
+Quindi minimizzare la log-verosimiglianza negativa media è minimizzare l'entropia incrociata tra i dati e il modello, ed equivale a minimizzare $D_{\mathrm{KL}}(\hat P\,\|\,Q)$, perché $H(\hat P)$ non dipende dal modello. Esempio: quattro lanci, tre teste e una croce, $\hat P = (3/4, 1/4)$. Il modello equo $Q = (1/2, 1/2)$ ha perdita media $(3\cdot 1 + 1\cdot 1)/4 = 1$ bit. Il modello $Q = \hat P$ ha $(3\cdot 0.415 + 1\cdot 2)/4 = 0.811$ bit $= H(\hat P)$, il minimo possibile per il passo 2.
+
+<Callout type="deep-dive" title="Perché l'entropia è proprio il numero di bit di un codice">
+
+Il codice dell'intuizione non è un caso. Il **teorema di codifica di sorgente** di Shannon dice che nessun codice binario decodificabile in modo univoco può avere lunghezza media inferiore a $H(P)$ bit per esito, e che esiste un codice a prefisso (nessuna parola è l'inizio di un'altra) con lunghezza media inferiore a $H(P) + 1$. Quando le probabilità sono potenze di $1/2$, come $(1/2, 1/4, 1/8, 1/8)$, la lunghezza ideale $-\log_2 p_i$ è un intero e il limite è raggiunto esattamente: 1.75 bit. Un codice costruito per un modello $Q$ (idealmente, parole di lunghezza $-\log_2 q_i$) ha lunghezza media $H(P, Q)$ quando i dati vengono da $P$: la KL è proprio i bit sprecati per usare il modello sbagliato. La dimostrazione completa usa la disuguaglianza di Kraft e va oltre questa lezione.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+**Confondere bit e nat.** Lo stesso modello ha perdita $0.693$ in una lezione e $1$ in un'altra, e sembra un errore: è solo l'unità. Un classificatore a 10 classi che tira a indovinare ha perdita $\ln 10 = 2.303$ nat nei framework, ma $\log_2 10 = 3.322$ bit nei testi di teoria dell'informazione. Quando leggi un numero, chiediti sempre in che base è. Il laboratorio ti lascia passare dall'una all'altra con un clic.
+
+**Il $\log$ di zero.** Un modello che assegna esattamente probabilità $0$ a un esito che si verifica ha entropia incrociata infinita; nel codice $\log 0$ dà $-\infty$ e, moltiplicato per $0$, `NaN`. Si evita lavorando con i logit e la funzione log-softmax, o aggiungendo un piccolo $\varepsilon$ dentro il logaritmo. Nel laboratorio lo vedi nello scenario *Difficile*: con $Q(D) = 0$ i valori diventano $\infty$, con $Q(D) = 0.01$ tornano finiti.
+
+**Una perdita non nulla non è un difetto.** Il minimo dell'entropia incrociata è $H(P)$, non $0$. Se prevedi il lancio di una moneta equa, il miglior modello possibile ha perdita $1$ bit. Prima di giudicare un valore, confrontalo con l'entropia dei dati e con il livello del caso $\log n$.
+
+**Scambiare i due argomenti.** $H(P, Q) \ne H(Q, P)$ e $D_{\mathrm{KL}}(P\,\|\,Q) \ne D_{\mathrm{KL}}(Q\,\|\,P)$. Nella perdita il primo argomento sono i dati (o l'etichetta), il secondo il modello; scambiarli può dare un numero molto diverso, o infinito.
+
+Il [laboratorio completo](#lab) mette in scena tutto questo. **Facile** (*La moneta truccata*): muovi $p$ e osserva la curva dell'entropia, massima in $p = 0.5$, con la cross-entropy che tocca l'entropia quando $q = p$. **Medio** (*Il dado*): un dado equo ha entropia $\log_2 6 = 2.585$ bit, uno concentrato molto meno, e le facce impossibili non contano. **Difficile** (*Modello contro verità*): con $P = (1/2, 1/4, 1/8, 1/8)$ muovi $Q$, guarda $H(P, Q) = H(P) + D_{\mathrm{KL}}$, l'asimmetria e il caso $Q(D) = 0$. Usa i pulsanti "Provalo" e poi cambia gli slider.
+
+## Riepilogo
+
+- La **sorpresa** di un esito di probabilità $p$ è $-\log_2 p$ bit; l'**entropia** $H(P) = -\sum_i p_i\log_2 p_i$ è la sorpresa media. Vale $0 \le H(P) \le \log_2 n$: zero per un esito certo, massimo per la distribuzione uniforme.
+- L'**entropia incrociata** $H(P, Q) = -\sum_i p_i\log q_i$ è la sorpresa media quando i dati vengono da $P$ ma si ragiona con $Q$. Vale $H(P, Q) = H(P) + D_{\mathrm{KL}}(P\,\|\,Q)$.
+- La **divergenza KL** è sempre $\ge 0$ e vale $0$ solo per $Q = P$. Non è simmetrica, quindi non è una distanza, e vale $\infty$ se $Q$ esclude un esito che $P$ può produrre.
+- Quindi $H(P, Q) \ge H(P)$: come perdita, l'entropia incrociata ha il minimo in $Q = P$, e quel minimo è l'entropia dei dati, non zero.
+- Con etichette one-hot l'entropia incrociata è $-\log q_c$; mediata sul dataset è la log-verosimiglianza negativa. Minimizzarla è avvicinare il modello ai dati in senso KL.
+- **Bit** (base 2) e **nat** (base $e$) differiscono per il fattore $\ln 2$: $1$ nat $= 1.443$ bit. Le formule non cambiano, cambia solo l'unità: controlla sempre quale stai leggendo.
+- Prossimi passi: la lezione **Funzioni di perdita** (2.1) usa l'entropia incrociata, in nat, per addestrare un classificatore, e la lezione sulla **generazione** (7.5) usa l'entropia per descrivere quanto è casuale la distribuzione sul token successivo.

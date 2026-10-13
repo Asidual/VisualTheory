@@ -1,0 +1,306 @@
+import starter from './code/loss.starter.py?raw';
+import solution from './code/loss.solution.py?raw';
+import tests from './code/loss.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="The true value is $y = 1$. Model A predicts $\hat y = 0.9$, model B predicts $\hat y = 0.1$. Which statement about the binary cross-entropy (BCE) is correct?"
+  options={[
+    {
+      text: "The BCE of B is about $2.303$, almost 22 times that of A (about $0.105$).",
+      correct: true,
+      explanation: "Right: for $y = 1$ the BCE is $-\\ln\\hat y$. For A it is $-\\ln 0.9 \\approx 0.105$, for B it is $-\\ln 0.1 \\approx 2.303$, and $2.303/0.105 \\approx 22$. B gave only $10\\%$ probability to the right answer."
+    },
+    {
+      text: "The two losses are equal, because $\\hat y$ is $0.1$ away from 1 in model A and $0.1$ away from 0 in model B.",
+      explanation: "No: the distance that matters is the one from the right answer, $y = 1$. B is $0.9$ away from it, not $0.1$. With $y$ fixed, the loss is not symmetric around $\\hat y = 0.5$."
+    },
+    {
+      text: "The BCE of A is larger, because $0.9$ is a higher probability.",
+      explanation: "No: a high probability given to the right answer means a low loss. The logarithm $-\\ln 0.9$ is small, while $-\\ln 0.1$ is large."
+    },
+    {
+      text: "The BCE of B is $0.9$, that is $|\\hat y - y|$.",
+      explanation: "No: $|\\hat y - y|$ is the MAE, not the BCE. The BCE uses the logarithm and for $\\hat y = 0.1$ it is $2.303$, much more than the absolute error."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A neuron with a sigmoid output has $y = 1$ but, with logit $z = -6$, predicts $\hat y \approx 0.0025$: it is confident and wrong. Why is training it with the MSE much slower than with the BCE?"
+  options={[
+    {
+      text: "Because $\\partial\\ell_{\\text{MSE}}/\\partial z$ contains the factor $\\sigma'(z) = \\hat y(1 - \\hat y) \\approx 0.0025$, which kills the gradient; for the BCE this factor cancels and the gradient is $\\hat y - y \\approx -1$.",
+      correct: true,
+      explanation: "Right: $\\partial\\ell_{\\text{MSE}}/\\partial z = 2(\\hat y - y)\\,\\hat y(1 - \\hat y) \\approx -0.0049$ against $\\partial\\ell_{\\text{BCE}}/\\partial z = \\hat y - y \\approx -0.9975$: about 200 times less. The sigmoid is saturated and the MSE does not compensate for it."
+    },
+    {
+      text: "Because the MSE is 0 at that point, so the model thinks it is already done.",
+      explanation: "No: the MSE is $(0.0025 - 1)^2 \\approx 0.995$, almost the maximum. The loss is high, but its gradient with respect to $z$ is tiny: that is the problem."
+    },
+    {
+      text: "Because the MSE is not differentiable when $\\hat y$ is close to 0.",
+      explanation: "No: the MSE is a polynomial in $\\hat y$ and is differentiable everywhere. The problem is not differentiability, but the size of the gradient."
+    },
+    {
+      text: "Because the BCE uses a larger learning rate than the MSE.",
+      explanation: "No: the learning rate is an optimizer hyperparameter, independent of the loss. For the same $\\eta$ the BCE yields a stronger gradient."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Compare the MSE and the MAE on a single example with error $e = \hat y - y$. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The MSE puts more weight on large errors: an outlier has a quadratic influence on the loss.",
+      correct: true,
+      explanation: "Correct: in the example $(1, 1, 1, 1, 10)$ the error 10 produces $96\\%$ of the sum of squares, but only $71\\%$ of the sum of absolute values."
+    },
+    {
+      text: "The gradient of the MAE has magnitude 1 for any non-zero error.",
+      correct: true,
+      explanation: "Correct: $\\partial\\ell_{\\text{MAE}}/\\partial\\hat y = \\operatorname{sign}(\\hat y - y) = \\pm 1$. That is why the MAE pushes just as hard one step from the target and never settles."
+    },
+    {
+      text: "With Gaussian noise on the data, minimizing the MSE is the same as maximizing the likelihood.",
+      correct: true,
+      explanation: "Correct: the Gaussian negative log-likelihood is $(y - \\hat y)^2/(2\\tau^2)$ plus a constant (derivation, step 1)."
+    },
+    {
+      text: "The MAE is differentiable at every point.",
+      explanation: "No: at $\\hat y = y$ the curve $|\\hat y - y|$ has a corner and the derivative does not exist. In practice a subgradient is used (for example 0)."
+    },
+    {
+      text: "If all errors are smaller than 1 in absolute value, the MSE is larger than the MAE.",
+      explanation: "No: squaring a number with magnitude below 1 gives a smaller number ($0.5^2 = 0.25 < 0.5$). For errors below 1 the MSE is smaller than the MAE; for errors above 1 it is the other way round."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="For the softmax with cross-entropy, the logits are $\mathbf{z}$, the probabilities $\mathbf{p}$ and the one-hot label $\mathbf{y}$. Which statements are correct?"
+  options={[
+    {
+      text: "The gradient of the loss with respect to the logits is $\\mathbf{p} - \\mathbf{y}$.",
+      correct: true,
+      explanation: "Correct: $\\partial\\ell/\\partial z_j = p_j - y_j$ (derivation, step 6). It is the prediction minus the target."
+    },
+    {
+      text: "The components of the gradient always sum to zero.",
+      correct: true,
+      explanation: "Correct: $\\sum_j (p_j - y_j) = 1 - 1 = 0$. The push raises the logit of the true class and lowers the others in a balanced way."
+    },
+    {
+      text: "Adding the same constant to all the logits leaves the loss unchanged.",
+      correct: true,
+      explanation: "Correct: $e^{z_k + a}/\\sum_j e^{z_j + a} = e^{z_k}/\\sum_j e^{z_j}$, because the factor $e^a$ cancels. It is also the reason why the maximum is subtracted."
+    },
+    {
+      text: "With three equally likely classes the loss is $1/3$.",
+      explanation: "No: it is $-\\ln(1/3) = \\ln 3 \\approx 1.099$. The value $1/3$ is the probability, not the loss."
+    },
+    {
+      text: "If the logit of the true class is the largest, the loss is exactly 0.",
+      explanation: "No: the loss is 0 only if $p_c = 1$, and with finite logits $p_c < 1$. It approaches 0 when the true-class logit far exceeds the others, but never reaches it."
+    }
+  ]}
+/>
+
+<Quiz
+  question="An image may contain a cat, a dog, both, or neither. Which output and which loss are appropriate?"
+  options={[
+    {
+      text: "Two independent sigmoid outputs (one per label), with one BCE for each.",
+      correct: true,
+      explanation: "Right: the labels are not mutually exclusive, so each output is an independent yes/no question (multi-label classification)."
+    },
+    {
+      text: "A two-class softmax with cross-entropy.",
+      explanation: "No: the softmax forces the probabilities to sum to 1, so it assumes exactly one class is true. The answers «both» or «neither» could not be represented."
+    },
+    {
+      text: "A linear output with MSE on the value 0, 1 or 2 (number of animals).",
+      explanation: "No: it would treat the task as regression on an ordered scale, and would not tell «cat only» from «dog only», which are both 1."
+    },
+    {
+      text: "A three-class softmax: cat, dog, none.",
+      explanation: "No: the case «both» has no class and would be forced onto one of the others."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Cross-entropy by hand">
+
+The true value is $y = 1$.
+
+**(a)** Compute the BCE for the predictions $\hat y = 0.9$ and $\hat y = 0.1$. How many times larger is the second?
+
+**(b)** Now the true value is $y = 0$. Compute the BCE for $\hat y = 0.1$ and $\hat y = 0.9$. What do you notice compared with (a)?
+
+**(c)** A batch of four examples has $(\hat y, y) = (0.9, 1),\ (0.2, 0),\ (0.6, 1),\ (0.7, 0)$. Compute the mean BCE and the mean MSE. Which example weighs most on each?
+
+<Hint>
+
+For $y = 1$ the BCE is $-\ln\hat y$; for $y = 0$ it is $-\ln(1 - \hat y)$: either way it is $-\ln$ of the probability given to the right answer. Use $\ln 0.9 \approx -0.1054$, $\ln 0.8 \approx -0.2231$, $\ln 0.6 \approx -0.5108$, $\ln 0.3 \approx -1.2040$, $\ln 0.1 \approx -2.3026$.
+
+</Hint>
+
+<Solution>
+
+**(a)** For $y = 1$ the BCE is $-\ln\hat y$:
+
+$$
+\ell(0.9) = -\ln 0.9 \approx 0.105, \qquad \ell(0.1) = -\ln 0.1 \approx 2.303
+$$
+
+The ratio is $2.303/0.105 \approx 21.9$: the second prediction costs about 22 times more, because it gave only $10\%$ probability to the right answer.
+
+**(b)** For $y = 0$ the BCE is $-\ln(1 - \hat y)$, so the probability given to the right answer ($y = 0$) is $1 - \hat y$:
+
+$$
+\ell(0.1) = -\ln 0.9 \approx 0.105, \qquad \ell(0.9) = -\ln 0.1 \approx 2.303
+$$
+
+The same numbers as in (a), with the roles swapped: the BCE is symmetric under the swap $(\hat y, y) \leftrightarrow (1 - \hat y, 1 - y)$. It depends only on how much probability you gave to the right answer.
+
+**(c)** Example by example, the probability given to the right answer is $0.9,\ 0.8,\ 0.6,\ 0.3$ (in the second and fourth cases $y = 0$, hence $1 - \hat y$). The BCEs are
+
+$$
+-\ln 0.9 = 0.1054,\quad -\ln 0.8 = 0.2231,\quad -\ln 0.6 = 0.5108,\quad -\ln 0.3 = 1.2040
+$$
+
+with sum $2.0433$ and mean $2.0433/4 \approx 0.511$. The MSEs are $(0.9 - 1)^2 = 0.01$, $(0.2 - 0)^2 = 0.04$, $(0.6 - 1)^2 = 0.16$, $(0.7 - 0)^2 = 0.49$, with sum $0.70$ and mean $0.70/4 = 0.175$.
+
+The last example (the model gave $0.7$ to the wrong class) weighs most on both: $1.204/2.043 \approx 59\%$ of the sum of BCEs and $0.49/0.70 = 70\%$ of the sum of MSEs. The two means live on different scales: the mean BCE should be compared with the chance level $\ln 2 \approx 0.693$ (it is below, so the batch beats a coin flip), the mean MSE with $0.25$ (the MSE of someone who always answers $0.5$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Softmax and gradient">
+
+A three-class network produces the logits $\mathbf{z} = (2, 1, 0)$.
+
+**(a)** Compute the probabilities $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$.
+
+**(b)** Compute the cross-entropy loss if the true class is the first, the second or the third.
+
+**(c)** If the true class is the first, write the gradient $\nabla_{\mathbf{z}}\ell$ and check that its components sum to zero. In which direction would the three logits move after a gradient descent step?
+
+**(d)** What changes if the logits are $(12, 11, 10)$?
+
+<Hint>
+
+Use $e^2 \approx 7.389$ and $e^1 \approx 2.718$. The gradient is $\mathbf{p} - \mathbf{y}$, with $\mathbf{y}$ the one-hot label.
+
+</Hint>
+
+<Solution>
+
+**(a)** The three exponentials are $7.389,\ 2.718,\ 1$ with sum $S = 11.107$. Dividing:
+
+$$
+\mathbf{p} = \Big(\frac{7.389}{11.107},\ \frac{2.718}{11.107},\ \frac{1}{11.107}\Big) \approx (0.665,\ 0.245,\ 0.090)
+$$
+
+The sum is $0.665 + 0.245 + 0.090 = 1$.
+
+**(b)** The loss is $-\ln p_c$:
+
+$$
+-\ln 0.665 \approx 0.408,\qquad -\ln 0.245 \approx 1.408,\qquad -\ln 0.090 \approx 2.408
+$$
+
+The model is more "surprised" when the true class is the one to which it gave the least probability. The chance level would be $\ln 3 \approx 1.099$: only if the true class is the first is the model better than chance.
+
+**(c)** With $\mathbf{y} = (1, 0, 0)$:
+
+$$
+\nabla_{\mathbf{z}}\ell = \mathbf{p} - \mathbf{y} \approx (0.665 - 1,\ 0.245,\ 0.090) = (-0.335,\ 0.245,\ 0.090)
+$$
+
+The sum is $-0.335 + 0.245 + 0.090 = 0$. A descent step moves $\mathbf{z}$ by $-\eta\,\nabla_{\mathbf{z}}\ell$: the first logit **increases** (negative component), the second and third **decrease**. The second, which carries the largest wrong probability, goes down the most.
+
+**(d)** Nothing. Adding the constant $10$ to all the logits multiplies numerator and denominator of the softmax by $e^{10}$, and they cancel: $\mathbf{p}$, the loss and the gradient are identical. This is why, in numerical code, the maximum of the logits is subtracted before exponentiating.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The gradient with respect to the logit">
+
+Let $\hat y = \sigma(z)$ with $\sigma(z) = 1/(1 + e^{-z})$.
+
+**(a)** Prove that $\sigma'(z) = \sigma(z)\big(1 - \sigma(z)\big)$.
+
+**(b)** Derive $\partial\ell_{\text{BCE}}/\partial z = \hat y - y$ starting from $\partial\ell_{\text{BCE}}/\partial\hat y = (\hat y - y)/(\hat y(1 - \hat y))$.
+
+**(c)** The true value is $y = 0$ and the neuron is confident and wrong, with $z = 5$ ($\hat y \approx 0.9933$). Compute the gradients of the BCE and the MSE with respect to $z$, and their ratio.
+
+<Hint>
+
+For (a) rewrite $\sigma(z) = (1 + e^{-z})^{-1}$ and differentiate it like a power. For (c) remember that with the MSE $\partial\ell/\partial z = 2(\hat y - y)\,\hat y(1 - \hat y)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Differentiating $(1 + e^{-z})^{-1}$ as a composite function:
+
+$$
+\sigma'(z) = -(1 + e^{-z})^{-2}\cdot(-e^{-z}) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}}\cdot\frac{e^{-z}}{1 + e^{-z}}
+$$
+
+The first factor is $\sigma(z)$. For the second, $1 - \sigma(z) = \dfrac{1 + e^{-z} - 1}{1 + e^{-z}} = \dfrac{e^{-z}}{1 + e^{-z}}$. Hence $\sigma'(z) = \sigma(z)\big(1 - \sigma(z)\big)$.
+
+**(b)** By the chain rule $\dfrac{\partial\ell}{\partial z} = \dfrac{\partial\ell}{\partial\hat y}\cdot\dfrac{d\hat y}{dz}$ and $d\hat y/dz = \sigma'(z) = \hat y(1 - \hat y)$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = \frac{\hat y - y}{\hat y(1 - \hat y)}\cdot\hat y(1 - \hat y) = \hat y - y
+$$
+
+The factor $\hat y(1 - \hat y)$ cancels.
+
+**(c)** With $z = 5$: $\hat y = \sigma(5) \approx 0.99331$, $1 - \hat y \approx 0.00669$, $\hat y(1 - \hat y) \approx 0.006648$. With $y = 0$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = \hat y - y \approx 0.9933
+$$
+
+$$
+\frac{\partial\ell_{\text{MSE}}}{\partial z} = 2(0.99331 - 0)(0.006648) \approx 0.0132
+$$
+
+The ratio is $0.0132/0.9933 \approx 0.0133$, that is $2\hat y(1 - \hat y)$: the MSE pushes about 75 times less, even though its loss ($\hat y^2 \approx 0.987$) is almost the maximum. This is the mirror image of the case in the lesson ($y = 1$, $z = -6$).
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Stable softmax and cross-entropy" starter={starter} solution={solution} tests={tests}>
+
+Implement three NumPy functions, all for a single example.
+
+- `softmax(z)` returns the array of probabilities $p_k = e^{z_k}/\sum_j e^{z_j}$. Subtract the maximum of `z` first, so it does not overflow.
+- `cross_entropy(z, c)` returns the loss $-\ln p_c$ for the true class `c` (an index starting at 0). Do not take the $\ln$ of the softmax: write it as $\ln\sum_j e^{z_j} - z_c$ and use $\ln\sum_j e^{z_j} = m + \ln\sum_j e^{z_j - m}$ with $m = \max_j z_j$. That way it also works with logits such as `[1000, 0, 0]`.
+- `cross_entropy_grad(z, c)` returns the gradient with respect to the logits, that is $\mathbf{p} - \mathbf{y}$.
+
+The code prints the values for `z = [2, 1, 0]` and true class 0: you should get $\mathbf{p} \approx (0.665,\ 0.245,\ 0.090)$, loss $0.408$ and gradient $(-0.335,\ 0.245,\ 0.090)$. Press *Run* to see the results and *Check* to run the tests.
+
+Then experiment: try `z = [5, 5, 5]` and check that the loss is $\ln 3 \approx 1.099$ whatever the class.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,156 @@
+/* Styles of the overfitting lab. Colors come only from the global tokens (--start, --path, --text, ...). */
+
+/* ---- Fit chart ------------------------------------------------------------------------------ */
+
+.ov-fit {
+  aspect-ratio: 400 / 260;
+}
+
+.ov-true-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.75;
+  stroke-dasharray: 6 4;
+}
+
+.ov-fit-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ov-train-dot {
+  fill: var(--start);
+  stroke: var(--bg);
+  stroke-width: 1;
+}
+
+.ov-val-square {
+  fill: none;
+  stroke: var(--path);
+  stroke-width: 1.6;
+}
+
+/* ---- Error chart series (Plot2D sets `color` through the class, `.lk-line` strokes with currentColor) --- */
+
+.ov-series-train {
+  color: var(--start);
+}
+
+.ov-series-val {
+  color: var(--path);
+}
+
+.ov-series-floor {
+  color: var(--muted);
+}
+
+.ov-series-floor .lk-line {
+  stroke-dasharray: 2 3;
+}
+
+.ov-series-best {
+  color: var(--good);
+}
+
+.ov-series-best .lk-line {
+  stroke-dasharray: 6 4;
+}
+
+.ov-series-bias {
+  color: var(--accent);
+}
+
+.ov-series-variance {
+  color: var(--warn);
+}
+
+.ov-series-expected {
+  color: var(--text);
+}
+
+.ov-series-expected .lk-line {
+  stroke-width: 2.5;
+}
+
+/* ---- Legend swatches (the kit Legend adds `.lk-swatch`: a box painted with currentColor) -------- */
+
+.lk-swatch.ov-sw-train {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline: 0.25rem;
+  border-radius: 50%;
+  color: var(--start);
+}
+
+.lk-swatch.ov-sw-val {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline: 0.25rem;
+  background: none;
+  border: 2px solid var(--path);
+}
+
+.lk-swatch.ov-sw-fit,
+.lk-swatch.ov-sw-expected {
+  height: 0.25rem;
+  border-radius: 999px;
+  color: var(--text);
+}
+
+.lk-swatch.ov-sw-true,
+.lk-swatch.ov-sw-floor,
+.lk-swatch.ov-sw-best {
+  height: 0;
+  background: none;
+  border-top: 3px dashed currentColor;
+}
+
+.lk-swatch.ov-sw-true,
+.lk-swatch.ov-sw-floor {
+  color: var(--muted);
+}
+
+.lk-swatch.ov-sw-best {
+  color: var(--good);
+}
+
+.lk-swatch.ov-sw-trainerr,
+.lk-swatch.ov-sw-valerr,
+.lk-swatch.ov-sw-bias,
+.lk-swatch.ov-sw-variance {
+  height: 0.25rem;
+  border-radius: 999px;
+}
+
+.lk-swatch.ov-sw-trainerr {
+  color: var(--start);
+}
+
+.lk-swatch.ov-sw-valerr {
+  color: var(--path);
+}
+
+.lk-swatch.ov-sw-bias {
+  color: var(--accent);
+}
+
+.lk-swatch.ov-sw-variance {
+  color: var(--warn);
+}
+
+.ov-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-sweep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}

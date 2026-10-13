@@ -1,0 +1,225 @@
+/* Exercises (quiz, pen & paper, code) and callouts. Colors: CSS tokens only. */
+
+/* ---------- Callouts ---------- */
+
+.callout {
+  --callout-color: var(--accent);
+  margin: 1.5rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--callout-color);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.callout-notation { --callout-color: var(--accent); }
+.callout-mistake { --callout-color: var(--bad); }
+.callout-insight { --callout-color: var(--good); }
+.callout-deep-dive { --callout-color: var(--muted); }
+
+.callout-title {
+  margin: 0 0 0.4rem;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.callout-title::before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--callout-color);
+}
+.callout-body > :first-child { margin-top: 0; }
+.callout-body > :last-child { margin-bottom: 0; }
+.callout-link { margin: 0.6rem 0 0; font-size: 0.9rem; }
+
+details.callout-deep-dive > summary {
+  cursor: pointer;
+  margin: 0;
+  list-style-position: inside;
+}
+details.callout-deep-dive[open] > summary { margin-bottom: 0.6rem; }
+details.callout-deep-dive > summary::before { display: none; }
+
+/* ---------- Exercise groups ---------- */
+
+.ex-group { margin: 2rem 0; }
+.ex-group-title {
+  margin: 0 0 1rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.15rem;
+}
+
+.ex-title { margin: 0 0 0.5rem; font-size: 1rem; }
+.ex-statement > :first-child { margin-top: 0; }
+.ex-statement > :last-child { margin-bottom: 0.75rem; }
+
+.ex-quiz,
+.ex-penpaper,
+.ex-code-exercise {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* ---------- Buttons and status ---------- */
+
+.ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.ex-btn {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.ex-btn:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--accent); }
+.ex-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ex-btn:disabled,
+.ex-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.ex-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.ex-btn-danger { border-color: var(--bad); color: var(--bad); }
+
+.ex-status,
+.ex-feedback {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.ex-status:empty,
+.ex-feedback:empty { display: none; }
+.ex-feedback { font-weight: 600; }
+.ex-quiz[data-state='correct'] .ex-feedback { color: var(--good); }
+.ex-quiz[data-state='incorrect'] .ex-feedback { color: var(--bad); }
+
+/* ---------- Quiz ---------- */
+
+.ex-quiz-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.ex-quiz-question { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
+.ex-quiz-hint { margin: 0 0 0.6rem; font-size: 0.85rem; color: var(--muted); }
+.ex-quiz-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+
+.ex-quiz-option {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.ex-quiz-label { display: flex; align-items: baseline; gap: 0.6rem; cursor: pointer; }
+.ex-quiz-label input { flex: none; accent-color: var(--accent); }
+.ex-quiz-label input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ex-quiz-text { flex: 1; min-width: 0; }
+.ex-quiz-icon { flex: none; font-weight: 700; }
+
+.ex-quiz-option[data-verdict='correct-selected'] { border-color: var(--good); }
+.ex-quiz-option[data-verdict='correct-selected'] .ex-quiz-icon { color: var(--good); }
+.ex-quiz-option[data-verdict='wrong-selected'] { border-color: var(--bad); }
+.ex-quiz-option[data-verdict='wrong-selected'] .ex-quiz-icon { color: var(--bad); }
+.ex-quiz-option[data-verdict='missed'] { border-style: dashed; border-color: var(--good); }
+.ex-quiz-option[data-verdict='missed'] .ex-quiz-icon { color: var(--good); }
+
+.ex-quiz-explanation {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* ---------- Pen and paper: hint and solution ---------- */
+
+.ex-details {
+  margin: 0.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.ex-details > summary {
+  padding: 0.45rem 0.75rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.ex-details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ex-details-body { padding: 0 0.75rem 0.6rem; overflow-x: auto; }
+.ex-details-body > :first-child { margin-top: 0; }
+.ex-details-body > :last-child { margin-bottom: 0; }
+.ex-solution { border-left: 4px solid var(--good); }
+.ex-hint { border-left: 4px solid var(--warn); }
+
+/* ---------- Code exercise ---------- */
+
+.ex-editor {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+.ex-editor .cm-editor { max-height: 28rem; }
+.ex-editor .cm-scroller { overflow: auto; font-family: var(--font-mono); }
+
+.ex-solution-code {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--good);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.ex-solution-code pre { margin: 0 0 0.6rem; }
+
+.ex-code-runner pre {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.ex-result { margin-top: 0.75rem; display: grid; gap: 0.6rem; }
+.ex-result:empty { display: none; }
+.ex-msg { margin: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius); background: var(--bg); }
+.ex-msg-bad { border-left-color: var(--bad); }
+.ex-msg-warn { border-left-color: var(--warn); }
+.ex-msg-title { margin: 0 0 0.35rem; font-weight: 700; font-size: 0.9rem; }
+.ex-msg pre { margin-top: 0.3rem; }
+/* Program output can be huge (a print inside a long loop): scroll it instead of stretching the page. */
+.ex-output pre { max-height: 20rem; overflow: auto; }
+
+.ex-test-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.ex-test-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+.ex-test-icon { font-weight: 700; }
+.ex-test-message { flex-basis: 100%; padding-left: 1.4rem; font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); white-space: pre-wrap; }
+.ex-pass { color: var(--good); }
+.ex-fail { color: var(--bad); }
+.ex-test-list li > span:not(.ex-test-icon):not(.ex-test-message) { color: var(--text); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ex-btn { transition: border-color 0.15s ease; }
+}

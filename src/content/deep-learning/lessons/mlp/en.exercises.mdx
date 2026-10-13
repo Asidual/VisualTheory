@@ -1,0 +1,237 @@
+import starter from './code/mlp.starter.py?raw';
+import solution from './code/mlp.solution.py?raw';
+import tests from './code/mlp.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A 784-128-10 network receives a column vector of $784$ values as input. What are the shapes of $\mathbf{W}^{(1)}$ and $\mathbf{z}^{(1)}$?"
+  options={[
+    {
+      text: "$\\mathbf{W}^{(1)}$ is $128\\times 784$ and $\\mathbf{z}^{(1)}$ is $128\\times 1$.",
+      correct: true,
+      explanation: "Right: $\\mathbf{W}^{(l)}$ is $n_l \\times n_{l-1}$ (one row for each neuron of the layer, one column for each input). The product $(128\\times 784)(784\\times 1)$ has equal inner dimensions and gives $128\\times 1$."
+    },
+    {
+      text: "$\\mathbf{W}^{(1)}$ is $784\\times 128$ and $\\mathbf{z}^{(1)}$ is $128\\times 1$.",
+      explanation: "No: with $784\\times 128$ the product $\\mathbf{W}\\mathbf{x}$ with $\\mathbf{x}$ of shape $784\\times 1$ is not defined (inner dimensions $128$ and $784$). This is the shape of $\\mathbf{W}^\\top$, which is used with the row convention."
+    },
+    {
+      text: "$\\mathbf{W}^{(1)}$ is $128\\times 784$ and $\\mathbf{z}^{(1)}$ is $784\\times 1$.",
+      explanation: "No: the matrix is right but the result has as many rows as the layer has neurons, i.e. $128$, not $784$."
+    },
+    {
+      text: "$\\mathbf{W}^{(1)}$ is $128\\times 128$ and $\\mathbf{z}^{(1)}$ is $128\\times 1$.",
+      explanation: "No: the columns of $\\mathbf{W}^{(1)}$ must be as many as the inputs ($784$), whatever the width of the layer."
+    }
+  ]}
+/>
+
+<Quiz
+  question="How many parameters (weights and biases) does a 10-20-5 network have?"
+  options={[
+    {
+      text: "$325$",
+      correct: true,
+      explanation: "Right: layer 1, $20\\cdot 10 + 20 = 220$; layer 2, $5\\cdot 20 + 5 = 105$; total $325$. In formula $\\sum_l n_l(n_{l-1} + 1) = 20\\cdot 11 + 5\\cdot 21$."
+    },
+    {
+      text: "$300$",
+      explanation: "No: $300 = 20\\cdot 10 + 5\\cdot 20$ counts only the weights and forgets the $20 + 5 = 25$ biases."
+    },
+    {
+      text: "$35$",
+      explanation: "No: $35 = 10 + 20 + 5$ is the number of neurons, not of parameters. Every neuron has as many weights as there are values in the previous layer."
+    },
+    {
+      text: "$1000$",
+      explanation: "No: $10\\cdot 20\\cdot 5 = 1000$ would multiply the widths of all the layers together; the weights of a layer depend only on the two consecutive widths."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="A 3-4-2 network processes a batch of $B = 8$ examples with a single matrix product per layer. Which statements are correct?"
+  options={[
+    {
+      text: "$\\mathbf{W}^{(1)}$ stays $4\\times 3$: the weights do not depend on the batch.",
+      correct: true,
+      explanation: "Correct: the batch changes the number of examples processed, not the number of parameters. The same matrix is applied to all the columns."
+    },
+    {
+      text: "$\\mathbf{A}^{(0)}$ is $3\\times 8$ and $\\mathbf{Z}^{(1)}$ is $4\\times 8$.",
+      correct: true,
+      explanation: "Correct: one column per example. The product $(4\\times 3)(3\\times 8)$ gives $4\\times 8$."
+    },
+    {
+      text: "The result is identical to the one obtained by computing the 8 examples one at a time.",
+      correct: true,
+      explanation: "Correct: column $c$ of $\\mathbf{W}\\mathbf{A}$ is $\\mathbf{W}\\mathbf{a}_c$, so the columns do not influence each other. The batch only serves to do everything in one operation that can be parallelized."
+    },
+    {
+      text: "The number of parameters of the network becomes 8 times larger.",
+      explanation: "No: the parameters do not depend on the batch. What grows is the memory for the intermediate activations, not the number of weights."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A real input $x$ goes through a hidden layer of 3 ReLU neurons, followed by a linear output $\hat y = c + \sum_i v_i\,\mathrm{ReLU}(w_i x + b_i)$ (with $w_i \neq 0$). At most how many linear pieces can the function $\hat y(x)$ have?"
+  options={[
+    {
+      text: "$4$",
+      correct: true,
+      explanation: "Right: every ReLU has a single fold point, at $-b_i/w_i$. With 3 neurons there are at most 3 folds, which split the line into at most $3 + 1 = 4$ linear pieces."
+    },
+    {
+      text: "$3$",
+      explanation: "No: three fold points split the line into four pieces (two half-lines and two segments), not three."
+    },
+    {
+      text: "$6$",
+      explanation: "No: every ReLU neuron contributes a single fold, not two; and a sum of piecewise linear functions can change slope only where one of its terms does."
+    },
+    {
+      text: "An unlimited number: just change the weights.",
+      explanation: "No: the number of folds is set by the width (at most $m$). The weights move the folds and change their size, but do not create new ones."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="A forward pass by hand">
+
+A 2-2-1 network has ReLU activation in the hidden layer and none at the output, with
+
+$$
+\mathbf{W}^{(1)} = \begin{pmatrix} 1 & -1 \\ 2 & 0 \end{pmatrix}, \quad \mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ -1 \end{pmatrix}, \quad \mathbf{W}^{(2)} = \begin{pmatrix} 1 & 1 \end{pmatrix}, \quad b^{(2)} = -0.5
+$$
+
+**(a)** Compute $\mathbf{z}^{(1)}$, $\mathbf{a}^{(1)}$ and the output $\hat y$ for $\mathbf{x} = (1, 3)$.
+
+**(b)** Write the shape of every matrix and vector you used.
+
+**(c)** How many parameters does the network have?
+
+<Hint>
+
+For $\mathbf{z}^{(1)}$ multiply each row of $\mathbf{W}^{(1)}$ by $\mathbf{x}$ and add the corresponding bias. The ReLU zeroes negative values.
+
+</Hint>
+
+<Solution>
+
+**(a)** First the pre-activation:
+
+$$
+\mathbf{z}^{(1)} = \begin{pmatrix} 1 & -1 \\ 2 & 0 \end{pmatrix}\begin{pmatrix} 1 \\ 3 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} 1\cdot 1 + (-1)\cdot 3 \\ 2\cdot 1 + 0\cdot 3 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} -2 \\ 2 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} -2 \\ 1 \end{pmatrix}
+$$
+
+Then the ReLU: $\mathbf{a}^{(1)} = (\max(0, -2),\ \max(0, 1)) = (0,\ 1)$: the first neuron is off. Finally the output:
+
+$$
+\hat y = \begin{pmatrix} 1 & 1 \end{pmatrix}\begin{pmatrix} 0 \\ 1 \end{pmatrix} - 0.5 = 1 - 0.5 = 0.5
+$$
+
+**(b)** $\mathbf{x}$: $2\times 1$; $\mathbf{W}^{(1)}$: $2\times 2$; $\mathbf{b}^{(1)}$, $\mathbf{z}^{(1)}$, $\mathbf{a}^{(1)}$: $2\times 1$; $\mathbf{W}^{(2)}$: $1\times 2$; $b^{(2)}$ and $\hat y$: $1\times 1$. Check: $(2\times 2)(2\times 1)$ and $(1\times 2)(2\times 1)$ have equal inner dimensions.
+
+**(c)** Layer 1: $2\cdot 2 + 2 = 6$. Layer 2: $1\cdot 2 + 1 = 3$. Total: $9$ parameters (the same amount as the XOR network, which has the same architecture).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Shapes and parameters of a 784-256-128-10 network">
+
+A network processes a batch of $B = 64$ images of $28\times 28$ (flattened into vectors of 784 values) with hidden layers of 256 and 128 neurons and 10 outputs.
+
+**(a)** Write the shape of $\mathbf{W}^{(1)}$, $\mathbf{W}^{(2)}$, $\mathbf{W}^{(3)}$ and of the matrices $\mathbf{Z}^{(1)}$, $\mathbf{Z}^{(2)}$, $\mathbf{Z}^{(3)}$ (column convention).
+
+**(b)** Compute the total number of parameters.
+
+**(c)** How many numbers do the activations $\mathbf{A}^{(1)}$, $\mathbf{A}^{(2)}$ and $\mathbf{A}^{(3)}$ of the batch contain, in total?
+
+<Hint>
+
+$\mathbf{W}^{(l)}$ is $n_l\times n_{l-1}$ with $(n_0, n_1, n_2, n_3) = (784, 256, 128, 10)$. The activations of the batch are $n_l\times B$ matrices.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $(n_0, n_1, n_2, n_3) = (784, 256, 128, 10)$:
+
+- $\mathbf{W}^{(1)}$: $256\times 784$; $\mathbf{W}^{(2)}$: $128\times 256$; $\mathbf{W}^{(3)}$: $10\times 128$.
+- $\mathbf{Z}^{(1)}$: $256\times 64$; $\mathbf{Z}^{(2)}$: $128\times 64$; $\mathbf{Z}^{(3)}$: $10\times 64$.
+
+Every product has equal inner dimensions: $(256\times 784)(784\times 64)$, $(128\times 256)(256\times 64)$, $(10\times 128)(128\times 64)$.
+
+**(b)** Layer 1: $256\cdot 784 + 256 = 200{,}704 + 256 = 200{,}960$. Layer 2: $128\cdot 256 + 128 = 32{,}768 + 128 = 32{,}896$. Layer 3: $10\cdot 128 + 10 = 1{,}290$. Total:
+
+$$
+200{,}960 + 32{,}896 + 1{,}290 = 235{,}146
+$$
+
+**(c)** The numbers in the activations are $(256 + 128 + 10)\cdot 64 = 394\cdot 64 = 25{,}216$. Note that the memory for activations grows with the batch, that for parameters does not: with $B = 64$ the activations are about 10% of the parameters, but with much larger batches or much deeper networks they become the bottleneck.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The absolute value with two ReLU neurons">
+
+We want a network with one input $x$, two ReLU hidden neurons and a linear output, computing $\hat y(x) = |x|$.
+
+**(a)** Find $\mathbf{W}^{(1)}$, $\mathbf{b}^{(1)}$, $\mathbf{W}^{(2)}$, $b^{(2)}$.
+
+**(b)** Compute the output for $x = -2$, $x = 0.5$, $x = 3$.
+
+**(c)** How many fold points does $\hat y$ have? Where are they?
+
+<Hint>
+
+For every real $x$ we have $|x| = \max(0, x) + \max(0, -x)$. Each summand is a ReLU neuron.
+
+</Hint>
+
+<Solution>
+
+**(a)** Since $|x| = \mathrm{ReLU}(x) + \mathrm{ReLU}(-x)$, the two hidden neurons compute $\mathrm{ReLU}(x)$ and $\mathrm{ReLU}(-x)$, and the output adds them:
+
+$$
+\mathbf{W}^{(1)} = \begin{pmatrix} 1 \\ -1 \end{pmatrix}, \quad \mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ 0 \end{pmatrix}, \quad \mathbf{W}^{(2)} = \begin{pmatrix} 1 & 1 \end{pmatrix}, \quad b^{(2)} = 0
+$$
+
+(shapes: $2\times 1$, $2\times 1$, $1\times 2$, $1\times 1$).
+
+**(b)**
+
+- $x = -2$: $\mathbf{z}^{(1)} = (-2,\ 2)$, $\mathbf{a}^{(1)} = (0,\ 2)$, $\hat y = 0 + 2 = 2 = |-2|$.
+- $x = 0.5$: $\mathbf{z}^{(1)} = (0.5,\ -0.5)$, $\mathbf{a}^{(1)} = (0.5,\ 0)$, $\hat y = 0.5$.
+- $x = 3$: $\mathbf{z}^{(1)} = (3,\ -3)$, $\mathbf{a}^{(1)} = (3,\ 0)$, $\hat y = 3$.
+
+**(c)** Each neuron has its fold point at $-b_i/w_i = 0$: the two points coincide, so $\hat y$ has a single fold point, at $x = 0$ (a "V"). This agrees with the bound "at most $m = 2$ folds": the bound does not require them to be distinct. With folds at different points, for example $\mathrm{ReLU}(x) + \mathrm{ReLU}(-x + 1)$, you get two folds and three pieces.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The forward pass of an MLP" starter={starter} solution={solution} tests={tests}>
+
+Implement two functions. `count_params(sizes)` returns the number of parameters of a network with layers `[n0, n1, ..., nL]`. `mlp_forward(X, weights, biases, softmax_output)` computes the forward pass of an MLP with ReLU in the hidden layers for a batch `X` of shape `(B, n0)`, **with the examples on the rows** (the framework convention): `weights[l]` has shape `(n_{l+1}, n_l)` as in the lesson, so for each layer you compute `Z = A @ W.T + b`.
+
+The skeleton already contains the loop over the layers and the functions `relu` and `softmax_rows`. Replace the `TODO`s: the parameter sum in `count_params`, the computation of `Z`, the ReLU on the hidden layers and (if `softmax_output`) the softmax on the last one. Press *Run* to see whether the lesson's XOR network returns `[0, 1, 1, 0]` and *Check* to run the tests.
+
+Then experiment: change the shapes in `W1` and look at the NumPy error when the inner dimensions do not match, and compare `count_params([784, 128, 10])` with the number given in the lesson.
+
+</CodeExercise>
+
+</ExerciseGroup>

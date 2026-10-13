@@ -1,0 +1,30 @@
+---
+import { t, type Lang, type UiKey } from '../../i18n';
+import type { CurriculumLesson } from '../../lib/curriculum';
+import type { LessonMeta } from '../../content/schemas';
+import Prerequisites from './Prerequisites.astro';
+
+type Props = {
+  lang: Lang;
+  lesson: CurriculumLesson;
+  meta: LessonMeta;
+  prerequisites: CurriculumLesson[];
+};
+
+const { lang, lesson, meta, prerequisites } = Astro.props;
+---
+
+<header class="lesson-header" data-testid="lesson-header">
+  <p class="lesson-code">
+    <span>{t(lang, 'area.module', { n: lesson.moduleOrder })} · {lesson.moduleTitle[lang]}</span>
+    <span aria-hidden="true">/</span>
+    <span>{lesson.code}</span>
+  </p>
+  <h1 class="lesson-title">{lesson.title[lang]}</h1>
+  <p class="lesson-oneliner">{meta.oneLiner[lang]}</p>
+  <ul class="lesson-badges">
+    <li><span class="badge badge-accent">{t(lang, `lesson.level.${meta.level}` as UiKey)}</span></li>
+    <li><span class="badge">{t(lang, 'lesson.minutes', { n: meta.readingMinutes })}</span></li>
+  </ul>
+  <Prerequisites lang={lang} area={lesson.area} prerequisites={prerequisites} knowledge={meta.knowledge[lang]} />
+</header>

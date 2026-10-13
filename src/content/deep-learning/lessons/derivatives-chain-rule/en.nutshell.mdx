@@ -1,0 +1,7 @@
+A **derivative** says how fast a quantity changes when you nudge another one by a tiny amount: it is the slope of a curve at a point. For a neural network it is the tool for finding out how much the error would change if you tweaked one of its internal numbers, and therefore which way to correct it. When an effect passes through several stages one after the other, the effects multiply: this is the **chain rule**, the foundation on which all learning in networks rests.
+
+<Example title="the bicycle gears">
+
+On a bicycle, one turn of the pedals makes the wheel turn 3 times, because that is how the gears are built. Each turn of the wheel carries you forward 2 meters. How far do you go with half a turn of the pedals? You do not need to redo everything: multiply the two ratios, 3 × 2 = 6 meters per pedal turn, so 3 meters for half a turn. When a small movement goes through several gears, the final effect is the **product** of the ratios of the single gears. A network does the same, with its weights and its error.
+
+</Example>

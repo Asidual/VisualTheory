@@ -1,0 +1,50 @@
+slug: mlp
+level: base
+readingMinutes: 30
+oneLiner:
+  it: "Una rete multistrato è una catena di prodotti di matrici e non linearità: ogni strato trasforma i valori del precedente, e le dimensioni delle matrici dicono tutto."
+  en: "A multilayer network is a chain of matrix products and non-linearities: each layer transforms the values of the previous one, and the shapes of the matrices tell you everything."
+prerequisites: [perceptron, activation-functions, vectors-matrices]
+knowledge:
+  it:
+    - "Prodotto matrice per vettore: la regola «righe per colonne» e quando due dimensioni sono compatibili"
+    - "Notazione con apici e pedici per indicare strato e componente"
+  en:
+    - "The matrix-vector product: the «rows times columns» rule and when two shapes are compatible"
+    - "Superscript and subscript notation for layer and component"
+lab: mlp
+videos:
+  - youtubeId: "aircAruvnKk"
+    title: "But what is a neural network? | Deep learning chapter 1"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra gli strati, i pesi e i bias di una rete per cifre scritte a mano e arriva alla scrittura matriciale a(1) = σ(W a(0) + b): è esattamente la forma della lezione."
+      en: "Shows the layers, weights and biases of a handwritten-digit network and arrives at the matrix form a(1) = σ(W a(0) + b): exactly the form used in this lesson."
+  - youtubeId: "bxe2T-V8XRs"
+    title: "Neural Networks Demystified [Part 1: Data and Architecture]"
+    channel: "Welch Labs"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce una rete piccola passo dopo passo, con i dati e le dimensioni di ogni matrice: un buon modo per ripassare il calcolo in avanti con numeri concreti."
+      en: "Builds a small network step by step, with the data and the shape of every matrix: a good way to rehearse the forward pass with concrete numbers."
+  - youtubeId: "TCH_1BHY58I"
+    title: "Building makemore Part 2: MLP"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Per chi vuole vedere un MLP vero scritto in PyTorch: tensori, forme, batch e conteggio dei parametri, con i problemi pratici che nascono. È un approfondimento più lungo e tecnico."
+      en: "For those who want to see a real MLP written in PyTorch: tensors, shapes, batches and parameter counting, with the practical problems that arise. A longer and more technical deep dive."
+readings:
+  - title: "Neural Networks and Deep Learning (Nielsen), cap. 1: The architecture of neural networks"
+    url: "http://neuralnetworksanddeeplearning.com/chap1.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), cap. 6: Deep Feedforward Networks"
+    url: "https://www.deeplearningbook.org/contents/mlp.html"
+    kind: book
+  - title: "CS231n - Neural Networks Part 1: Setting up the Architecture"
+    url: "https://cs231n.github.io/neural-networks-1/"
+    kind: course

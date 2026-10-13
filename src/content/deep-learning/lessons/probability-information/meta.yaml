@@ -1,0 +1,52 @@
+slug: probability-information
+level: base
+readingMinutes: 25
+oneLiner:
+  it: "L'entropia misura quanto è incerta una situazione; la cross-entropy e la divergenza KL misurano quanto costa descriverla con un modello sbagliato."
+  en: "Entropy measures how uncertain a situation is; cross-entropy and KL divergence measure how much it costs to describe it with the wrong model."
+prerequisites: []
+knowledge:
+  it:
+    - "Frazioni e percentuali: 1/4 = 0.25 = 25%"
+    - "Che cos'è un logaritmo: log₂ 8 = 3 perché 2³ = 8"
+    - "Il simbolo di somma Σ come abbreviazione di «somma tutti i termini»"
+  en:
+    - "Fractions and percentages: 1/4 = 0.25 = 25%"
+    - "What a logarithm is: log₂ 8 = 3 because 2³ = 8"
+    - "The summation symbol Σ as shorthand for “add up all the terms”"
+lab: probability-information
+videos:
+  - youtubeId: "ErfnhcEV1O8"
+    title: "A Short Introduction to Entropy, Cross-Entropy and KL-Divergence"
+    channel: "Aurélien Géron"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce passo passo l'informazione in bit, l'entropia, la cross-entropy e la divergenza KL: lo stesso percorso di questa lezione, spiegato da un'altra voce."
+      en: "Builds information in bits, entropy, cross-entropy and KL divergence step by step: the same path as this lesson, explained by another voice."
+  - youtubeId: "YtebGVx-Fxw"
+    title: "Entropy (for data science) Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Presenta l'entropia come sorpresa media con esempi numerici semplici: utile per rifare a mano calcoli come quelli dell'esercizio sulla moneta truccata."
+      en: "Presents entropy as average surprise with simple numerical examples: handy for redoing by hand calculations like those of the biased-coin exercise."
+  - youtubeId: "v68zYyaEmEA"
+    title: "Solving Wordle using information theory"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Usa i bit e l'entropia come informazione attesa per scegliere le mosse migliori a Wordle: un'applicazione concreta dell'idea di sorpresa, da guardare dopo la lezione."
+      en: "Uses bits and entropy as expected information to pick the best Wordle guesses: a concrete application of the idea of surprise, to watch after the lesson."
+readings:
+  - title: "Visual Information Theory (Christopher Olah)"
+    url: "https://colah.github.io/posts/2015-09-Visual-Information/"
+    kind: article
+  - title: "Dive into Deep Learning - Information Theory (appendix)"
+    url: "https://d2l.ai/chapter_appendix-mathematics-for-deep-learning/information-theory.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), section 3.13 Information Theory"
+    url: "https://www.deeplearningbook.org/contents/prob.html"
+    kind: book

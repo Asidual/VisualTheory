@@ -1,0 +1,52 @@
+slug: sampling
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Un modello di linguaggio produce una distribuzione sul token successivo: temperatura, top-k e top-p decidono come scegliere da quella distribuzione."
+  en: "A language model outputs a distribution over the next token: temperature, top-k and top-p decide how to choose from that distribution."
+prerequisites: [self-attention, probability-information]
+knowledge:
+  it:
+    - "Distribuzione di probabilità discreta: probabilità non negative che sommano a 1"
+    - "Funzione softmax: trasforma dei punteggi (logit) in probabilità"
+    - "Logaritmo ed esponenziale: proprietà di ln(a/b) e di e^(a−b)"
+  en:
+    - "Discrete probability distributions: non-negative probabilities summing to 1"
+    - "The softmax function: turning scores (logits) into probabilities"
+    - "Logarithm and exponential: the properties of ln(a/b) and e^(a−b)"
+lab: sampling
+videos:
+  - youtubeId: "LPZh9BOjkQs"
+    title: "Large Language Models explained briefly"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Otto minuti per capire che cosa fa un LLM a ogni passo: predice una distribuzione di probabilità sul token successivo e ne estrae uno a caso."
+      en: "Eight minutes to understand what an LLM does at each step: it predicts a probability distribution over the next token and draws one at random."
+  - youtubeId: "wjZofJX0v4M"
+    title: "Transformers, the tech behind LLMs | Deep Learning Chapter 5"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Contiene una sezione sulla softmax con la temperatura: perché dividere i logit per T cambia la forma della distribuzione, con esempi di testo generato."
+      en: "Includes a section on softmax with temperature: why dividing the logits by T changes the shape of the distribution, with examples of generated text."
+  - youtubeId: "zjkBMFhNj_g"
+    title: "[1hr Talk] Intro to Large Language Models"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Il quadro d'insieme di come un LLM genera testo, un token alla volta, e di che cosa significa che l'output è una distribuzione."
+      en: "The big picture of how an LLM generates text one token at a time, and what it means that the output is a distribution."
+readings:
+  - title: "Holtzman et al., The Curious Case of Neural Text Degeneration (2019)"
+    url: "https://arxiv.org/abs/1904.09751"
+    kind: article
+  - title: "Hugging Face - How to generate text"
+    url: "https://huggingface.co/blog/how-to-generate"
+    kind: article
+  - title: "Polo Club - Transformer Explainer"
+    url: "https://poloclub.github.io/transformer-explainer/"
+    kind: interactive

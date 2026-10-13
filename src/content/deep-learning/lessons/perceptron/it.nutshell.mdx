@@ -1,0 +1,7 @@
+Questa lezione parla del più piccolo mattone di una rete neurale: il **percettrone** (*perceptron*). È un neurone che prende alcuni numeri in ingresso, dà a ciascuno un'importanza diversa (il **peso**), li somma e risponde solo sì o no. Se disegni gli ingressi come punti su un foglio, il percettrone traccia una retta e dice da che parte sta ogni punto. Capire questo mattone ti serve perché tutte le reti più grandi sono fatte di tanti neuroni così. E ti fa anche vedere cosa un solo neurone non riesce a fare.
+
+<Example title="andare al mare">
+
+Decidi se andare al mare. Il sole conta molto: peso 3. Gli amici che vengono contano un po': peso 2. I compiti da fare pesano contro: peso -4. Aggiungi anche la tua pigrizia di base, un punteggio fisso di -1: è il **bias**. Domani c'è sole, vengono gli amici, ma hai i compiti: 3 + 2 - 4 - 1 = 0, quindi sei in bilico. Con i compiti già fatti il totale sale a 4, e vai. Il percettrone fa esattamente questo: somma gli ingressi pesati, aggiunge il bias e risponde sì se il totale è positivo, no altrimenti.
+
+</Example>

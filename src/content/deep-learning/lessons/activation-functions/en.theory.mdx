@@ -1,0 +1,200 @@
+## Intuition
+
+In the previous lesson the perceptron closed its computation with a step: the weighted sum $z$ became 0 or 1, with nothing in between. That step has two flaws. First, it carries no information for learning. If I nudge a weight by a tiny amount the answer stays exactly the same (zero derivative) or jumps all at once (infinite derivative): the gradient cannot tell which way to move. Second, a stack of *linear* neurons is no more powerful than a single one, as we will see shortly.
+
+The fix is to replace the step with an **activation function** $\sigma$: a smooth curve that takes the weighted sum $z$ and turns it into an output $a = \sigma(z)$, the neuron's **activation**. Think of a dimmer in place of a switch: instead of "on/off" there is a continuous gradation, and precisely because it is continuous it can be differentiated.
+
+The activation has two jobs, and it helps to keep them apart:
+
+- **providing non-linearity**: without it the whole network would be a single linear transformation, no matter how deep. Non-linearity is what lets networks represent complicated functions (lessons 1.3 and 1.4);
+- **governing the flow of the gradient**: the derivative $\sigma'(z)$ appears as a factor in every learning step. Where $\sigma'$ is close to zero the neuron is **saturated**: it hardly moves the output and lets almost no gradient through.
+
+In the preview at the top of the page move the cursor $x$ along the sigmoid: the tangent line shows the slope and the shaded band marks the zone where the curve is almost flat. The rest of the lesson compares the six most used functions (sigmoid, tanh, ReLU, Leaky ReLU, GELU and softmax) and explains why the history of deep networks is, to a large extent, a history of choosing activations.
+
+<Callout type="notation">
+
+- $z = \mathbf{w}\cdot\mathbf{x} + b$ is the pre-activation and $a = \sigma(z)$ the activation. For a layer $l$: $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}$ and $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$, with $\sigma$ applied component by component.
+- $\sigma(\cdot)$ denotes a generic activation. The logistic sigmoid uses the same symbol $\sigma$ (as in the rest of the site), so when we need to tell them apart we write the explicit names: $\tanh$, $\mathrm{ReLU}$, $\mathrm{GELU}$.
+- $\sigma'(z)$ is the derivative of $\sigma$ with respect to its argument. $\mathbf{p} = \mathrm{softmax}(\mathbf{z})$ is the vector of probabilities: here $\mathbf{z}$ is a vector of scores called **logits**.
+- $\Phi$ and $\varphi$ denote the cumulative distribution function and the density of the standard normal.
+
+</Callout>
+
+## Formalization
+
+### Five scalar activations
+
+A scalar activation acts on one number at a time. Here are the five most important, each with its range of values and its derivative:
+
+$$
+\begin{aligned}
+\text{sigmoid:}\quad & \sigma(z) = \frac{1}{1 + e^{-z}}, & \sigma(z) \in (0, 1), & \quad \sigma'(z) = \sigma(z)\bigl(1 - \sigma(z)\bigr) \\[4pt]
+\text{tanh:}\quad & \tanh(z) = \frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}, & \tanh(z) \in (-1, 1), & \quad \tanh'(z) = 1 - \tanh^2(z) \\[4pt]
+\text{ReLU:}\quad & \mathrm{ReLU}(z) = \max(0, z), & [0, \infty), & \quad \mathrm{ReLU}'(z) = \begin{cases} 1 & z > 0 \\ 0 & z < 0 \end{cases} \\[4pt]
+\text{Leaky ReLU:}\quad & \max(\alpha z, z), \ \alpha = 0.01, & (-\infty, \infty), & \quad \begin{cases} 1 & z > 0 \\ \alpha & z < 0 \end{cases} \\[4pt]
+\text{GELU:}\quad & \mathrm{GELU}(z) = z\,\Phi(z), & [-0.17, \infty), & \quad \Phi(z) + z\,\varphi(z)
+\end{aligned}
+$$
+
+At $z = 0$ the ReLU is not differentiable (it has a corner): by convention frameworks use 0 for the ReLU and $\alpha$ for the Leaky ReLU, and it causes no trouble because landing exactly on $z=0$ has probability zero.
+
+A few numbers to get your bearings, all reproducible in the lab: $\sigma(0) = 0.5$, $\sigma'(0) = 0.25$; $\tanh(0) = 0$, $\tanh'(0) = 1$; at $z = -3$ the ReLU equals $0$, the Leaky ReLU $-0.03$ and the GELU about $-0.004$.
+
+### Saturation and gradient flow
+
+During learning the gradient of the loss is propagated backwards with the chain rule (lesson 2.3). Passing through a neuron, the gradient with respect to the pre-activation is the one with respect to the activation multiplied by the derivative of the activation:
+
+$$
+\frac{\partial \mathcal{L}}{\partial z} = \frac{\partial \mathcal{L}}{\partial a}\cdot\sigma'(z)
+$$
+
+So $\sigma'(z)$ acts as a **valve** on the gradient: if it is close to zero the signal dies out, if it is close to 1 it passes almost intact. We say an activation is **saturated** in the region where $|\sigma'(z)|$ is much smaller than its maximum value. In the lab we use a threshold of 10% of the maximum (for the sigmoid, $|\sigma'| < 0.025$; for the tanh, $|\tanh'| < 0.1$), highlighted by the shaded band. The sigmoid is saturated for $|z| \gtrsim 3.64$ and the tanh for $|z| \gtrsim 1.82$; the ReLU is saturated (in fact "dead") for $z \le 0$ and never for $z > 0$.
+
+A decisive consequence concerns deep networks. If $L$ consecutive layers have the same pre-activation $z$, the gradient is multiplied by $\sigma'(z)^L$. For the sigmoid, which has $\sigma' \le 1/4$, the factor is at most $0.25^L$: already for $L = 10$ it is $9.5\cdot 10^{-7}$, as the first scenario of the lab shows. This is the **vanishing gradient** problem, to which we return in lesson 2.8.
+
+### The softmax
+
+The activations seen so far act on one number. To classify into $K$ categories we need a function that turns a vector of scores $\mathbf{z} = (z_1, \dots, z_K)$, the **logits**, into a probability distribution. This is the **softmax**:
+
+$$
+p_i = \mathrm{softmax}(\mathbf{z})_i = \frac{e^{z_i}}{\sum_{j=1}^{K} e^{z_j}}, \qquad i = 1, \dots, K
+$$
+
+The outputs are all positive and add up to 1. The exponential makes every score positive and amplifies the differences, the division by the sum normalizes them. An example: $\mathbf{z} = (2, 1, 0)$ gives $e^2, e^1, e^0 = 7.389,\ 2.718,\ 1$, sum $11.107$, so $\mathbf{p} = (0.665,\ 0.245,\ 0.090)$. Adding a **temperature** $T > 0$, $p_i \propto e^{z_i/T}$: for small $T$ the distribution concentrates on the largest logit, for large $T$ it tends to uniform. With $\mathbf{z}=(2,1,0)$ and $T=0.25$ we get $p_1 = 0.982$.
+
+Unlike the others, the softmax is not "component by component": every output depends on *all* the logits. It is almost always used in the last layer of a classifier (lesson 2.1), and, with temperature, in the sampling of language models (lesson 7.5).
+
+<Callout type="mistake">
+
+**Treating the softmax as an ordinary component-wise activation, and using the sigmoid in hidden layers "because it is the classic function".** On the softmax: the derivative of $p_i$ with respect to $z_j$ is not zero for $j \ne i$ (proved below: $\partial p_i/\partial z_j = p_i(\delta_{ij} - p_j)$), so raising one logit lowers all the other probabilities. On the sigmoid: it is perfectly fine as the output of a two-class classification, because it returns a probability, but in the hidden layers of a deep network it saturates easily and has a derivative of at most $1/4$. For hidden layers the usual choice is ReLU or one of its variants; for the output you choose according to the problem (see the section "How to choose").
+
+</Callout>
+
+## Derivation
+
+Here we prove the derivatives we have used, the $1/4$ bound of the sigmoid, the properties of the softmax, and why without activations depth is useless.
+
+### Step 1: the derivative of the sigmoid
+
+Write $\sigma(z) = (1 + e^{-z})^{-1}$ and differentiate with the chain rule, where the outer derivative is $-(\cdot)^{-2}$ and the inner one is $-e^{-z}$:
+
+$$
+\sigma'(z) = -(1 + e^{-z})^{-2}\cdot(-e^{-z}) = \frac{e^{-z}}{(1 + e^{-z})^2}
+$$
+
+Now factor: $\dfrac{e^{-z}}{(1 + e^{-z})^2} = \dfrac{1}{1 + e^{-z}}\cdot\dfrac{e^{-z}}{1 + e^{-z}}$. The first factor is $\sigma(z)$. The second is $1 - \sigma(z)$, because $1 - \dfrac{1}{1 + e^{-z}} = \dfrac{e^{-z}}{1 + e^{-z}}$. Therefore
+
+$$
+\sigma'(z) = \sigma(z)\bigl(1 - \sigma(z)\bigr)
+$$
+
+A handy result: the derivative is computed from the value of the function, without re-evaluating the exponential. It is symmetric ($\sigma(-z) = 1 - \sigma(z)$ implies $\sigma'(-z) = \sigma'(z)$) and reaches its maximum where $\sigma = 1/2$, i.e. at $z=0$.
+
+### Step 2: the maximum is 1/4
+
+Setting $s = \sigma(z) \in (0, 1)$ we have $\sigma' = s(1 - s) = \tfrac{1}{4} - \bigl(s - \tfrac{1}{2}\bigr)^2 \le \tfrac{1}{4}$, with equality only for $s = \tfrac{1}{2}$, i.e. $z = 0$. This holds at every point: **the sigmoid can never pass on more than a quarter of the gradient it receives.** To see what this means in a multi-layer network, consider the chain rule from one layer to the previous one, in vector form:
+
+$$
+\frac{\partial \mathcal{L}}{\partial \mathbf{z}^{(l)}} = \Bigl(\mathbf{W}^{(l+1)\top}\,\frac{\partial \mathcal{L}}{\partial \mathbf{z}^{(l+1)}}\Bigr) \odot \sigma'\bigl(\mathbf{z}^{(l)}\bigr)
+$$
+
+where $\odot$ is the component-wise product. Since every component of $\sigma'$ is at most $1/4$, the norm of the gradient satisfies $\bigl\|\partial\mathcal{L}/\partial\mathbf{z}^{(l)}\bigr\| \le \tfrac{1}{4}\,\bigl\|\mathbf{W}^{(l+1)}\bigr\|\,\bigl\|\partial\mathcal{L}/\partial\mathbf{z}^{(l+1)}\bigr\|$, where $\|\mathbf{W}\|$ is the spectral norm (the maximum stretching $\mathbf{W}$ produces on a vector). Going through $L$ layers, the factor is at most $(\|\mathbf{W}\|/4)^L$. Unless the weights are large (norm above 4, which pushes the sigmoids into saturation), the gradient decays **exponentially** with depth.
+
+### Step 3: tanh as a rescaled sigmoid
+
+Start from $\sigma(2z) = \dfrac{1}{1 + e^{-2z}}$ and compute $2\sigma(2z) - 1$, bringing everything over a common denominator and multiplying numerator and denominator by $e^{z}$:
+
+$$
+2\sigma(2z) - 1 = \frac{2 - (1 + e^{-2z})}{1 + e^{-2z}} = \frac{1 - e^{-2z}}{1 + e^{-2z}} = \frac{e^{z} - e^{-z}}{e^{z} + e^{-z}} = \tanh(z)
+$$
+
+So $\tanh(z) = 2\sigma(2z) - 1$: it is the sigmoid stretched by a factor 2 vertically and compressed by 2 horizontally, shifted so that it is centred on zero. Differentiating, $\tanh'(z) = 2\cdot 2\sigma'(2z) = 4\sigma(2z)\bigl(1 - \sigma(2z)\bigr)$. Since $\sigma(2z) = \tfrac{1 + \tanh z}{2}$ and $1 - \sigma(2z) = \tfrac{1 - \tanh z}{2}$:
+
+$$
+\tanh'(z) = 4\cdot\frac{1 + \tanh z}{2}\cdot\frac{1 - \tanh z}{2} = 1 - \tanh^2(z)
+$$
+
+The slope at zero is 1, four times that of the sigmoid: this is why the tanh is preferred when a sigmoid-like curve is wanted. The price is that it saturates sooner, because its flank is narrower.
+
+### Step 4: the softmax
+
+*Property 1: shift invariance.* Adding a constant $c$ to every logit, the factor $e^{c}$ is collected and cancels:
+
+$$
+\frac{e^{z_i + c}}{\sum_j e^{z_j + c}} = \frac{e^{c}\,e^{z_i}}{e^{c}\sum_j e^{z_j}} = p_i
+$$
+
+The softmax depends only on the *differences* between logits. This is exploited in practice: one subtracts $c = \max_j z_j$ before computing the exponentials, so the largest term is $e^0 = 1$ and there is no overflow even for huge logits. In the lab, $(2,1,0)$ and $(4,3,2)$ give the same probabilities.
+
+*Property 2: with two classes it is a sigmoid.* For $K = 2$, dividing numerator and denominator by $e^{z_1}$:
+
+$$
+p_1 = \frac{e^{z_1}}{e^{z_1} + e^{z_2}} = \frac{1}{1 + e^{-(z_1 - z_2)}} = \sigma(z_1 - z_2)
+$$
+
+*Property 3: the derivative.* Let $S = \sum_j e^{z_j}$, so $p_i = e^{z_i}/S$ and $\partial S/\partial z_j = e^{z_j}$. By the quotient rule, we distinguish two cases. If $j = i$:
+
+$$
+\frac{\partial p_i}{\partial z_i} = \frac{e^{z_i}S - e^{z_i}e^{z_i}}{S^2} = \frac{e^{z_i}}{S}\Bigl(1 - \frac{e^{z_i}}{S}\Bigr) = p_i(1 - p_i)
+$$
+
+If $j \ne i$ the numerator does not depend on $z_j$:
+
+$$
+\frac{\partial p_i}{\partial z_j} = \frac{0\cdot S - e^{z_i}e^{z_j}}{S^2} = -p_i\,p_j
+$$
+
+The two cases combine with the Kronecker delta $\delta_{ij}$ (equal to 1 if $i = j$ and 0 otherwise): $\dfrac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j)$. The sum of each row of the Jacobian matrix is $p_i\bigl(1 - \sum_j p_j\bigr) = 0$, consistent with the fact that $\sum_i p_i = 1$ cannot change. For $K=2$ we recover $p_1' = p_1(1-p_1)$, the derivative of the sigmoid with respect to the logit difference.
+
+### Step 5: the GELU
+
+The **GELU** (*Gaussian Error Linear Unit*) is $\mathrm{GELU}(z) = z\,\Phi(z)$, where $\Phi(z) = P(Z \le z)$ for $Z \sim \mathcal{N}(0, 1)$. It can be read as "the value $z$, multiplied by the probability that a Gaussian noise is smaller than $z$": a soft switch that lets $z$ through almost entirely when it is large and almost nothing when it is very negative. With the product rule and $\Phi'(z) = \varphi(z)$, where $\varphi(z) = \tfrac{1}{\sqrt{2\pi}}e^{-z^2/2}$ is the normal density:
+
+$$
+\mathrm{GELU}'(z) = \Phi(z) + z\,\varphi(z)
+$$
+
+For $z \to +\infty$, $\Phi \to 1$ and $z\varphi(z) \to 0$, so the derivative tends to 1 (like the ReLU); for $z \to -\infty$ both terms tend to 0. At $z = -3$ we have $\Phi = 0.00135$ and $z\varphi = -0.0133$, so the derivative is about $-0.012$: slightly negative. This is why the GELU is not monotonic: it has a small dip (the minimum is about $-0.17$, at $z \approx -0.75$).
+
+### Step 6: without non-linearity, depth is useless
+
+Take two layers with the *identity* activation (that is, none): $\mathbf{a}^{(1)} = \mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}$ and $\mathbf{y} = \mathbf{W}^{(2)}\mathbf{a}^{(1)} + \mathbf{b}^{(2)}$. Substituting,
+
+$$
+\mathbf{y} = \mathbf{W}^{(2)}\bigl(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}\bigr) + \mathbf{b}^{(2)} = \underbrace{\mathbf{W}^{(2)}\mathbf{W}^{(1)}}_{\mathbf{W}'}\,\mathbf{x} + \underbrace{\mathbf{W}^{(2)}\mathbf{b}^{(1)} + \mathbf{b}^{(2)}}_{\mathbf{b}'}
+$$
+
+which is still a linear (affine) transformation of $\mathbf{x}$. By induction, any number of linear layers is equivalent to a single one. That is why a non-linear $\sigma$ is needed between one layer and the next: it is what prevents the collapse, and lesson 1.4 shows visually how it does so.
+
+<Callout type="insight">
+
+The derivative of the activation is a **valve** on the gradient, and its shape says almost everything about trainability: the sigmoid has a maximum valve of $1/4$ and closes at the sides; the tanh opens up to 1 but closes early; the ReLU is 100% open on the right and closed on the left; the Leaky ReLU and the GELU leave a thread open on the left too. In the lab, the strip under the derivative chart shows exactly where the valve is nearly closed.
+
+</Callout>
+
+<Callout type="deep-dive" title="Why the ReLU can 'die' and how the Leaky ReLU avoids it">
+
+Consider a ReLU neuron $a = \max(0, \mathbf{w}\cdot\mathbf{x} + b)$. If for *all* the examples in the dataset the pre-activation is negative, then $a = 0$ and $\partial a/\partial z = 0$ for every example, so the gradient with respect to $\mathbf{w}$ and $b$ is exactly zero: no update can change them, and the neuron stays off forever. It happens, for instance, if a learning rate that is too large pushes $b$ very negative in a single step. With the Leaky ReLU, for $z<0$ the derivative is $\alpha=0.01$ instead of 0, so the gradient is never identically zero and the neuron can recover, slowly. Similar compromises: ELU, SELU, GELU, SiLU/Swish. The latter, $z\,\sigma(z)$, is very close to the GELU, because $\Phi(z) \approx \sigma(1.702\,z)$: modern language models use gated variants (SwiGLU, lesson 7.4).
+
+</Callout>
+
+## How to choose
+
+There is no absolutely best function, but there is an established practice:
+
+- **Hidden layers:** ReLU as the starting choice (fast, does not saturate on the right, excellent with suitable initializations: lesson 2.7); Leaky ReLU if you observe dead neurons; GELU or SiLU in transformers (lesson 7.4). The tanh and the sigmoid remain in the *gates* of the LSTM and GRU recurrent networks (lesson 5.2), where a value between 0 and 1 acts as a door.
+- **Output for regression:** no activation (identity), so the network can produce any real number.
+- **Output for two-class classification:** sigmoid, which gives the probability of the positive class.
+- **Output for $K$-class classification:** softmax, which gives a distribution over the $K$ classes.
+
+The full lab lets you train your eye: in the *Easy* scenario you watch the sigmoid's valve and the product of the factors over $L$ layers, in *Medium* you compare sigmoid, tanh and ReLU where they saturate, in *Hard* you see the ReLU variants and the softmax with its logits and its temperature.
+
+## Summary
+
+- The activation $a = \sigma(z)$ replaces the perceptron's step with a smooth, differentiable curve, and makes learning with the gradient possible.
+- Without non-linear activations, any stack of layers is equivalent to a single linear layer ($\mathbf{W}^{(2)}\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}'$).
+- Sigmoid: $\sigma' = \sigma(1 - \sigma) \le 1/4$. Tanh: $\tanh = 2\sigma(2z) - 1$, $\tanh' = 1 - \tanh^2 \le 1$, zero-centred. ReLU: $\max(0, z)$, derivative 1 or 0. Leaky ReLU and GELU let some gradient through even for $z<0$.
+- $\sigma'(z)$ is a valve on the gradient: where it is nearly zero the neuron is **saturated**. With $L$ sigmoid layers the gradient is reduced by a factor of at most $(\|\mathbf{W}\|/4)^L$: vanishing gradients.
+- The **softmax** $p_i = e^{z_i}/\sum_j e^{z_j}$ turns logits into probabilities; it is shift-invariant in the logits, with $K=2$ it coincides with $\sigma(z_1 - z_2)$, its Jacobian is $p_i(\delta_{ij} - p_j)$ and the temperature sets how "peaked" it is.
+- In practice: ReLU (or variants) in hidden layers, sigmoid or softmax at the output to classify, no output activation for regression.
+- Next: networks with more layers (lesson 1.3), how activations warp space (lesson 1.4), how to use the derivatives to learn (lesson 2.3).

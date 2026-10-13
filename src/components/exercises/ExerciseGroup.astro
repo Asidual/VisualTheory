@@ -1,0 +1,23 @@
+---
+import type { Lang, UiKey } from '../../i18n';
+import { t } from '../../i18n';
+import { langFromParams } from '../../lib/astro-lang';
+
+type Kind = 'conceptual' | 'pen-paper' | 'code';
+type Props = { kind: Kind; lang?: Lang };
+
+const { kind } = Astro.props;
+const lang = Astro.props.lang ?? langFromParams(Astro.params);
+
+const titleKeys: Record<Kind, UiKey> = {
+  conceptual: 'exercises.conceptual',
+  'pen-paper': 'exercises.penPaper',
+  code: 'exercises.code',
+};
+const headingId = `ex-${kind}-title`;
+---
+
+<section id={`ex-${kind}`} class="ex-group" aria-labelledby={headingId}>
+  <h3 id={headingId} class="ex-group-title">{t(lang, titleKeys[kind])}</h3>
+  <slot />
+</section>

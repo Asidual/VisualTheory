@@ -1,0 +1,226 @@
+import starter from './code/vm.starter.py?raw';
+import solution from './code/vm.solution.py?raw';
+import tests from './code/vm.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="La matrice $\mathbf{M} = \begin{pmatrix} 3 & 1 \\ 2 & 4 \end{pmatrix}$ è una trasformazione del piano. Dove finisce il vettore base $\hat{\jmath} = (0, 1)$?"
+  options={[
+    {
+      text: "In $(1, 4)$, la seconda colonna.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{M}\\hat{\\jmath} = 0\\cdot(3, 2) + 1\\cdot(1, 4) = (1, 4)$. Le immagini dei vettori base sono le colonne: la prima per $\\hat{\\imath}$, la seconda per $\\hat{\\jmath}$."
+    },
+    {
+      text: "In $(3, 2)$, la prima colonna.",
+      explanation: "No: $(3, 2)$ è dove finisce $\\hat{\\imath} = (1, 0)$, perché $\\mathbf{M}\\hat{\\imath} = 1\\cdot(3, 2) + 0\\cdot(1, 4)$."
+    },
+    {
+      text: "In $(2, 4)$, la seconda riga.",
+      explanation: "No: è la seconda riga, ma le immagini dei vettori base sono le colonne. Leggere le righe equivale a usare la matrice trasposta, che è un'altra trasformazione."
+    },
+    {
+      text: "In $(3, 1)$, la prima riga.",
+      explanation: "No: è la prima riga. Anche qui righe e colonne sono state scambiate: $\\hat{\\jmath}$ va nella seconda colonna $(1, 4)$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una trasformazione ha determinante $-2$. Che cosa fa alle figure del piano?"
+  options={[
+    {
+      text: "Ne raddoppia l'area e ne ribalta l'orientamento, come in uno specchio.",
+      correct: true,
+      explanation: "Giusto: il valore assoluto $|\\det| = 2$ è il fattore con cui si moltiplicano le aree, il segno negativo dice che l'orientamento è invertito."
+    },
+    {
+      text: "Ne dimezza l'area e ne ribalta l'orientamento.",
+      explanation: "No: l'area si moltiplica per $|\\det| = 2$, non per $1/2$. Dimezzare le aree vorrebbe dire $|\\det| = 0.5$."
+    },
+    {
+      text: "Ne raddoppia l'area e conserva l'orientamento.",
+      explanation: "L'area è giusta, ma il segno negativo indica che l'orientamento si ribalta. L'orientamento si conserva quando il determinante è positivo."
+    },
+    {
+      text: "Schiaccia il piano su una retta.",
+      explanation: "No: il collasso avviene solo per $\\det = 0$. Con $\\det = -2$ la trasformazione è invertibile."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sulle trasformazioni lineari del piano e sulle matrici $2\times 2$ sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Per conoscere una matrice $2\\times 2$ basta sapere dove vanno $\\hat{\\imath}$ e $\\hat{\\jmath}$.",
+      correct: true,
+      explanation: "Corretto: ogni vettore è $x_1\\hat{\\imath} + x_2\\hat{\\jmath}$ e la linearità fa il resto. Le due immagini sono le due colonne."
+    },
+    {
+      text: "Se $\\det\\mathbf{M} = 0$, due punti diversi possono finire nello stesso punto.",
+      correct: true,
+      explanation: "Corretto: le colonne sono parallele e il piano è schiacciato su una retta. Per $\\begin{pmatrix} 1 & 2 \\\\ 2 & 4 \\end{pmatrix}$ sia $(2, 0)$ sia $(0, 1)$ finiscono in $(2, 4)$."
+    },
+    {
+      text: "Una trasformazione lineare lascia fermo il centro del piano e manda ogni retta in una retta oppure, se $\\det\\mathbf{M} = 0$, in un solo punto.",
+      correct: true,
+      explanation: "Corretto: $T(\\mathbf{0}) = \\mathbf{0}$ segue da $T(0\\cdot\\mathbf{v}) = 0\\cdot T(\\mathbf{v})$. La retta dei punti $\\mathbf{p} + t\\,\\mathbf{w}$ va nei punti $\\mathbf{M}\\mathbf{p} + t\\,\\mathbf{M}\\mathbf{w}$: è una retta se $\\mathbf{M}\\mathbf{w} \\neq \\mathbf{0}$, un solo punto se $\\mathbf{M}\\mathbf{w} = \\mathbf{0}$, cosa possibile solo con $\\det\\mathbf{M} = 0$. Per $\\begin{pmatrix} 1 & 2 \\\\ 2 & 4 \\end{pmatrix}$ e $\\mathbf{w} = (-2, 1)$ l'intera retta per $(2, 0)$ e $(0, 1)$ finisce in $(2, 4)$."
+    },
+    {
+      text: "Lo spostamento $(x, y)\\mapsto(x + 1, y)$ è una trasformazione lineare.",
+      explanation: "No: porta l'origine in $(1, 0)$. Una trasformazione lineare lascia sempre ferma l'origine."
+    },
+    {
+      text: "$\\mathbf{A}\\mathbf{B} = \\mathbf{B}\\mathbf{A}$ per ogni coppia di matrici $2\\times 2$.",
+      explanation: "No: il prodotto non è commutativo. Con il taglio $\\mathbf{S}$ e la rotazione $\\mathbf{R}$ della teoria si ha $\\mathbf{S}\\mathbf{R}(1, 2) = (-1, 1)$ ma $\\mathbf{R}\\mathbf{S}(1, 2) = (-2, 3)$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Applichi prima la rotazione $\mathbf{R}$ e poi il taglio $\mathbf{S}$. Quale matrice descrive la trasformazione complessiva?"
+  options={[
+    {
+      text: "$\\mathbf{S}\\mathbf{R}$: la matrice che agisce per prima sta a destra.",
+      correct: true,
+      explanation: "Giusto: $(\\mathbf{S}\\mathbf{R})\\mathbf{x} = \\mathbf{S}(\\mathbf{R}\\mathbf{x})$. Con i valori della teoria, $(1, 2)$ ruota in $(-2, 1)$ e il taglio lo porta in $(-1, 1)$."
+    },
+    {
+      text: "$\\mathbf{R}\\mathbf{S}$: si scrivono nell'ordine in cui si leggono.",
+      explanation: "No: questo sarebbe il taglio seguito dalla rotazione. Da $(1, 2)$ si arriverebbe in $(3, 2)$ e poi in $(-2, 3)$, un punto diverso da $(-1, 1)$."
+    },
+    {
+      text: "$\\mathbf{S} + \\mathbf{R}$: si sommano le due matrici.",
+      explanation: "No: la somma di matrici è un'altra operazione (somma elemento per elemento) e non rappresenta il fare una cosa dopo l'altra."
+    },
+    {
+      text: "Una delle due, perché $\\mathbf{S}\\mathbf{R} = \\mathbf{R}\\mathbf{S}$.",
+      explanation: "No: le due matrici sono $\\begin{pmatrix} 1 & -1 \\\\ 1 & 0 \\end{pmatrix}$ e $\\begin{pmatrix} 0 & -1 \\\\ 1 & 1 \\end{pmatrix}$, diverse."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Dove finisce (1, 2)">
+
+Considera la matrice $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$.
+
+**(a)** Dove vanno a finire $\hat{\imath}$ e $\hat{\jmath}$?
+
+**(b)** Calcola $\mathbf{M}\mathbf{x}$ per $\mathbf{x} = (1, 2)$, scrivendolo come combinazione lineare delle colonne.
+
+**(c)** Calcola $\det\mathbf{M}$. Di quanto cambia l'area di un rettangolo di area $6$?
+
+<Hint>
+
+Le immagini dei vettori base sono le colonne. Per (b) scrivi $(1, 2) = 1\,\hat{\imath} + 2\,\hat{\jmath}$ e sostituisci le immagini. Per (c) usa $ad - bc$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le colonne di $\mathbf{M}$ sono le immagini: $\mathbf{M}\hat{\imath} = (2, 1)$ e $\mathbf{M}\hat{\jmath} = (-1, 3)$.
+
+**(b)** Poiché $(1, 2) = 1\,\hat{\imath} + 2\,\hat{\jmath}$:
+
+$$
+\mathbf{M}\begin{pmatrix} 1 \\ 2 \end{pmatrix} = 1\begin{pmatrix} 2 \\ 1 \end{pmatrix} + 2\begin{pmatrix} -1 \\ 3 \end{pmatrix} = \begin{pmatrix} 2 - 2 \\ 1 + 6 \end{pmatrix} = \begin{pmatrix} 0 \\ 7 \end{pmatrix}
+$$
+
+Verifica con la formula: $a x_1 + b x_2 = 2\cdot 1 + (-1)\cdot 2 = 0$ e $c x_1 + d x_2 = 1\cdot 1 + 3\cdot 2 = 7$.
+
+**(c)** $\det\mathbf{M} = 2\cdot 3 - (-1)\cdot 1 = 6 + 1 = 7$. Positivo, quindi l'orientamento si conserva. Ogni area si moltiplica per $7$: un rettangolo di area $6$ diventa una figura di area $6\cdot 7 = 42$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Prima ruota, poi allunga (o il contrario)">
+
+Siano $\mathbf{R} = \begin{pmatrix} 0 & -1 \\ 1 & 0 \end{pmatrix}$ la rotazione di $90^\circ$ in senso antiorario e $\mathbf{D} = \begin{pmatrix} 3 & 0 \\ 0 & 1 \end{pmatrix}$ lo stiramento che triplica la coordinata $x$.
+
+**(a)** Calcola $\mathbf{D}\mathbf{R}$ (prima $\mathbf{R}$, poi $\mathbf{D}$) e $\mathbf{R}\mathbf{D}$ (prima $\mathbf{D}$, poi $\mathbf{R}$) con il metodo colonna per colonna.
+
+**(b)** Calcola l'immagine di $(1, 2)$ con ciascuna delle due matrici, e controlla il risultato applicando le due trasformazioni una dopo l'altra.
+
+**(c)** Calcola il determinante dei due prodotti. Che cosa osservi?
+
+<Hint>
+
+Le colonne di $\mathbf{R}$ sono $(0, 1)$ e $(-1, 0)$. Per $\mathbf{D}\mathbf{R}$ applica $\mathbf{D}$ a ciascuna di queste due colonne.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per $\mathbf{D}\mathbf{R}$ applichiamo $\mathbf{D}$ alle colonne di $\mathbf{R}$: $\mathbf{D}(0, 1) = (0, 1)$ e $\mathbf{D}(-1, 0) = (-3, 0)$. Quindi
+
+$$
+\mathbf{D}\mathbf{R} = \begin{pmatrix} 0 & -3 \\ 1 & 0 \end{pmatrix}
+$$
+
+Per $\mathbf{R}\mathbf{D}$ applichiamo $\mathbf{R}$ alle colonne di $\mathbf{D}$, che sono $(3, 0)$ e $(0, 1)$: $\mathbf{R}(3, 0) = (0, 3)$ e $\mathbf{R}(0, 1) = (-1, 0)$. Quindi
+
+$$
+\mathbf{R}\mathbf{D} = \begin{pmatrix} 0 & -1 \\ 3 & 0 \end{pmatrix}
+$$
+
+**(b)** Con la matrice: $\mathbf{D}\mathbf{R}(1, 2) = (0\cdot 1 - 3\cdot 2,\ 1\cdot 1 + 0\cdot 2) = (-6, 1)$ e $\mathbf{R}\mathbf{D}(1, 2) = (0\cdot 1 - 1\cdot 2,\ 3\cdot 1 + 0\cdot 2) = (-2, 3)$. A passi: per $\mathbf{D}\mathbf{R}$, $\mathbf{R}(1, 2) = (-2, 1)$ e poi $\mathbf{D}(-2, 1) = (-6, 1)$; per $\mathbf{R}\mathbf{D}$, $\mathbf{D}(1, 2) = (3, 2)$ e poi $\mathbf{R}(3, 2) = (-2, 3)$. I risultati coincidono, e sono diversi tra loro: l'ordine conta.
+
+**(c)** $\det(\mathbf{D}\mathbf{R}) = 0\cdot 0 - (-3)\cdot 1 = 3$ e $\det(\mathbf{R}\mathbf{D}) = 0\cdot 0 - (-1)\cdot 3 = 3$. Sono uguali tra loro e valgono $\det\mathbf{D}\cdot\det\mathbf{R} = 3\cdot 1$: le due matrici sono diverse, ma moltiplicano le aree dello stesso fattore.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quando collassa il piano">
+
+Sia $\mathbf{M} = \begin{pmatrix} 1 & 2 \\ k & 6 \end{pmatrix}$.
+
+**(a)** Per quale valore di $k$ la matrice è singolare (cioè $\det\mathbf{M} = 0$)?
+
+**(b)** Con quel $k$, scrivi $\mathbf{M}\mathbf{x}$ per $\mathbf{x} = (x_1, x_2)$ e dimostra che tutte le immagini stanno su una retta. Dove finisce $(1, 2)$?
+
+**(c)** Trova due punti diversi che finiscono nello stesso punto.
+
+<Hint>
+
+Per (a) risolvi $1\cdot 6 - 2k = 0$. Per (b) osserva che la seconda colonna è un multiplo della prima. Per (c) prova con punti sugli assi.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\det\mathbf{M} = 1\cdot 6 - 2\cdot k = 6 - 2k$, che vale $0$ per $k = 3$. Allora $\mathbf{M} = \begin{pmatrix} 1 & 2 \\ 3 & 6 \end{pmatrix}$.
+
+**(b)** Le colonne sono $(1, 3)$ e $(2, 6) = 2\,(1, 3)$, parallele. Quindi
+
+$$
+\mathbf{M}\mathbf{x} = x_1\begin{pmatrix} 1 \\ 3 \end{pmatrix} + x_2\begin{pmatrix} 2 \\ 6 \end{pmatrix} = (x_1 + 2x_2)\begin{pmatrix} 1 \\ 3 \end{pmatrix}
+$$
+
+Tutte le immagini sono multipli di $(1, 3)$, cioè stanno sulla retta $y = 3x$. Per $(1, 2)$ si ha $x_1 + 2x_2 = 5$, quindi $\mathbf{M}(1, 2) = 5\,(1, 3) = (5, 15)$.
+
+**(c)** $\mathbf{M}(2, 0) = (2 + 0)\,(1, 3) = (2, 6)$ e $\mathbf{M}(0, 1) = (0 + 2)\,(1, 3) = (2, 6)$. Due punti diversi, la stessa immagine: da $(2, 6)$ non si può risalire a quale dei due fosse il punto di partenza, ed è per questo che una matrice singolare non ha inversa.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Matrice per vettore, determinante e prodotto" starter={starter} solution={solution} tests={tests}>
+
+Implementa le tre funzioni che hai fatto a mano. `matvec(M, v)` calcola $\mathbf{M}\mathbf{v}$ come combinazione lineare delle colonne di $\mathbf{M}$. `det2(M)` calcola $ad - bc$. `compose(A, B)` costruisce la matrice $\mathbf{A}\mathbf{B}$ usando `matvec` sulle colonne di $\mathbf{B}$. I test controllano gli stessi numeri della lezione: $\mathbf{M}(1, 2) = (0, 7)$ per $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$, e i due prodotti $\mathbf{S}\mathbf{R}$ e $\mathbf{R}\mathbf{S}$ della teoria. Premi *Esegui* per vedere i risultati di prova e *Verifica* per lanciare i test.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,269 @@
+import starter from './code/ov.starter.py?raw';
+import solution from './code/ov.solution.py?raw';
+import tests from './code/ov.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un modello di regressione ha errore di addestramento $\mathcal{L}_{\mathrm{train}} = 0.02$ ed errore di validazione $\mathcal{L}_{\mathrm{val}} = 0.45$. Dai dati si sa che il rumore ha varianza $\sigma^2 = 0.04$. Qual è la diagnosi più plausibile?"
+  options={[
+    {
+      text: "Underfitting: il modello è troppo semplice.",
+      explanation: "No: un modello troppo semplice ha errore alto anche sui dati di addestramento, vicino a quello di validazione. Qui l'errore di addestramento (0.02) è molto basso."
+    },
+    {
+      text: "Overfitting: il modello ha imparato anche il rumore dei dati di addestramento.",
+      correct: true,
+      explanation: "Giusto: l'errore di addestramento (0.02) è addirittura sotto il rumore irriducibile ($\\sigma^2 = 0.04$), segno che il modello sta riproducendo il rumore dei punti, e quello di validazione è oltre 11 volte il rumore. Il divario di generalizzazione $0.45 - 0.02$ è il sintomo tipico."
+    },
+    {
+      text: "Buon adattamento: la validazione è molto più alta solo perché il validation set è più piccolo.",
+      explanation: "No: un validation set piccolo rende la stima rumorosa, ma non spiega un errore 11 volte superiore al rumore irriducibile. Un buon adattamento ha un errore di validazione vicino a $\\sigma^2$."
+    },
+    {
+      text: "Impossibile: l'errore di validazione non può superare quello di addestramento.",
+      explanation: "No: può superarlo, ed è proprio ciò che succede nell'overfitting. L'errore di addestramento è un'indicazione ottimistica di quello su dati nuovi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si adatta ai minimi quadrati, sullo stesso training set, un polinomio di grado 5 e poi uno di grado 6. Che cosa si può affermare sull'errore di addestramento?"
+  options={[
+    {
+      text: "Quello di grado 6 non è mai maggiore di quello di grado 5.",
+      correct: true,
+      explanation: "Giusto: i polinomi di grado al più 5 sono anche polinomi di grado al più 6 (basta porre a zero l'ultimo coefficiente), quindi il minimo su una famiglia più grande non può essere più alto. Per questo l'errore di addestramento non basta per scegliere il grado."
+    },
+    {
+      text: "Quello di grado 6 è sempre strettamente minore.",
+      explanation: "No: la disuguaglianza è debole. Può restare (quasi) uguale, per esempio quando il nuovo coefficiente ottimo è zero o molto piccolo: nel primo scenario del laboratorio, da grado 5 a grado 6, l'errore passa da 0.01847 a 0.01845."
+    },
+    {
+      text: "Quello di grado 6 può essere maggiore se i dati sono molto rumorosi.",
+      explanation: "No: il rumore non conta. Finché si risolve il problema dei minimi quadrati in modo esatto, l'errore di addestramento non cresce con il grado, per quanto i dati siano rumorosi."
+    },
+    {
+      text: "Dipende dall'errore di validazione dei due modelli.",
+      explanation: "No: l'errore di addestramento è calcolato solo sui dati di addestramento e non dipende dalla validazione. È invece la validazione a poter salire quando il grado aumenta."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali di queste azioni riducono tipicamente l'overfitting di un modello? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Raccogliere più dati di addestramento.",
+      correct: true,
+      explanation: "Corretto: la varianza dello stimatore scende con $N$ (l'ottimismo dell'errore di addestramento è $2\\sigma^2 p/N$), quindi lo stesso modello generalizza meglio. Nel laboratorio il grado 15 è innocuo con 60 punti e disastroso con 18."
+    },
+    {
+      text: "Ridurre la capacità del modello (per esempio un grado più basso o una rete più piccola).",
+      correct: true,
+      explanation: "Corretto: meno parametri per punto significa meno varianza. Il prezzo è un bias più alto, perciò il livello giusto si cerca con l'insieme di validazione."
+    },
+    {
+      text: "Penalizzare i parametri grandi con un termine di regolarizzazione.",
+      correct: true,
+      explanation: "Corretto: la regolarizzazione (lezioni 3.2 e 3.3) costringe un modello flessibile a comportarsi come uno semplice. Nel laboratorio il sintomo è $\\|\\boldsymbol{\\theta}\\|$ che esplode al crescere del grado."
+    },
+    {
+      text: "Aumentare i parametri finché l'errore di addestramento arriva a zero.",
+      explanation: "No: è la ricetta dell'overfitting. Con $p \\ge N$ si interpola ogni punto, rumore incluso, e l'errore su dati nuovi tipicamente peggiora."
+    },
+    {
+      text: "Scegliere il grado con l'errore più basso sul test set e riportare quell'errore.",
+      explanation: "No: usare il test set per scegliere lo trasforma in un secondo validation set, e l'errore riportato diventa ottimistico. Il test set si guarda una volta sola, alla fine."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Hai $N = 12$ punti di addestramento con valori di $x$ tutti distinti e adatti un polinomio di grado 11 ai minimi quadrati. Quanto vale l'errore di addestramento?"
+  options={[
+    {
+      text: "Zero, qualunque sia il rumore.",
+      correct: true,
+      explanation: "Giusto: con $d = 11$ i parametri sono $p = 12 = N$, la matrice di Vandermonde è quadrata e invertibile (un polinomio non nullo di grado al più 11 non può annullarsi in 12 punti distinti), quindi il sistema $\\mathbf{X}\\boldsymbol{\\theta} = \\mathbf{y}$ ha soluzione esatta."
+    },
+    {
+      text: "Circa $\\sigma^2$, il livello del rumore.",
+      explanation: "No: sarebbe l'errore atteso su dati nuovi di un modello perfetto. Sui punti di addestramento un modello con $p = N$ riproduce ogni $y_i$, rumore compreso."
+    },
+    {
+      text: "Alto, perché con 12 punti serve un modello più semplice.",
+      explanation: "No: è l'errore su dati nuovi a essere alto, non quello di addestramento. L'errore di addestramento di un modello molto flessibile è basso per costruzione."
+    },
+    {
+      text: "Non si può dire senza il validation set.",
+      explanation: "No: l'errore di addestramento dipende solo dai dati di addestramento e dal modello; la validazione serve a misurare tutt'altro."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Durante l'addestramento di una rete la loss di addestramento scende a ogni epoca, mentre la loss di validazione scende fino all'epoca 20 e poi risale lentamente. Che cosa suggerisce e che cosa conviene fare?"
+  options={[
+    {
+      text: "Overfitting da epoca 20 in poi: conviene fermarsi vicino all'epoca 20 (arresto anticipato) o regolarizzare.",
+      correct: true,
+      explanation: "Giusto: dopo l'epoca 20 la rete continua a migliorare sui dati di addestramento ma perde capacità di generalizzare, perché comincia a memorizzare il rumore. Il minimo della curva di validazione indica dove fermarsi (lezione 3.6)."
+    },
+    {
+      text: "Underfitting: la rete non ha ancora imparato abbastanza, conviene addestrarla più a lungo.",
+      explanation: "No: nell'underfitting entrambe le loss sono alte e restano vicine. Qui la loss di addestramento scende e quella di validazione risale: il divario cresce."
+    },
+    {
+      text: "Il modello è perfetto: la loss di addestramento è l'unica che conta.",
+      explanation: "No: la loss di addestramento misura quanto bene il modello ha memorizzato i dati, non quanto generalizza."
+    },
+    {
+      text: "C'è un errore nel codice: le due loss dovrebbero sempre scendere insieme.",
+      explanation: "No: è un comportamento normale. Le due curve scendono insieme solo finché il modello sta ancora imparando il segnale."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Una retta e una parabola su tre punti">
+
+Considera i dati di addestramento $(0, 1)$, $(1, 2)$, $(2, 2)$ e un punto di validazione $(3, 3)$. Due modelli: la retta $A(x) = \tfrac{7}{6} + \tfrac{1}{2}x$ (l'esempio della lezione) e la parabola $B(x) = 1 + \tfrac{3}{2}x - \tfrac{1}{2}x^2$.
+
+**(a)** Verifica che $B$ passa per i tre punti e calcola l'errore quadratico medio di addestramento di $A$ e di $B$.
+
+**(b)** Calcola le predizioni di $A$ e di $B$ in $x = 3$ e i rispettivi errori di validazione.
+
+**(c)** Quale modello sceglieresti? Che cosa dice l'errore di addestramento di $B$?
+
+<Hint>
+
+Per (a), sostituisci $x = 0, 1, 2$ in $B$. Per (b), l'errore di validazione è il quadrato della differenza tra la predizione e il valore osservato $y = 3$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per $B$: $B(0) = 1$, $B(1) = 1 + \tfrac{3}{2} - \tfrac{1}{2} = 2$, $B(2) = 1 + 3 - 2 = 2$. Passa per tutti e tre i punti, quindi i residui sono nulli e $\mathcal{L}_{\mathrm{train}}(B) = 0$. Per $A$: $A(0) = \tfrac{7}{6}$, $A(1) = \tfrac{5}{3}$, $A(2) = \tfrac{13}{6}$, quindi i residui $A(x_i) - y_i$ sono $\tfrac{1}{6}$, $-\tfrac{1}{3}$, $\tfrac{1}{6}$ e
+
+$$
+\mathcal{L}_{\mathrm{train}}(A) = \frac{1}{3}\left(\frac{1}{36} + \frac{4}{36} + \frac{1}{36}\right) = \frac{1}{18} \approx 0.056
+$$
+
+**(b)** In $x = 3$: $A(3) = \tfrac{7}{6} + \tfrac{3}{2} = \tfrac{16}{6} = \tfrac{8}{3} \approx 2.67$ e $B(3) = 1 + \tfrac{9}{2} - \tfrac{9}{2} = 1$. Gli errori di validazione sono
+
+$$
+\mathcal{L}_{\mathrm{val}}(A) = \left(3 - \tfrac{8}{3}\right)^2 = \tfrac{1}{9} \approx 0.111, \qquad \mathcal{L}_{\mathrm{val}}(B) = (3 - 1)^2 = 4
+$$
+
+**(c)** Sceglieresti $A$: la validazione è 36 volte più bassa ($4 / 0.111 = 36$). La parabola $B$ ha errore di addestramento zero perché ha $p = 3 = N$ parametri e interpola: passa per i punti compreso il loro rumore, ma poi curva verso il basso dove i dati continuano a salire. Un errore di addestramento nullo non dimostra nulla sulla qualità del modello. Con un solo punto di validazione la stima è ovviamente molto rumorosa: il confronto serve a mostrare il meccanismo, non a decidere un caso reale.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="L'ottimismo dell'errore di addestramento">
+
+Nello scenario *Difficile* del laboratorio si ha $N = 18$ punti e rumore con varianza $\sigma^2 = 0.16$. Usa le formule della derivazione (passo 6), trascurando il termine di bias $b$.
+
+**(a)** Calcola l'errore di addestramento atteso $\sigma^2(1 - p/N)$ e l'errore atteso su nuovi esempi negli stessi input $\sigma^2 + \sigma^2 p / N$ per il grado 3 ($p = 4$) e per il grado 15 ($p = 16$).
+
+**(b)** Calcola l'ottimismo $2\sigma^2 p/N$ nei due casi.
+
+**(c)** Quanti punti $N$ servirebbero perché, con $p = 16$ e lo stesso rumore, l'ottimismo non superi $0.05$?
+
+<Hint>
+
+L'ottimismo è la differenza tra i due errori attesi di (a). Per (c) risolvi la disuguaglianza $2\sigma^2 p / N \le 0.05$ rispetto a $N$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per $d = 3$, $p = 4$, $p/N = 4/18 \approx 0.222$:
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{train}}] \approx 0.16\left(1 - \tfrac{4}{18}\right) = 0.16\cdot\tfrac{14}{18} \approx 0.124, \qquad \mathbb{E}[\mathcal{L}_{\mathrm{new}}] \approx 0.16 + 0.16\cdot\tfrac{4}{18} \approx 0.196
+$$
+
+Per $d = 15$, $p = 16$, $p/N = 16/18 \approx 0.889$:
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{train}}] \approx 0.16\cdot\tfrac{2}{18} \approx 0.018, \qquad \mathbb{E}[\mathcal{L}_{\mathrm{new}}] \approx 0.16 + 0.16\cdot\tfrac{16}{18} \approx 0.302
+$$
+
+**(b)** L'ottimismo è la differenza: per $d = 3$ vale $0.196 - 0.124 = 0.071$, e infatti $2\cdot 0.16\cdot 4/18 = 1.28/18 \approx 0.071$. Per $d = 15$ vale $0.302 - 0.018 = 0.284$, e $2\cdot 0.16\cdot 16/18 = 5.12/18 \approx 0.284$. Con $p$ quattro volte più grande l'ottimismo è quattro volte più grande: l'errore di addestramento diventa un indicatore sempre meno affidabile.
+
+**(c)** Serve $\dfrac{2\cdot 0.16\cdot 16}{N} \le 0.05$, cioè $N \ge \dfrac{5.12}{0.05} = 102.4$. Servono dunque almeno $N = 103$ punti, oltre cinque volte quelli dello scenario. In generale l'ottimismo è inversamente proporzionale a $N$ e direttamente proporzionale a $\sigma^2$: per ridurlo di un fattore dieci servono dieci volte i punti, oppure dieci volte meno rumore. È la ragione per cui lo scenario *Facile* (più punti, meno rumore) tollera il grado 15 e lo scenario *Difficile* no.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un po' di bias per ridurre la varianza">
+
+Vuoi stimare la media $\mu$ di una popolazione da $N$ osservazioni indipendenti $y_i = \mu + \varepsilon_i$, con $\mathbb{E}[\varepsilon_i] = 0$ e $\mathrm{Var}(\varepsilon_i) = \sigma^2$. Confronta due stimatori: la media campionaria $\bar{y} = \tfrac{1}{N}\sum_i y_i$ e la sua versione «ristretta» $\hat{\mu}_\lambda = \lambda\,\bar{y}$ con $0 < \lambda \le 1$.
+
+**(a)** Calcola bias, varianza ed errore quadratico medio $\mathbb{E}[(\hat{\mu}_\lambda - \mu)^2]$ di $\hat{\mu}_\lambda$.
+
+**(b)** Trova il valore $\lambda^{*}$ che minimizza l'errore quadratico medio.
+
+**(c)** Con $\mu = 1$, $\sigma = 2$, $N = 4$ calcola $\lambda^{*}$ e confronta l'errore di $\hat{\mu}_{\lambda^{*}}$ con quello di $\bar{y}$ ($\lambda = 1$).
+
+<Hint>
+
+Per (a) usa $\mathbb{E}[\bar{y}] = \mu$ e $\mathrm{Var}(\bar{y}) = \sigma^2/N$; la decomposizione dell'errore quadratico medio in bias² più varianza è quella del passo 4 (senza il rumore $\sigma^2$ del nuovo esempio). Per (b) deriva rispetto a $\lambda$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Poiché $\mathbb{E}[\bar{y}] = \mu$ e $\mathrm{Var}(\bar{y}) = \sigma^2/N$ (varianza della media di $N$ variabili indipendenti):
+
+$$
+\text{bias} = \mathbb{E}[\hat{\mu}_\lambda] - \mu = (\lambda - 1)\mu, \qquad \mathrm{Var}(\hat{\mu}_\lambda) = \lambda^2\,\frac{\sigma^2}{N}
+$$
+
+e quindi
+
+$$
+\mathrm{MSE}(\lambda) = (1 - \lambda)^2\mu^2 + \lambda^2\,\frac{\sigma^2}{N}
+$$
+
+Per $\lambda = 1$ il bias è nullo e l'errore è $\sigma^2/N$: la media campionaria è non distorta (*unbiased*).
+
+**(b)** Derivando rispetto a $\lambda$ e ponendo la derivata uguale a zero:
+
+$$
+\frac{d\,\mathrm{MSE}}{d\lambda} = -2(1 - \lambda)\mu^2 + 2\lambda\,\frac{\sigma^2}{N} = 0 \quad\Longrightarrow\quad \lambda\left(\mu^2 + \frac{\sigma^2}{N}\right) = \mu^2 \quad\Longrightarrow\quad \lambda^{*} = \frac{\mu^2}{\mu^2 + \sigma^2/N}
+$$
+
+La derivata seconda è $2\mu^2 + 2\sigma^2/N > 0$, quindi è un minimo. Poiché $\lambda^{*} < 1$ per ogni $\sigma^2 > 0$, **accettare un po' di bias riduce l'errore totale**.
+
+**(c)** Con i dati: $\sigma^2/N = 4/4 = 1$ e $\lambda^{*} = 1/(1 + 1) = 0.5$. L'errore di $\bar{y}$ è $\mathrm{MSE}(1) = \sigma^2/N = 1$. L'errore dello stimatore ristretto è $\mathrm{MSE}(0.5) = 0.25\cdot 1 + 0.25\cdot 1 = 0.5$: la metà. È l'idea della regolarizzazione (lezione 3.2): si «restringono» i parametri verso zero, si introduce un po' di bias e si riduce la varianza più di quanto il bias costi.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Scegli la capacità con un validation set" starter={starter} solution={solution} tests={tests}>
+
+Implementa in NumPy la scelta del grado di un polinomio. Il file contiene già `predict(coeffs, x)` e `mse(prediction, target)`. Devi completare due funzioni.
+
+**1.** `fit_poly(x, y, degree)` restituisce i coefficienti $[c_0, c_1, \dots, c_d]$ del polinomio di grado `degree` ai minimi quadrati: costruisci la matrice di Vandermonde $\mathbf{X}$ con `np.vander(x, degree + 1, increasing=True)` (la riga $i$ è $[1, x_i, x_i^2, \dots]$) e risolvi $\min_{\boldsymbol{\theta}}\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2$ con `np.linalg.lstsq`.
+
+**2.** In `select_degree` il ciclo adatta già i gradi da 1 a `max_degree` e raccoglie gli errori di addestramento e di validazione. Resta da scegliere `best_degree`: il grado con l'errore di validazione **minimo** (attenzione: l'elenco parte dal grado 1).
+
+Premi *Esegui* per vedere gli errori sui dati di prova (15 punti di addestramento e 100 di validazione) e *Verifica* per lanciare i test. Poi sperimenta: cambia l'ampiezza del rumore (`0.3`) o il numero di punti di addestramento (`15`) e osserva come si sposta il grado migliore e quanto peggiora la validazione ai gradi alti. Che cosa succede a `max_degree = 14` con 15 punti?
+
+</CodeExercise>
+
+</ExerciseGroup>

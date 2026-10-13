@@ -1,0 +1,309 @@
+import starter from './code/conv.starter.py?raw';
+import solution from './code/conv.solution.py?raw';
+import tests from './code/conv.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A $32\times 32$ image is filtered with a $5\times 5$ kernel, with no padding and stride 1. What size is the output map?"
+  options={[
+    {
+      text: "$32\\times 32$, like the input.",
+      explanation: "No: that only happens if padding is added around the image (lesson 4.2). Without padding the window can only sit where the kernel fits entirely inside the image."
+    },
+    {
+      text: "$28\\times 28$.",
+      correct: true,
+      explanation: "Right: $H - k + 1 = 32 - 5 + 1 = 28$ in each direction. The top-left corner of the window takes 28 positions per row and 28 per column."
+    },
+    {
+      text: "$27\\times 27$.",
+      explanation: "No: $H - k = 27$ counts the positions you reach by moving, but the starting position counts too: there are $H - k + 1$."
+    },
+    {
+      text: "$30\\times 30$.",
+      explanation: "No: $30 = 32 - 2$ is the size you would get with a $3\\times 3$ kernel. With $k = 5$ you lose $k - 1 = 4$ pixels per direction."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The Sobel $x$ kernel, with weights $(-1, 0, 1 \,/\, -2, 0, 2 \,/\, -1, 0, 1)$, is applied to a region of the image where every pixel equals $0.6$. What is the output?"
+  options={[
+    {
+      text: "$0$.",
+      correct: true,
+      explanation: "Right: if every pixel equals $c$ the output is $c\\sum K_{uv}$, and the Sobel weights sum to $0$. Zero-sum kernels do not respond to uniform regions, whatever their brightness."
+    },
+    {
+      text: "$0.6$.",
+      explanation: "That would be the result of a kernel summing to 1, like the identity or a blur: it preserves the average gray level. Sobel sums to 0."
+    },
+    {
+      text: "$2.4$.",
+      explanation: "That number is $0.6\\times 4$, the sum of the positive weights alone (or of the negative ones, in absolute value) times $0.6$. But the negative weights take away just as much: the total is $2.4 - 2.4 = 0$."
+    },
+    {
+      text: "It depends on where the region is in the image.",
+      explanation: "No: convolution uses the same weights at every position, and the result depends only on the nine pixels under the window, not on where the window is."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which of these properties hold for a convolutional layer (cross-correlation, no bias)? Select all that are correct."
+  options={[
+    {
+      text: "The same kernel weights are used at all window positions.",
+      correct: true,
+      explanation: "Correct: this is weight sharing. It is why there are $k^2$ parameters, regardless of the image size."
+    },
+    {
+      text: "If the image is shifted two pixels to the right, the output map shifts two pixels to the right (away from the borders).",
+      correct: true,
+      explanation: "Correct: this is translation equivariance, $\\mathbf{K}\\star(\\mathcal{T}\\mathbf{X}) = \\mathcal{T}(\\mathbf{K}\\star\\mathbf{X})$, which follows from a simple change of indices."
+    },
+    {
+      text: "The output is a linear function of the input pixels.",
+      correct: true,
+      explanation: "Correct: each $Y_{ij}$ is a weighted sum of pixels. Nonlinearity only comes from the activation applied after the filter."
+    },
+    {
+      text: "The output map does not change if the object in the image moves: the layer is translation-invariant.",
+      explanation: "No: the map does change, it moves along with the object. That is equivariance. Invariance is obtained with later operations such as pooling."
+    },
+    {
+      text: "PyTorch rotates the kernel by $180^{\\circ}$ before sliding it, as the mathematical definition of convolution requires.",
+      explanation: "No: libraries implement cross-correlation, without flipping. For learned weights it is equivalent, but if you import an asymmetric kernel from a signal-processing book you have to flip it yourself."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You apply the sharpen kernel $(0, -1, 0 \,/\, -1, 5, -1 \,/\, 0, -1, 0)$ to an image with independent noise. How does the standard deviation of the noise change?"
+  options={[
+    {
+      text: "It drops by about a third, as with the box blur.",
+      explanation: "No: the blur has weights $1/9$ and norm $1/3$. Here the weights are large and of opposite signs."
+    },
+    {
+      text: "It stays the same, because the weights sum to 1.",
+      explanation: "The sum of the weights governs the average gray level, not the noise. Noise depends on the sum of the squared weights, $\\sum K_{uv}^2$."
+    },
+    {
+      text: "It is multiplied by about $5.4$.",
+      correct: true,
+      explanation: "Right: for independent noise the standard deviation is multiplied by $\\lVert\\mathbf{K}\\rVert = \\sqrt{\\sum K_{uv}^2} = \\sqrt{1 + 1 + 1 + 1 + 25} = \\sqrt{29} \\approx 5.4$. That is why a sharpened image is also a noisier one."
+    },
+    {
+      text: "It is multiplied by $9$, the number of weights.",
+      explanation: "No: the factor is the Euclidean norm of the weights, not their count. With $9$ weights all equal to $1$ the norm would be $3$; here it is $\\sqrt{29}$."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Computing a 3 × 3 map by hand">
+
+Consider the $5\times 5$ image and the $3\times 3$ kernel (with bias $b = 0$):
+
+$$
+\mathbf{X}=\begin{bmatrix}1&0&2&1&0\\0&1&1&0&2\\2&1&0&1&1\\1&2&1&0&0\\0&1&2&1&1\end{bmatrix},\qquad
+\mathbf{K}=\begin{bmatrix}0&1&0\\1&-4&1\\0&1&0\end{bmatrix}
+$$
+
+**(a)** What size is the map $\mathbf{Y}$ (no padding, stride 1)?
+
+**(b)** Compute all its entries.
+
+**(c)** The kernel sums to zero. What do you expect to see in a uniform region of the image? One entry of the map is large and positive: what does it mean for the corresponding patch?
+
+<Hint>
+
+With this kernel four weights are 1, one is $-4$ and four are 0: each entry is the sum of the four neighbors (above, below, left, right) of the patch's center pixel, minus four times the center pixel.
+
+</Hint>
+
+<Solution>
+
+**(a)** $H - k + 1 = 5 - 3 + 1 = 3$, so $\mathbf{Y}$ is $3\times 3$.
+
+**(b)** The patch with top-left corner at $(i, j)$ has center pixel $X_{i+1,\,j+1}$, so
+
+$$
+Y_{ij} = X_{i,\,j+1} + X_{i+2,\,j+1} + X_{i+1,\,j} + X_{i+1,\,j+2} - 4\,X_{i+1,\,j+1}
+$$
+
+(above + below + left + right $-$ 4 times the center). One by one:
+
+- $Y_{00} = X_{0,1} + X_{2,1} + X_{1,0} + X_{1,2} - 4X_{1,1} = 0 + 1 + 0 + 1 - 4\cdot 1 = -2$
+- $Y_{01} = X_{0,2} + X_{2,2} + X_{1,1} + X_{1,3} - 4X_{1,2} = 2 + 0 + 1 + 0 - 4\cdot 1 = -1$
+- $Y_{02} = X_{0,3} + X_{2,3} + X_{1,2} + X_{1,4} - 4X_{1,3} = 1 + 1 + 1 + 2 - 4\cdot 0 = 5$
+- $Y_{10} = X_{1,1} + X_{3,1} + X_{2,0} + X_{2,2} - 4X_{2,1} = 1 + 2 + 2 + 0 - 4\cdot 1 = 1$
+- $Y_{11} = X_{1,2} + X_{3,2} + X_{2,1} + X_{2,3} - 4X_{2,2} = 1 + 1 + 1 + 1 - 4\cdot 0 = 4$
+- $Y_{12} = X_{1,3} + X_{3,3} + X_{2,2} + X_{2,4} - 4X_{2,3} = 0 + 0 + 0 + 1 - 4\cdot 1 = -3$
+- $Y_{20} = X_{2,1} + X_{4,1} + X_{3,0} + X_{3,2} - 4X_{3,1} = 1 + 1 + 1 + 1 - 4\cdot 2 = -4$
+- $Y_{21} = X_{2,2} + X_{4,2} + X_{3,1} + X_{3,3} - 4X_{3,2} = 0 + 2 + 2 + 0 - 4\cdot 1 = 0$
+- $Y_{22} = X_{2,3} + X_{4,3} + X_{3,2} + X_{3,4} - 4X_{3,3} = 1 + 1 + 1 + 0 - 4\cdot 0 = 3$
+
+$$
+\mathbf{Y}=\begin{bmatrix}-2&-1&5\\1&4&-3\\-4&0&3\end{bmatrix}
+$$
+
+**(c)** If every pixel of the patch equals $c$, $Y = c\,(1 + 1 + 1 + 1 - 4) = 0$: in a uniform region the map is zero. A large positive value, like $Y_{02} = 5$ or $Y_{11} = 4$, means the center pixel is much *darker* than the average of its four neighbors (the kernel computes "neighbors minus center"): it is an isolated point darker than its surroundings. With the opposite sign, like $Y_{20} = -4$, the center is much brighter than its neighbors. This is the behavior of the Laplacian: it detects local variations in every direction.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Counting parameters and sizes">
+
+A $28\times 28$ grayscale image goes through a layer that produces a $26\times 26$ map.
+
+**(a)** If the layer is dense (every output connected to every pixel), how many weights are needed? And with a $3\times 3$ convolution, counting the bias?
+
+**(b)** A convolutional layer has a $28\times 28$ input with 1 channel and 8 filters of size $3\times 3$. How many parameters does it have, biases included? Do they change if the image becomes $224\times 224$?
+
+**(c)** Now the input is RGB ($C = 3$ channels) and there are 16 filters, still $3\times 3$. How many parameters, biases included?
+
+<Hint>
+
+For (a), count how many outputs there are and how many inputs each one has to see. For (b) and (c) recall the formula $C'(Ck^2 + 1)$: each filter has one $k\times k$ kernel per input channel, plus a bias.
+
+</Hint>
+
+<Solution>
+
+**(a)** Dense layer: the inputs are $28\cdot 28 = 784$ and the outputs $26\cdot 26 = 676$, and each output has one weight per input, so
+
+$$
+784\cdot 676 = 529{,}984 \text{ weights}
+$$
+
+(plus $676$ biases). $3\times 3$ convolution: a single kernel with $3\cdot 3 = 9$ weights, plus 1 bias, that is $10$ parameters. The ratio of the weights is $529{,}984/9 \approx 58{,}900$.
+
+**(b)** Each filter has $1\cdot 3^2 = 9$ weights and a bias, that is $10$ parameters; with 8 filters that is $8\cdot 10 = 80$. They do not change for a $224\times 224$ image: parameters depend on $k$, $C$ and $C'$, not on $H$ and $W$ (only the size of the maps changes, now $222\times 222$).
+
+**(c)** Each filter has a $3\times 3$ kernel for each of the 3 channels, that is $3\cdot 9 = 27$ weights, plus 1 bias: $28$ parameters. With 16 filters:
+
+$$
+C'(Ck^2 + 1) = 16\cdot(3\cdot 9 + 1) = 16\cdot 28 = 448
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The gradient of a kernel (1D case)">
+
+A one-dimensional image $\mathbf{x} = (1, 2, 3, 4)$ is filtered with the kernel $\mathbf{k} = (a, b)$ with no padding: $y_i = a\,x_i + b\,x_{i+1}$ for $i = 0, 1, 2$. The loss is $\mathcal{L} = \tfrac12\sum_i y_i^2$. Start from $a = 1$, $b = -1$.
+
+**(a)** Compute $\mathbf{y}$ and $\mathcal{L}$.
+
+**(b)** Compute $\partial\mathcal{L}/\partial a$ and $\partial\mathcal{L}/\partial b$.
+
+**(c)** Take one gradient descent step with $\eta = 0.01$ and recompute the loss: has it decreased?
+
+<Hint>
+
+The weight $a$ appears in all three outputs, with coefficient $x_i$ in $y_i$. By the chain rule, $\partial\mathcal{L}/\partial a = \sum_i y_i\,x_i$ because $\partial\mathcal{L}/\partial y_i = y_i$. For $b$ the coefficient is $x_{i+1}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $a = 1$ and $b = -1$:
+
+$$
+y_0 = 1 - 2 = -1,\qquad y_1 = 2 - 3 = -1,\qquad y_2 = 3 - 4 = -1
+$$
+
+The loss is $\mathcal{L} = \tfrac12\big((-1)^2 + (-1)^2 + (-1)^2\big) = \tfrac32 = 1.5$.
+
+**(b)** We have $\partial\mathcal{L}/\partial y_i = y_i$, $\partial y_i/\partial a = x_i$ and $\partial y_i/\partial b = x_{i+1}$. Each weight appears in all the outputs, so the chain rule adds up the contributions of all positions:
+
+$$
+\frac{\partial\mathcal{L}}{\partial a} = \sum_{i=0}^{2} y_i\,x_i = (-1)\cdot 1 + (-1)\cdot 2 + (-1)\cdot 3 = -6
+$$
+
+$$
+\frac{\partial\mathcal{L}}{\partial b} = \sum_{i=0}^{2} y_i\,x_{i+1} = (-1)\cdot 2 + (-1)\cdot 3 + (-1)\cdot 4 = -9
+$$
+
+**(c)** The update is $a \leftarrow a - \eta\,\partial\mathcal{L}/\partial a$ and $b \leftarrow b - \eta\,\partial\mathcal{L}/\partial b$:
+
+$$
+a = 1 - 0.01\cdot(-6) = 1.06,\qquad b = -1 - 0.01\cdot(-9) = -0.91
+$$
+
+The new outputs are $y_0 = 1.06 - 2\cdot 0.91 = -0.76$, $y_1 = 2\cdot 1.06 - 3\cdot 0.91 = -0.61$, $y_2 = 3\cdot 1.06 - 4\cdot 0.91 = -0.46$, and the loss is
+
+$$
+\mathcal{L} = \tfrac12\,(0.5776 + 0.3721 + 0.2116) = 0.58065
+$$
+
+It dropped from $1.5$ to about $0.58$. Note that the step has to be small: the pixels are large and so are the curvatures $\sum x_i^2$, so an $\eta$ such as $0.1$ would exceed the stability limit seen in lesson 2.2.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Separable kernels">
+
+The Sobel $x$ kernel is $\mathbf{K} = \mathbf{s}\,\mathbf{d}^{\top}$ with $\mathbf{s} = (1, 2, 1)^{\top}$ and $\mathbf{d} = (-1, 0, 1)^{\top}$.
+
+**(a)** Check that $\mathbf{s}\,\mathbf{d}^{\top}$ gives the kernel
+
+$$
+\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}
+$$
+
+**(b)** Apply Sobel $x$ to the patch
+
+$$
+\begin{bmatrix}3&1&4\\1&5&9\\2&6&5\end{bmatrix}
+$$
+
+in two ways: with the definition (nine multiplications) and in two steps, first the horizontal filter $\mathbf{d}^{\top}$ on every row, then the weighted average $\mathbf{s}$ of the three results.
+
+<Hint>
+
+The outer product has entry $(u, v)$ equal to $s_u\,d_v$. For (b), the horizontal filter applied to a row $(r_0, r_1, r_2)$ gives $-r_0 + r_2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Entry $(u, v)$ of the outer product is $s_u d_v$: row $u = 0$ is $1\cdot(-1, 0, 1) = (-1, 0, 1)$, row $u = 1$ is $2\cdot(-1, 0, 1) = (-2, 0, 2)$, row $u = 2$ is $1\cdot(-1, 0, 1) = (-1, 0, 1)$. This is the Sobel $x$ kernel.
+
+**(b)** *Definition.* Multiplying element by element and adding:
+
+$$
+(-1)\cdot 3 + 0\cdot 1 + 1\cdot 4 \;+\; (-2)\cdot 1 + 0\cdot 5 + 2\cdot 9 \;+\; (-1)\cdot 2 + 0\cdot 6 + 1\cdot 5 = 1 + 16 + 3 = 20
+$$
+
+*In two steps.* The horizontal filter $-r_0 + r_2$ gives, row by row, $-3 + 4 = 1$, $-1 + 9 = 8$ and $-2 + 5 = 3$. The weighted average with $\mathbf{s} = (1, 2, 1)$ is $1\cdot 1 + 2\cdot 8 + 1\cdot 3 = 20$. Same result. On a single patch nothing is saved, but on a whole image it is: the results of the horizontal filter are computed once and reused by all the rows that share them, which leaves $2k = 6$ multiplications per pixel instead of $k^2 = 9$. The advantage grows with $k$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement conv2d with NumPy" starter={starter} solution={solution} tests={tests}>
+
+Write the function `conv2d(image, kernel)` that computes the "valid" cross-correlation (no padding, stride 1) of a 2D image with a $k_h\times k_w$ 2D kernel, and returns the map of shape $(H - k_h + 1,\ W - k_w + 1)$.
+
+The double loop over positions $(i, j)$ and the patch extraction are already written: you have to compute `out[i, j]`, that is, the sum of the element-wise products of `patch` and `kernel` (the dot product from the lesson). **Do not flip the kernel.** Press *Run* to try the lesson's $4\times 4$ example, where you should get `[[3, 0], [-1, 5]]`, and *Check* to run the tests.
+
+Then experiment: try the blur and Sobel kernels on any image you like, and check that a zero-sum kernel gives all zeros on a constant image.
+
+</CodeExercise>
+
+</ExerciseGroup>

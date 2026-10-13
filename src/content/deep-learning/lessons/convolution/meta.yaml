@@ -1,0 +1,50 @@
+slug: convolution
+level: base
+readingMinutes: 30
+oneLiner:
+  it: "Una griglia di pochi pesi scorre sull'immagine e, in ogni posizione, misura quanto il pezzo sottostante le somiglia: sempre lo stesso rilevatore, ovunque."
+  en: "A small grid of weights slides over the image and, at every position, measures how much the patch underneath resembles it: the same detector, everywhere."
+prerequisites: [vectors-matrices, dot-product, mlp]
+knowledge:
+  it:
+    - "Un'immagine in scala di grigi come matrice di numeri (pixel tra 0 e 1)"
+    - "Indici di una matrice e somme doppie con il simbolo di sommatoria"
+  en:
+    - "A grayscale image as a matrix of numbers (pixels between 0 and 1)"
+    - "Matrix indices and double sums with the summation symbol"
+lab: convolution
+videos:
+  - youtubeId: "KuXjwB4LzSA"
+    title: "But what is a convolution?"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Una animazione della finestra che scorre, dalla somma pesata alla convoluzione di segnali e immagini; mostra anche perché si ribalta il kernel."
+      en: "An animation of the sliding window, from weighted sums to convolution of signals and images; it also shows why the kernel gets flipped."
+  - youtubeId: "XuD4C8vJzEQ"
+    title: "C4W1L02 Edge Detection Examples"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng calcola a mano un kernel verticale su un'immagine 6x6: è esattamente il tipo di calcolo dell'esercizio carta e penna."
+      en: "Andrew Ng works a vertical-edge kernel by hand on a 6x6 image: exactly the kind of calculation in the pen-and-paper exercise."
+  - youtubeId: "uihBwtPIBxM"
+    title: "Finding the Edges (Sobel Operator) - Computerphile"
+    channel: "Computerphile"
+    lang: en
+    start: 0
+    why:
+      it: "Da dove viene il kernel di Sobel e come si combinano le due direzioni in modulo e orientamento del bordo."
+      en: "Where the Sobel kernel comes from and how its two directions combine into edge strength and orientation."
+readings:
+  - title: "CS231n - Convolutional Neural Networks for Visual Recognition"
+    url: "https://cs231n.github.io/convolutional-networks/"
+    kind: course
+  - title: "Dive into Deep Learning - Convolutions for Images"
+    url: "https://d2l.ai/chapter_convolutional-neural-networks/conv-layer.html"
+    kind: book
+  - title: "Setosa - Image Kernels explained visually"
+    url: "https://setosa.io/ev/image-kernels/"
+    kind: interactive

@@ -1,0 +1,264 @@
+## Intuizione
+
+Immagina di essere in cima a una montagna avvolta nella nebbia fitta e di dover raggiungere la valle. Non vedi il paesaggio: vedi solo il terreno sotto i piedi. Però puoi sentire da che parte il terreno scende più ripido. La strategia è semplice: fai un passo in quella direzione, poi ti fermi, senti di nuovo la pendenza e ne fai un altro. Se i passi sono abbastanza piccoli, prima o poi arrivi in un punto in cui il terreno è piano: sei in fondo a una valle.
+
+Questa è la **discesa del gradiente** (*gradient descent*), l'algoritmo con cui quasi ogni rete neurale impara. Il "paesaggio" è la **funzione di perdita** (*loss*) $\mathcal{L}$, che misura quanto sbaglia il modello: la sua altezza in un punto è l'errore che la rete commette con quei particolari valori dei pesi. Le "coordinate" sul terreno sono i **parametri** $\boldsymbol{\theta}$ della rete, cioè tutti i suoi pesi messi in un unico vettore. Imparare significa scendere: cercare i valori di $\boldsymbol{\theta}$ per cui $\mathcal{L}$ è il più basso possibile.
+
+Due scelte decidono come va la discesa:
+
+- **la direzione**: verso dove scende più ripido, che è esattamente l'informazione data dal gradiente;
+- **la lunghezza del passo**: quanto ti fidi della pendenza che senti. Si controlla con un numero, il **tasso di apprendimento** (*learning rate*) $\eta$.
+
+Un passo troppo corto ti fa camminare per ore; un passo troppo lungo ti fa scavalcare la valle e atterrare più in alto di prima. Nell'anteprima in cima alla pagina muovi lo slider di $\eta$ e guarda il percorso della pallina: all'inizio è tutto qui, il resto della lezione serve a capire *perché* succede e *dove* smette di funzionare.
+
+<Callout type="notation">
+
+- $\boldsymbol{\theta}$ è il vettore di tutti i parametri del modello; $\boldsymbol{\theta}_t$ è il suo valore dopo $t$ passi. L'indice in basso $t$ conta le iterazioni, non gli strati (quelli useranno l'apice, come in $\mathbf{W}^{(l)}$).
+- $\mathcal{L}(\boldsymbol{\theta})$ è la loss. Quando studiamo una funzione qualunque da minimizzare, per esempio nel laboratorio, la chiamiamo $f$: in una rete $f$ è la loss.
+- $\eta$ è il learning rate, un numero positivo.
+- $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ è il gradiente della loss rispetto ai parametri: un vettore con una componente per ogni parametro.
+
+</Callout>
+
+## Formalizzazione
+
+La regola di aggiornamento calcola i nuovi parametri sottraendo da quelli attuali un passo proporzionale al gradiente della loss:
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)
+$$
+
+Il gradiente raccoglie in un vettore le derivate parziali della loss, una per ogni parametro; la componente $\partial\mathcal{L}/\partial\theta_i$ dice quanto cambia $\mathcal{L}$ se si sposta solo $\theta_i$:
+
+$$
+\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}) = \left(\frac{\partial \mathcal{L}}{\partial \theta_1}, \frac{\partial \mathcal{L}}{\partial \theta_2}, \dots, \frac{\partial \mathcal{L}}{\partial \theta_n}\right)
+$$
+
+Un esempio con numeri. Prendiamo la "ciotola" del primo scenario del laboratorio, $f(x, y) = x^2 + y^2$. Le derivate parziali sono $\partial f/\partial x = 2x$ e $\partial f/\partial y = 2y$, quindi $\nabla f(x, y) = (2x, 2y)$. Partiamo da $(x_0, y_0) = (1.6,\ 1.2)$ con $\eta = 0.1$. Il gradiente lì vale $(3.2,\ 2.4)$, il passo è $\eta\nabla f = (0.32,\ 0.24)$ e il punto successivo è
+
+$$
+(x_1, y_1) = (1.6 - 0.32,\ 1.2 - 0.24) = (1.28,\ 0.96)
+$$
+
+Ogni coordinata è stata moltiplicata per $0.8$: ripetendo il calcolo, il punto si avvicina all'origine, che è il minimo.
+
+L'algoritmo completo ha quattro ingredienti: un punto di partenza $\boldsymbol{\theta}_0$, un learning rate $\eta$, la regola di aggiornamento qui sopra, e un criterio di arresto. Il criterio più comune è fermarsi quando il gradiente è quasi nullo, $\|\nabla\mathcal{L}\| < \varepsilon$, oppure dopo un numero massimo di passi. Il laboratorio usa $\varepsilon = 10^{-6}$ e al massimo 500 passi.
+
+### Perché proprio il gradiente
+
+Resta da giustificare la scelta della direzione. Per misurare quanto cambia $f$ se ci muoviamo di poco in una direzione, si usa la **derivata direzionale** (*directional derivative*). Per un vettore unitario $\mathbf{u}$ (cioè con $\|\mathbf{u}\| = 1$) la derivata direzionale è il prodotto scalare tra gradiente e direzione, che si può scrivere con l'angolo $\varphi$ tra i due vettori:
+
+$$
+D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u} = \|\nabla f\|\,\|\mathbf{u}\|\cos\varphi = \|\nabla f\|\cos\varphi
+$$
+
+La lunghezza $\|\nabla f\|$ è fissata dal punto in cui ci troviamo; l'unica cosa che possiamo scegliere è la direzione, cioè $\varphi$. Il coseno è massimo ($=1$) per $\varphi = 0$: la salita più ripida è nella direzione del gradiente. È minimo ($=-1$) per $\varphi = \pi$: la discesa più ripida è nella direzione opposta, $-\nabla f$, e il tasso di discesa è proprio $\|\nabla f\|$. Per questo la regola di aggiornamento ha il segno meno.
+
+<Callout type="insight">
+
+Il gradiente è **perpendicolare alle curve di livello** (*level curves*, o *contour lines*). Lungo una curva di livello la funzione ha sempre lo stesso valore, quindi la sua derivata nella direzione tangente alla curva è zero, cioè $\nabla f\cdot\mathbf{t} = 0$ per ogni vettore $\mathbf{t}$ tangente. Un vettore con prodotto scalare nullo con la tangente è perpendicolare ad essa. Nel laboratorio completo vedrai il percorso attraversare le curve ad angolo retto: dove le curve sono fitte il terreno è ripido, e il passo è più lungo.
+
+</Callout>
+
+## Derivazione
+
+Qui rispondiamo a due domande: (1) perché un passo contro il gradiente *riduce* la loss, e di quanto piccolo deve essere? (2) esiste un valore massimo di $\eta$ oltre il quale l'algoritmo smette di funzionare?
+
+### Passo 1: l'approssimazione lineare
+
+Lo sviluppo di Taylor al primo ordine stima il valore della loss dopo un piccolo spostamento $\mathbf{v}$ usando solo il valore e il gradiente nel punto di partenza:
+
+$$
+\mathcal{L}(\boldsymbol{\theta} + \mathbf{v}) \approx \mathcal{L}(\boldsymbol{\theta}) + \nabla\mathcal{L}(\boldsymbol{\theta})^{\top}\mathbf{v}
+$$
+
+### Passo 2: sostituire il passo di discesa
+
+Il passo della discesa del gradiente è $\mathbf{v} = -\eta\,\nabla\mathcal{L}(\boldsymbol{\theta})$. Per leggere meglio i conti chiamiamo $\mathbf{g} = \nabla\mathcal{L}(\boldsymbol{\theta})$. Sostituendo e ricordando che $\mathbf{g}^{\top}\mathbf{g} = \|\mathbf{g}\|^2$:
+
+$$
+\begin{aligned}
+\mathcal{L}(\boldsymbol{\theta} - \eta\,\mathbf{g}) &\approx \mathcal{L}(\boldsymbol{\theta}) + \mathbf{g}^{\top}(-\eta\,\mathbf{g}) \\
+&= \mathcal{L}(\boldsymbol{\theta}) - \eta\,\mathbf{g}^{\top}\mathbf{g} \\
+&= \mathcal{L}(\boldsymbol{\theta}) - \eta\,\|\mathbf{g}\|^2
+\end{aligned}
+$$
+
+Se $\mathbf{g}\neq\mathbf{0}$ e $\eta > 0$, il termine $\eta\|\mathbf{g}\|^2$ è strettamente positivo: la loss scende di circa $\eta\|\mathbf{g}\|^2$. La parola «circa» è essenziale: l'approssimazione lineare vale solo vicino a $\boldsymbol{\theta}$, e un passo troppo lungo esce da quella zona. Il passo successivo dice quanto lungo può essere.
+
+### Passo 3: quanto può essere lungo il passo
+
+Aggiungiamo il termine del secondo ordine. Indichiamo con $\mathbf{H}$ la **matrice hessiana** (*Hessian matrix*), cioè la matrice delle derivate seconde di $\mathcal{L}$ in $\boldsymbol{\theta}$. Per una funzione quadratica lo sviluppo si ferma esattamente qui; per le altre è valido finché i termini di ordine superiore sono trascurabili:
+
+$$
+\mathcal{L}(\boldsymbol{\theta} + \mathbf{v}) \approx \mathcal{L}(\boldsymbol{\theta}) + \mathbf{g}^{\top}\mathbf{v} + \tfrac{1}{2}\,\mathbf{v}^{\top}\mathbf{H}\,\mathbf{v}
+$$
+
+Con $\mathbf{v} = -\eta\,\mathbf{g}$ il termine lineare dà $-\eta\|\mathbf{g}\|^2$ come prima e quello quadratico dà $\tfrac{1}{2}\eta^2\,\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g}$:
+
+$$
+\mathcal{L}(\boldsymbol{\theta} - \eta\,\mathbf{g}) \approx \mathcal{L}(\boldsymbol{\theta}) - \eta\,\|\mathbf{g}\|^2 + \tfrac{\eta^2}{2}\,\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g}
+$$
+
+La loss scende se la somma degli ultimi due termini è negativa. Dividendo per $\eta > 0$, la condizione è $\tfrac{\eta}{2}\,\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g} < \|\mathbf{g}\|^2$, cioè (quando $\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g} > 0$)
+
+$$
+\eta < \frac{2\,\|\mathbf{g}\|^2}{\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g}}
+$$
+
+Il termine del secondo ordine è quello che "morde": è positivo quando il terreno curva verso l'alto, e un $\eta$ troppo grande lo fa vincere sul termine di discesa. Se invece $\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g} \le 0$ (il terreno curva verso il basso lungo $\mathbf{g}$), la loss scende per qualunque $\eta$, nei limiti dell'approssimazione.
+
+### Passo 4: il caso modello $f(x) = \tfrac{\lambda}{2}x^2$
+
+Per ottenere una condizione esatta studiamo la parabola in una variabile, che è il modello di ogni minimo liscio visto da vicino. La funzione e la sua derivata sono
+
+$$
+f(x) = \frac{\lambda}{2}x^2, \qquad f'(x) = \lambda x, \qquad \lambda > 0
+$$
+
+dove $\lambda$ è la **curvatura** (la derivata seconda): un $\lambda$ grande è una parabola stretta e ripida. Inserendo la derivata nella regola di aggiornamento e raccogliendo $x_t$:
+
+$$
+x_{t+1} = x_t - \eta\,\lambda x_t = (1 - \eta\lambda)\,x_t
+$$
+
+A ogni passo $x$ viene moltiplicato per lo stesso numero $\rho = 1 - \eta\lambda$. Applicando la regola $t$ volte si ottiene la forma chiusa
+
+$$
+x_t = (1 - \eta\lambda)^t\,x_0
+$$
+
+Una potenza $\rho^t$ tende a zero per $t\to\infty$ se e solo se $|\rho| < 1$. Risolvendo la disuguaglianza passo per passo:
+
+$$
+|1 - \eta\lambda| < 1 \iff -1 < 1 - \eta\lambda < 1 \iff -2 < -\eta\lambda < 0 \iff 0 < \eta\lambda < 2
+$$
+
+Poiché $\lambda > 0$, dividere per $\lambda$ non cambia il verso delle disuguaglianze e si ottiene la condizione di convergenza:
+
+$$
+0 < \eta < \frac{2}{\lambda}
+$$
+
+Il fattore $\rho = 1 - \eta\lambda$ descrive anche *come* si converge. Cinque regimi, tutti riproducibili nel laboratorio (lo scenario *Facile* ha un esempio guidato per $\rho = 0$, cioè $\eta = 0.5$, che con lo slider non si imposta esattamente):
+
+- $0 < \eta < 1/\lambda$: $\rho\in(0, 1)$. Convergenza monotona, il punto scende senza oltrepassare il minimo. Più $\eta$ è piccolo, più $\rho$ è vicino a 1 e più la discesa è lenta.
+- $\eta = 1/\lambda$: $\rho = 0$. Si arriva al minimo in un solo passo.
+- $1/\lambda < \eta < 2/\lambda$: $\rho\in(-1, 0)$. Il punto scavalca il minimo a ogni passo, ma l'ampiezza dell'oscillazione si riduce: converge, a zig-zag.
+- $\eta = 2/\lambda$: $\rho = -1$. Il punto salta tra $+x_0$ e $-x_0$ per sempre: oscillazione, nessuna convergenza.
+- $\eta > 2/\lambda$: $|\rho| > 1$. L'ampiezza cresce a ogni passo: **divergenza**.
+
+Anche la loss obbedisce a una regola semplice: $f(x_t) = \tfrac{\lambda}{2}\rho^{2t}x_0^2$, quindi viene moltiplicata per $\rho^2$ a ogni passo.
+
+<Callout type="mistake">
+
+**Un learning rate più grande non vuol dire convergenza più veloce.** La velocità dipende da $|\rho| = |1 - \eta\lambda|$, e questo valore è minimo per $\eta = 1/\lambda$, non per il $\eta$ più grande possibile. Nella ciotola $x^2 + y^2$ (dove $\lambda = 2$) il valore $\eta = 0.5$ arriva al minimo in un solo passo; $\eta = 0.9$ converge con la stessa velocità di $\eta = 0.1$ ($|\rho| = 0.8$ in entrambi i casi) ma rimbalzando da un lato all'altro; $\eta = 1$ non converge mai. Oltre la metà del limite $2/\lambda$ si perde velocità invece di guadagnarne.
+
+</Callout>
+
+### Passo 5: applicazione al laboratorio (scenario *Facile*)
+
+La ciotola $f(x, y) = x^2 + y^2$ si scrive $\tfrac{\lambda}{2}x^2 + \tfrac{\lambda}{2}y^2$ con $\lambda = 2$, e le due coordinate evolvono in modo indipendente con lo stesso fattore $\rho = 1 - 2\eta$. Il limite di stabilità è $2/\lambda = 1$. I numeri del laboratorio si spiegano così:
+
+- $\eta = 0.1$: $\rho = 0.8$. Il gradiente ha norma $2\,\|(x, y)\| = 4\cdot 0.8^k$ al passo $k$, e scende sotto $10^{-6}$ quando $0.8^k < 2.5\cdot 10^{-7}$, cioè per $k > \ln(2.5\cdot 10^{-7})/\ln(0.8) \approx 68.1$: il laboratorio converge in **69 passi**.
+- $\eta = 0.01$: $\rho = 0.98$. Dopo 500 passi la distanza dal minimo è $2\cdot 0.98^{500} \approx 8\cdot 10^{-5}$ (il punto di partenza è a distanza $2$ dall'origine): non è ancora arrivato, ma sta scendendo. È l'esito "troppo lento".
+- $\eta = 1$: $\rho = -1$. Ogni passo manda $(x, y)$ in $(-x, -y)$: oscillazione perfetta.
+- $\eta = 1.05$: $\rho = -1.1$. La distanza cresce del 10% a ogni passo e la loss supera $10^6$ dopo **66 passi**: divergenza.
+
+### Passo 6: due curvature diverse (scenario *Medio*)
+
+Ora prendiamo $f(x, y) = x^2 + 10\,y^2$, con curvature $\lambda_x = 2$ lungo $x$ e $\lambda_y = 20$ lungo $y$. Il gradiente è $(2x,\ 20y)$ e la regola di aggiornamento si separa nelle due coordinate:
+
+$$
+x_{t+1} = (1 - 2\eta)\,x_t, \qquad y_{t+1} = (1 - 20\eta)\,y_t
+$$
+
+Per convergere servono entrambe le condizioni: $\eta < 2/2 = 1$ per $x$ e $\eta < 2/20 = 0.1$ per $y$. Vale la più restrittiva: **il limite di stabilità è fissato dalla curvatura più grande**, $\eta < 2/\lambda_{\max}$. Nel laboratorio: $\eta = 0.1$ dà $\rho_y = -1$ e $y$ rimbalza tra $+0.8$ e $-0.8$ mentre $x$ arriva a zero; $\eta = 0.11$ dà $\rho_y = -1.2$ e il percorso esplode (33 passi) anche se la direzione $x$ sarebbe perfettamente stabile.
+
+La velocità, invece, è decisa dalla componente più lenta, cioè dal fattore con il modulo maggiore, $\max(|1 - \eta\lambda_{\min}|,\ |1 - \eta\lambda_{\max}|)$. Finché $\eta$ è piccolo domina il fattore della curvatura minima, $1 - \eta\lambda_{\min}$, che migliora (si avvicina a zero) all'aumentare di $\eta$. Ma oltre $\eta = 1/\lambda_{\max}$ il fattore della curvatura massima cambia segno e il suo modulo $\eta\lambda_{\max} - 1$ cresce. Il compromesso migliore è dove i due moduli si uguagliano, con segni opposti: $1 - \eta\lambda_{\min} = -(1 - \eta\lambda_{\max})$. Risolvendo,
+
+$$
+2 = \eta(\lambda_{\min} + \lambda_{\max}) \quad\Longrightarrow\quad \eta^{*} = \frac{2}{\lambda_{\min} + \lambda_{\max}}
+$$
+
+e il fattore corrispondente è
+
+$$
+\rho^{*} = 1 - \frac{2\lambda_{\min}}{\lambda_{\min} + \lambda_{\max}} = \frac{\lambda_{\max} - \lambda_{\min}}{\lambda_{\max} + \lambda_{\min}} = \frac{\kappa - 1}{\kappa + 1}, \qquad \kappa = \frac{\lambda_{\max}}{\lambda_{\min}}
+$$
+
+Il rapporto $\kappa$ è il **numero di condizionamento** (*condition number*). Per la valle $x^2 + 10y^2$ si ha $\kappa = 10$, $\eta^* = 2/22 \approx 0.091$ e $\rho^* = 9/11 \approx 0.82$. I due valori che il laboratorio propone sono coerenti: con $\eta = 0.05 = 1/\lambda_y$ la coordinata $y$ si azzera in un solo passo, ma $x$ procede con $\rho_x = 0.9$ e servono **144 passi**; con $\eta = 0.09$ si ha $\rho_y = -0.8$ (zig-zag che si smorza) e $\rho_x = 0.82$, quindi bastano **77 passi**.
+
+<Callout type="deep-dive" title="Convergenza per funzioni convesse con gradiente L-Lipschitz">
+
+Qui chiamiamo $f$ la funzione da minimizzare e riserviamo $L$ alla costante di Lipschitz del gradiente, per non confonderla con la loss $\mathcal{L}$. Ipotesi: $f$ è convessa e $\|\nabla f(\mathbf{a}) - \nabla f(\mathbf{b})\| \le L\,\|\mathbf{a} - \mathbf{b}\|$ per ogni coppia di punti. Sia $\boldsymbol{\theta}^{*}$ un minimo e $f^{*} = f(\boldsymbol{\theta}^{*})$. Con $\eta \le 1/L$ vale
+
+$$
+f(\boldsymbol{\theta}_t) - f^{*} \;\le\; \frac{\|\boldsymbol{\theta}_0 - \boldsymbol{\theta}^{*}\|^2}{2\,\eta\,t}
+$$
+
+**(a) Lemma di discesa.** Dall'ipotesi di Lipschitz segue, per ogni $\mathbf{a}, \mathbf{b}$:
+
+$$
+f(\mathbf{b}) \le f(\mathbf{a}) + \nabla f(\mathbf{a})^{\top}(\mathbf{b} - \mathbf{a}) + \frac{L}{2}\|\mathbf{b} - \mathbf{a}\|^2
+$$
+
+Infatti $f(\mathbf{b}) - f(\mathbf{a}) - \nabla f(\mathbf{a})^{\top}(\mathbf{b} - \mathbf{a}) = \int_0^1 \big(\nabla f(\mathbf{a} + s(\mathbf{b} - \mathbf{a})) - \nabla f(\mathbf{a})\big)^{\top}(\mathbf{b} - \mathbf{a})\,ds$, e per Cauchy–Schwarz e Lipschitz l'integrando è al più $L s\,\|\mathbf{b} - \mathbf{a}\|^2$; integrando su $s\in[0, 1]$ si ottiene $\tfrac{L}{2}\|\mathbf{b} - \mathbf{a}\|^2$.
+
+**(b) Un passo scende.** Sia $\mathbf{g} = \nabla f(\boldsymbol{\theta})$ e $\boldsymbol{\theta}^{+} = \boldsymbol{\theta} - \eta\,\mathbf{g}$. Applicando (a) con $\mathbf{a} = \boldsymbol{\theta}$, $\mathbf{b} = \boldsymbol{\theta}^{+}$:
+
+$$
+f(\boldsymbol{\theta}^{+}) \le f(\boldsymbol{\theta}) - \eta\|\mathbf{g}\|^2 + \frac{L\eta^2}{2}\|\mathbf{g}\|^2 = f(\boldsymbol{\theta}) - \eta\Big(1 - \frac{L\eta}{2}\Big)\|\mathbf{g}\|^2 \le f(\boldsymbol{\theta}) - \frac{\eta}{2}\|\mathbf{g}\|^2
+$$
+
+l'ultima disuguaglianza usa $L\eta \le 1$. In particolare $f(\boldsymbol{\theta}_t)$ non aumenta mai.
+
+**(c) Convessità.** Per una funzione convessa, $f^{*} \ge f(\boldsymbol{\theta}) + \mathbf{g}^{\top}(\boldsymbol{\theta}^{*} - \boldsymbol{\theta})$, cioè $f(\boldsymbol{\theta}) - f^{*} \le \mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*})$. Unendo con (b):
+
+$$
+f(\boldsymbol{\theta}^{+}) - f^{*} \le \mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*}) - \frac{\eta}{2}\|\mathbf{g}\|^2
+$$
+
+**(d) Identità del quadrato.** Sviluppando $\|\boldsymbol{\theta}^{+} - \boldsymbol{\theta}^{*}\|^2 = \|\boldsymbol{\theta} - \boldsymbol{\theta}^{*} - \eta\,\mathbf{g}\|^2$ si ottiene $\|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2 - 2\eta\,\mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*}) + \eta^2\|\mathbf{g}\|^2$. Isolando il prodotto scalare:
+
+$$
+\mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*}) - \frac{\eta}{2}\|\mathbf{g}\|^2 = \frac{1}{2\eta}\Big(\|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2 - \|\boldsymbol{\theta}^{+} - \boldsymbol{\theta}^{*}\|^2\Big)
+$$
+
+Sostituendo in (c): $f(\boldsymbol{\theta}^{+}) - f^{*} \le \tfrac{1}{2\eta}\big(\|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2 - \|\boldsymbol{\theta}^{+} - \boldsymbol{\theta}^{*}\|^2\big)$.
+
+**(e) Somma telescopica.** Scrivendo la disuguaglianza di (d) per i passi $0, \dots, t-1$ e sommando, i termini intermedi si cancellano:
+
+$$
+\sum_{k=1}^{t}\big(f(\boldsymbol{\theta}_k) - f^{*}\big) \le \frac{1}{2\eta}\Big(\|\boldsymbol{\theta}_0 - \boldsymbol{\theta}^{*}\|^2 - \|\boldsymbol{\theta}_t - \boldsymbol{\theta}^{*}\|^2\Big) \le \frac{\|\boldsymbol{\theta}_0 - \boldsymbol{\theta}^{*}\|^2}{2\eta}
+$$
+
+Poiché per (b) $f(\boldsymbol{\theta}_k)$ è non crescente, l'ultimo termine è il più piccolo della somma: $t\,\big(f(\boldsymbol{\theta}_t) - f^{*}\big) \le \sum_{k=1}^{t}\big(f(\boldsymbol{\theta}_k) - f^{*}\big)$. Dividendo per $t$ si ottiene la stima della tesi.
+
+Il risultato dice che l'errore decresce come $1/t$ senza altre ipotesi. Con la forte convessità, come nelle parabole viste sopra, la convergenza è invece geometrica: $\rho^t$.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+La discesa del gradiente funziona benissimo su una ciotola. Le reti neurali, però, hanno paesaggi molto meno gentili. Ecco i quattro problemi classici.
+
+**Valli allungate e zig-zag.** Se le curvature nelle varie direzioni sono molto diverse ($\kappa$ grande), le curve di livello sono ellissi allungate e il gradiente non punta verso il minimo: è perpendicolare alle curve, quindi punta quasi di traverso alla valle. Un passo piccolo, adatto alle pareti ripide, è troppo timido per avanzare lungo il fondo piatto; un passo grande, adatto al fondo, fa rimbalzare da una parete all'altra. Il numero di passi cresce all'incirca in proporzione a $\kappa$: per $\kappa$ grande $\rho^{*} = \tfrac{\kappa-1}{\kappa+1} \approx 1 - \tfrac{2}{\kappa}$. Succede nello scenario *Medio* del laboratorio, con $\kappa = 10$; nelle reti reali $\kappa$ può valere milioni. Gli ottimizzatori con memoria della direzione (lezione 2.5) e le normalizzazioni (lezione 3.4) nascono per mitigare questo problema.
+
+**Minimi locali** (*local minima*). Se la loss non è convessa, può avere più valli. La discesa del gradiente è **locale**: vede solo la pendenza sotto i piedi e finisce nel minimo della valle in cui si trova. Nello scenario *Difficile* la funzione $f(x, y) = (x^2 - 1)^2 + y^2$ ha due minimi in $(\pm 1,\ 0)$: partendo da $x = 0.1$ si arriva a $(1, 0)$, partendo da $x = -0.1$ a $(-1, 0)$, e basta spostarsi di $0.2$ per cambiare destinazione. Nella pratica delle reti molto grandi, l'evidenza empirica suggerisce che i minimi locali in cui si finisce abbiano spesso una loss vicina a quella del migliore, e che gli ostacoli più frequenti siano altri: le selle e i plateau.
+
+**Punti di sella** (*saddle points*). In un punto di sella il gradiente è nullo, ma il punto non è un minimo: in alcune direzioni il terreno sale, in altre scende. Nella stessa funzione, in $(0, 0)$ la derivata seconda lungo $x$ vale $12x^2 - 4 = -4$ (negativa: il terreno scende) e lungo $y$ vale $2$ (positiva: sale). Se si parte esattamente su $x = 0$, la componente $x$ del gradiente $4x(x^2 - 1)$ è zero in ogni punto della retta: il punto scivola lungo $y$ e si ferma nella sella, con gradiente nullo. Basta una perturbazione minima perché la sella si rompa: vicino a $x = 0$ vale $x_{t+1} \approx (1 + 4\eta)\,x_t$, quindi l'errore cresce a ogni passo e il punto scivola via. Il rumore dell'SGD (lezione 2.4) aiuta proprio in questo.
+
+**Plateau.** Una zona dove la loss è quasi piatta ha gradiente quasi nullo: i passi $\eta\|\nabla\mathcal{L}\|$ diventano minuscoli e l'algoritmo rallenta fino quasi a fermarsi. Peggio ancora, il criterio $\|\nabla\mathcal{L}\| < \varepsilon$ potrebbe dichiarare "convergenza" su un plateau lontano dal minimo. Capita, per esempio, quando le funzioni di attivazione saturano (lezione 1.2); è l'anticamera del problema dei gradienti che svaniscono (lezione 2.8).
+
+Il [laboratorio completo](#lab) mette in scena questi comportamenti, uno scenario alla volta. **Facile** (*La ciotola*) per vedere i regimi del fattore $\rho$. **Medio** (*La valle allungata*) per lo zig-zag e il numero di condizionamento. **Difficile** (*Due valli e un passo di montagna*) per minimi diversi, sella e un $\eta$ che oscilla anche se il minimo è vicino. Vicino ai minimi $(\pm 1, 0)$ la curvatura lungo $x$ è $12\cdot 1 - 4 = 8$, quindi il limite è $2/8 = 0.25$, e con $\eta = 0.3$ il punto salta tra $x \approx 0.73$ e $x \approx 1.14$ senza mai fermarsi. Usa i pulsanti "Provalo" per ripetere questi esperimenti e poi cambia gli slider.
+
+## Riepilogo
+
+- La **discesa del gradiente** minimizza una funzione ripetendo $\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)$.
+- Il gradiente punta nella direzione di massima salita ed è perpendicolare alle curve di livello; il segno meno ci fa scendere. Al primo ordine, un passo $-\eta\nabla\mathcal{L}$ riduce la loss di circa $\eta\|\nabla\mathcal{L}\|^2$.
+- Su una parabola $\tfrac{\lambda}{2}x^2$ ogni passo moltiplica $x$ per $1 - \eta\lambda$: l'algoritmo converge se e solo se $0 < \eta < 2/\lambda$; il fattore ottimale si ha con $\eta = 1/\lambda$. Oltre $2/\lambda$ diverge.
+- Con più direzioni, **il limite di stabilità è fissato dalla curvatura più grande**, la velocità da quella più piccola. Il rapporto $\kappa = \lambda_{\max}/\lambda_{\min}$ misura quanto il problema è mal condizionato.
+- Un learning rate più grande non è sempre più veloce, e oltre il limite non converge affatto.
+- Minimi locali, selle e plateau sono i motivi per cui la discesa del gradiente su reti reali richiede ottimizzatori più sofisticati.
+- Per applicarla servono i gradienti di tutti i pesi: li calcola l'algoritmo di **backpropagation** (lezione 2.3). Come usare solo una parte dei dati a ogni passo si vede in **SGD e mini-batch** (lezione 2.4), e come renderla più robusta negli **ottimizzatori** (lezione 2.5).

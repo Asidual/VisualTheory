@@ -1,0 +1,12 @@
+---
+import { renderMathText } from '../../lib/math-text';
+
+type Props = { title?: string };
+
+const { title } = Astro.props;
+---
+
+<article class="ex-penpaper" data-testid="penpaper">
+  {title && <h4 class="ex-title" set:html={renderMathText(title)} />}
+  <div class="ex-statement"><slot /></div>
+</article>

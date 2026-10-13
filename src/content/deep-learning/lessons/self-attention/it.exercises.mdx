@@ -1,0 +1,285 @@
+import starter from './code/attn.starter.py?raw';
+import solution from './code/attn.solution.py?raw';
+import tests from './code/attn.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Nella self-attention ogni token produce una query, una key e un value. Qual è il ruolo di ciascuno?"
+  options={[
+    {
+      text: "La query dice che cosa il token cerca, la key con che cosa viene confrontata la query degli altri, il value è l'informazione che viene mediata e riportata nell'output.",
+      correct: true,
+      explanation: "Giusto: query e key producono i punteggi $\\mathbf{q}_i^{\\top}\\mathbf{k}_j$ (cioè i pesi, dopo la softmax); i value sono ciò che viene davvero mescolato: $\\mathbf{o}_i = \\sum_j \\alpha_{ij}\\mathbf{v}_j$."
+    },
+    {
+      text: "La key è il vettore che viene mediato nell'output; il value serve solo a calcolare i pesi.",
+      explanation: "No, è l'inverso: le key entrano solo nel calcolo dei punteggi, mentre l'output è la media dei value."
+    },
+    {
+      text: "Sono tre nomi dello stesso vettore $\\mathbf{x}_i$: nessuna proiezione, nessun parametro da imparare.",
+      explanation: "No: si calcolano con tre matrici diverse $\\mathbf{W}_Q, \\mathbf{W}_K, \\mathbf{W}_V$, che sono i parametri da imparare. Usare tre proiezioni rende l'attenzione asimmetrica e libera ruoli diversi."
+    },
+    {
+      text: "Il value decide a chi prestare attenzione; query e key trasportano il contenuto.",
+      explanation: "No: è l'attenzione (i pesi) a dipendere da query e key. Il value non partecipa al calcolo dei pesi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una sequenza ha $n = 6$ token; si usano $d_k = 64$ e $d_v = 32$. Che forma hanno la matrice dei pesi $\mathbf{A}$ e l'output $\mathbf{O}$?"
+  options={[
+    {
+      text: "$\\mathbf{A}$ è $6\\times 6$ e $\\mathbf{O}$ è $6\\times 32$.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{Q}\\mathbf{K}^{\\top}$ è $(6\\times 64)(64\\times 6) = 6\\times 6$, e $\\mathbf{A}\\mathbf{V}$ è $(6\\times 6)(6\\times 32) = 6\\times 32$."
+    },
+    {
+      text: "$\\mathbf{A}$ è $6\\times 64$ e $\\mathbf{O}$ è $6\\times 64$.",
+      explanation: "No: $d_k$ sparisce nel prodotto $\\mathbf{Q}\\mathbf{K}^{\\top}$ (è la dimensione su cui si somma), e l'output ha $d_v$ colonne, non $d_k$."
+    },
+    {
+      text: "$\\mathbf{A}$ è $64\\times 64$ e $\\mathbf{O}$ è $6\\times 64$.",
+      explanation: "No: $\\mathbf{A}$ ha una riga e una colonna per token, quindi $n\\times n$; $64\\times 64$ sarebbe $\\mathbf{K}^{\\top}\\mathbf{K}$."
+    },
+    {
+      text: "$\\mathbf{A}$ è $6\\times 6$ e $\\mathbf{O}$ è $6\\times 6$.",
+      explanation: "$\\mathbf{A}$ sì, ma $\\mathbf{O}=\\mathbf{A}\\mathbf{V}$ ha tante colonne quante $\\mathbf{V}$, cioè $d_v = 32$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Sia $\mathbf{A} = \operatorname{softmax}(\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k})$ la matrice dei pesi di attenzione. Quali affermazioni sono sempre vere?"
+  options={[
+    {
+      text: "Ogni elemento di $\\mathbf{A}$ è strettamente positivo.",
+      correct: true,
+      explanation: "Corretto: la softmax usa l'esponenziale, che è positivo per qualunque argomento reale."
+    },
+    {
+      text: "Ogni riga di $\\mathbf{A}$ somma a 1.",
+      correct: true,
+      explanation: "Corretto: la softmax è applicata a ogni riga ed è normalizzata, quindi $\\sum_j \\alpha_{ij} = 1$."
+    },
+    {
+      text: "L'output $\\mathbf{o}_i$ è una combinazione convessa dei value $\\mathbf{v}_j$.",
+      correct: true,
+      explanation: "Corretto: i pesi sono non negativi e sommano a 1, quindi $\\mathbf{o}_i$ sta nel guscio convesso dei value."
+    },
+    {
+      text: "Ogni colonna di $\\mathbf{A}$ somma a 1.",
+      explanation: "Falso in generale: la normalizzazione è per riga (per ogni query). Una key molto popolare può ricevere un'attenzione totale maggiore di 1."
+    },
+    {
+      text: "$\\mathbf{A}$ è sempre simmetrica, cioè $\\alpha_{ij} = \\alpha_{ji}$.",
+      explanation: "Falso: query e key sono proiezioni diverse e le righe sono normalizzate separatamente. Nel laboratorio «gatto» dà il 65% a «beve» ma «beve» dà il 45% a «gatto»."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché i punteggi $\mathbf{q}^{\top}\mathbf{k}$ vengono divisi per $\sqrt{d_k}$?"
+  options={[
+    {
+      text: "Perché, con componenti indipendenti di media 0 e varianza 1, il prodotto scalare ha varianza $d_k$: dividendo per $\sqrt{d_k}$ la varianza torna 1 qualunque sia $d_k$, e la softmax non satura.",
+      correct: true,
+      explanation: "Giusto: $\\operatorname{Var}(\\mathbf{q}^{\\top}\\mathbf{k}) = d_k$, quindi la deviazione standard è $\\sqrt{d_k}$. Senza divisione, per $d_k$ grande la softmax diventa quasi one-hot e il suo gradiente quasi nullo."
+    },
+    {
+      text: "Per fare in modo che i pesi di ogni riga sommino a 1.",
+      explanation: "No: la normalizzazione a 1 la garantisce la softmax. La divisione serve a controllare la *scala* dei punteggi."
+    },
+    {
+      text: "Per ridurre il costo di calcolo, che è $n^2 d_k$.",
+      explanation: "No: una divisione per costante non cambia il numero di operazioni in modo significativo (e il costo resta $O(n^2 d_k)$)."
+    },
+    {
+      text: "Per evitare la divisione per zero nella softmax.",
+      explanation: "No: il denominatore della softmax è una somma di esponenziali, sempre positiva."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Si rimescolano i token d'ingresso di un livello di self-attention (senza codifica posizionale). Quali affermazioni sono vere?"
+  options={[
+    {
+      text: "Gli output sono gli stessi vettori di prima, rimescolati nello stesso modo.",
+      correct: true,
+      explanation: "Corretto: il livello è equivariante per permutazioni, $\\mathbf{O}' = \\mathbf{P}\\mathbf{O}$ (dimostrato nella sezione «Limiti e precisazioni»)."
+    },
+    {
+      text: "Il livello da solo non può distinguere «il gatto beve il latte» da «latte il beve gatto il».",
+      correct: true,
+      explanation: "Corretto: vede un insieme di vettori, non una sequenza ordinata. Per questo si aggiunge una codifica posizionale (lezione 7.3)."
+    },
+    {
+      text: "I pesi di attenzione restano uguali, riga per riga, nello stesso ordine di prima.",
+      explanation: "No: la matrice cambia come $\\mathbf{A}' = \\mathbf{P}\\mathbf{A}\\mathbf{P}^{\\top}$, cioè righe *e* colonne vengono permutate."
+    },
+    {
+      text: "L'output cambia perché ogni token ora ha vicini diversi.",
+      explanation: "No: l'attenzione non usa la vicinanza. Ogni token guarda comunque tutti gli altri con gli stessi punteggi."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Attenzione su 3 token con d = 2">
+
+Tre token hanno $d_k = d_v = 2$ e, per semplicità, query e key uguali:
+
+$$
+\mathbf{Q} = \mathbf{K} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \end{pmatrix}, \qquad \mathbf{V} = \begin{pmatrix} 1 & 0 \\ 0 & 2 \\ 2 & 2 \end{pmatrix}
+$$
+
+**(a)** Calcola i punteggi $s_{1j}$ del *primo* token (prima senza e poi con la divisione per $\sqrt{d_k}$).
+
+**(b)** Applica la softmax e trova i pesi $\alpha_{11}, \alpha_{12}, \alpha_{13}$. Verifica che sommano a 1.
+
+**(c)** Calcola l'output $\mathbf{o}_1$.
+
+<Hint>
+
+La riga $i$ di $\mathbf{Q}\mathbf{K}^{\top}$ contiene i prodotti scalari tra $\mathbf{q}_i$ e tutte le key. Usa $\sqrt{2}\approx 1.4142$, $e^{0.7071}\approx 2.0281$ e $e^{0}=1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La query del primo token è $\mathbf{q}_1 = (1, 0)$. I prodotti scalari con le tre key $(1,0), (0,1), (1,1)$ valgono
+
+$$
+\mathbf{q}_1^{\top}\mathbf{k}_1 = 1\cdot 1 + 0\cdot 0 = 1,\qquad \mathbf{q}_1^{\top}\mathbf{k}_2 = 1\cdot 0 + 0\cdot 1 = 0,\qquad \mathbf{q}_1^{\top}\mathbf{k}_3 = 1\cdot 1 + 0\cdot 1 = 1
+$$
+
+Senza divisione i punteggi sono $(1, 0, 1)$. Con $d_k = 2$ si divide per $\sqrt{2}$:
+
+$$
+\mathbf{s}_1 = \left(\tfrac{1}{\sqrt{2}},\ 0,\ \tfrac{1}{\sqrt{2}}\right) \approx (0.7071,\ 0,\ 0.7071)
+$$
+
+**(b)** Esponenziali: $e^{0.7071} \approx 2.0281$, $e^{0} = 1$, $e^{0.7071} \approx 2.0281$. La somma è $Z = 2.0281 + 1 + 2.0281 = 5.0562$. I pesi sono
+
+$$
+\alpha_{11} = \frac{2.0281}{5.0562} \approx 0.4011,\qquad \alpha_{12} = \frac{1}{5.0562} \approx 0.1978,\qquad \alpha_{13} \approx 0.4011
+$$
+
+Somma: $0.4011 + 0.1978 + 0.4011 = 1.0000$ ✓. Il primo e il terzo token pesano uguale perché hanno lo stesso prodotto scalare con la query (1).
+
+**(c)** L'output è la media dei value pesata con gli $\alpha_{1j}$:
+
+$$
+\mathbf{o}_1 = 0.4011\,(1, 0) + 0.1978\,(0, 2) + 0.4011\,(2, 2)
+$$
+
+Componente per componente: prima $0.4011\cdot 1 + 0.1978\cdot 0 + 0.4011\cdot 2 = 1.2033$; seconda $0.4011\cdot 0 + 0.1978\cdot 2 + 0.4011\cdot 2 = 0.3956 + 0.8022 = 1.1978$. Quindi $\mathbf{o}_1 \approx (1.203,\ 1.198)$.
+
+Controllo: ogni componente deve stare tra il minimo e il massimo dei value (prima componente tra 0 e 2, seconda tra 0 e 2): ✓. Se non avessi diviso per $\sqrt{2}$ i pesi sarebbero stati $(0.4223, 0.1554, 0.4223)$, più concentrati sulle due key allineate.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La varianza di un prodotto scalare">
+
+Siano $q_1,\dots,q_d$ e $k_1,\dots,k_d$ variabili casuali tutte indipendenti, con media $0$ e varianza $1$, e sia $s = \sum_{t=1}^{d} q_t k_t$.
+
+**(a)** Mostra che $E[q_tk_t] = 0$ e $\operatorname{Var}(q_tk_t) = 1$.
+
+**(b)** Ricava $\operatorname{Var}(s)$ e la deviazione standard di $s$.
+
+**(c)** Quanto vale la deviazione standard di $s$ per $d = 16$ e per $d = 256$? E quella di $s/\sqrt{d}$?
+
+**(d)** Che cosa si otterrebbe dividendo per $d$ invece che per $\sqrt{d}$?
+
+<Hint>
+
+Per variabili indipendenti $X, Y$: $E[XY] = E[X]E[Y]$. La varianza della somma di variabili indipendenti è la somma delle varianze. Per una costante $c$: $\operatorname{Var}(X/c) = \operatorname{Var}(X)/c^2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $q_t$ e $k_t$ sono indipendenti, quindi $E[q_tk_t] = E[q_t]\,E[k_t] = 0\cdot 0 = 0$. Poiché la media è zero, la varianza è il valore atteso del quadrato; anche $q_t^2$ e $k_t^2$ sono indipendenti, perciò
+
+$$
+\operatorname{Var}(q_tk_t) = E[q_t^2k_t^2] = E[q_t^2]\,E[k_t^2] = 1\cdot 1 = 1
+$$
+
+dove $E[q_t^2] = \operatorname{Var}(q_t) + E[q_t]^2 = 1 + 0 = 1$, e lo stesso per $k_t$.
+
+**(b)** I termini $q_1k_1, \dots, q_dk_d$ sono indipendenti tra loro (coinvolgono variabili diverse), quindi la varianza della somma è la somma delle varianze:
+
+$$
+\operatorname{Var}(s) = \sum_{t=1}^{d}\operatorname{Var}(q_tk_t) = d,\qquad \operatorname{std}(s) = \sqrt{d}
+$$
+
+**(c)** Per $d = 16$: $\operatorname{std}(s) = 4$. Per $d = 256$: $\operatorname{std}(s) = 16$. Dividendo per $\sqrt{d}$ si ha $\operatorname{Var}(s/\sqrt{d}) = d/d = 1$, quindi la deviazione standard è $1$ in entrambi i casi.
+
+**(d)** Dividendo per $d$ si ha $\operatorname{Var}(s/d) = d/d^2 = 1/d$, quindi la deviazione standard è $1/\sqrt{d}$: $0.25$ per $d = 16$ e $0.0625$ per $d = 256$. I punteggi sarebbero tutti vicinissimi a zero, la softmax darebbe pesi quasi uguali e l'attenzione sarebbe quasi uniforme (nessuna selezione). Solo la radice mantiene la varianza costante.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quando la softmax satura">
+
+Due token hanno punteggi $s_1$ e $s_2$; poni $\Delta = s_1 - s_2$.
+
+**(a)** Mostra che $\alpha_1 = \sigma(\Delta) = 1/(1 + e^{-\Delta})$.
+
+**(b)** Calcola $\alpha_1$ e la sensibilità $\alpha_1(1-\alpha_1)$ per $\Delta = 0$, $\Delta = 2$ e $\Delta = 10$.
+
+**(c)** Senza la divisione per $\sqrt{d_k}$, con $d_k = 64$ e punteggi indipendenti di deviazione standard $\sqrt{d_k}$, quanto vale la deviazione standard di $\Delta$? E con la divisione? Che cosa ne segue per il gradiente?
+
+<Hint>
+
+Dividi numeratore e denominatore di $\alpha_1$ per $e^{s_1}$. Per (c) la varianza della differenza di due variabili indipendenti è la somma delle varianze.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\alpha_1 = \dfrac{e^{s_1}}{e^{s_1} + e^{s_2}}$. Dividendo numeratore e denominatore per $e^{s_1}$:
+
+$$
+\alpha_1 = \frac{1}{1 + e^{s_2 - s_1}} = \frac{1}{1 + e^{-\Delta}} = \sigma(\Delta)
+$$
+
+**(b)**
+
+- $\Delta = 0$: $\alpha_1 = 1/(1+1) = 0.5$ e $\alpha_1(1-\alpha_1) = 0.25$ (il massimo).
+- $\Delta = 2$: $e^{-2} \approx 0.1353$, $\alpha_1 = 1/1.1353 \approx 0.8808$, sensibilità $0.8808\cdot 0.1192 \approx 0.105$.
+- $\Delta = 10$: $e^{-10} \approx 4.54\cdot 10^{-5}$, $\alpha_1 \approx 0.99995$, sensibilità $\approx 4.5\cdot 10^{-5}$.
+
+Passando da $\Delta = 0$ a $\Delta = 10$ la sensibilità si riduce di un fattore oltre 5000.
+
+**(c)** Senza divisione, $\operatorname{Var}(\Delta) = \operatorname{Var}(s_1) + \operatorname{Var}(s_2) = 64 + 64 = 128$, quindi $\operatorname{std}(\Delta) = \sqrt{128} \approx 11.3$: un valore tipico di $|\Delta|$ è dell'ordine di 11, dove la sensibilità è $\approx e^{-11.3} \approx 1.2\cdot 10^{-5}$. Con la divisione ogni punteggio ha varianza 1, quindi $\operatorname{Var}(\Delta) = 2$ e $\operatorname{std}(\Delta) \approx 1.41$, dove la sensibilità è dell'ordine di $0.2$. Senza la divisione il gradiente della loss che attraversa la softmax viene moltiplicato per un fattore dell'ordine di $10^{-5}$ (gradiente che svanisce): i parametri $\mathbf{W}_Q$ e $\mathbf{W}_K$ quasi non si aggiornano.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa l'attenzione scalata" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `attention(Q, K, V)`. Riceve tre array NumPy: `Q` di forma `(n, d_k)`, `K` di forma `(m, d_k)` e `V` di forma `(m, d_v)`. Deve restituire la coppia `(output, weights)`, dove `weights` ha forma `(n, m)` e `output` ha forma `(n, d_v)`.
+
+Nello scheletro mancano due passi: dividere i punteggi $\mathbf{Q}\mathbf{K}^{\top}$ per $\sqrt{d_k}$ e applicare la softmax a **ogni riga**. Per non far traboccare `np.exp` con punteggi grandi, sottrai prima da ogni riga il suo massimo: la softmax non cambia (invarianza per traslazione). Premi *Esegui* per vedere i pesi dell'esempio a 3 token della lezione e *Verifica* per i test.
+
+Poi sperimenta: aumenta `d_k` con vettori casuali (`np.random.default_rng(0).normal(size=(5, 64))`) e confronta la riga più alta di `weights` con e senza la divisione per $\sqrt{d_k}$. Ritrovi la saturazione del livello *Difficile* del laboratorio?
+
+</CodeExercise>
+
+</ExerciseGroup>

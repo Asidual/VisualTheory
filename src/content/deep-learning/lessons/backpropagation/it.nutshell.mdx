@@ -1,0 +1,7 @@
+Una rete ha milioni di numeri interni, i pesi. Per imparare deve sapere quanto ciascuno ha contribuito all'errore finale, così da correggerlo. Provarli uno alla volta, rifacendo ogni volta tutto il calcolo, sarebbe lentissimo. La **retropropagazione** (*backpropagation*) risolve il problema: parte dall'errore finale e torna indietro, passo dopo passo, facendo a ogni tappa un piccolo conto semplice. Così ottiene in un solo viaggio all'indietro il **gradiente** di tutti i pesi, cioè quanto cambiare ciascuno.
+
+<Example title="la catena di montaggio">
+
+Una fabbrica ha 4 postazioni in fila e produce un pezzo difettoso. Per capire quanto pesa ogni postazione, non fai mille prove: parti dalla fine. L'ultima sa quanto il difetto dipende dal suo lavoro. Ogni postazione sa soltanto quanto il suo risultato cambia se cambia il lavoro di quella prima. Moltiplicando questi piccoli legami, uno dopo l'altro, la responsabilità risale la linea fino all'inizio. È la **retropropagazione**: ogni pezzo fa un conto locale, e alla fine tutti sanno quanto correggersi.
+
+</Example>

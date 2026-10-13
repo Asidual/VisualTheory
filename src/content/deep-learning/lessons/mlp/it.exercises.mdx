@@ -1,0 +1,237 @@
+import starter from './code/mlp.starter.py?raw';
+import solution from './code/mlp.solution.py?raw';
+import tests from './code/mlp.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una rete 784-128-10 riceve in ingresso un vettore colonna di $784$ valori. Quali sono le forme di $\mathbf{W}^{(1)}$ e di $\mathbf{z}^{(1)}$?"
+  options={[
+    {
+      text: "$\\mathbf{W}^{(1)}$ è $128\\times 784$ e $\\mathbf{z}^{(1)}$ è $128\\times 1$.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{W}^{(l)}$ è $n_l \\times n_{l-1}$ (una riga per ogni neurone dello strato, una colonna per ogni ingresso). Il prodotto $(128\\times 784)(784\\times 1)$ ha dimensioni interne uguali e dà $128\\times 1$."
+    },
+    {
+      text: "$\\mathbf{W}^{(1)}$ è $784\\times 128$ e $\\mathbf{z}^{(1)}$ è $128\\times 1$.",
+      explanation: "No: con $784\\times 128$ il prodotto $\\mathbf{W}\\mathbf{x}$ con $\\mathbf{x}$ di forma $784\\times 1$ non è definito (dimensioni interne $128$ e $784$). Questa è la forma di $\\mathbf{W}^\\top$, che si usa con la convenzione per righe."
+    },
+    {
+      text: "$\\mathbf{W}^{(1)}$ è $128\\times 784$ e $\\mathbf{z}^{(1)}$ è $784\\times 1$.",
+      explanation: "No: la matrice è corretta ma il risultato ha tante righe quanti sono i neuroni dello strato, cioè $128$, non $784$."
+    },
+    {
+      text: "$\\mathbf{W}^{(1)}$ è $128\\times 128$ e $\\mathbf{z}^{(1)}$ è $128\\times 1$.",
+      explanation: "No: le colonne di $\\mathbf{W}^{(1)}$ devono essere tante quante gli ingressi ($784$), qualunque sia la larghezza dello strato."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quanti parametri (pesi e bias) ha una rete 10-20-5?"
+  options={[
+    {
+      text: "$325$",
+      correct: true,
+      explanation: "Giusto: strato 1, $20\\cdot 10 + 20 = 220$; strato 2, $5\\cdot 20 + 5 = 105$; totale $325$. In formula $\\sum_l n_l(n_{l-1} + 1) = 20\\cdot 11 + 5\\cdot 21$."
+    },
+    {
+      text: "$300$",
+      explanation: "No: $300 = 20\\cdot 10 + 5\\cdot 20$ conta solo i pesi e dimentica i $20 + 5 = 25$ bias."
+    },
+    {
+      text: "$35$",
+      explanation: "No: $35 = 10 + 20 + 5$ è il numero di neuroni, non di parametri. Ogni neurone ha tanti pesi quanti sono i valori dello strato precedente."
+    },
+    {
+      text: "$1000$",
+      explanation: "No: $10\\cdot 20\\cdot 5 = 1000$ moltiplicherebbe le larghezze di tutti gli strati insieme; i pesi di uno strato dipendono solo dalle due larghezze consecutive."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Una rete 3-4-2 elabora un batch di $B = 8$ esempi con un solo prodotto di matrici per strato. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "$\\mathbf{W}^{(1)}$ resta $4\\times 3$: i pesi non dipendono dal batch.",
+      correct: true,
+      explanation: "Corretto: il batch cambia il numero di esempi processati, non il numero di parametri. La stessa matrice si applica a tutte le colonne."
+    },
+    {
+      text: "$\\mathbf{A}^{(0)}$ è $3\\times 8$ e $\\mathbf{Z}^{(1)}$ è $4\\times 8$.",
+      correct: true,
+      explanation: "Corretto: una colonna per esempio. Il prodotto $(4\\times 3)(3\\times 8)$ dà $4\\times 8$."
+    },
+    {
+      text: "Il risultato è identico a quello ottenuto calcolando gli 8 esempi uno alla volta.",
+      correct: true,
+      explanation: "Corretto: la colonna $c$ di $\\mathbf{W}\\mathbf{A}$ è $\\mathbf{W}\\mathbf{a}_c$, quindi le colonne non si influenzano. Il batch serve solo a fare tutto in un'operazione sola, parallelizzabile."
+    },
+    {
+      text: "Il numero di parametri della rete diventa 8 volte più grande.",
+      explanation: "No: i parametri non dipendono dal batch. Aumenta la memoria per le attivazioni intermedie, non il numero di pesi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un ingresso reale $x$ attraversa uno strato nascosto di 3 neuroni ReLU, seguito da un'uscita lineare $\hat y = c + \sum_i v_i\,\mathrm{ReLU}(w_i x + b_i)$ (con $w_i \neq 0$). Quanti tratti lineari può avere al massimo la funzione $\hat y(x)$?"
+  options={[
+    {
+      text: "$4$",
+      correct: true,
+      explanation: "Giusto: ogni ReLU ha un solo punto di piega, in $-b_i/w_i$. Con 3 neuroni ci sono al più 3 pieghe, che dividono la retta in al più $3 + 1 = 4$ tratti lineari."
+    },
+    {
+      text: "$3$",
+      explanation: "No: tre punti di piega separano la retta in quattro tratti (due semirette e due segmenti), non tre."
+    },
+    {
+      text: "$6$",
+      explanation: "No: ogni neurone ReLU contribuisce con una sola piega, non due; e la somma di funzioni lineari a tratti può cambiare pendenza solo dove lo fa uno dei suoi termini."
+    },
+    {
+      text: "Un numero illimitato: basta cambiare i pesi.",
+      explanation: "No: il numero di pieghe è fissato dalla larghezza (al più $m$). I pesi spostano le pieghe e ne cambiano l'altezza, ma non ne creano di nuove."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Un passaggio in avanti a mano">
+
+Una rete 2-2-1 ha attivazione ReLU nello strato nascosto e nessuna in uscita, con
+
+$$
+\mathbf{W}^{(1)} = \begin{pmatrix} 1 & -1 \\ 2 & 0 \end{pmatrix}, \quad \mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ -1 \end{pmatrix}, \quad \mathbf{W}^{(2)} = \begin{pmatrix} 1 & 1 \end{pmatrix}, \quad b^{(2)} = -0.5
+$$
+
+**(a)** Calcola $\mathbf{z}^{(1)}$, $\mathbf{a}^{(1)}$ e l'uscita $\hat y$ per $\mathbf{x} = (1, 3)$.
+
+**(b)** Scrivi la forma di ogni matrice e vettore che hai usato.
+
+**(c)** Quanti parametri ha la rete?
+
+<Hint>
+
+Per $\mathbf{z}^{(1)}$ moltiplica ogni riga di $\mathbf{W}^{(1)}$ per $\mathbf{x}$ e somma il bias corrispondente. La ReLU azzera i valori negativi.
+
+</Hint>
+
+<Solution>
+
+**(a)** Prima la preattivazione:
+
+$$
+\mathbf{z}^{(1)} = \begin{pmatrix} 1 & -1 \\ 2 & 0 \end{pmatrix}\begin{pmatrix} 1 \\ 3 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} 1\cdot 1 + (-1)\cdot 3 \\ 2\cdot 1 + 0\cdot 3 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} -2 \\ 2 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} -2 \\ 1 \end{pmatrix}
+$$
+
+Poi la ReLU: $\mathbf{a}^{(1)} = (\max(0, -2),\ \max(0, 1)) = (0,\ 1)$: il primo neurone è spento. Infine l'uscita:
+
+$$
+\hat y = \begin{pmatrix} 1 & 1 \end{pmatrix}\begin{pmatrix} 0 \\ 1 \end{pmatrix} - 0.5 = 1 - 0.5 = 0.5
+$$
+
+**(b)** $\mathbf{x}$: $2\times 1$; $\mathbf{W}^{(1)}$: $2\times 2$; $\mathbf{b}^{(1)}$, $\mathbf{z}^{(1)}$, $\mathbf{a}^{(1)}$: $2\times 1$; $\mathbf{W}^{(2)}$: $1\times 2$; $b^{(2)}$ e $\hat y$: $1\times 1$. Controllo: $(2\times 2)(2\times 1)$ e $(1\times 2)(2\times 1)$ hanno dimensioni interne uguali.
+
+**(c)** Strato 1: $2\cdot 2 + 2 = 6$. Strato 2: $1\cdot 2 + 1 = 3$. Totale: $9$ parametri (la stessa quantità della rete XOR, che ha la stessa architettura).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Forme e parametri di una rete 784-256-128-10">
+
+Una rete elabora un batch di $B = 64$ immagini $28\times 28$ (appiattite in vettori di 784 valori) con strati nascosti da 256 e 128 neuroni e 10 uscite.
+
+**(a)** Scrivi la forma di $\mathbf{W}^{(1)}$, $\mathbf{W}^{(2)}$, $\mathbf{W}^{(3)}$ e delle matrici $\mathbf{Z}^{(1)}$, $\mathbf{Z}^{(2)}$, $\mathbf{Z}^{(3)}$ (convenzione per colonne).
+
+**(b)** Calcola il numero totale di parametri.
+
+**(c)** Quanti numeri contengono le attivazioni $\mathbf{A}^{(1)}$, $\mathbf{A}^{(2)}$ e $\mathbf{A}^{(3)}$ del batch, in totale?
+
+<Hint>
+
+$\mathbf{W}^{(l)}$ è $n_l\times n_{l-1}$ con $(n_0, n_1, n_2, n_3) = (784, 256, 128, 10)$. Le attivazioni del batch sono matrici $n_l\times B$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $(n_0, n_1, n_2, n_3) = (784, 256, 128, 10)$:
+
+- $\mathbf{W}^{(1)}$: $256\times 784$; $\mathbf{W}^{(2)}$: $128\times 256$; $\mathbf{W}^{(3)}$: $10\times 128$.
+- $\mathbf{Z}^{(1)}$: $256\times 64$; $\mathbf{Z}^{(2)}$: $128\times 64$; $\mathbf{Z}^{(3)}$: $10\times 64$.
+
+Ogni prodotto ha le dimensioni interne uguali: $(256\times 784)(784\times 64)$, $(128\times 256)(256\times 64)$, $(10\times 128)(128\times 64)$.
+
+**(b)** Strato 1: $256\cdot 784 + 256 = 200\,704 + 256 = 200\,960$. Strato 2: $128\cdot 256 + 128 = 32\,768 + 128 = 32\,896$. Strato 3: $10\cdot 128 + 10 = 1\,290$. Totale:
+
+$$
+200\,960 + 32\,896 + 1\,290 = 235\,146
+$$
+
+**(c)** I numeri nelle attivazioni sono $(256 + 128 + 10)\cdot 64 = 394\cdot 64 = 25\,216$. Si noti che la memoria delle attivazioni cresce con il batch, quella dei parametri no: con $B = 64$ le attivazioni sono circa il 10% dei parametri, ma con batch molto più grandi o reti molto più profonde diventano il collo di bottiglia.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il valore assoluto con due neuroni ReLU">
+
+Vogliamo una rete con un ingresso $x$, due neuroni nascosti ReLU e un'uscita lineare, che calcoli $\hat y(x) = |x|$.
+
+**(a)** Trova $\mathbf{W}^{(1)}$, $\mathbf{b}^{(1)}$, $\mathbf{W}^{(2)}$, $b^{(2)}$.
+
+**(b)** Calcola l'uscita per $x = -2$, $x = 0.5$, $x = 3$.
+
+**(c)** Quanti punti di piega ha $\hat y$? Dove si trovano?
+
+<Hint>
+
+Per ogni $x$ reale vale $|x| = \max(0, x) + \max(0, -x)$. Ogni addendo è un neurone ReLU.
+
+</Hint>
+
+<Solution>
+
+**(a)** Dato che $|x| = \mathrm{ReLU}(x) + \mathrm{ReLU}(-x)$, i due neuroni nascosti calcolano $\mathrm{ReLU}(x)$ e $\mathrm{ReLU}(-x)$, e l'uscita li somma:
+
+$$
+\mathbf{W}^{(1)} = \begin{pmatrix} 1 \\ -1 \end{pmatrix}, \quad \mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ 0 \end{pmatrix}, \quad \mathbf{W}^{(2)} = \begin{pmatrix} 1 & 1 \end{pmatrix}, \quad b^{(2)} = 0
+$$
+
+(forme: $2\times 1$, $2\times 1$, $1\times 2$, $1\times 1$).
+
+**(b)**
+
+- $x = -2$: $\mathbf{z}^{(1)} = (-2,\ 2)$, $\mathbf{a}^{(1)} = (0,\ 2)$, $\hat y = 0 + 2 = 2 = |-2|$.
+- $x = 0.5$: $\mathbf{z}^{(1)} = (0.5,\ -0.5)$, $\mathbf{a}^{(1)} = (0.5,\ 0)$, $\hat y = 0.5$.
+- $x = 3$: $\mathbf{z}^{(1)} = (3,\ -3)$, $\mathbf{a}^{(1)} = (3,\ 0)$, $\hat y = 3$.
+
+**(c)** Ogni neurone ha il punto di piega in $-b_i/w_i = 0$: i due punti coincidono, quindi $\hat y$ ha un solo punto di piega, in $x = 0$ (un "V"). È coerente con il limite «al più $m = 2$ pieghe»: il limite non richiede che siano distinte. Con pieghe in punti diversi, per esempio $\mathrm{ReLU}(x) + \mathrm{ReLU}(-x + 1)$, si hanno due pieghe e tre tratti.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Il passaggio in avanti di un MLP" starter={starter} solution={solution} tests={tests}>
+
+Implementa due funzioni. `count_params(sizes)` restituisce il numero di parametri di una rete con strati `[n0, n1, ..., nL]`. `mlp_forward(X, weights, biases, softmax_output)` calcola il passaggio in avanti di un MLP con ReLU negli strati nascosti per un batch `X` di forma `(B, n0)`, **con gli esempi sulle righe** (la convenzione dei framework): `weights[l]` ha forma `(n_{l+1}, n_l)` come nella lezione, quindi per ogni strato si calcola `Z = A @ W.T + b`.
+
+Lo scheletro contiene già il ciclo sugli strati e le funzioni `relu` e `softmax_rows`. Sostituisci i `TODO`: la somma dei parametri in `count_params`, il calcolo di `Z`, la ReLU sugli strati nascosti e (se `softmax_output`) la softmax sull'ultimo. Premi *Esegui* per vedere se la rete XOR della lezione restituisce `[0, 1, 1, 0]` e *Verifica* per lanciare i test.
+
+Poi sperimenta: cambia le forme in `W1` e osserva l'errore di NumPy quando le dimensioni interne non coincidono, e confronta `count_params([784, 128, 10])` con il numero dato nella lezione.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,253 @@
+## Intuition
+
+Gradient descent (lesson 2.2) has one requirement: to move each parameter $\theta_i$ we need to know **how much the loss would change** if we nudged it, that is the partial derivative $\partial\mathcal{L}/\partial\theta_i$. A modern network has millions, sometimes billions, of parameters. How do we compute all of these derivatives?
+
+The naive method is to try it: shift one parameter by a tiny amount $h$, redo the computation of the whole network, and see how much the loss moved. That costs **one forward pass per parameter**. For a network with 100 thousand parameters (the small 784-128-10 network of lesson 1.3 has about 101 thousand) that is 100 thousand passes, *for every single training step*. Impractical.
+
+**Backpropagation** does the same job in a time comparable to **two or three forward passes in total**, whatever the number of parameters. The trick is to look at the network differently: not as one gigantic function, but as a long **chain of tiny operations** (multiply, add, apply a tanh). For each tiny operation we can work out its sensitivity by hand: "if this input changes by one unit, my output changes by this much". And the chain rule says that sensitivities **multiply** along the chain.
+
+An analogy: a factory with an assembly line produces a defective part. You want to know how much each station is responsible. Start from the end: the final defect depends on the last station by a certain amount. That station knows how much its output depends on each of its inputs, and passes "the blame" on to the previous station multiplied by that sensitivity. So, station after station, responsibility climbs back up the line to the start. This is the backward pass, and **every station does just one small local calculation**.
+
+In the preview at the top of the page, the graph of $(w\,x + b - y)^2$ fills up with values from left to right (the **forward pass**) and then the gradients flow back from right to left (the **backward pass**). The full lab lets you pause and advance one node at a time, and checks every number against finite differences.
+
+<Callout type="notation">
+
+- A network is written as a **computational graph**: each **node** is a scalar variable, each **arrow** goes from an input to the node that uses it. Nodes without inputs are the **leaves**: parameters such as $w, b$ and data such as $x, y$.
+- $\mathcal{L}$ is the loss, the last node of the graph (in the lab it is simply called $L$). For any node $v$ we write $\bar v = \dfrac{\partial\mathcal{L}}{\partial v}$ and call it the **gradient of the node**: how much $\mathcal{L}$ changes if $v$ changes by one unit, holding fixed the variables that do not depend on $v$.
+- The **local derivative** $\dfrac{\partial u}{\partial v}$ concerns a single operation: how the output $u$ changes as one of its inputs $v$ varies.
+- For layered networks: $\mathbf{W}^{(l)}, \mathbf{b}^{(l)}$ are the weights and biases of layer $l$, $\mathbf{z}^{(l)}$ its pre-activations, $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$ its activations and $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ the error of the layer.
+
+</Callout>
+
+## Formalization
+
+### The computational graph and the forward pass
+
+We break a complicated function into elementary operations, each with its own node. Take the smallest possible linear regression: a prediction $w\,x + b$ compared with the true value $y$ through the squared error (lesson 2.1):
+
+$$
+\mathcal{L} = (w\,x + b - y)^2
+$$
+
+One node per operation:
+
+$$
+m = w\,x, \qquad p = m + b, \qquad e = p - y, \qquad \mathcal{L} = e^2
+$$
+
+The **forward pass** evaluates the nodes in **topological order**: every node after its inputs. With $w = 2$, $x = 3$, $b = 1$, $y = 10$:
+
+$$
+m = 6, \qquad p = 7, \qquad e = -3, \qquad \mathcal{L} = 9
+$$
+
+These are the values shown in the lab's *Easy* scenario. Note that the forward pass *stores* all the intermediate values: they will be needed in the backward pass.
+
+### The local derivatives
+
+Every elementary operation has a local derivative that can be written down at once. For a node $u$ computed from its inputs:
+
+- sum $u = a + b$: $\ \partial u/\partial a = 1$, $\ \partial u/\partial b = 1$;
+- difference $u = a - b$: $\ \partial u/\partial a = 1$, $\ \partial u/\partial b = -1$;
+- product $u = a\,b$: $\ \partial u/\partial a = b$, $\ \partial u/\partial b = a$ (each input "sees" the value of the other);
+- square $u = a^2$: $\ \partial u/\partial a = 2a$;
+- hyperbolic tangent $u = \tanh a$: $\ \partial u/\partial a = 1 - u^2$;
+- sigmoid $u = \sigma(a)$: $\ \partial u/\partial a = u\,(1 - u)$;
+- ReLU $u = \max(0, a)$: $\ \partial u/\partial a = 1$ if $a > 0$, $0$ if $a < 0$.
+
+All of them are computed from the values already stored by the forward pass: no derivative requires recomputing the network.
+
+### The backward rule
+
+The **backward pass** starts at the loss: the derivative of $\mathcal{L}$ with respect to itself is $\bar{\mathcal{L}} = 1$ (the **seed**). Then the nodes are visited in **reverse topological order**: when we reach a node $u$, every node that uses it has already been visited, so $\bar u$ is final. The node $u$ sends to each input $v$ its own gradient multiplied by the local derivative and **adds it** to whatever $v$ already has:
+
+$$
+\bar v \;\mathrel{+}=\; \bar u\cdot\frac{\partial u}{\partial v}
+$$
+
+In words: the gradient of $v$ is the sum, over all nodes $u$ that use $v$, of (gradient of $u$) × (local derivative of $u$ with respect to $v$). Why that "sum" is there is explained in step 2 of the derivation.
+
+On the example, starting from $\bar{\mathcal{L}} = 1$ and using $e = -3$, $x = 3$, $w = 2$:
+
+$$
+\begin{aligned}
+\bar e &= \bar{\mathcal{L}}\cdot 2e = 1\cdot(-6) = -6 \\
+\bar p &= \bar e\cdot 1 = -6, \qquad \bar y = \bar e\cdot(-1) = +6 \\
+\bar m &= \bar p\cdot 1 = -6, \qquad \bar b = \bar p\cdot 1 = -6 \\
+\bar w &= \bar m\cdot x = -6\cdot 3 = -18, \qquad \bar x = \bar m\cdot w = -6\cdot 2 = -12
+\end{aligned}
+$$
+
+The gradient $\partial\mathcal{L}/\partial w = -18$ says that if we increase $w$ by a small amount, the loss falls by 18 times that amount: consistent with a prediction ($7$) that is too low compared with the target ($10$). Each line is a single step of the lab: press "One step" and compare.
+
+<Callout type="insight">
+
+Backpropagation is not a mysterious learning algorithm: it is **the chain rule with a bit of bookkeeping**. Each node does one tiny calculation with numbers it already has; the complexity emerges from the *composition*. And since every arrow of the graph is crossed exactly once, the cost of the backward pass is of the same order as that of the forward pass.
+
+</Callout>
+
+<Callout type="mistake">
+
+**Confusing backpropagation with gradient descent.** Backpropagation *computes* the gradient $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ and nothing more. It is gradient descent (lesson 2.2), or one of its optimizers (lesson 2.5), that *uses* it to update the parameters: $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}$. In the lab they are two separate actions: the backward pass fills in the gradients, the "Update parameters" button uses them.
+
+</Callout>
+
+### What it costs
+
+Let $P$ be the number of parameters. The **finite differences** method needs $P + 1$ forward passes (or $2P$ with the central difference, see step 4). The backward pass needs a single backward sweep, whose cost is typically about twice that of the forward pass: in total, **about three forward passes' worth, independent of $P$**. The price is memory: the intermediate values of the forward pass (the *activations*) must be kept until the backward pass has used them.
+
+## Derivation
+
+Here we derive (1) why multiplying local derivatives gives the right derivative, (2) why contributions add up when a node is used several times, (3) how to check a gradient, (4) what happens with a tanh, and (5) the matrix form for a layer and for a whole network.
+
+### Step 1: the chain rule in one variable
+
+If $\mathcal{L} = h(g(f(x)))$, setting $u = f(x)$ and $v = g(u)$ gives $\mathcal{L} = h(v)$ and the chain rule yields
+
+$$
+\frac{d\mathcal{L}}{dx} = h'(v)\cdot g'(u)\cdot f'(x)
+$$
+
+Each factor is a local derivative, evaluated at the point the forward pass has already computed ($v$, $u$, $x$). The backward pass multiplies from the left: $\bar v = h'(v)$, then $\bar u = \bar v\cdot g'(u)$, then $\bar x = \bar u\cdot f'(x)$. It is the same product, but read starting from the loss: each step reuses the result of the previous one.
+
+### Step 2: several paths, the rule becomes a sum
+
+If $v$ influences $\mathcal{L}$ through **several nodes** $u_1, \dots, u_k$ (each computed from $v$), the multivariable chain rule says
+
+$$
+\frac{\partial\mathcal{L}}{\partial v} = \sum_{j=1}^{k}\frac{\partial\mathcal{L}}{\partial u_j}\cdot\frac{\partial u_j}{\partial v}
+$$
+
+Why: a small change $dv$ changes each $u_j$ by $du_j = \frac{\partial u_j}{\partial v}\,dv$, and the total change of $\mathcal{L}$, to first order, is the sum of the changes brought by the individual $u_j$: $d\mathcal{L} = \sum_j \frac{\partial\mathcal{L}}{\partial u_j}\,du_j$. Substituting $du_j$ and dividing by $dv$ gives the formula. It is exactly the rule "$\bar v \mathrel{+}= \bar u\,\partial u/\partial v$", applied once for each $u_j$ that uses $v$: **the sum is the reason why we write `+=`**.
+
+### Step 3: double-checking the example by hand
+
+For $\mathcal{L} = (w\,x + b - y)^2$ the direct chain rule gives $\dfrac{\partial\mathcal{L}}{\partial w} = 2(w\,x + b - y)\cdot x$. With the example's values: $2\cdot(-3)\cdot 3 = -18$. Identical to the $\bar w$ found by the backward pass: backpropagation and hand differentiation follow the same steps, just organized on the graph. Likewise $\partial\mathcal{L}/\partial b = 2(-3) = -6$ and $\partial\mathcal{L}/\partial y = -2(-3) = 6$.
+
+### Step 4: checking a gradient with finite differences
+
+When you implement a gradient it is easy to get a sign wrong. **Gradient checking** compares the result with a numerical estimate. The **central difference** uses a small $h$:
+
+$$
+\frac{\mathcal{L}(w + h) - \mathcal{L}(w - h)}{2h}
+$$
+
+Why it works: Taylor's expansion gives $\mathcal{L}(w \pm h) = \mathcal{L}(w) \pm h\,\mathcal{L}'(w) + \tfrac{h^2}{2}\mathcal{L}''(w) \pm \tfrac{h^3}{6}\mathcal{L}'''(w) + \dots$. Subtracting, the even terms cancel and what remains is $\mathcal{L}(w + h) - \mathcal{L}(w - h) = 2h\,\mathcal{L}'(w) + O(h^3)$, so the estimate equals $\mathcal{L}'(w) + O(h^2)$. On the example, $\mathcal{L}(w) = (3w - 9)^2$ and with $h = 0.001$:
+
+$$
+\frac{\mathcal{L}(2.001) - \mathcal{L}(1.999)}{0.002} = \frac{8.982009 - 9.018009}{0.002} = -18
+$$
+
+equal to the $\bar w$ from the backward pass. This is what the "Numerical gradient check" table in the lab does, for every leaf, after the backward pass. The check costs two forward passes per parameter: it is used to verify code on small networks, not to train.
+
+### Step 5: a neuron with tanh
+
+Let us add a nonlinearity: $\mathcal{L} = (\tanh(w\,x + b) - y)^2$, with nodes $m = w\,x$, $z = m + b$, $o = \tanh z$, $e = o - y$, $\mathcal{L} = e^2$. We need the local derivative of the hyperbolic tangent. From $\tanh z = \sinh z/\cosh z$ and the quotient rule, using $(\sinh z)' = \cosh z$, $(\cosh z)' = \sinh z$ and $\cosh^2 z - \sinh^2 z = 1$:
+
+$$
+\frac{d}{dz}\tanh z = \frac{\cosh^2 z - \sinh^2 z}{\cosh^2 z} = \frac{1}{\cosh^2 z} = 1 - \tanh^2 z
+$$
+
+The backward pass gives, in a chain, $\bar e = 2e$, $\bar o = \bar e$, $\bar z = \bar o\,(1 - o^2)$, $\bar w = \bar z\,x$, $\bar b = \bar z$, $\bar x = \bar z\,w$. Summed up in one line:
+
+$$
+\frac{\partial\mathcal{L}}{\partial w} = 2\,(o - y)\,(1 - o^2)\,x
+$$
+
+With the numbers of the *Medium* scenario ($w = 0.5$, $x = 2$, $b = -0.5$, $y = -1$): $z = 0.5$, $o = 0.4621$, $e = 1.4621$, $\mathcal{L} = 2.138$; $\bar e = 2.9242$; the local derivative $1 - o^2 = 0.7864$ gives $\bar z = 2.2998$; hence $\bar w = 2.2998\cdot 2 = 4.5995$, $\bar b = 2.2998$, $\bar x = 2.2998\cdot 0.5 = 1.1499$.
+
+The factor $1 - o^2$ deserves attention. It equals 1 at $z = 0$ but tends to 0 as $|z|$ grows: the tanh **saturates** (lesson 1.2). With $w = 3$ we get $z = 5.5$, $o = 0.99997$ and $1 - o^2 \approx 6.7\cdot 10^{-5}$: the loss is almost at its maximum (about $4$, since the target is $-1$), but $\bar w \approx 5\cdot 10^{-4}$. The error signal **dies** in the tanh node. This happens with every saturated activation and is the seed of the vanishing-gradient problem (lesson 2.8).
+
+### Step 6: a weight used twice
+
+If the same weight enters two products, the node $w$ has two outgoing arrows: $z = w\,x_1 + w\,x_2 + b$, that is $m_1 = w\,x_1$, $m_2 = w\,x_2$, $s = m_1 + m_2$, $z = s + b$. By step 2, $w$ receives two contributions:
+
+$$
+\bar w = \bar m_1\,\frac{\partial m_1}{\partial w} + \bar m_2\,\frac{\partial m_2}{\partial w} = \bar m_1\,x_1 + \bar m_2\,x_2
+$$
+
+The sum $s = m_1 + m_2$ sends the same gradient to both: $\bar m_1 = \bar m_2 = \bar s = \bar z$ (the local derivative of a sum is 1). Hence
+
+$$
+\bar w = \bar z\,(x_1 + x_2)
+$$
+
+With the values of the *Hard* scenario ($w = 0.5$, $x_1 = 1$, $x_2 = 2$, $b = -0.5$, $y = 0$) we have $z = 1$, $o = 0.7616$, $\bar z = 0.6397$ and $\bar w = 0.6397\cdot 1 + 0.6397\cdot 2 = 1.9191$. If instead $x_2 = -x_1$, the two contributions are equal and opposite and $\bar w = 0$ *exactly*: $w$ affects the output only through $x_1 + x_2 = 0$. The same happens in convolutional networks (the same filter at many positions) and recurrent ones (the same weights at many time steps): the gradient of a shared weight is the sum of the contributions of all its uses.
+
+<Callout type="mistake">
+
+**Writing `=` instead of `+=` in the backward pass.** If a node is used several times and each use *overwrites* the gradient instead of adding to it, only the last contribution survives, and the result is wrong without any error being raised. In the example $f = a\,b + a$ with $a = 2$, $b = 3$ we have $\partial f/\partial a = b + 1 = 4$ (one contribution from the product, one from the sum): with `=` you would get $3$ or $1$ depending on the order. The gradient check of step 4 exists precisely to catch these mistakes. A mirror-image rule holds between training steps: frameworks *accumulate* gradients in the parameters, so they must be zeroed at every iteration (in PyTorch, `optimizer.zero_grad()`).
+
+</Callout>
+
+### Step 7: the matrix form for one layer
+
+One neuron at a time is clear, but a network works with **vectors**. Take a dense layer $\mathbf{z} = \mathbf{W}\mathbf{x} + \mathbf{b}$, with $\mathbf{W}$ of size $m\times n$, $\mathbf{x}\in\mathbb{R}^n$, $\mathbf{z},\mathbf{b}\in\mathbb{R}^m$. Component by component:
+
+$$
+z_i = \sum_{j=1}^{n} W_{ij}\,x_j + b_i
+$$
+
+The local derivatives are $\partial z_i/\partial W_{ij} = x_j$, $\partial z_i/\partial b_i = 1$ and $\partial z_i/\partial x_j = W_{ij}$. Suppose $\bar{\mathbf{z}} = \partial\mathcal{L}/\partial\mathbf{z}$ is known. The weight $W_{ij}$ influences only $z_i$, so by step 2 there is a single term: $\bar W_{ij} = \bar z_i\,x_j$, and in matrix form this is the **outer product** of $\bar{\mathbf{z}}$ and $\mathbf{x}$. The input $x_j$ influences *all* the $z_i$, so the contributions add up over $i$: $\bar x_j = \sum_i \bar z_i\,W_{ij}$, which is the $j$-th component of $\mathbf{W}^{\top}\bar{\mathbf{z}}$. In summary:
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{W}} = \bar{\mathbf{z}}\,\mathbf{x}^{\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{b}} = \bar{\mathbf{z}}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{x}} = \mathbf{W}^{\top}\bar{\mathbf{z}}
+$$
+
+The dimensions work out: $\bar{\mathbf{z}}\,\mathbf{x}^{\top}$ is $(m\times 1)(1\times n) = m\times n$, like $\mathbf{W}$; $\mathbf{W}^{\top}\bar{\mathbf{z}}$ is $(n\times m)(m\times 1) = n\times 1$, like $\mathbf{x}$. A handy rule of thumb: a gradient always has the same shape as the variable it refers to.
+
+**A network with $L$ layers.** Set $\mathbf{a}^{(0)} = \mathbf{x}$ and, for $l = 1,\dots,L$,
+
+$$
+\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}, \qquad \mathbf{a}^{(l)} = \sigma\big(\mathbf{z}^{(l)}\big)
+$$
+
+and write $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ for the error of layer $l$. In the last layer, with softmax and cross-entropy (lesson 2.1), $\boldsymbol{\delta}^{(L)} = \mathbf{p} - \mathbf{y}$. From the previous result, applied to layer $l + 1$, the gradient with respect to the activations of layer $l$ is $\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}$. The activation $a_i^{(l)} = \sigma(z_i^{(l)})$ depends only on $z_i^{(l)}$, so it is multiplied *element by element* ($\odot$) by the local derivative $\sigma'$. This gives the backpropagation recurrence:
+
+$$
+\boldsymbol{\delta}^{(l)} = \Big(\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}\Big)\odot\sigma'\big(\mathbf{z}^{(l)}\big), \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{W}^{(l)}} = \boldsymbol{\delta}^{(l)}\,\mathbf{a}^{(l-1)\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{b}^{(l)}} = \boldsymbol{\delta}^{(l)}
+$$
+
+We start from $\boldsymbol{\delta}^{(L)}$ and go down to $l = 1$: at each layer one product with $\mathbf{W}^{\top}$ and one with $\sigma'$. So each layer does two matrix products of the same size as the one in the forward pass ($\mathbf{W}\mathbf{a}$): the backward pass costs about twice the forward pass, as anticipated. For the 784-128-10 network: $\boldsymbol{\delta}^{(2)}\in\mathbb{R}^{10}$, $\mathbf{W}^{(2)}\in\mathbb{R}^{10\times 128}$, $\mathbf{W}^{(2)\top}\boldsymbol{\delta}^{(2)}\in\mathbb{R}^{128}$ and $\partial\mathcal{L}/\partial\mathbf{W}^{(2)} = \boldsymbol{\delta}^{(2)}\mathbf{a}^{(1)\top}\in\mathbb{R}^{10\times 128}$.
+
+<Callout type="deep-dive" title="Why we go backward: reverse mode versus forward mode">
+
+Let $f = f_k\circ\dots\circ f_1$ with $f_i:\mathbb{R}^{n_{i-1}}\to\mathbb{R}^{n_i}$, input $\mathbf{x}\in\mathbb{R}^{n_0}$ (the parameters) and scalar output $n_k = 1$ (the loss). Let $\mathbf{J}_i$ be the Jacobian matrix of $f_i$, of size $n_i\times n_{i-1}$. By the chain rule, the gradient (a row vector $1\times n_0$) is the product
+
+$$
+\nabla f(\mathbf{x}) = \mathbf{J}_k\,\mathbf{J}_{k-1}\cdots\mathbf{J}_1
+$$
+
+where each Jacobian is evaluated at the point computed by the forward pass. Matrix multiplication is associative, so it can be grouped in different ways, with very different costs.
+
+- **Reverse mode** (backpropagation): start from the left. $\mathbf{J}_k$ is $1\times n_{k-1}$; multiplying it by $\mathbf{J}_{k-1}$ gives another row vector. Each step is a **vector × matrix** product, with cost equal to the number of entries of the Jacobian. Altogether the cost is proportional to $\sum_i n_i\,n_{i-1}$, that is the cost of one forward pass.
+- **Forward mode**: start from the right and propagate one *direction* at a time, $\mathbf{J}_i\,\mathbf{v}$. One pass gives the derivative with respect to **a single** input (or direction). To get the full gradient you need $n_0$ passes, one per parameter: the same cost as the naive method, but exact.
+
+When the output is a scalar and the inputs number in the millions (the case of learning), reverse mode is cheaper by a factor $n_0$. In the opposite case (few inputs and many outputs) forward mode wins. This asymmetry is why reverse-mode **automatic differentiation** (*autodiff*) is the heart of PyTorch, TensorFlow and JAX. The price is memory: to compute $\mathbf{J}_i$ in the backward pass you need the values the forward pass produced, which must be stored (or recomputed, in the *gradient checkpointing* technique).
+
+</Callout>
+
+## Where things go wrong
+
+Backpropagation is exact, but the gradient it produces can be useless or unstable. Four classic situations.
+
+**Vanishing gradients.** The gradient of a parameter close to the input is a product of many local derivatives. If each one is below 1, the product dies out with depth. The derivative of the sigmoid is at most $1/4$: through 10 sigmoids the signal is multiplied by at most $0.25^{10}\approx 10^{-6}$, before even counting the weights. In the lab, *Medium* scenario, you see the same phenomenon in a single tanh node. Non-saturating activations such as ReLU, weight initialization and residual connections exist to counter it (lessons 2.7, 2.8, 3.5).
+
+**Exploding gradients.** The opposite: if the factors are above 1 (large weights) the product grows with depth. It is limited with *gradient clipping*, which scales the gradient down when its norm exceeds a threshold.
+
+**Dead neurons and non-differentiable points.** The ReLU has derivative 0 for $a < 0$: a neuron that always receives negative inputs never propagates any gradient and stops learning. At $a = 0$ the ReLU is not differentiable; frameworks choose a subgradient by convention (usually 0) and in practice it causes no trouble.
+
+**Implementation bugs.** The most common are `=` instead of `+=` (see above), forgetting to zero the gradients between iterations, and modifying a tensor *in place* after the forward pass has saved it for the backward pass. Gradient checking on a small example catches almost all of them.
+
+The [full lab](#lab) shows these behaviors, one scenario at a time. **Easy** (*A line and a squared error*) to do the backward pass by hand and see why a zero input switches off the gradient of the weight. **Medium** (*A neuron with tanh*) for saturation. **Hard** (*A weight used twice*) for gradient accumulation. In every scenario, after the backward pass, the "Update parameters" button takes one gradient descent step and you can watch the loss go down.
+
+## Summary
+
+- To train a network we need $\partial\mathcal{L}/\partial\theta_i$ for **all** the parameters. Finite differences cost one forward pass per parameter; **backpropagation** computes them all in about three forward passes' worth.
+- The network is written as a **computational graph** of elementary operations. The **forward pass** evaluates the nodes in topological order and stores the values; the **backward pass** starts from $\bar{\mathcal{L}} = 1$ and visits the nodes in reverse order.
+- Each node $u$ sends its inputs $v$: $\ \bar v \mathrel{+}= \bar u\cdot\partial u/\partial v$, with the **local derivative** computed from the forward values. Sum: $1, 1$; product: the other factor; $\tanh$: $1 - u^2$; ReLU: $0$ or $1$.
+- **If a node is used several times, the contributions add up** (`+=`): this is the multivariable chain rule, and the reason why the gradient of a shared weight is the sum of its uses.
+- In matrix form, for $\mathbf{z} = \mathbf{W}\mathbf{x} + \mathbf{b}$: $\ \bar{\mathbf{W}} = \bar{\mathbf{z}}\mathbf{x}^{\top}$, $\ \bar{\mathbf{b}} = \bar{\mathbf{z}}$, $\ \bar{\mathbf{x}} = \mathbf{W}^{\top}\bar{\mathbf{z}}$; and $\ \boldsymbol{\delta}^{(l)} = (\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)})\odot\sigma'(\mathbf{z}^{(l)})$.
+- **Gradient checking** with the central difference $\frac{\mathcal{L}(\theta + h) - \mathcal{L}(\theta - h)}{2h}$ verifies an implementation.
+- Backpropagation computes the gradient; it does not update the weights: gradient descent does. Products of small or large local derivatives cause vanishing or exploding gradients (lesson 2.8).
+- Next steps: **SGD and mini-batches** (lesson 2.4) to use only part of the data at each step, **optimizers** (lesson 2.5), **weight initialization** (lesson 2.7).

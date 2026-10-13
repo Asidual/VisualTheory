@@ -1,0 +1,7 @@
+A neural network is made of lists of numbers, and we often need to answer a simple question: do these two lists "point the same way"? The **dot product** answers with a single number: large and positive if the two arrows point roughly the same way, zero if they are perpendicular, negative if they point in opposite directions. But the number also grows if one arrow is longer. Dividing by the lengths gives the **cosine similarity**, which looks only at direction.
+
+<Example title="pushing a cart">
+
+You push a shopping cart. If you push in the direction it can move, all your force is useful. If you push sideways, the cart does not move forward at all. If you push backwards, you slow it down. The dot product measures exactly how much of your push goes along the cart's direction. Pushing harder makes the number grow, even with no change of direction: if all you care about is whether you push the right way, you set the force aside and keep the direction, which is the cosine.
+
+</Example>

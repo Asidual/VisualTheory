@@ -1,0 +1,52 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/global.css';
+import '../styles/content.css';
+import '../styles/exercises.css';
+import '../styles/lab.css';
+import SiteFooter from '../components/site/SiteFooter.astro';
+import SiteHeader from '../components/site/SiteHeader.astro';
+import { langs, t, type Lang } from '../i18n';
+import { switchLangPath } from '../lib/paths';
+
+type Props = { lang: Lang; title: string; description?: string; anchorMap?: Record<string, string> };
+
+const { lang, title, description, anchorMap } = Astro.props;
+const fullTitle = title === t(lang, 'site.title') ? title : `${title} · ${t(lang, 'site.title')}`;
+const metaDescription = description ?? t(lang, 'site.tagline');
+const alternates = langs.map((code) => ({
+  code,
+  href: new URL(switchLangPath(Astro.url.pathname, code), Astro.site).href,
+}));
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={metaDescription} />
+    <meta name="color-scheme" content="light dark" />
+    {alternates.map((alt) => <link rel="alternate" hreflang={alt.code} href={alt.href} />)}
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233a3fb5'/%3E%3Cpath d='M7 9l9 15 9-15' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <script is:inline>
+      // Anti-flash: apply the saved theme before the first paint.
+      try {
+        var saved = localStorage.getItem('vt-theme');
+        if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{t(lang, 'nav.skip')}</a>
+    <SiteHeader lang={lang} anchorMap={anchorMap} />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <SiteFooter lang={lang} />
+  </body>
+</html>

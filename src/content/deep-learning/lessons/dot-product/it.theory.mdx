@@ -1,0 +1,211 @@
+## Intuizione
+
+Un vettore è una lista di numeri, ma nel piano (o nello spazio) puoi anche disegnarlo come una **freccia** che parte dall'origine. Due frecce possono puntare quasi dalla stessa parte, essere perpendicolari o puntare in versi opposti. Il **prodotto scalare** (*dot product*) trasforma questa differenza in un numero solo.
+
+Il modo più facile per capirlo è l'**ombra**. Immagina di illuminare la freccia $\mathbf{b}$ dall'alto, in direzione perpendicolare alla retta su cui giace la freccia $\mathbf{a}$: l'ombra di $\mathbf{b}$ cade su quella retta e ha una lunghezza, con un segno. Il prodotto scalare è la lunghezza dell'ombra di $\mathbf{b}$ moltiplicata per la lunghezza di $\mathbf{a}$. Quindi:
+
+- se $\mathbf{b}$ ha un'ombra nel verso di $\mathbf{a}$, il prodotto scalare è **positivo**;
+- se $\mathbf{b}$ è perpendicolare ad $\mathbf{a}$, l'ombra si riduce a un punto e il prodotto scalare è **zero**;
+- se l'ombra cade dalla parte opposta ad $\mathbf{a}$, il prodotto scalare è **negativo**.
+
+Nell'anteprima in cima alla pagina muovi lo slider dell'angolo di $\mathbf{b}$ e guarda il segmento verde (l'ombra) accorciarsi, annullarsi e poi rovesciarsi.
+
+C'è però un problema: il numero dipende anche da quanto sono lunghe le frecce. Se allunghi $\mathbf{b}$ al doppio, l'ombra raddoppia e il prodotto scalare raddoppia, anche se $\mathbf{b}$ punta nella stessa identica direzione. Quando interessa solo la direzione, si riportano le due frecce a lunghezza 1 prima di moltiplicarle: il risultato è il **coseno dell'angolo** tra loro, o **similarità coseno** (*cosine similarity*). Le due misure sono parenti strette ma **non sono la stessa cosa**: la differenza è il cuore di questa lezione e la sezione «Prodotto scalare o coseno?» le dedica uno spazio a parte.
+
+<Callout type="notation">
+
+- $\mathbf{a} = (a_1, a_2, \dots, a_n)$ e $\mathbf{b} = (b_1, b_2, \dots, b_n)$ sono vettori; $a_i$ è la loro $i$-esima componente. Nel piano $n = 2$.
+- $\mathbf{a}\cdot\mathbf{b}$ è il **prodotto scalare**; si scrive anche $\mathbf{a}^{\top}\mathbf{b}$ (il vettore riga $\mathbf{a}^{\top}$ per il vettore colonna $\mathbf{b}$). Le due scritture sono la stessa cosa e le trovi entrambe nelle altre lezioni.
+- $\|\mathbf{a}\|$ è la **norma** (lunghezza) di $\mathbf{a}$.
+- $\varphi$ è l'angolo tra i due vettori, compreso tra $0^{\circ}$ e $180^{\circ}$; $\cos\varphi$ è la similarità coseno.
+- $\hat{\mathbf{a}} = \mathbf{a}/\|\mathbf{a}\|$ è il vettore **normalizzato**: ha la stessa direzione di $\mathbf{a}$ e lunghezza 1.
+
+</Callout>
+
+## Formalizzazione
+
+Il prodotto scalare di due vettori con lo stesso numero $n$ di componenti si calcola moltiplicando le componenti nella stessa posizione e sommando:
+
+$$
+\mathbf{a}\cdot\mathbf{b} = a_1b_1 + a_2b_2 + \dots + a_nb_n = \sum_{i=1}^{n} a_i b_i
+$$
+
+Il risultato è un numero (uno **scalare**, da cui il nome), non un vettore. Un esempio con numeri: per $\mathbf{a} = (2, 1)$ e $\mathbf{b} = (1, 3)$ si ha
+
+$$
+\mathbf{a}\cdot\mathbf{b} = 2\cdot 1 + 1\cdot 3 = 5
+$$
+
+Lo stesso numero si può ottenere con la geometria. Se $\varphi$ è l'angolo tra i due vettori, vale
+
+$$
+\mathbf{a}\cdot\mathbf{b} = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi
+$$
+
+La Derivazione dimostra che le due formule danno sempre lo stesso risultato. Le proprietà che si leggono subito sono tre. Il prodotto scalare è **simmetrico**, $\mathbf{a}\cdot\mathbf{b} = \mathbf{b}\cdot\mathbf{a}$. È **lineare** in ciascun vettore: $(s\,\mathbf{a})\cdot\mathbf{b} = s\,(\mathbf{a}\cdot\mathbf{b})$ per ogni numero $s$ e $(\mathbf{a}+\mathbf{c})\cdot\mathbf{b} = \mathbf{a}\cdot\mathbf{b} + \mathbf{c}\cdot\mathbf{b}$. E il suo segno è quello di $\cos\varphi$, perché le norme sono positive: positivo per $\varphi < 90^{\circ}$, zero per $\varphi = 90^{\circ}$, negativo per $\varphi > 90^{\circ}$.
+
+### La norma di un vettore
+
+Il prodotto scalare di un vettore con sé stesso è la somma dei quadrati delle sue componenti, cioè il quadrato della sua lunghezza (teorema di Pitagora):
+
+$$
+\mathbf{a}\cdot\mathbf{a} = a_1^2 + \dots + a_n^2 = \|\mathbf{a}\|^2, \qquad \|\mathbf{a}\| = \sqrt{\mathbf{a}\cdot\mathbf{a}}
+$$
+
+Per $\mathbf{a} = (2, 1)$: $\|\mathbf{a}\| = \sqrt{4 + 1} = \sqrt{5} \approx 2.236$. Per $\mathbf{b} = (1, 3)$: $\|\mathbf{b}\| = \sqrt{10} \approx 3.162$.
+
+### Coseno e proiezione
+
+Dalla formula geometrica, risolvendo per $\cos\varphi$ (se nessuno dei due vettori è nullo):
+
+$$
+\cos\varphi = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\,\|\mathbf{b}\|} = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}
+$$
+
+Con i numeri dell'esempio: $\cos\varphi = 5/(\sqrt{5}\cdot\sqrt{10}) = 5/\sqrt{50} \approx 0.7071$, cioè $\varphi = 45^{\circ}$. Se uno dei due vettori è nullo l'angolo non è definito; nel codice si usa per convenzione il valore $0$.
+
+La **proiezione scalare** di $\mathbf{b}$ su $\mathbf{a}$ è la lunghezza con segno dell'«ombra» di $\mathbf{b}$ sulla retta di $\mathbf{a}$, e la **proiezione vettoriale** è l'ombra stessa, vista come freccia lungo $\mathbf{a}$:
+
+$$
+\text{proiezione scalare} = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|} = \|\mathbf{b}\|\cos\varphi, \qquad \text{proiezione vettoriale} = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}\,\mathbf{a}
+$$
+
+Per l'esempio: la proiezione scalare è $5/\sqrt{5} = \sqrt{5} \approx 2.236$ e quella vettoriale è $(5/5)\,(2, 1) = (2, 1)$. Il prodotto scalare è la proiezione scalare moltiplicata per $\|\mathbf{a}\|$: $\sqrt{5}\cdot\sqrt{5} = 5$. Il segmento verde del laboratorio è proprio la proiezione vettoriale.
+
+<Callout type="mistake" title="Prodotto scalare nullo non vuol dire vettore nullo">
+
+$\mathbf{a}\cdot\mathbf{b} = 0$ si verifica in due casi: uno dei due vettori è il vettore nullo, oppure i due vettori sono **perpendicolari** (*orthogonal*). Per esempio $(2, 3)\cdot(3, -2) = 6 - 6 = 0$ con due vettori non nulli, di lunghezza $\sqrt{13}$ ciascuno. Se ti serve un vettore perpendicolare a $(p, q)$ nel piano, basta scambiare le componenti e cambiare il segno a una: $(-q, p)$.
+
+</Callout>
+
+## Derivazione
+
+Ricaviamo che le due formule del prodotto scalare, quella con le componenti e quella con l'angolo, danno lo stesso numero. Due vettori qualsiasi, in qualunque dimensione, stanno sempre in uno stesso piano passante per l'origine; la dimostrazione quindi vale per vettori di qualunque dimensione, anche se disegniamo solo il piano. Partiamo dalla definizione con le componenti.
+
+### Passo 1: sviluppare il quadrato della distanza
+
+La differenza $\mathbf{a}-\mathbf{b}$ è il terzo lato del triangolo che ha come altri due lati $\mathbf{a}$ e $\mathbf{b}$. Il suo quadrato si calcola sviluppando il prodotto componente per componente:
+
+$$
+\begin{aligned}
+\|\mathbf{a}-\mathbf{b}\|^2 &= \sum_{i}(a_i-b_i)^2 = \sum_i\big(a_i^2 - 2a_ib_i + b_i^2\big) \\
+&= \|\mathbf{a}\|^2 - 2\,\mathbf{a}\cdot\mathbf{b} + \|\mathbf{b}\|^2
+\end{aligned}
+$$
+
+### Passo 2: la legge dei coseni
+
+Nel triangolo con lati di lunghezza $\|\mathbf{a}\|$, $\|\mathbf{b}\|$ e $\|\mathbf{a}-\mathbf{b}\|$, l'angolo tra i primi due lati è $\varphi$. La legge dei coseni (una generalizzazione del teorema di Pitagora) dice che il quadrato del lato opposto a quell'angolo è
+
+$$
+\|\mathbf{a}-\mathbf{b}\|^2 = \|\mathbf{a}\|^2 + \|\mathbf{b}\|^2 - 2\,\|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi
+$$
+
+### Passo 3: confrontare i due risultati
+
+Il membro sinistro è lo stesso nei Passi 1 e 2, quindi i membri destri sono uguali. I termini $\|\mathbf{a}\|^2$ e $\|\mathbf{b}\|^2$ si cancellano e resta
+
+$$
+-2\,\mathbf{a}\cdot\mathbf{b} = -2\,\|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi \quad\Longrightarrow\quad \mathbf{a}\cdot\mathbf{b} = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi
+$$
+
+Verifica con i numeri: per $\mathbf{a} = (2, 1)$ e $\mathbf{b} = (1, 3)$, $\mathbf{a}-\mathbf{b} = (1, -2)$ e $\|\mathbf{a}-\mathbf{b}\|^2 = 1 + 4 = 5$. Il lato destro del Passo 1 dà $5 - 2\cdot 5 + 10 = 5$ ✓. Dal Passo 2: $5 + 10 - 2\sqrt{5}\sqrt{10}\cos\varphi = 5$, quindi $\cos\varphi = 10/(2\sqrt{50}) = 5/\sqrt{50} \approx 0.7071$ ✓, in accordo con $\varphi = 45^{\circ}$.
+
+Una conseguenza immediata: poiché $-1 \le \cos\varphi \le 1$, per ogni coppia di vettori
+
+$$
+-\|\mathbf{a}\|\,\|\mathbf{b}\| \;\le\; \mathbf{a}\cdot\mathbf{b} \;\le\; \|\mathbf{a}\|\,\|\mathbf{b}\|
+$$
+
+Il prodotto scalare è massimo, uguale a $\|\mathbf{a}\|\|\mathbf{b}\|$, quando i vettori sono paralleli e concordi ($\varphi = 0^{\circ}$); è minimo, $-\|\mathbf{a}\|\|\mathbf{b}\|$, quando sono paralleli e discordi ($\varphi = 180^{\circ}$). Non è un numero compreso tra $-1$ e $1$: il suo intervallo dipende dalle lunghezze.
+
+<Callout type="deep-dive" title="Perché il coseno sta sempre tra −1 e 1, in qualsiasi dimensione">
+
+In 300 dimensioni un angolo non si disegna: lo si **definisce** come $\varphi = \arccos\dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\|\mathbf{b}\|}$. Perché la definizione abbia senso serve che il rapporto stia davvero in $[-1, 1]$, cioè che valga la **disuguaglianza di Cauchy–Schwarz** $|\mathbf{a}\cdot\mathbf{b}| \le \|\mathbf{a}\|\|\mathbf{b}\|$. Si dimostra con la sola definizione algebrica. Sia $\mathbf{a} \neq \mathbf{0}$ e $t$ un numero qualsiasi. Una norma al quadrato non è mai negativa, quindi
+
+$$
+0 \le \|\mathbf{b}-t\,\mathbf{a}\|^2 = \|\mathbf{b}\|^2 - 2t\,\mathbf{a}\cdot\mathbf{b} + t^2\|\mathbf{a}\|^2
+$$
+
+Scegliamo $t = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}$. Il secondo e il terzo termine diventano $-2\dfrac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2} + \dfrac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2} = -\dfrac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2}$, e la disuguaglianza diventa
+
+$$
+0 \le \|\mathbf{b}\|^2 - \frac{(\mathbf{a}\cdot\mathbf{b})^2}{\|\mathbf{a}\|^2} \quad\Longrightarrow\quad (\mathbf{a}\cdot\mathbf{b})^2 \le \|\mathbf{a}\|^2\|\mathbf{b}\|^2
+$$
+
+Estraendo la radice quadrata si ottiene la tesi. L'uguaglianza vale se e solo se $\mathbf{b} = t\,\mathbf{a}$ per qualche $t$, cioè se i vettori sono paralleli. Il vettore $t\,\mathbf{a}$ con questo $t$ è proprio la proiezione vettoriale del Passo 4.
+
+</Callout>
+
+### Passo 4: la proiezione
+
+Cerchiamo il vettore $\mathbf{p} = t\,\mathbf{a}$, parallelo ad $\mathbf{a}$, tale che $\mathbf{b}-\mathbf{p}$ sia perpendicolare ad $\mathbf{a}$ (è il segmento tratteggiato del laboratorio). La condizione di perpendicolarità è un prodotto scalare nullo:
+
+$$
+\mathbf{a}\cdot(\mathbf{b}-t\,\mathbf{a}) = 0 \;\Longrightarrow\; \mathbf{a}\cdot\mathbf{b} - t\,\|\mathbf{a}\|^2 = 0 \;\Longrightarrow\; t = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}
+$$
+
+Quindi $\mathbf{p} = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}\,\mathbf{a}$, e la sua lunghezza con segno nel verso di $\mathbf{a}$ è $t\,\|\mathbf{a}\| = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|}$. Con i numeri: $t = 5/5 = 1$, $\mathbf{p} = (2, 1)$ e il resto è $\mathbf{b}-\mathbf{p} = (-1, 2)$, che ha prodotto scalare $2\cdot(-1) + 1\cdot 2 = 0$ con $\mathbf{a}$ ✓. Nota che $\mathbf{p}$ non dipende dalla lunghezza di $\mathbf{a}$ ma solo dalla sua direzione: se sostituisci $\mathbf{a}$ con $s\,\mathbf{a}$ ($s \neq 0$) ottieni lo stesso $\mathbf{p}$.
+
+### Passo 5: cosa cambia se si allunga un vettore
+
+Sia $s > 0$ un numero e sostituiamo $\mathbf{b}$ con $s\,\mathbf{b}$. Per la linearità, il prodotto scalare diventa $\mathbf{a}\cdot(s\,\mathbf{b}) = s\,(\mathbf{a}\cdot\mathbf{b})$: si moltiplica per $s$. La norma diventa $\|s\,\mathbf{b}\| = s\,\|\mathbf{b}\|$, e il coseno
+
+$$
+\cos\varphi' = \frac{s\,(\mathbf{a}\cdot\mathbf{b})}{\|\mathbf{a}\|\,s\,\|\mathbf{b}\|} = \cos\varphi
+$$
+
+non cambia, perché $s$ si semplifica. Con $s < 0$ la freccia si gira di $180^{\circ}$ e il coseno cambia segno. Con i numeri: $\mathbf{b} = (1, 3)$ diventa $3\mathbf{b} = (3, 9)$; il prodotto scalare con $\mathbf{a} = (2, 1)$ passa da $5$ a $2\cdot 3 + 1\cdot 9 = 15$, mentre il coseno resta $15/(\sqrt{5}\sqrt{90}) = 15/\sqrt{450} \approx 0.7071$.
+
+## Prodotto scalare o coseno?
+
+Sono due numeri diversi, con proprietà diverse. Il coseno è il prodotto scalare dei vettori **normalizzati**: $\cos\varphi = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$. Il prodotto scalare è invece influenzato sia dalla direzione sia dalle lunghezze. Ecco cosa vale per quale:
+
+- **Cambia se allunghi un vettore**: il prodotto scalare sì (si moltiplica per il fattore di scala), il coseno no (con un fattore positivo).
+- **Sta sempre tra $-1$ e $1$**: solo il coseno. Il prodotto scalare può assumere qualunque valore reale, e un valore come $6$ non dice nulla da solo: dipende dalle lunghezze.
+- **Vale 1 per due vettori paralleli e concordi**: solo il coseno. Il prodotto scalare di due vettori paralleli e concordi vale $\|\mathbf{a}\|\|\mathbf{b}\|$.
+- **È zero per vettori perpendicolari**: entrambi.
+- **Ha lo stesso segno**: i due hanno sempre lo stesso segno, positivo sotto $90^{\circ}$, negativo sopra.
+- **Si calcola senza radici quadrate**: solo il prodotto scalare. Il coseno richiede due norme.
+- **Coincidono** quando i due vettori hanno lunghezza 1.
+
+Un esempio in cui le due misure dicono cose opposte. Una domanda è $\mathbf{q} = (1, 0)$. Due candidati sono $\mathbf{x} = (3, 3)$ e $\mathbf{y} = (1, 0.2)$.
+
+$$
+\mathbf{q}\cdot\mathbf{x} = 3,\quad \cos\varphi_x = \frac{3}{1\cdot 4.243} \approx 0.707 \qquad\qquad \mathbf{q}\cdot\mathbf{y} = 1,\quad \cos\varphi_y = \frac{1}{1\cdot 1.020} \approx 0.981
+$$
+
+Il prodotto scalare mette al primo posto $\mathbf{x}$ ($3 > 1$), il coseno mette al primo posto $\mathbf{y}$ ($0.981 > 0.707$): $\mathbf{y}$ punta quasi nella stessa direzione di $\mathbf{q}$ (angolo di $11.3^{\circ}$), ma è corto; $\mathbf{x}$ forma un angolo di $45^{\circ}$ ma è lungo $4.243$. Il laboratorio, scenario *Difficile*, ti fa riprodurre una situazione analoga muovendo gli slider delle lunghezze e degli angoli.
+
+<Callout type="mistake" title="Un prodotto scalare alto non vuol dire «molto simili»">
+
+Dire che due vettori sono «molto simili» perché il loro prodotto scalare è grande è un errore: il numero cresce anche solo allungando un vettore. Per confrontare **direzioni** serve il coseno (o, equivalentemente, il prodotto scalare di vettori già normalizzati). Vale anche l'errore opposto: «sta tra $-1$ e $1$», «vale 1 per vettori paralleli» e «non cambia se allungo un vettore» sono affermazioni vere solo per il coseno, non per il prodotto scalare.
+
+</Callout>
+
+Anche rispetto alla distanza euclidea le due misure si comportano in modo diverso. Sviluppando come nel Passo 1,
+
+$$
+\|\mathbf{a}-\mathbf{b}\|^2 = \|\mathbf{a}\|^2 + \|\mathbf{b}\|^2 - 2\,\mathbf{a}\cdot\mathbf{b}
+$$
+
+e, se i due vettori hanno lunghezza 1, $\|\hat{\mathbf{a}}-\hat{\mathbf{b}}\|^2 = 2 - 2\cos\varphi$. Solo per vettori normalizzati, quindi, ordinare per coseno massimo o per distanza minima è la stessa cosa (la lezione sui *word embedding* lo usa). Per vettori di lunghezze diverse no.
+
+## Dove lo ritroverai
+
+Il prodotto scalare è l'operazione che si ripete di più in tutto il corso.
+
+- **Il percettrone** (lezione 1.1). La somma pesata $z = \mathbf{w}\cdot\mathbf{x} + b$ è un prodotto scalare tra i pesi e gli ingressi, più il bias. Con $\mathbf{w} = (1, 1)$, $b = -1.5$ e $\mathbf{x} = (1, 1)$ si ha $z = 2 - 1.5 = 0.5$. Il confine di decisione $\mathbf{w}\cdot\mathbf{x} + b = 0$ è perpendicolare a $\mathbf{w}$, perché due punti $\mathbf{p}$ e $\mathbf{q}$ sul confine hanno $\mathbf{w}\cdot(\mathbf{p}-\mathbf{q}) = 0$.
+- **Le reti multistrato** (lezione 1.3). Il prodotto matrice per vettore $\mathbf{W}\mathbf{x}$ della lezione 0.1 è una pila di prodotti scalari: l'elemento $i$ del risultato è il prodotto scalare tra la riga $i$ di $\mathbf{W}$ e $\mathbf{x}$. Ogni neurone di uno strato calcola uno di questi.
+- **La convoluzione** (lezione 4.1). Il valore in una posizione dell'immagine è il prodotto scalare tra il kernel e il pezzetto di immagine sotto di esso.
+- **Word embedding** (lezione 6.1). Le parole sono vettori e la vicinanza tra due parole si misura con la similarità coseno, proprio per non farsi influenzare dalle lunghezze.
+- **Self-attention** (lezione 7.1). Il punteggio tra una query $\mathbf{q}_i$ e una key $\mathbf{k}_j$ è il prodotto scalare $\mathbf{q}_i^{\top}\mathbf{k}_j$ diviso per $\sqrt{d_k}$: è un prodotto scalare, **non** un coseno, e la lunghezza delle key conta davvero. Il perché della divisione per $\sqrt{d_k}$ è nella sua lezione.
+
+## Riepilogo
+
+- Il **prodotto scalare** è $\mathbf{a}\cdot\mathbf{b} = \sum_i a_ib_i = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi$: un numero che combina direzione **e** lunghezza dei due vettori.
+- È positivo se l'angolo è acuto, zero se è retto, negativo se è ottuso. Vale $\|\mathbf{a}\|\|\mathbf{b}\|$ per vettori paralleli e concordi e $-\|\mathbf{a}\|\|\mathbf{b}\|$ per vettori paralleli e discordi; non è limitato a $[-1, 1]$.
+- La **similarità coseno** $\cos\varphi = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\|\mathbf{b}\|} = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$ guarda solo la direzione: sta tra $-1$ e $1$ e non cambia se si allunga un vettore con un fattore positivo.
+- La **proiezione** di $\mathbf{b}$ su $\mathbf{a}$ ha lunghezza con segno $\dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|}$ e vale $\mathbf{p} = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|^2}\mathbf{a}$; il resto $\mathbf{b}-\mathbf{p}$ è perpendicolare ad $\mathbf{a}$.
+- Prodotto scalare e coseno hanno lo stesso segno e si annullano insieme, ma non sono interscambiabili: un prodotto scalare alto non garantisce una direzione simile.
+- Il prodotto scalare è il mattone di percettrone, strati densi, convoluzione e self-attention; il coseno è la misura di similarità degli embedding.

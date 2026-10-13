@@ -1,0 +1,336 @@
+import starter from './code/backprop.starter.py?raw';
+import solution from './code/backprop.solution.py?raw';
+import tests from './code/backprop.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In the backward pass the nodes of the graph are visited in reverse topological order, starting from the loss. Why this order?"
+  options={[
+    {
+      text: "Because when we reach a node every node that uses it has already been visited, so its gradient is final and can be sent on to its inputs.",
+      correct: true,
+      explanation: "Right: $\\bar u$ is the sum of the contributions of all the nodes that use $u$. In reverse order, by the time we reach $u$ all those contributions have already been added up."
+    },
+    {
+      text: "Because it uses less memory than going forward.",
+      explanation: "No: the backward pass needs the values computed by the forward pass, so it needs *more* memory, not less. The order is dictated by dependencies, not by memory."
+    },
+    {
+      text: "Because local derivatives can only be computed starting from the end.",
+      explanation: "No: local derivatives ($1$, $b$, $2a$, $1 - u^2$, ...) depend only on the forward values and could be computed in any order. What forces the order is the dependency between the gradients."
+    },
+    {
+      text: "Because the forward pass cannot compute gradients.",
+      explanation: "No: a derivative can be propagated forward too (forward mode), but with a scalar loss and many parameters you would need one pass per parameter. Reverse mode gives all the gradients in one."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A product node $m = w\,x$ with $x = 3$ receives from the backward pass the gradient $\bar m = \partial\mathcal{L}/\partial m = -6$. Which gradient $\bar w$ does it send to $w$?"
+  options={[
+    {
+      text: "$\\bar w = \\bar m \\cdot x = -18$",
+      correct: true,
+      explanation: "Right: the local derivative $\\partial m/\\partial w$ is the *value of the other factor*, $x = 3$. So $\\bar w = -6 \\cdot 3 = -18$."
+    },
+    {
+      text: "$\\bar w = \\bar m = -6$",
+      explanation: "No: passing the gradient through unchanged is what a *sum* node does (local derivative 1). A product multiplies by the value of the other input."
+    },
+    {
+      text: "$\\bar w = \\bar m / x = -2$",
+      explanation: "No: we multiply by the local derivative $\\partial m/\\partial w = x$, we do not divide."
+    },
+    {
+      text: "$\\bar w = \\bar m \\cdot w$, which depends on the value of $w$.",
+      explanation: "No: $w$ multiplies $\\bar m$ in the gradient of $x$, not of $w$ itself: $\\bar x = \\bar m \\cdot w$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Consider $f = a\,b + a$ with $a = 2$ and $b = 3$, built with a product node $q = a\,b$ and a sum node $f = q + a$. Which statements are correct?"
+  options={[
+    {
+      text: "$\\partial f/\\partial a = b + 1 = 4$: one contribution comes from the product and one from the sum.",
+      correct: true,
+      explanation: "Correct: the product sends $\\bar q \\cdot b = 3$ and the sum sends $\\bar f \\cdot 1 = 1$; the total is $3 + 1 = 4$. It agrees with the derivative of $ab + a$ with respect to $a$."
+    },
+    {
+      text: "The node $a$ is used twice, so it receives two contributions that add up.",
+      correct: true,
+      explanation: "Correct: this is the multivariable chain rule, $\\bar a = \\sum_u \\bar u\\,\\partial u/\\partial a$ over the nodes $u$ that use $a$."
+    },
+    {
+      text: "The sum node $f = q + a$ sends the same gradient $\\bar f$ to both of its inputs.",
+      correct: true,
+      explanation: "Correct: the local derivative of a sum with respect to each addend is 1, so $\\bar q = \\bar f$ and the contribution to $a$ is $\\bar f$."
+    },
+    {
+      text: "The product node $q = a\\,b$ sends the same gradient $\\bar q$ to both of its inputs.",
+      explanation: "No: it sends $\\bar q\\cdot b$ to $a$ and $\\bar q \\cdot a$ to $b$, that is it swaps the factors. Copying the gradient is what the sum does."
+    },
+    {
+      text: "It is enough to keep the last contribution received by each node.",
+      explanation: "No: the contributions must be *added* (`+=`). Keeping only the last one would give $3$ or $1$ instead of $4$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="A neuron $o = \tanh(z)$ is saturated: $z = 5.5$, $o \approx 0.99997$, and the target is $y = -1$ (the loss is almost 4). Which statements are correct?"
+  options={[
+    {
+      text: "The local derivative $1 - o^2 \\approx 7\\cdot 10^{-5}$ shrinks the gradient by an enormous factor before it reaches the weights.",
+      correct: true,
+      explanation: "Correct: $\\bar z = \\bar o\\,(1 - o^2)$. The tanh node multiplies the signal by an almost-zero number, and everything upstream (the weights) receives a tiny gradient."
+    },
+    {
+      text: "Backpropagation still computes the exact gradient: it really is small, not wrong.",
+      correct: true,
+      explanation: "Correct: the gradient is the true slope of the loss at that point, and in the saturated region the loss is almost flat with respect to $w$. The problem is not the computation but the information the gradient carries."
+    },
+    {
+      text: "The loss is high but the gradient with respect to the weights is almost zero: gradient descent barely moves.",
+      correct: true,
+      explanation: "Correct: the step is $\\eta\\,\\nabla\\mathcal{L}$, and with a gradient of order $10^{-4}$ the parameters move by next to nothing at each iteration."
+    },
+    {
+      text: "The problem can always be solved by raising the learning rate enough.",
+      explanation: "No: a large $\\eta$ would also amplify the gradients of the other layers, which are not saturated, and make training diverge (lesson 2.2). It is prevented with non-saturating activations, initialization and normalization."
+    },
+    {
+      text: "Backpropagation does not work with tanh because tanh is not differentiable.",
+      explanation: "No: tanh is differentiable everywhere, with derivative $1 - \\tanh^2$. The problem is the size of that derivative, not its existence."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A network has $P = 1\,000\,000$ parameters. How many forward passes are needed to obtain the full gradient of a scalar loss with finite differences and with backpropagation?"
+  options={[
+    {
+      text: "About a million with finite differences (one per parameter); with backpropagation about three forward passes' worth in total.",
+      correct: true,
+      explanation: "Right: finite differences must perturb every parameter and redo the forward pass ($P + 1$ passes, or $2P$ with the central difference). The backward pass costs about twice a forward pass and delivers all the derivatives together."
+    },
+    {
+      text: "About a million for both, because there are a million derivatives to compute.",
+      explanation: "No: the backward pass does not compute each derivative separately; it reuses the gradients of downstream nodes for every derivative that passes through them, and each arrow of the graph is visited once."
+    },
+    {
+      text: "One for finite differences and a million for backpropagation.",
+      explanation: "No, it is the other way round: finite differences are the ones that need one pass per parameter."
+    },
+    {
+      text: "It depends on the learning rate.",
+      explanation: "No: the learning rate concerns how the gradient is used, not how it is computed."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Backprop by hand on a line">
+
+Consider $\mathcal{L} = (w\,x + b - y)^2$ with $w = 1.5$, $x = 2$, $b = -1$, $y = 4$, built with the nodes $m = w\,x$, $p = m + b$, $e = p - y$, $\mathcal{L} = e^2$.
+
+**(a)** Run the forward pass: compute $m$, $p$, $e$, $\mathcal{L}$.
+
+**(b)** Run the backward pass starting from $\bar{\mathcal{L}} = 1$: compute $\bar e$, $\bar p$, $\bar y$, $\bar m$, $\bar b$, $\bar w$, $\bar x$, one node at a time.
+
+**(c)** Take one gradient descent step with $\eta = 0.05$ on $w$ and $b$. What is the new loss?
+
+**(d)** Check $\bar w$ with the central difference and $h = 0.01$.
+
+<Hint>
+
+The local derivatives are: sum $\to 1, 1$; difference $\to 1, -1$; product $\to$ the value of the other factor; square $\to 2e$. Each node multiplies its own gradient by the local derivative and sends it to the input.
+
+</Hint>
+
+<Solution>
+
+**(a)** Forward, node by node:
+
+$$
+m = 1.5\cdot 2 = 3, \qquad p = 3 + (-1) = 2, \qquad e = 2 - 4 = -2, \qquad \mathcal{L} = (-2)^2 = 4
+$$
+
+**(b)** Backward, in reverse order:
+
+$$
+\begin{aligned}
+\bar{\mathcal{L}} &= 1 \\
+\bar e &= \bar{\mathcal{L}}\cdot 2e = 1\cdot(-4) = -4 \\
+\bar p &= \bar e\cdot 1 = -4, \qquad \bar y = \bar e\cdot(-1) = +4 \\
+\bar m &= \bar p\cdot 1 = -4, \qquad \bar b = \bar p\cdot 1 = -4 \\
+\bar w &= \bar m\cdot x = -4\cdot 2 = -8, \qquad \bar x = \bar m\cdot w = -4\cdot 1.5 = -6
+\end{aligned}
+$$
+
+Check with direct differentiation: $\partial\mathcal{L}/\partial w = 2(w\,x + b - y)\,x = 2(-2)(2) = -8$. They agree.
+
+**(c)** The step is $w \leftarrow w - \eta\bar w$ and $b \leftarrow b - \eta\bar b$:
+
+$$
+w' = 1.5 - 0.05\cdot(-8) = 1.9, \qquad b' = -1 - 0.05\cdot(-4) = -0.8
+$$
+
+The new prediction is $p' = 1.9\cdot 2 - 0.8 = 3.0$, the error $e' = 3.0 - 4 = -1$ and the loss $\mathcal{L}' = 1$: down from $4$ to $1$. The factor $1/4$ is no accident: along the step the error changes by $\eta\cdot 2|e|\,(x^2 + 1) = 0.05\cdot 4\cdot 5 = 1$, halving from $2$ to $1$, and the loss (its square) becomes a quarter.
+
+**(d)** With $h = 0.01$: $\mathcal{L}(1.51) = (1.51\cdot 2 - 1 - 4)^2 = (-1.98)^2 = 3.9204$ and $\mathcal{L}(1.49) = (1.49\cdot 2 - 1 - 4)^2 = (-2.02)^2 = 4.0804$. Hence
+
+$$
+\frac{3.9204 - 4.0804}{2\cdot 0.01} = \frac{-0.16}{0.02} = -8
+$$
+
+equal to $\bar w$. (For a quadratic function the central difference is exact.)
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="A neuron with tanh">
+
+Consider $\mathcal{L} = (\tanh(w\,x + b) - y)^2$ with $w = 0.5$, $x = 1$, $b = 0$, $y = 1$, with nodes $m = w\,x$, $z = m + b$, $o = \tanh z$, $e = o - y$, $\mathcal{L} = e^2$.
+
+**(a)** Run the forward and backward passes. Use $\tanh 0.5 \approx 0.4621$.
+
+**(b)** Derive $\partial\mathcal{L}/\partial w$ with the formula $2(o - y)(1 - o^2)\,x$ and check that it matches.
+
+**(c)** Repeat with $y = -1$ and $w = 3$ (same $x = 1$, $b = 0$; $\tanh 3 \approx 0.99505$). Compare the loss and $\bar w$ with those of the case $y = -1$, $w = 0.5$, where $\bar w \approx 2.30$ and $\mathcal{L} \approx 2.14$.
+
+<Hint>
+
+The local derivative of tanh is $1 - o^2$. In the backward pass the tanh node multiplies the gradient $\bar o$ by this number. In part (c), compute $1 - o^2$ first.
+
+</Hint>
+
+<Solution>
+
+**(a)** Forward: $m = 0.5\cdot 1 = 0.5$, $z = 0.5 + 0 = 0.5$, $o = \tanh 0.5 \approx 0.4621$, $e = 0.4621 - 1 = -0.5379$, $\mathcal{L} = e^2 \approx 0.2893$.
+
+Backward: $\bar{\mathcal{L}} = 1$; $\bar e = 2e = -1.0758$; $\bar o = \bar e\cdot 1 = -1.0758$ (the local derivative of $e = o - y$ with respect to $o$ is 1); $\bar z = \bar o\,(1 - o^2) = -1.0758\cdot(1 - 0.2136) = -1.0758\cdot 0.7864 = -0.8460$; $\bar m = \bar z = -0.8460$ and $\bar b = \bar z = -0.8460$; $\bar w = \bar m\cdot x = -0.8460$ and $\bar x = \bar m\cdot w = -0.4230$.
+
+**(b)** $2(o - y)(1 - o^2)\,x = 2\cdot(-0.5379)\cdot 0.7864\cdot 1 = -0.8460$. It matches $\bar w$: the closed formula is the product of the local derivatives along the path from $\mathcal{L}$ to $w$.
+
+**(c)** With $w = 3$: $z = 3$, $o = \tanh 3 \approx 0.99505$, $1 - o^2 \approx 0.00987$. The target is $y = -1$, so $e = 0.99505 + 1 = 1.99505$ and $\mathcal{L} = e^2 \approx 3.98$: the loss is *higher* than with $w = 0.5$ ($2.14$). The backward pass gives $\bar e = 2e = 3.990$, $\bar o = 3.990$, $\bar z = 3.990\cdot 0.00987 = 0.0394$, hence $\bar w = \bar z\cdot x \approx 0.0394$.
+
+The gradient is about $58$ times smaller ($2.30/0.0394$) even though the error is larger: the neuron is saturated, $1 - o^2 \approx 0.01$ chokes the signal, and gradient descent will barely move exactly where it is most wrong.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Accumulating gradients">
+
+Let $f = (a + b)\cdot a$ with $a = 2$ and $b = 3$, built with the nodes $s = a + b$ and $f = s\cdot a$.
+
+**(a)** Draw the graph and compute the forward pass.
+
+**(b)** Run the backward pass. How many contributions does $a$ receive, and from which nodes?
+
+**(c)** Check the result by expanding $f$ and differentiating.
+
+<Hint>
+
+The node $a$ appears twice: as an input of $s$ and as an input of $f$. Its gradient is the sum of the two contributions.
+
+</Hint>
+
+<Solution>
+
+**(a)** The node $a$ has two outgoing arrows (to $s$ and to $f$), the node $b$ has one (to $s$). Forward: $s = 2 + 3 = 5$, $f = 5\cdot 2 = 10$.
+
+**(b)** Backward, starting from $\bar f = 1$. The product node $f = s\cdot a$ has local derivatives $\partial f/\partial s = a = 2$ and $\partial f/\partial a = s = 5$:
+
+$$
+\bar s = \bar f\cdot a = 2, \qquad \bar a \mathrel{+}= \bar f\cdot s = 5
+$$
+
+The sum node $s = a + b$ sends $\bar s$ to both inputs with local derivative 1:
+
+$$
+\bar a \mathrel{+}= \bar s\cdot 1 = 2 \;\Rightarrow\; \bar a = 5 + 2 = 7, \qquad \bar b = \bar s\cdot 1 = 2
+$$
+
+The node $a$ receives **two contributions**, $5$ (from the product $f$) and $2$ (from the sum $s$), which add up: $\bar a = 7$.
+
+**(c)** Expanding, $f = (a + b)a = a^2 + ab$, so $\partial f/\partial a = 2a + b = 4 + 3 = 7$ and $\partial f/\partial b = a = 2$. It agrees with the backward pass. Had you overwritten instead of adding, you would have obtained $5$ or $2$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The matrix form of a layer">
+
+A dense layer computes $\mathbf{z} = \mathbf{W}\mathbf{x} + \mathbf{b}$ with
+
+$$
+\mathbf{W} = \begin{pmatrix} 1 & 2 & 0 \\ 0 & 1 & -1 \end{pmatrix}, \qquad \mathbf{x} = \begin{pmatrix} 3 \\ 0 \\ 1 \end{pmatrix}, \qquad \mathbf{b} = \begin{pmatrix} 0 \\ 1 \end{pmatrix}
+$$
+
+and the backward pass delivers $\bar{\mathbf{z}} = \partial\mathcal{L}/\partial\mathbf{z} = (1, -2)^{\top}$.
+
+**(a)** Compute $\mathbf{z}$.
+
+**(b)** Compute $\partial\mathcal{L}/\partial\mathbf{W}$, $\partial\mathcal{L}/\partial\mathbf{b}$ and $\partial\mathcal{L}/\partial\mathbf{x}$. Check the dimensions.
+
+<Hint>
+
+Use $\partial\mathcal{L}/\partial\mathbf{W} = \bar{\mathbf{z}}\,\mathbf{x}^{\top}$ (outer product), $\partial\mathcal{L}/\partial\mathbf{b} = \bar{\mathbf{z}}$ and $\partial\mathcal{L}/\partial\mathbf{x} = \mathbf{W}^{\top}\bar{\mathbf{z}}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{W}\mathbf{x} = (1\cdot 3 + 2\cdot 0 + 0\cdot 1,\ 0\cdot 3 + 1\cdot 0 + (-1)\cdot 1)^{\top} = (3, -1)^{\top}$, so $\mathbf{z} = (3, -1)^{\top} + (0, 1)^{\top} = (3, 0)^{\top}$.
+
+**(b)** The weight gradient is the outer product, with the same $2\times 3$ shape as $\mathbf{W}$:
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{W}} = \bar{\mathbf{z}}\,\mathbf{x}^{\top} = \begin{pmatrix} 1 \\ -2 \end{pmatrix}\begin{pmatrix} 3 & 0 & 1 \end{pmatrix} = \begin{pmatrix} 3 & 0 & 1 \\ -6 & 0 & -2 \end{pmatrix}
+$$
+
+The bias gradient is $\partial\mathcal{L}/\partial\mathbf{b} = \bar{\mathbf{z}} = (1, -2)^{\top}$ (shape $2\times 1$, like $\mathbf{b}$). The input gradient is
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{x}} = \mathbf{W}^{\top}\bar{\mathbf{z}} = \begin{pmatrix} 1 & 0 \\ 2 & 1 \\ 0 & -1 \end{pmatrix}\begin{pmatrix} 1 \\ -2 \end{pmatrix} = \begin{pmatrix} 1 \\ 2 - 2 \\ 2 \end{pmatrix} = \begin{pmatrix} 1 \\ 0 \\ 2 \end{pmatrix}
+$$
+
+with shape $3\times 1$, like $\mathbf{x}$. Notice that the column of $\mathbf{W}$ for $x_2$ is $(2, 1)^{\top}$ and its product with $\bar{\mathbf{z}}$ is $2\cdot 1 + 1\cdot(-2) = 0$: the two contributions to $x_2$ (one from each output) cancel, as in the shared-weight example. Also, the second column of $\partial\mathcal{L}/\partial\mathbf{W}$ is zero because $x_2 = 0$: a zero input makes it impossible to learn the weights that multiply it.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Build an autodiff engine" starter={starter} solution={solution} tests={tests}>
+
+The `Value` class is a number that remembers how it was computed (in the style of Karpathy's *micrograd*). `data` is the value, `grad` is $\partial\mathcal{L}/\partial(\text{this value})$, and every operation records a `_backward` function that sends the gradient of `out` to its inputs.
+
+Complete the three `TODO`s:
+
+1. In `__add__`, `_backward` must add `out.grad` to `self.grad` and to `other.grad` (local derivative 1).
+2. In `__mul__`, `_backward` must add `other.data * out.grad` to `self.grad` and `self.data * out.grad` to `other.grad`.
+3. In `backward`, set the seed `self.grad = 1.0` and call `_backward()` of every node in reverse topological order.
+
+Careful: use **`+=`**, not `=`, because a node can be used several times and the contributions add up. The `tanh` function is already written as an example.
+
+Press *Run*: for $\mathcal{L} = (wx + b - y)^2$ with $w=2$, $x=3$, $b=1$, $y=10$ you should get $\mathcal{L} = 9$ and gradients $(-18, -12, -6, 6)$, the same as in the lab. Then press *Check*.
+
+To experiment: build `f = a * b + a` with `a = Value(2)`, `b = Value(3)` and check that `a.grad` is 4.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,149 @@
+## Intuition
+
+A single neuron can draw a line. To do more, we arrange them in **layers**: many neurons side by side that read the same inputs, each with its own weights, and together produce a new vector of values. Then the output of one layer becomes the input of the next. A **multilayer network** (*multilayer perceptron*, **MLP**, also called a *feedforward* or *fully connected* network) is exactly this chain.
+
+Why does it work? Picture an assembly line. The first layer looks at the raw data and computes a few simple questions ("how bright is this area?", "does x₁ exceed x₂?"). The second layer no longer sees the raw data: it sees the answers to the first layer's questions, and composes more abstract ones. In this way, layer after layer, simple features combine into ever richer features, up to the last layer that gives the answer. In the previous lesson we saw that XOR cannot be solved with a single line; in this lesson a network with two hidden neurons computes it exactly, with weights you can check by hand.
+
+There is one image that makes everything concrete, and it is the common thread: **every layer is a matrix**. All the weights of a layer sit in a matrix $\mathbf{W}$ whose rows are the neurons; information passing through the layer is a matrix-vector product, followed by an activation. A whole network is then a sequence of matrix products separated by non-linearities, and the **shapes** of these matrices (rows by columns) let you understand what the network does, count its parameters, and catch programming mistakes before you even run the code.
+
+In the preview at the top of the page move $x_1$ (with $x_2 = 1$): the values flow from left to right through the XOR network. In the full lab you hover over neurons to see their computation, reveal the layers one at a time, and see the same computation written as a matrix product with the shape of every factor.
+
+<Callout type="notation">
+
+- A network has $L$ layers of weights: layer $l = 1, \dots, L$ transforms $n_{l-1}$ values into $n_l$ values. Layer $0$ is the input (it has no weights), so a 3-4-2 network has $L = 2$ layers of weights. The intermediate layers are called **hidden**.
+- $\mathbf{a}^{(0)} = \mathbf{x}$ is the input vector; $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}$ is the pre-activation and $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$ the activation of layer $l$. The output of the network is $\hat{\mathbf{y}} = \mathbf{a}^{(L)}$.
+- $\mathbf{W}^{(l)}$ is an $n_l \times n_{l-1}$ matrix: the element $W^{(l)}_{jk}$ is the weight from neuron $k$ of layer $l-1$ to neuron $j$ of layer $l$ (**destination first, then source**). $\mathbf{b}^{(l)}$ is a vector with $n_l$ entries.
+- The parameters of the network, all together, are $\boldsymbol{\theta} = \{\mathbf{W}^{(l)}, \mathbf{b}^{(l)}\}_{l=1}^{L}$. In a batch of $B$ examples, $\mathbf{A}^{(l)}$ and $\mathbf{Z}^{(l)}$ are matrices with one column per example, hence of shape $n_l \times B$.
+- We use **column** vectors: $\mathbf{x}\in\mathbb{R}^{n_0}$ is an $n_0 \times 1$ matrix. Some libraries (such as PyTorch) stack the examples as rows instead and compute $\mathbf{X}\mathbf{W}^\top$: same mathematics, transposed.
+
+</Callout>
+
+## Formalization
+
+### The computation of a layer
+
+A neuron $j$ of layer $l$ computes the weighted sum of all the values of the previous layer plus its own bias, and then applies the activation:
+
+$$
+z^{(l)}_j = \sum_{k=1}^{n_{l-1}} W^{(l)}_{jk}\,a^{(l-1)}_k + b^{(l)}_j, \qquad a^{(l)}_j = \sigma\bigl(z^{(l)}_j\bigr)
+$$
+
+Writing the neurons of the layer one below the other, all these sums are the rows of a single matrix-vector product. The layer, with $\sigma$ applied component by component, becomes
+
+$$
+\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}, \qquad \mathbf{a}^{(l)} = \sigma\bigl(\mathbf{z}^{(l)}\bigr)
+$$
+
+Applying this rule for $l = 1, 2, \dots, L$ starting from $\mathbf{a}^{(0)} = \mathbf{x}$ gives the **forward pass**. The whole network is the composition of $L$ functions, $\hat{\mathbf{y}} = f_L\bigl(f_{L-1}(\cdots f_1(\mathbf{x})\cdots)\bigr)$ with $f_l(\mathbf{a}) = \sigma\bigl(\mathbf{W}^{(l)}\mathbf{a} + \mathbf{b}^{(l)}\bigr)$. In the last layer the activation depends on the problem: none for regression, sigmoid or softmax for classification (lesson 1.2).
+
+### The shapes
+
+The matrix product rule is: $(r \times k)\cdot(k \times c)$ makes sense only if the "inner" dimensions agree, and gives an $r \times c$ matrix. Applied to a layer:
+
+$$
+\underbrace{\mathbf{Z}^{(l)}}_{n_l \times B} = \underbrace{\mathbf{W}^{(l)}}_{n_l \times n_{l-1}}\;\underbrace{\mathbf{A}^{(l-1)}}_{n_{l-1} \times B} + \underbrace{\mathbf{b}^{(l)}}_{n_l \times 1}
+$$
+
+The inner dimensions are both $n_{l-1}$, so the product is defined, and the result has as many rows as the layer has neurons and as many columns as there are examples. The bias $\mathbf{b}^{(l)}$, a column, is added to *every* column of the result (it is said to be "broadcast"). The number of neurons $n_l$ is the **width** of the layer, the number of weight layers $L$ is the **depth**.
+
+An example, the 3-4-2 network of the lab ($n_0 = 3,\ n_1 = 4,\ n_2 = 2$). For a single example ($B = 1$):
+
+- layer 1: $\mathbf{W}^{(1)}$ is $4\times 3$, $\mathbf{a}^{(0)}$ is $3\times 1$, the product is $4\times 1$; $\mathbf{b}^{(1)}$ is $4\times 1$;
+- layer 2: $\mathbf{W}^{(2)}$ is $2\times 4$, $\mathbf{a}^{(1)}$ is $4\times 1$, the product is $2\times 1$;
+- if $B = 8$, each vector becomes a matrix with 8 columns ($\mathbf{A}^{(0)}$ is $3\times 8$, $\mathbf{Z}^{(1)}$ is $4\times 8$, $\mathbf{Z}^{(2)}$ is $2\times 8$) while the weight matrices do not change.
+
+### Counting parameters
+
+Every layer has an $n_l\times n_{l-1}$ matrix of weights and a vector of $n_l$ biases, in total $n_l n_{l-1} + n_l = n_l(n_{l-1} + 1)$ parameters. The whole network has
+
+$$
+|\boldsymbol{\theta}| = \sum_{l=1}^{L} n_l\,(n_{l-1} + 1)
+$$
+
+For the 3-4-2 network: $4\cdot 4 + 2\cdot 5 = 26$. For the 4-5-4-3 of the third scenario: $5\cdot 5 + 4\cdot 6 + 3\cdot 5 = 25 + 24 + 15 = 64$. For a 784-128-10 network ($28\times 28$ images, ten classes): $128\cdot 785 + 10\cdot 129 = 100{,}480 + 1{,}290 = 101{,}770$. Counting parameters is the first sanity check you do on a network.
+
+### A complete example: XOR
+
+In the first scenario of the lab the network has $\mathbf{W}^{(1)} = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}$, $\mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ -1 \end{pmatrix}$, $\mathbf{W}^{(2)} = \begin{pmatrix} 1 & -2 \end{pmatrix}$, $b^{(2)} = 0$, ReLU activation in the hidden layer and none at the output. For the input $\mathbf{x} = (1, 1)$:
+
+$$
+\mathbf{z}^{(1)} = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}\begin{pmatrix} 1 \\ 1 \end{pmatrix} + \begin{pmatrix} 0 \\ -1 \end{pmatrix} = \begin{pmatrix} 2 \\ 1 \end{pmatrix}, \quad \mathbf{a}^{(1)} = \mathrm{ReLU}\begin{pmatrix} 2 \\ 1 \end{pmatrix} = \begin{pmatrix} 2 \\ 1 \end{pmatrix}, \quad \hat y = \begin{pmatrix} 1 & -2 \end{pmatrix}\begin{pmatrix} 2 \\ 1 \end{pmatrix} = 0
+$$
+
+With $\mathbf{x} = (1, 0)$: $\mathbf{z}^{(1)} = (1, 0)$, $\mathbf{a}^{(1)} = (1, 0)$ and $\hat y = 1$. Repeating for $(0,0)$ and $(0,1)$ gives $0$ and $1$: the network computes XOR.
+
+<Callout type="mistake">
+
+**Mixing up rows and columns of $\mathbf{W}$, and miscounting layers.** $\mathbf{W}^{(l)}$ has *one row for each output neuron* and *one column for each input*: it is $n_l \times n_{l-1}$, not $n_{l-1}\times n_l$. Remember it through the index $W_{jk}$: destination $j$ first, then source $k$. Swapping them yields the classic "shapes cannot be multiplied" error (or, worse, no error at all when the dimensions are square, and a wrong result). In PyTorch `nn.Linear(in, out)` stores `weight` with shape `(out, in)` and computes $\mathbf{X}\mathbf{W}^\top$ because examples are rows. As for counting: "a 3-layer network" is ambiguous, since some count the input layer and some do not. On this site we count the number $L$ of weight matrices and write the sizes, for example 784-128-10.
+
+</Callout>
+
+## Derivation
+
+We prove that a layer really is a matrix product, that the batch only adds columns, the parameter count, and why two hidden neurons suffice for XOR and what a network gains by adding more.
+
+### Step 1: from neuron to matrix
+
+Fix layer $l$ and write $\mathbf{W}$ for $\mathbf{W}^{(l)}$, $\mathbf{a}$ for $\mathbf{a}^{(l-1)}$. By the definition of the matrix-vector product, element $j$ of the vector $\mathbf{W}\mathbf{a}$ is the dot product of row $j$ of $\mathbf{W}$ with $\mathbf{a}$:
+
+$$
+(\mathbf{W}\mathbf{a})_j = \sum_{k=1}^{n_{l-1}} W_{jk}\,a_k
+$$
+
+Row $j$ of $\mathbf{W}$ contains exactly the weights $W_{j1}, \dots, W_{jn_{l-1}}$ of neuron $j$. Adding $b_j$ gives the $z_j$ of the single-neuron formula. Since this holds for every $j = 1, \dots, n_l$, the $n_l$ weighted sums are the components of the vector $\mathbf{W}\mathbf{a} + \mathbf{b}$: the layer is a single matrix-vector product, not $n_l$ separate computations.
+
+### Step 2: the batch adds columns
+
+Let $\mathbf{A}$ be an $n_{l-1}\times B$ matrix whose columns are the vectors $\mathbf{a}_1, \dots, \mathbf{a}_B$ of $B$ examples. By the definition of the matrix-matrix product, column $c$ of $\mathbf{W}\mathbf{A}$ is the product of $\mathbf{W}$ with column $c$ of $\mathbf{A}$:
+
+$$
+(\mathbf{W}\mathbf{A})_{:,c} = \mathbf{W}\,\mathbf{A}_{:,c} = \mathbf{W}\mathbf{a}_c
+$$
+
+Adding $\mathbf{b}$ to every column, column $c$ of $\mathbf{Z}$ is $\mathbf{W}\mathbf{a}_c + \mathbf{b}$: exactly the pre-activation of example $c$ computed on its own. And since activations act component by component (and the softmax, if present, acts on each column separately), the columns stay independent up to the output. So processing a batch in a single product gives *the same numbers* as processing the examples one by one, but in a single operation that the hardware (GPU) runs in parallel. The lab's test checks this equality on all three networks.
+
+### Step 3: the parameter count
+
+Layer $l$ contains $\mathbf{W}^{(l)}$, with $n_l\times n_{l-1}$ elements, and $\mathbf{b}^{(l)}$, with $n_l$ elements; the parameters do not depend on the batch. Summing over the $L$ layers gives $|\boldsymbol{\theta}| = \sum_l n_l(n_{l-1} + 1)$, the formula given above. The input layer has no parameters of its own. Note that the number of parameters grows with the *product* of the widths of consecutive layers: doubling the width of two neighbouring layers quadruples the weights between them.
+
+### Step 4: XOR with two hidden neurons
+
+With inputs $x_1, x_2 \in \{0, 1\}$ the two hidden neurons of the network both read the same quantity $s = x_1 + x_2$ (the second one with bias $-1$), which can be $0$, $1$ or $2$. The output is then a function of $s$ alone:
+
+$$
+\hat y(s) = \mathrm{ReLU}(s) - 2\,\mathrm{ReLU}(s - 1) = \begin{cases} s & \text{if } s \le 1 \\ s - 2(s - 1) = 2 - s & \text{if } s \ge 1 \end{cases}
+$$
+
+For $s = 0, 1, 2$ this gives $0, 1, 0$: it is XOR (the sum equals 1 exactly when only one input is on). The function $\hat y(s)$ is a **triangle** that rises with slope $+1$ up to $s=1$ and then falls with slope $-1$. A single neuron with a step could not do this, because the step is a *monotonic* function of $s$: for XOR the output must rise and then fall. The two ReLUs create the "fold" at $s=1$: the second neuron switches on only beyond $s=1$ and, with weight $-2$, reverses the slope. This is the first example of a general fact, in the next step.
+
+### Step 5: what each hidden neuron buys
+
+Consider a network with a single real input $x$, a hidden layer of $m$ ReLU neurons and a linear output:
+
+$$
+\hat y(x) = c + \sum_{i=1}^{m} v_i\,\mathrm{ReLU}(w_i x + b_i)
+$$
+
+Each term $\mathrm{ReLU}(w_i x + b_i)$ is a piecewise linear function with a single fold point, at $x_i^{\ast} = -b_i/w_i$ (if $w_i \ne 0$): it equals $0$ on one side and $w_i x + b_i$ on the other. A sum of piecewise linear functions is piecewise linear, and can change slope only at the fold points of its terms. Therefore $\hat y$ has **at most $m$ fold points**, i.e. at most $m + 1$ linear pieces. Increasing the width adds folds, and with them the ability to approximate curves; this is the idea of lesson 1.5. Depth, instead, *composes* folds: in lesson 1.4 we will see how, layer after layer, space is folded in ways that a single wide layer would have much more trouble achieving.
+
+<Callout type="insight">
+
+A network is a chain of matrices, and **shapes are the language you check it with**. Faced with an unknown network: (1) write down the layer sizes, for example 784-128-64-10; (2) deduce the shapes of the weight matrices, $128\times 784$, $64\times 128$, $10\times 64$; (3) count the parameters; (4) verify that the inner dimensions of every product agree. Almost all implementation mistakes in a network can be spotted at this level already.
+
+</Callout>
+
+<Callout type="deep-dive" title="Rows or columns? The framework convention and bias broadcasting">
+
+In NumPy and PyTorch the examples of a batch are almost always the *rows* of a matrix $\mathbf{X}$ of shape $B\times n_{l-1}$. Transposing the relation $\mathbf{Z} = \mathbf{W}\mathbf{A} + \mathbf{b}\mathbf{1}^\top$ gives the form used in code: $\mathbf{Z}^\top = \mathbf{A}^\top\mathbf{W}^\top + \mathbf{1}\mathbf{b}^\top$, i.e. `Z = X @ W.T + b`, with $\mathbf{Z}^\top$ of shape $B\times n_l$ and $\mathbf{b}$ added to every row. In NumPy broadcasting automatically "stretches" a vector of shape $(n_l,)$ so it can be added to every row of a $(B, n_l)$ matrix; in mathematical notation the same step is written by multiplying $\mathbf{b}$ by the vector of ones $\mathbf{1}^\top$ (of shape $1\times B$), i.e. $\mathbf{b}\mathbf{1}^\top$ has $B$ columns all equal to $\mathbf{b}$. The two conventions are equivalent: what changes is only whether $\mathbf{W}$ multiplies on the left or on the right. In the coding exercise you use the row convention, as in frameworks.
+
+</Callout>
+
+## Summary
+
+- An **MLP** is a chain of layers: $\mathbf{a}^{(0)} = \mathbf{x}$, then $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}$ and $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$ for $l = 1, \dots, L$; the output is $\hat{\mathbf{y}} = \mathbf{a}^{(L)}$.
+- $\mathbf{W}^{(l)}$ has shape $n_l \times n_{l-1}$ (rows = output neurons); with a batch of $B$ examples, $\mathbf{A}^{(l)}$ and $\mathbf{Z}^{(l)}$ have shape $n_l\times B$ and the bias is added to every column.
+- A layer is a matrix-vector product because each row of $\mathbf{W}$ is a neuron; the batch only adds columns and gives the same results as examples computed one at a time.
+- The parameters number $\sum_l n_l(n_{l-1}+1)$: 9 in the XOR network, 26 in the 3-4-2, 64 in the 4-5-4-3, 101,770 in the 784-128-10.
+- With two ReLU hidden neurons a network computes XOR: the output is the triangle function $\mathrm{ReLU}(s) - 2\,\mathrm{ReLU}(s-1)$ of $s = x_1 + x_2$. In general, each hidden ReLU neuron adds at most one fold to the function.
+- Always check the shapes: equal inner dimensions in products, parameters counted, row/column convention stated.
+- What remains is to understand *how to find* the right weights: that is learning (module 2). First, lesson 1.4 shows with a lab what a network does to data: it warps it until the classes become separable.

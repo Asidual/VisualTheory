@@ -1,0 +1,65 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { langs, t } from '../../../i18n';
+import { langFromParams } from '../../../lib/astro-lang';
+import { lessonPath, withBase } from '../../../lib/paths';
+import { getAreas, getCurriculum, getModulesFile } from '../../../lib/site-data';
+
+export const getStaticPaths = (async () => {
+  const areas = (await getAreas()).filter((area) => area.status === 'active');
+  return langs.flatMap((lang) => areas.map((area) => ({ params: { lang, area: area.id }, props: { area } })));
+}) satisfies GetStaticPaths;
+
+const lang = langFromParams(Astro.params);
+const { area } = Astro.props;
+const [file, curriculum] = await Promise.all([getModulesFile(area.id), getCurriculum()]);
+
+const modules = [...file.modules]
+  .sort((a, b) => a.order - b.order)
+  .map((module) => {
+    const lessons = curriculum.filter((l) => l.area === area.id && l.moduleId === module.id);
+    return { module, lessons, published: lessons.filter((l) => l.published).length };
+  });
+---
+
+<BaseLayout lang={lang} title={area.title[lang]} description={area.summary[lang]}>
+  <div class="container">
+    <header class="page-head">
+      <p class="eyebrow">{t(lang, 'lesson.moduleMap')}</p>
+      <h1 class="page-title">{area.title[lang]}</h1>
+      <p class="page-lead">{area.summary[lang]}</p>
+    </header>
+
+    <ol class="module-list" data-testid="module-map">
+      {
+        modules.map(({ module, lessons, published }) => (
+          <li class="module" id={module.id} data-testid="module">
+            <div class="module-head">
+              <span class="module-kicker">{t(lang, 'area.module', { n: module.order })}</span>
+              <h2>{module.title[lang]}</h2>
+              <span class="module-meta">
+                {t(lang, 'area.lessonCount', { n: lessons.length })} · {t(lang, 'area.published', { n: published })}
+              </span>
+            </div>
+            <ul class="module-lessons">
+              {lessons.map((lesson) => (
+                <li class="module-lesson" data-published={String(lesson.published)} data-slug={lesson.slug}>
+                  <span class="lesson-code">{lesson.code}</span>
+                  {lesson.published ? (
+                    <a href={withBase(lessonPath(lang, area.id, lesson.slug))}>{lesson.title[lang]}</a>
+                  ) : (
+                    <>
+                      <span>{lesson.title[lang]}</span>
+                      <span class="soon">({t(lang, 'lesson.comingSoon')})</span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</BaseLayout>

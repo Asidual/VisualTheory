@@ -1,0 +1,249 @@
+import secantStarter from './code/secant.starter.py?raw';
+import secantSolution from './code/secant.solution.py?raw';
+import secantTests from './code/secant.tests.py?raw';
+import neuronStarter from './code/neuron.starter.py?raw';
+import neuronSolution from './code/neuron.solution.py?raw';
+import neuronTests from './code/neuron.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Qual è la derivata di $y = (3x+1)^2$ in $x = 0$?"
+  options={[
+    {
+      text: "$6$",
+      correct: true,
+      explanation: "Giusto: in $x = 0$ si ha $u = 3x+1 = 1$. L'ingranaggio esterno dà $dy/du = 2u = 2$, quello interno $du/dx = 3$, e $2 \\cdot 3 = 6$. Controllo: $y = 9x^2 + 6x + 1$ ha derivata $18x + 6$, che vale $6$ in $x = 0$."
+    },
+    {
+      text: "$2$",
+      explanation: "No: $2 = 2u$ è solo la derivata dell'ingranaggio esterno. Manca il fattore interno $du/dx = 3$: è l'errore classico di dimenticare la regola della catena."
+    },
+    {
+      text: "$3$",
+      explanation: "No: $3$ è solo la derivata dell'ingranaggio interno $3x+1$. Va moltiplicata per quella esterna, $2u = 2$."
+    },
+    {
+      text: "$18$",
+      explanation: "No: $18$ è la derivata di $9x^2$ calcolata in $x = 1$, non in $x = 0$. In $x = 0$ il termine $18x$ si annulla e resta $6$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Su $f(x) = x^2$, quanto vale la pendenza della secante tra $x = 1$ e $x = 1.5$?"
+  options={[
+    {
+      text: "$2$, la derivata in $x = 1$.",
+      explanation: "No: $2$ è la pendenza della tangente, cioè il limite per $h \\to 0$. Con $h = 0.5$ la secante ha pendenza $2 + h = 2.5$, perché la parabola si piega verso l'alto."
+    },
+    {
+      text: "$2.5$",
+      correct: true,
+      explanation: "Giusto: $f(1.5) = 2.25$, quindi la pendenza è $(2.25 - 1)/0.5 = 1.25/0.5 = 2.5$. Coincide con $2x + h = 2 + 0.5$."
+    },
+    {
+      text: "$1.25$",
+      explanation: "No: $1.25 = f(1.5) - f(1)$ è la variazione di $y$. La pendenza è la variazione di $y$ divisa per quella di $x$, cioè per $h = 0.5$."
+    },
+    {
+      text: "$3$",
+      explanation: "No: $3$ è la pendenza della secante tra $x = 1$ e $x = 2$, cioè con $h = 1$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Un neurone calcola $y = \sigma(wx+b)$. Quali affermazioni sulla derivata $dy/dw$ sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Vale $x\\,\\sigma'(wx+b)$.",
+      correct: true,
+      explanation: "Corretto: la funzione interna $u = wx + b$ ha derivata $du/dw = x$, quella esterna $\\sigma'(u)$, e la regola della catena le moltiplica."
+    },
+    {
+      text: "È praticamente $0$ quando $|wx + b|$ è molto grande.",
+      correct: true,
+      explanation: "Corretto: la sigmoide è piatta sulle code. Per $u = 5$ si ha $\\sigma'(5) \\approx 0.0066$, quindi un grande valore di $|u|$ fa svanire la derivata (saturazione)."
+    },
+    {
+      text: "È esattamente $0$ quando $x = 0$.",
+      correct: true,
+      explanation: "Corretto: se l'input è $0$ allora $u = b$ qualunque sia $w$, e il fattore interno $x$ è $0$. Il peso non influenza l'uscita."
+    },
+    {
+      text: "Vale $w\\,\\sigma'(wx+b)$.",
+      explanation: "No: questa è la derivata rispetto a $x$, perché $du/dx = w$. Rispetto a $w$ il fattore interno è $x$."
+    },
+    {
+      text: "Non dipende da $b$.",
+      explanation: "No: $b$ sposta $u$ e quindi il punto in cui si valuta $\\sigma'$. Con $x = 2$, $w = 1$: se $b = -1$ si ha $dy/dw \\approx 0.393$, se $b = 2$ si ha $u = 4$ e $dy/dw \\approx 0.035$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una catena ha tre ingranaggi in serie e ogni derivata locale vale $0.5$ nel punto considerato. Quanto vale la derivata dell'intera catena?"
+  options={[
+    {
+      text: "$1.5$, la somma delle derivate locali.",
+      explanation: "No: la regola della catena moltiplica le derivate locali, non le somma."
+    },
+    {
+      text: "$0.5$, come ogni singolo ingranaggio.",
+      explanation: "No: ogni ingranaggio riduce ancora lo spostamento. Dopo il secondo è $0.25$ volte quello iniziale, dopo il terzo ancora meno."
+    },
+    {
+      text: "$0.125$",
+      correct: true,
+      explanation: "Giusto: $\\dfrac{dy}{dx} = 0.5 \\cdot 0.5 \\cdot 0.5 = 0.5^3 = 0.125$. Con molti stadi i fattori inferiori a $1$ fanno svanire il segnale."
+    },
+    {
+      text: "$0.25$",
+      explanation: "No: $0.25 = 0.5^2$ è il prodotto di soli due ingranaggi. Qui ce ne sono tre."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Dalla secante alla tangente">
+
+Considera $f(x) = 3x^2 - 2x$ nel punto $x = 2$.
+
+**(a)** Calcola $f(2)$ e la pendenza della secante tra $x = 2$ e $x = 2.1$.
+
+**(b)** Semplifica il rapporto incrementale $\dfrac{f(x+h) - f(x)}{h}$ per un $x$ qualunque e calcola il limite per $h \to 0$.
+
+**(c)** Scrivi l'equazione della tangente in $x = 2$.
+
+<Hint>
+
+Per (b) sviluppa $f(x+h)$, sottrai $f(x)$ e raccogli $h$ al numeratore prima di dividere.
+
+</Hint>
+
+<Solution>
+
+**(a)** $f(2) = 3\cdot 4 - 4 = 8$ e $f(2.1) = 3\cdot 4.41 - 4.2 = 13.23 - 4.2 = 9.03$. La pendenza della secante è
+
+$$
+\frac{9.03 - 8}{0.1} = \frac{1.03}{0.1} = 10.3
+$$
+
+**(b)** Sviluppiamo: $f(x+h) = 3(x^2 + 2xh + h^2) - 2x - 2h = 3x^2 + 6xh + 3h^2 - 2x - 2h$. Sottraendo $f(x) = 3x^2 - 2x$ resta $6xh + 3h^2 - 2h$. Dividendo per $h \neq 0$:
+
+$$
+\frac{f(x+h) - f(x)}{h} = 6x + 3h - 2
+$$
+
+Per $h \to 0$ il termine $3h$ sparisce, quindi $f'(x) = 6x - 2$. In $x = 2$ la derivata vale $6\cdot 2 - 2 = 10$. Controllo con (a): la secante con $h = 0.1$ vale $6\cdot 2 + 3\cdot 0.1 - 2 = 10.3$, come calcolato.
+
+**(c)** La tangente in $x_0 = 2$ è $y = f(2) + f'(2)\,(x - 2) = 8 + 10(x - 2)$, cioè $y = 10x - 12$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un neurone a mano">
+
+Un neurone ha input $x = -1$, peso $w = 1$ e bias $b = 0.5$, e calcola $y = \sigma(wx+b)$. Ti servono $\sigma(-0.5) \approx 0.3775$ e $\sigma(-0.6) \approx 0.3543$.
+
+**(a)** Calcola $u = wx + b$ e $\sigma'(u)$.
+
+**(b)** Calcola $\dfrac{dy}{dw}$ e $\dfrac{dy}{db}$.
+
+**(c)** Se $w$ passa da $1$ a $1.1$, che variazione di $y$ prevede la derivata? Qual è quella vera?
+
+<Hint>
+
+Per (a) usa $\sigma'(u) = \sigma(u)\bigl(1 - \sigma(u)\bigr)$. Per (b) ricorda i due fattori interni: $\dfrac{du}{dw} = x$ e $\dfrac{du}{db} = 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $u = 1\cdot(-1) + 0.5 = -0.5$. Poiché $\sigma(-0.5) \approx 0.3775$:
+
+$$
+\sigma'(-0.5) = 0.3775\cdot(1 - 0.3775) = 0.3775\cdot 0.6225 \approx 0.2350
+$$
+
+**(b)** I fattori interni sono $du/dw = x = -1$ e $du/db = 1$. Per la regola della catena:
+
+$$
+\frac{dy}{dw} = \sigma'(u)\cdot x = 0.2350\cdot(-1) = -0.2350, \qquad \frac{dy}{db} = \sigma'(u)\cdot 1 = 0.2350
+$$
+
+Il segno negativo di $dy/dw$ è sensato: l'input è negativo, quindi aumentare $w$ *abbassa* $u$, e la sigmoide è crescente.
+
+**(c)** La previsione lineare è $\Delta y \approx \dfrac{dy}{dw}\cdot \Delta w = -0.2350\cdot 0.1 = -0.0235$. Il valore vero è $\sigma(-0.6) - \sigma(-0.5) \approx 0.3543 - 0.3775 = -0.0232$. I due numeri sono molto vicini perché la variazione $\Delta w = 0.1$ è piccola.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Tre ingranaggi in serie">
+
+Considera $y = \bigl(\sigma(2x)\bigr)^2$. Scomponila in tre stadi: $u = 2x$, $v = \sigma(u)$, $y = v^2$.
+
+**(a)** Scrivi $\dfrac{dy}{dx}$ come prodotto di tre derivate locali e calcolalo in $x = 0$.
+
+**(b)** Ripeti in $x = 2$ e spiega perché il risultato è molto più piccolo.
+
+<Hint>
+
+Le tre derivate locali sono $\dfrac{du}{dx}$, $\dfrac{dv}{du} = \sigma'(u)$ e $\dfrac{dy}{dv} = 2v$. In $x = 2$ ti servono $\sigma(4) \approx 0.9820$ e $\sigma'(4) \approx 0.01766$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La regola della catena a tre stadi dà
+
+$$
+\frac{dy}{dx} = \frac{dy}{dv}\cdot\frac{dv}{du}\cdot\frac{du}{dx} = 2v\cdot\sigma'(u)\cdot 2
+$$
+
+In $x = 0$: $u = 0$, $v = \sigma(0) = 0.5$, $\sigma'(0) = 0.25$. Quindi
+
+$$
+\frac{dy}{dx} = 2\cdot 0.5\cdot 0.25\cdot 2 = 0.5
+$$
+
+**(b)** In $x = 2$: $u = 4$, $v = \sigma(4) \approx 0.9820$, $\sigma'(4) \approx 0.01766$. Quindi
+
+$$
+\frac{dy}{dx} \approx 2\cdot 0.9820\cdot 0.01766\cdot 2 \approx 0.0694
+$$
+
+È più di sette volte più piccola di $0.5$. Gli altri fattori sono comparabili ($2v$ passa da $1$ a circa $1.96$ e l'ultimo resta $2$): a farla crollare è $\sigma'(4)$, perché in $u = 4$ la sigmoide è già nella zona di saturazione.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="La secante che diventa tangente" starter={secantStarter} solution={secantSolution} tests={secantTests}>
+
+Scrivi la funzione `secant_slope(f, x, h)`, che restituisce la pendenza della secante di `f` tra `x` e `x + h`, cioè il rapporto incrementale $\dfrac{f(x+h) - f(x)}{h}$.
+
+Premi *Esegui* per vedere le pendenze della secante di $x^2$ in $x = 1$ al ridursi di `h`: si avvicinano a $2$. Poi sperimenta: prova `h = 1e-8`, `1e-12` e `1e-16` e osserva che cosa succede quando `h` diventa troppo piccolo. È l'effetto descritto nella sezione «Quando le cose vanno storte».
+
+</CodeExercise>
+
+<CodeExercise title="Il gradiente di un neurone" starter={neuronStarter} solution={neuronSolution} tests={neuronTests}>
+
+Scrivi la funzione `neuron_grads(w, x, b)`, che restituisce la coppia $\left(\dfrac{dy}{dw},\ \dfrac{dy}{db}\right)$ per un neurone $y = \sigma(wx+b)$. La sigmoide è già scritta. Segui la catena: $\sigma'(u) = \sigma(u)\bigl(1-\sigma(u)\bigr)$ è l'ingranaggio esterno, poi moltiplica per quello interno ($x$ per $w$, $1$ per $b$).
+
+Premi *Esegui* per provare con $w = 1$, $x = 2$, $b = -1$: devi ottenere circa $(0.3932,\ 0.1966)$. Poi cambia i valori: con $x = 0$ il peso non conta più, con $x = 3$, $w = 2$ il neurone è saturo e la derivata crolla.
+
+</CodeExercise>
+
+</ExerciseGroup>

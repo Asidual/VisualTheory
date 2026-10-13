@@ -1,0 +1,137 @@
+---
+tags: [curriculum, moc]
+aggiornato: 2026-10-13
+---
+
+# Mappa del curriculum: Deep Learning & Neural Networks
+
+> [!summary] Avanzamento
+> **17 / 52 lezioni pubblicate**: le 12 lezioni MVP e il Modulo 0 (13/10). Restano 22 lezioni della seconda ondata e 13 avanzate.
+> La fonte di verità è `src/content/deep-learning/modules.yaml`; la 9.5 *Deep Reinforcement Learning* è stata spostata nell'area [[Aree future|Reinforcement Learning]].
+
+Legenda: ★ MVP (prima ondata) · ● seconda ondata · ○ avanzato / futuro
+
+## Fondamenta (Modulo 0)
+[[0.1 Vettori e matrici come trasformazioni]] → [[0.2 Prodotto scalare e similarità]] → [[0.3 Derivate e regola della catena]] → [[0.4 Gradiente e derivate parziali]] → [[0.5 Probabilità e informazione]]
+
+## Percorso MVP (ordine di lettura e navigazione precedente/successiva)
+[[1.1 Il percettrone]] → [[1.2 Funzioni di attivazione]] → [[1.3 Reti multistrato (MLP)]] → [[1.4 Le reti deformano lo spazio]] → [[2.1 Funzioni di perdita]] → [[2.2 Discesa del gradiente]] → [[2.3 Backpropagation]] → [[3.1 Overfitting e underfitting]] → [[4.1 La convoluzione]] → [[6.1 Word embedding]] → [[7.1 Self-attention]] → [[7.5 Generazione temperatura, top-k, top-p]]
+
+Dal singolo neurone fino a come un LLM genera testo.
+
+## Modulo 0 · Fondamenta matematiche
+*Mathematical foundations*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 0.1 | [[0.1 Vettori e matrici come trasformazioni]] <br/><small>`vectors-matrices` · Vectors and matrices as transformations</small> | ● 2ª ondata | ✅ pubblicata |
+| 0.2 | [[0.2 Prodotto scalare e similarità]] <br/><small>`dot-product` · Dot product and similarity</small> | ● 2ª ondata | ✅ pubblicata |
+| 0.3 | [[0.3 Derivate e regola della catena]] <br/><small>`derivatives-chain-rule` · Derivatives and the chain rule</small> | ● 2ª ondata | ✅ pubblicata |
+| 0.4 | [[0.4 Gradiente e derivate parziali]] <br/><small>`gradient` · Gradient and partial derivatives</small> | ● 2ª ondata | ✅ pubblicata |
+| 0.5 | [[0.5 Probabilità e informazione]] <br/><small>`probability-information` · Probability and information</small> | ● 2ª ondata | ✅ pubblicata |
+
+## Modulo 1 · Il neurone e le reti feedforward
+*The neuron and feedforward networks*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 1.1 | [[1.1 Il percettrone]] <br/><small>`perceptron` · The perceptron</small> | ★ MVP | ✅ pubblicata |
+| 1.2 | [[1.2 Funzioni di attivazione]] <br/><small>`activation-functions` · Activation functions</small> | ★ MVP | ✅ pubblicata |
+| 1.3 | [[1.3 Reti multistrato (MLP)]] <br/><small>`mlp` · Multilayer networks (MLP)</small> | ★ MVP | ✅ pubblicata |
+| 1.4 | [[1.4 Le reti deformano lo spazio]] <br/><small>`space-warping` · Networks warp space</small> | ★ MVP | ✅ pubblicata |
+| 1.5 | Approssimazione universale <br/><small>`universal-approximation` · Universal approximation</small> | ● 2ª ondata | ⏳ da fare |
+
+## Modulo 2 · Come impara una rete
+*How a network learns*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 2.1 | [[2.1 Funzioni di perdita]] <br/><small>`loss-functions` · Loss functions</small> | ★ MVP | ✅ pubblicata |
+| 2.2 | [[2.2 Discesa del gradiente]] <br/><small>`gradient-descent` · Gradient descent</small> | ★ MVP | ✅ pubblicata |
+| 2.3 | [[2.3 Backpropagation]] <br/><small>`backpropagation` · Backpropagation</small> | ★ MVP | ✅ pubblicata |
+| 2.4 | SGD, mini-batch ed epoche <br/><small>`sgd-minibatch` · SGD, mini-batches and epochs</small> | ● 2ª ondata | ⏳ da fare |
+| 2.5 | Ottimizzatori <br/><small>`optimizers` · Optimizers</small> | ● 2ª ondata | ⏳ da fare |
+| 2.6 | Learning rate schedule <br/><small>`lr-schedules` · Learning rate schedules</small> | ● 2ª ondata | ⏳ da fare |
+| 2.7 | Inizializzazione dei pesi <br/><small>`weight-init` · Weight initialization</small> | ● 2ª ondata | ⏳ da fare |
+| 2.8 | Gradienti che svaniscono o esplodono <br/><small>`vanishing-exploding` · Vanishing and exploding gradients</small> | ● 2ª ondata | ⏳ da fare |
+
+## Modulo 3 · Generalizzazione e regolarizzazione
+*Generalization and regularization*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 3.1 | [[3.1 Overfitting e underfitting]] <br/><small>`overfitting` · Overfitting and underfitting</small> | ★ MVP | ✅ pubblicata |
+| 3.2 | Regolarizzazione L1/L2 <br/><small>`l1-l2-regularization` · L1/L2 regularization</small> | ● 2ª ondata | ⏳ da fare |
+| 3.3 | Dropout <br/><small>`dropout` · Dropout</small> | ● 2ª ondata | ⏳ da fare |
+| 3.4 | Normalizzazione <br/><small>`normalization` · Normalization</small> | ● 2ª ondata | ⏳ da fare |
+| 3.5 | Connessioni residue <br/><small>`residual-connections` · Residual connections</small> | ● 2ª ondata | ⏳ da fare |
+| 3.6 | Data augmentation ed early stopping <br/><small>`augmentation-early-stopping` · Data augmentation and early stopping</small> | ○ avanzato | ⏳ da fare |
+
+## Modulo 4 · Reti convoluzionali (CNN)
+*Convolutional networks (CNN)*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 4.1 | [[4.1 La convoluzione]] <br/><small>`convolution` · Convolution</small> | ★ MVP | ✅ pubblicata |
+| 4.2 | Padding, stride, dilation, campo recettivo <br/><small>`padding-stride-receptive-field` · Padding, stride, dilation, receptive field</small> | ● 2ª ondata | ⏳ da fare |
+| 4.3 | Pooling e architettura CNN completa <br/><small>`pooling-cnn` · Pooling and the complete CNN architecture</small> | ● 2ª ondata | ⏳ da fare |
+| 4.4 | Disegna una cifra (MNIST nel browser) <br/><small>`mnist-live` · Draw a digit (MNIST in the browser)</small> | ● 2ª ondata | ⏳ da fare |
+| 4.5 | Storia delle architetture <br/><small>`cnn-architectures` · A history of architectures</small> | ○ avanzato | ⏳ da fare |
+| 4.6 | Cosa "vede" una CNN <br/><small>`cnn-interpretability` · What a CNN "sees"</small> | ○ avanzato | ⏳ da fare |
+
+## Modulo 5 · Sequenze: RNN, LSTM, GRU
+*Sequences: RNN, LSTM, GRU*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 5.1 | Reti ricorrenti (RNN) <br/><small>`rnn` · Recurrent networks (RNN)</small> | ● 2ª ondata | ⏳ da fare |
+| 5.2 | LSTM e GRU <br/><small>`lstm-gru` · LSTM and GRU</small> | ● 2ª ondata | ⏳ da fare |
+| 5.3 | Seq2seq e prima attenzione <br/><small>`seq2seq-attention` · Seq2seq and early attention</small> | ○ avanzato | ⏳ da fare |
+
+## Modulo 6 · Rappresentazioni ed embedding
+*Representations and embeddings*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 6.1 | [[6.1 Word embedding]] <br/><small>`word-embeddings` · Word embeddings</small> | ★ MVP | ✅ pubblicata |
+| 6.2 | Tokenizzazione (BPE) <br/><small>`tokenization-bpe` · Tokenization (BPE)</small> | ● 2ª ondata | ⏳ da fare |
+| 6.3 | Spazi latenti <br/><small>`latent-spaces` · Latent spaces</small> | ○ avanzato | ⏳ da fare |
+
+## Modulo 7 · Transformer e Large Language Model
+*Transformers and Large Language Models*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 7.1 | [[7.1 Self-attention]] <br/><small>`self-attention` · Self-attention</small> | ★ MVP | ✅ pubblicata |
+| 7.2 | Multi-head attention <br/><small>`multi-head-attention` · Multi-head attention</small> | ● 2ª ondata | ⏳ da fare |
+| 7.3 | Codifica posizionale <br/><small>`positional-encoding` · Positional encoding</small> | ● 2ª ondata | ⏳ da fare |
+| 7.4 | Il blocco Transformer completo <br/><small>`transformer-block` · The complete Transformer block</small> | ● 2ª ondata | ⏳ da fare |
+| 7.5 | [[7.5 Generazione temperatura, top-k, top-p]] <br/><small>`sampling` · Generation: temperature, top-k, top-p</small> | ★ MVP | ✅ pubblicata |
+| 7.6 | Addestramento degli LLM <br/><small>`llm-training` · Training LLMs</small> | ○ avanzato | ⏳ da fare |
+| 7.7 | Efficienza <br/><small>`efficiency` · Efficiency</small> | ○ avanzato | ⏳ da fare |
+| 7.8 | Vision Transformer <br/><small>`vision-transformer` · Vision Transformer</small> | ○ avanzato | ⏳ da fare |
+
+## Modulo 8 · Modelli generativi
+*Generative models*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 8.1 | Autoencoder e VAE <br/><small>`vae` · Autoencoders and VAEs</small> | ● 2ª ondata | ⏳ da fare |
+| 8.2 | GAN <br/><small>`gan` · GANs</small> | ● 2ª ondata | ⏳ da fare |
+| 8.3 | Modelli di diffusione <br/><small>`diffusion` · Diffusion models</small> | ● 2ª ondata | ⏳ da fare |
+| 8.4 | Normalizing flows e flow matching <br/><small>`flows` · Normalizing flows and flow matching</small> | ○ avanzato | ⏳ da fare |
+
+## Modulo 9 · Temi avanzati
+*Advanced topics*
+
+| Codice | Lezione | Ondata | Stato |
+|---|---|---|---|
+| 9.1 | Esempi avversari <br/><small>`adversarial-examples` · Adversarial examples</small> | ○ avanzato | ⏳ da fare |
+| 9.2 | Apprendimento contrastivo e self-supervised <br/><small>`contrastive-learning` · Contrastive and self-supervised learning</small> | ○ avanzato | ⏳ da fare |
+| 9.3 | Graph Neural Networks <br/><small>`graph-neural-networks` · Graph Neural Networks</small> | ○ avanzato | ⏳ da fare |
+| 9.4 | Interpretabilità meccanicistica <br/><small>`mechanistic-interpretability` · Mechanistic interpretability</small> | ○ avanzato | ⏳ da fare |
+
+## Idee di laboratorio per le lezioni da fare
+Le idee per ogni lezione futura (teoria, grafica interattiva, esercizio d'esempio, video) sono nel piano dei contenuti `docs/piano-v1-deep-learning.md` → [[Roadmap]]
+
+Collegamenti: [[Modello dei contenuti]] · [[Roadmap]] · [[00 Home]]

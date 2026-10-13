@@ -1,0 +1,52 @@
+slug: backpropagation
+level: intermediate
+readingMinutes: 35
+oneLiner:
+  it: "La backpropagation calcola il gradiente di tutti i parametri applicando la regola della catena al grafo delle operazioni, dalla loss verso l'indietro, in un tempo paragonabile a una sola passata in avanti."
+  en: "Backpropagation computes the gradient of every parameter by applying the chain rule to the graph of operations, from the loss backward, in a time comparable to a single forward pass."
+prerequisites: [derivatives-chain-rule, gradient, mlp, gradient-descent]
+knowledge:
+  it:
+    - "Derivata di una funzione composta in una variabile: (g(f(x)))' = g'(f(x))·f'(x)"
+    - "Derivata parziale: come cambia una funzione se si muove una sola variabile"
+    - "Prodotto matrice-vettore e trasposta di una matrice"
+  en:
+    - "Derivative of a composite function of one variable: (g(f(x)))' = g'(f(x))·f'(x)"
+    - "Partial derivative: how a function changes when only one variable moves"
+    - "Matrix-vector product and the transpose of a matrix"
+lab: backpropagation
+videos:
+  - youtubeId: "Ilg3gGewQ5U"
+    title: "Backpropagation, intuitively | Deep Learning Chapter 3"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "L'intuizione visiva: come ogni esempio 'tira' pesi e attivazioni, e come gli aggiustamenti si propagano all'indietro."
+      en: "The visual intuition: how each example 'pulls' on weights and activations, and how the adjustments propagate backward."
+  - youtubeId: "tIeHLnjs5U8"
+    title: "Backpropagation calculus | Deep Learning Chapter 4"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "La stessa idea scritta con la regola della catena su una rete a un neurone per strato: i passaggi che ricavi nella derivazione."
+      en: "The same idea written with the chain rule on a one-neuron-per-layer network: the steps you derive in this lesson."
+  - youtubeId: "VMj-3S1tku0"
+    title: "The spelled-out intro to neural networks and backpropagation: building micrograd"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce da zero il motore di autodifferenziazione che implementi nell'esercizio di codice, con il grafo che il laboratorio disegna."
+      en: "Builds from scratch the autodiff engine you implement in the coding exercise, with the graph the lab draws."
+readings:
+  - title: "Calculus on Computational Graphs: Backpropagation (Christopher Olah)"
+    url: "https://colah.github.io/posts/2015-08-Backprop/"
+    kind: article
+  - title: "Neural Networks and Deep Learning (Nielsen), chapter 2 - How the backpropagation algorithm works"
+    url: "http://neuralnetworksanddeeplearning.com/chap2.html"
+    kind: book
+  - title: "Dive into Deep Learning - Forward Propagation, Backward Propagation, and Computational Graphs"
+    url: "https://d2l.ai/chapter_multilayer-perceptrons/backprop.html"
+    kind: book

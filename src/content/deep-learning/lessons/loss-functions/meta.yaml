@@ -1,0 +1,52 @@
+slug: loss-functions
+level: base
+readingMinutes: 30
+oneLiner:
+  it: "Una funzione di perdita trasforma l'errore di una rete in un numero da minimizzare; la scelta della perdita decide anche quanto forte è il segnale che la rete riceve quando sbaglia."
+  en: "A loss function turns a network's error into a number to minimize; the choice of loss also decides how strong a signal the network receives when it is wrong."
+prerequisites: [activation-functions, probability-information]
+knowledge:
+  it:
+    - "Logaritmo naturale ed esponenziale: ln(e^x) = x e la derivata di ln x è 1/x"
+    - "Derivata di una funzione composta (regola della catena) a livello intuitivo"
+    - "Una probabilità è un numero tra 0 e 1; le probabilità di tutti gli esiti possibili sommano a 1"
+  en:
+    - "Natural logarithm and exponential: ln(e^x) = x and the derivative of ln x is 1/x"
+    - "Derivative of a composite function (chain rule) at an intuitive level"
+    - "A probability is a number between 0 and 1; the probabilities of all possible outcomes sum to 1"
+lab: loss-functions
+videos:
+  - youtubeId: "6ArSys5qHAU"
+    title: "Neural Networks Part 6: Cross Entropy"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega con numeri semplici perché per classificare si usa la cross-entropy invece dell'errore quadratico, e come si calcola."
+      en: "Explains with simple numbers why classification uses cross-entropy instead of squared error, and how to compute it."
+  - youtubeId: "ErfnhcEV1O8"
+    title: "A Short Introduction to Entropy, Cross-Entropy and KL-Divergence"
+    channel: "Aurélien Géron"
+    lang: en
+    start: 0
+    why:
+      it: "Il legame tra informazione, entropia e cross-entropy: la base teorica del perché si usa il logaritmo."
+      en: "The link between information, entropy and cross-entropy: the theoretical reason why the logarithm appears."
+  - youtubeId: "xBEh66V9gZo"
+    title: "Neural Networks Part 7: Cross Entropy Derivatives and Backpropagation"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra a mano il gradiente della cross-entropy rispetto ai logit (predizione meno bersaglio) che ricaverai nella derivazione."
+      en: "Works out by hand the gradient of cross-entropy with respect to the logits (prediction minus target) that you derive in this lesson."
+readings:
+  - title: "Dive into Deep Learning - Softmax Regression (loss function and cross-entropy)"
+    url: "https://d2l.ai/chapter_linear-classification/softmax-regression.html"
+    kind: book
+  - title: "Neural Networks and Deep Learning (Nielsen), chapter 3 - The cross-entropy cost function"
+    url: "http://neuralnetworksanddeeplearning.com/chap3.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), section 3.13 Information Theory"
+    url: "https://www.deeplearningbook.org/contents/prob.html"
+    kind: book

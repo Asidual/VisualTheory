@@ -1,0 +1,7 @@
+Per una rete, una foto è una griglia di numeri: i pixel. Guardarli tutti insieme è inutile e costoso, perché per riconoscere un bordo bastano pochi pixel vicini. La **convoluzione** usa un piccolo **filtro** (*kernel*): una griglia di pochi pesi che scorre sull'immagine e, in ogni posizione, misura quanto il pezzo che sta sotto assomiglia al suo disegno. È sempre lo stesso filtro, ovunque, quindi bastano pochissimi numeri per guardare tutta l'immagine.
+
+<Example title="la finestrella che cerca">
+
+Cerchi i trattini verticali in una foto. Prendi una finestrella di 3 per 3 pixel e la appoggi in un angolo. Ti chiedi: "qui c'è un trattino verticale?" e scrivi un voto da 0 a 10 su un foglio. Poi sposti la finestrella di un pixel e ripeti, finché hai coperto tutta la foto. Non serve un cercatore diverso per ogni posizione: è sempre la stessa finestrella. I voti, messi in griglia, formano una nuova immagine: la **mappa delle caratteristiche** (*feature map*).
+
+</Example>

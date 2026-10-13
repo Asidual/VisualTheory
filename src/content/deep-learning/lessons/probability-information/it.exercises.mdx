@@ -1,0 +1,258 @@
+import starter from './code/info.starter.py?raw';
+import solution from './code/info.solution.py?raw';
+import tests from './code/info.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Quale di questi eventi ti dà più informazione (più sorpresa) quando accade?"
+  options={[
+    {
+      text: "Esce testa con una moneta equa.",
+      explanation: "La probabilità è $1/2$, quindi la sorpresa è $-\\log_2(1/2) = 1$ bit: è il valore di riferimento, il più basso tra questi eventi non certi."
+    },
+    {
+      text: "Esce il 6 con un dado equo.",
+      explanation: "La probabilità è $1/6$, quindi la sorpresa è $\\log_2 6 = 2.585$ bit: più della moneta, ma meno della carta."
+    },
+    {
+      text: "Estrai proprio l'asso di picche da un mazzo di 52 carte ben mescolato.",
+      correct: true,
+      explanation: "La probabilità è $1/52$, la più bassa dei quattro eventi, e la sorpresa è $\\log_2 52 = 5.70$ bit. Più un evento è raro, più ti dice quando accade."
+    },
+    {
+      text: "Domani il sole sorge.",
+      explanation: "La probabilità è praticamente $1$, quindi la sorpresa è praticamente $0$ bit: un evento quasi certo non ti dice niente di nuovo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quattro esiti possibili. Quale di queste distribuzioni ha l'entropia più alta?"
+  options={[
+    {
+      text: "$(0.25, 0.25, 0.25, 0.25)$",
+      correct: true,
+      explanation: "È la distribuzione uniforme: $H = \\log_2 4 = 2$ bit, il massimo possibile con quattro esiti. Non hai nessun indizio su cosa uscirà."
+    },
+    {
+      text: "$(0.7, 0.1, 0.1, 0.1)$",
+      explanation: "Un esito domina: $H = 0.7\\cdot 0.515 + 3\\cdot 0.1\\cdot 3.322 = 1.357$ bit, sotto i $2$ bit dell'uniforme."
+    },
+    {
+      text: "$(0.97, 0.01, 0.01, 0.01)$",
+      explanation: "Quasi certo: $H = 0.242$ bit. È il caso più prevedibile dei quattro, quindi quello con l'entropia più bassa."
+    },
+    {
+      text: "$(0.5, 0.5, 0, 0)$",
+      explanation: "Due esiti sono impossibili e non contano ($0\\log 0 = 0$): resta una moneta equa, $H = 1$ bit."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Siano $P$ la distribuzione vera e $Q$ il modello. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "$H(P, Q) \\ge H(P)$ per ogni modello $Q$.",
+      correct: true,
+      explanation: "Corretto: $H(P, Q) = H(P) + D_{\\mathrm{KL}}(P\\,\\|\\,Q)$ e la KL non è mai negativa. L'entropia dei dati è un pavimento per la perdita."
+    },
+    {
+      text: "$D_{\\mathrm{KL}}(P\\,\\|\\,Q) = D_{\\mathrm{KL}}(Q\\,\\|\\,P)$ sempre.",
+      explanation: "No: con $P = (0.9, 0.1)$ e $Q = (0.5, 0.5)$ le due divergenze valgono $0.531$ e $0.737$ bit. La KL non è simmetrica, quindi non è una distanza."
+    },
+    {
+      text: "Se $Q$ dà probabilità $0$ a un esito che $P$ può produrre, $H(P, Q)$ è infinita.",
+      correct: true,
+      explanation: "Corretto: nella somma compare $-p_i\\log 0 = +\\infty$ con $p_i > 0$. Il modello ha detto «non succederà mai» e succede."
+    },
+    {
+      text: "$D_{\\mathrm{KL}}(P\\,\\|\\,Q) = 0$ se e solo se $Q = P$.",
+      correct: true,
+      explanation: "Corretto: la disuguaglianza $\\ln x \\le x - 1$ ha uguaglianza solo per $x = 1$, cioè $q_i = p_i$ per ogni esito possibile."
+    },
+    {
+      text: "Se $Q$ è molto sbagliato, la KL può diventare negativa.",
+      explanation: "No: $D_{\\mathrm{KL}} \\ge 0$ per ogni coppia di distribuzioni (disuguaglianza di Gibbs). Un modello sbagliato rende la KL grande o infinita, mai negativa."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una perdita di entropia incrociata vale $1.75$ bit. Quanto vale la stessa quantità espressa in nat?"
+  options={[
+    {
+      text: "$1.213$ nat",
+      correct: true,
+      explanation: "Un bit vale $\\ln 2 \\approx 0.693$ nat, quindi $1.75\\cdot 0.693 = 1.213$ nat. Si moltiplica per $\\ln 2$ perché $\\ln x = \\ln 2\\cdot\\log_2 x$."
+    },
+    {
+      text: "$2.525$ nat",
+      explanation: "Hai diviso per $\\ln 2$ invece di moltiplicare: $1.75/0.693 = 2.525$. Questo è il passaggio inverso, dai nat ai bit."
+    },
+    {
+      text: "$1.75$ nat: l'unità non cambia il numero.",
+      explanation: "No: è la stessa quantità ma con un'altra unità, e il numero cambia di un fattore $\\ln 2$ (come 1 km e 0.62 miglia)."
+    },
+    {
+      text: "$0.693$ nat",
+      explanation: "È il valore di $\\ln 2$, cioè $1$ bit in nat, non la tua perdita."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="L'entropia di una moneta truccata">
+
+Una moneta dà testa con probabilità $0.8$ e croce con probabilità $0.2$.
+
+**(a)** Calcola la sorpresa di testa e di croce, in bit.
+
+**(b)** Calcola l'entropia $H(P)$ in bit.
+
+**(c)** Un modello $Q = (0.5, 0.5)$ crede che la moneta sia equa. Calcola $H(P, Q)$ e $D_{\mathrm{KL}}(P\,\|\,Q)$ e di' che cosa significano.
+
+**(d)** Esprimi $H(P)$ in nat.
+
+<Hint>
+
+Per i logaritmi: $\log_2 0.8 = \log_2 4 - \log_2 5 = 2 - 2.322 = -0.322$, e $\log_2 0.2 = -\log_2 5 = -2.322$. Poi pesa ogni sorpresa con la probabilità del suo esito.
+
+</Hint>
+
+<Solution>
+
+**(a)** La sorpresa è $-\log_2 p$:
+
+$$
+-\log_2 0.8 = 0.322 \text{ bit}, \qquad -\log_2 0.2 = 2.322 \text{ bit}
+$$
+
+Testa è l'esito comune e sorprende poco; croce è raro e sorprende molto.
+
+**(b)** L'entropia è la sorpresa media, ogni valore pesato con la sua probabilità:
+
+$$
+H(P) = 0.8\cdot 0.322 + 0.2\cdot 2.322 = 0.258 + 0.464 = 0.722 \text{ bit}
+$$
+
+È meno della moneta equa ($1$ bit): la moneta è più prevedibile.
+
+**(c)** Poiché $\log_2 0.5 = -1$ per entrambi gli esiti:
+
+$$
+H(P, Q) = -0.8\log_2 0.5 - 0.2\log_2 0.5 = 0.8 + 0.2 = 1 \text{ bit}
+$$
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = H(P, Q) - H(P) = 1 - 0.722 = 0.278 \text{ bit}
+$$
+
+Chi usa il modello «moneta equa» paga $1$ bit a lancio invece dei $0.722$ del modello giusto: spreca in media $0.278$ bit a lancio. (Un modello uniforme paga sempre $\log_2 n = 1$ bit, qualunque sia la moneta.)
+
+**(d)** Si moltiplica per $\ln 2 = 0.693$:
+
+$$
+H(P) = 0.722\cdot 0.693 = 0.500 \text{ nat}
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Entropia incrociata e KL a mano">
+
+Siano $P = (1/2,\ 1/4,\ 1/4)$ la distribuzione vera e $Q = (1/4,\ 1/4,\ 1/2)$ il modello.
+
+**(a)** Calcola $H(P)$ in bit.
+
+**(b)** Calcola $H(P, Q)$ in bit.
+
+**(c)** Ricava $D_{\mathrm{KL}}(P\,\|\,Q)$ come differenza e verificalo con la formula $\sum_i p_i\log_2(p_i/q_i)$.
+
+**(d)** Controlla che $H(P)$ rispetti il limite $H(P) \le \log_2 3$.
+
+<Hint>
+
+Qui tutte le probabilità sono potenze di $1/2$, quindi i logaritmi in base 2 sono numeri interi: $\log_2(1/2) = -1$, $\log_2(1/4) = -2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $H(P) = -\tfrac12\log_2\tfrac12 - \tfrac14\log_2\tfrac14 - \tfrac14\log_2\tfrac14 = 0.5\cdot 1 + 0.25\cdot 2 + 0.25\cdot 2 = 1.5$ bit.
+
+**(b)** Si usano le probabilità di $P$ come pesi e quelle di $Q$ dentro il logaritmo:
+
+$$
+H(P, Q) = -\tfrac12\log_2\tfrac14 - \tfrac14\log_2\tfrac14 - \tfrac14\log_2\tfrac12 = 0.5\cdot 2 + 0.25\cdot 2 + 0.25\cdot 1 = 1.75 \text{ bit}
+$$
+
+**(c)** Per differenza: $D_{\mathrm{KL}}(P\,\|\,Q) = 1.75 - 1.5 = 0.25$ bit. Con la formula diretta:
+
+$$
+\tfrac12\log_2\frac{1/2}{1/4} + \tfrac14\log_2\frac{1/4}{1/4} + \tfrac14\log_2\frac{1/4}{1/2} = 0.5\cdot 1 + 0.25\cdot 0 + 0.25\cdot(-1) = 0.25 \text{ bit}
+$$
+
+I due risultati coincidono, come garantisce $H(P, Q) = H(P) + D_{\mathrm{KL}}(P\,\|\,Q)$. Si noti che un singolo termine della KL (l'ultimo) può essere negativo: conta solo la somma.
+
+**(d)** Il limite è $\log_2 3 = 1.585$ bit e $1.5 \le 1.585$: la condizione è rispettata. Non c'è uguaglianza perché $P$ non è uniforme; con $P = (1/3, 1/3, 1/3)$ si avrebbe esattamente $H = 1.585$ bit.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Asimmetria e infinito">
+
+Siano $P = (1/2,\ 1/2,\ 0)$ la distribuzione vera e $Q = (1/2,\ 1/4,\ 1/4)$ il modello.
+
+**(a)** Calcola $D_{\mathrm{KL}}(P\,\|\,Q)$ in bit. Come tratti il terzo esito, che ha $p_3 = 0$?
+
+**(b)** Che cosa succede a $D_{\mathrm{KL}}(Q\,\|\,P)$? Perché?
+
+**(c)** Che cosa ti dicono i due risultati su $Q$ come modello dei dati di $P$?
+
+<Hint>
+
+Ricorda la convenzione $0\log 0 = 0$ per i termini con $p_i = 0$. Nel calcolo di $D_{\mathrm{KL}}(Q\,\|\,P)$ i pesi sono le probabilità $q_i$ e nel quoziente il denominatore è $p_i$.
+
+</Hint>
+
+<Solution>
+
+**(a)** L'esito $3$ ha $p_3 = 0$: non contribuisce (convenzione $0\log 0 = 0$). Restano i primi due:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = \tfrac12\log_2\frac{1/2}{1/2} + \tfrac12\log_2\frac{1/2}{1/4} = 0.5\cdot 0 + 0.5\cdot 1 = 0.5 \text{ bit}
+$$
+
+Equivale a $H(P, Q) - H(P) = 1.5 - 1$, con $H(P) = 1$ (una moneta equa) e $H(P, Q) = 0.5\cdot 1 + 0.5\cdot 2 = 1.5$.
+
+**(b)** Qui i pesi sono le $q_i$. Il terzo termine è $q_3\log_2(q_3/p_3) = \tfrac14\log_2\frac{1/4}{0}$: ha peso positivo ($q_3 = 1/4$) e un denominatore nullo, quindi vale $+\infty$. Perciò $D_{\mathrm{KL}}(Q\,\|\,P) = \infty$. Il motivo: se i dati venissero da $Q$ e il modello fosse $P$, l'esito $3$ comparirebbe una volta su quattro ma $P$ lo considera impossibile.
+
+**(c)** Le due direzioni misurano cose diverse. $D_{\mathrm{KL}}(P\,\|\,Q) = 0.5$ bit è finita: $Q$ dà probabilità positiva a tutto ciò che $P$ può produrre, e spreca solo mezzo bit perché distribuisce $1/4$ su un esito che non esce mai. Invece $D_{\mathrm{KL}}(Q\,\|\,P)$ è infinita perché la direzione conta: la KL non è simmetrica. Nell'addestramento serve $D_{\mathrm{KL}}(P\,\|\,Q)$, con i dati a sinistra, e il pericolo è l'altro caso, un modello che esclude esiti che i dati contengono.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Entropia, entropia incrociata e KL" starter={starter} solution={solution} tests={tests}>
+
+Scrivi le tre funzioni `entropy(p)`, `cross_entropy(p, q)` e `kl_divergence(p, q)`, tutte in **bit** (logaritmo in base 2, `np.log2`). Ricevono distribuzioni di probabilità come liste o array NumPy e restituiscono un numero.
+
+Due casi limite sono il punto dell'esercizio. Gli esiti con $p_i = 0$ non contribuiscono (convenzione $0\log 0 = 0$): calcolare `0 * np.log2(0)` darebbe `nan`, quindi somma solo sugli esiti con `p > 0`. Se `q_i = 0` dove `p_i > 0`, l'entropia incrociata vale `float("inf")`, e così la KL. La KL si ricava dalle due funzioni precedenti con $D_{\mathrm{KL}}(P\,\|\,Q) = H(P, Q) - H(P)$.
+
+Premi *Esegui* per vedere i valori della moneta $(0.9, 0.1)$ contro il modello equo, e *Verifica* per lanciare i test. Poi sperimenta: calcola l'entropia di un dado equo (`[1/6] * 6`, atteso $2.585$) e passa ai nat sostituendo `np.log2` con `np.log`: i valori si moltiplicano per $\ln 2$.
+
+</CodeExercise>
+
+</ExerciseGroup>

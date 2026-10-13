@@ -1,0 +1,42 @@
+slug: gradient-descent
+level: base
+readingMinutes: 25
+oneLiner:
+  it: "Per minimizzare una funzione, fai piccoli passi nella direzione in cui scende più ripida."
+  en: "To minimize a function, take small steps in the direction of steepest descent."
+prerequisites: [derivatives-chain-rule, gradient, loss-functions]
+knowledge:
+  it:
+    - "Concetto di funzione di due variabili e delle sue curve di livello"
+    - "Derivata parziale a livello intuitivo: come cambia f se si muove una sola variabile"
+  en:
+    - "Functions of two variables and their level curves"
+    - "Partial derivatives at an intuitive level: how f changes when only one variable moves"
+lab: gradient-descent
+videos:
+  - youtubeId: "IHZwWFHWa-w"
+    title: "Gradient descent, how neural networks learn | Deep Learning Chapter 2"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "L'intuizione visiva più chiara della discesa del gradiente applicata ai pesi di una rete: la funzione di costo come paesaggio."
+      en: "The clearest visual intuition for gradient descent applied to a network's weights: the cost function as a landscape."
+  - youtubeId: "sDv4f4s2SB8"
+    title: "Gradient Descent, Step-by-Step"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Un esempio numerico lento e completo: calcola a mano la derivata, il passo e il criterio di arresto, utile per controllare i tuoi esercizi."
+      en: "A slow, complete numerical example: derivative, step size and stopping rule worked out by hand, handy for checking your own exercises."
+readings:
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §4.3 Gradient-Based Optimization"
+    url: "https://www.deeplearningbook.org/contents/numerical.html"
+    kind: book
+  - title: "Dive into Deep Learning - Gradient Descent"
+    url: "https://d2l.ai/chapter_optimization/gd.html"
+    kind: book
+  - title: "Distill - Why Momentum Really Works"
+    url: "https://distill.pub/2017/momentum/"
+    kind: interactive

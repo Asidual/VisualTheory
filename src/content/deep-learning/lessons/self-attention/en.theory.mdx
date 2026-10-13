@@ -1,0 +1,255 @@
+## Intuition
+
+Read this sentence: "The cat did not drink the milk because *it* was too hot." What does "it" refer to? The milk, of course. Change two words, "…because *it* was too full", and the reference flips to the cat. The meaning of a word depends on the other words in the sentence, and a word embedding (lesson 6.1) on its own is not enough: it gives "it" the same vector no matter what surrounds it.
+
+**Self-attention** solves this in a surprisingly simple way: it makes **every word rebuild its own vector by looking at all the other words**, giving more weight to the ones it needs. The mechanism resembles a library search:
+
+- every word writes a **question** (*query*): "what kind of words am I interested in?";
+- every word also carries a **label** (*key*) on its folder: "this is what I am about";
+- every word finally holds a **content** (*value*): the information it hands over to whoever consults it.
+
+A word compares its own question with the labels of *all* the words in the sentence (itself included), gets a degree of match for each one, and then reads the contents **in proportion** to that degree: a weighted average. The result is a new vector for that word, enriched by its context. It is called "self" because queries, labels and contents all come from the same sequence.
+
+In the preview at the top of the page, move the slider from one word to the next: each row of the heat map is a word "looking at" the others, and the number in each cell is its share of attention. The rest of the lesson explains *how* those numbers are computed, *why* the formula has exactly this shape, and *why* a mysterious division by $\sqrt{d}$ appears.
+
+<Callout type="notation">
+
+- $n$ is the number of tokens (the "words", or word pieces, of the sequence); $d_{\text{model}}$ is the dimension of the vectors entering the layer.
+- $\mathbf{X}\in\mathbb{R}^{n\times d_{\text{model}}}$ is the input matrix: row $i$ is the vector $\mathbf{x}_i^{\top}$ of token $i$. Vectors are columns, so the rows of a matrix are written transposed.
+- $\mathbf{W}_Q,\mathbf{W}_K\in\mathbb{R}^{d_{\text{model}}\times d_k}$ and $\mathbf{W}_V\in\mathbb{R}^{d_{\text{model}}\times d_v}$ are parameter matrices (part of $\boldsymbol{\theta}$), learned during training. We compute $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, $\mathbf{K}=\mathbf{X}\mathbf{W}_K$, $\mathbf{V}=\mathbf{X}\mathbf{W}_V$; their rows are $\mathbf{q}_i^{\top},\mathbf{k}_i^{\top},\mathbf{v}_i^{\top}$.
+- The indices $i$ and $j$ number the *tokens* (query and key), not the layers: layers use a superscript, as in $\mathbf{W}^{(l)}$.
+- $s_{ij}$ is the score between query $i$ and key $j$; $\alpha_{ij}$ is the attention weight; $\mathbf{A}=(\alpha_{ij})$ is the $n\times n$ matrix of weights; $\mathbf{o}_i$ is the output of token $i$.
+- In the lab, so that you can see the numbers, the vectors $\mathbf{q}_i,\mathbf{k}_i,\mathbf{v}_i$ are written by hand (or random) instead of being computed from $\mathbf{X}$ and the $\mathbf{W}$ matrices, and $d_k=d_v=d$.
+
+</Callout>
+
+## Formalization
+
+### From words to vectors: query, key and value
+
+We start from the matrix $\mathbf{X}$ with one vector per token. Three linear projections, each with its own parameters, produce three different vectors for every token: its question, its label and its content:
+
+$$
+\mathbf{Q}=\mathbf{X}\mathbf{W}_Q,\qquad \mathbf{K}=\mathbf{X}\mathbf{W}_K,\qquad \mathbf{V}=\mathbf{X}\mathbf{W}_V
+$$
+
+### The attention formula
+
+For a single token $i$ the computation has three stages. First, the **scores**: the dot product between its query and the key of each token $j$, divided by $\sqrt{d_k}$ (the reason is in the Derivation):
+
+$$
+s_{ij}=\frac{\mathbf{q}_i^{\top}\mathbf{k}_j}{\sqrt{d_k}}
+$$
+
+Second, the **weights**: the softmax of the scores in row $i$ turns them into positive numbers that sum to 1:
+
+$$
+\alpha_{ij}=\frac{\exp(s_{ij})}{\sum_{l=1}^{n}\exp(s_{il})}
+$$
+
+Third, the **output**: the average of the values weighted by the $\alpha_{ij}$:
+
+$$
+\mathbf{o}_i=\sum_{j=1}^{n}\alpha_{ij}\,\mathbf{v}_j
+$$
+
+For all tokens at once the three stages are written in matrix form, with the softmax applied to **each row** of the product $\mathbf{Q}\mathbf{K}^{\top}$:
+
+$$
+\operatorname{Attention}(\mathbf{Q},\mathbf{K},\mathbf{V})=\operatorname{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}}\right)\mathbf{V}
+$$
+
+### A worked example
+
+Take the sentence of the lab's *Easy* scenario, "the cat drinks the milk" (5 tokens), with $d_k=2$. We compute the row of the word **"cat"**, whose query is $\mathbf{q}=(0.5,\ 1.5)$. The keys and values of the five tokens are:
+
+- the₁: $\mathbf{k}=(0.5,\,-0.5)$, $\mathbf{v}=(0.1,\,0.1)$
+- cat: $\mathbf{k}=(2.0,\,0.5)$, $\mathbf{v}=(1.0,\,0.0)$
+- drinks: $\mathbf{k}=(0.5,\,2.0)$, $\mathbf{v}=(0.0,\,1.0)$
+- the₂: $\mathbf{k}=(0.5,\,-0.5)$, $\mathbf{v}=(0.1,\,0.1)$
+- milk: $\mathbf{k}=(1.5,\,-1.0)$, $\mathbf{v}=(0.9,\,0.2)$
+
+The dot products $\mathbf{q}^{\top}\mathbf{k}_j$ are, in order, $0.25-0.75=-0.5$; $1.0+0.75=1.75$; $0.25+3.0=3.25$; $-0.5$; $0.75-1.5=-0.75$. Dividing by $\sqrt{2}\approx 1.414$ gives the scores
+
+$$
+(-0.354,\ 1.237,\ 2.298,\ -0.354,\ -0.530)
+$$
+
+The exponentials are $(0.702,\ 3.446,\ 9.954,\ 0.702,\ 0.589)$, which add up to $15.393$; dividing each by the sum gives the weights
+
+$$
+\boldsymbol{\alpha}=(0.046,\ 0.224,\ 0.647,\ 0.046,\ 0.038)
+$$
+
+Almost two thirds of the attention of "cat" goes to "drinks": the subject looks for its verb. The output is the weighted average of the values:
+
+$$
+\mathbf{o}=0.046\,(0.1,0.1)+0.224\,(1,0)+0.647\,(0,1)+0.046\,(0.1,0.1)+0.038\,(0.9,0.2)\approx(0.267,\ 0.663)
+$$
+
+The new vector of "cat" is shifted toward the value of "drinks" $(0,1)$: it now carries information about the verb it is related to. In the lab (*Easy* scenario, word "cat") you find exactly these numbers in the table and in the readout.
+
+<Callout type="insight">
+
+Query and key decide **where to look**; the value decides **what to bring back**. These are three different roles, and that is what makes attention *asymmetric*: in the lab "cat" gives 65% of its weight to "drinks", but "drinks" gives only 45% to "cat", because their queries look for different things. If query and key were the same vector, the score $\mathbf{x}_i^{\top}\mathbf{x}_j$ would be symmetric and among vectors of similar length every word would tend to look mostly at itself (a vector is more aligned with itself than with any other vector of the same length).
+
+</Callout>
+
+### Properties to keep in mind
+
+1. **Every row of $\mathbf{A}$ is a probability distribution** (positive, sums to 1), so $\mathbf{o}_i$ is a *convex combination* of the values: it always lies in the "hull" enclosing the vectors $\mathbf{v}_j$.
+2. **Every token can look at every other token in a single step**, at any distance: this is the advantage over recurrent networks (lesson 5.1), where information must travel through all the intermediate steps.
+3. **The cost is quadratic:** the score matrix has $n^2$ entries, so time and memory grow as $n^2$ in the sequence length (more in lesson 7.7).
+4. **There is no notion of order:** if the tokens are shuffled, the outputs are shuffled in the same way (we prove it below). That is why a positional encoding is added (lesson 7.3).
+
+<Callout type="mistake">
+
+Three frequent errors in hand calculations and in code:
+
+- **Softmax over the wrong axis.** The weights of one *query* (one row of $\mathbf{A}$) sum to 1. The columns do not: a key may receive a lot of attention overall, or almost none. In NumPy: `axis=-1`, not `axis=0`.
+- **Dividing by $d_k$ instead of $\sqrt{d_k}$**, or by the number of tokens $n$. The square root is not a whim: it is the value that keeps the variance of the scores constant (see Step 5).
+- **Mixing up key and value.** The key is only used to compute *how much* a token weighs; what gets averaged and carried into the output is its value.
+
+</Callout>
+
+## Derivation
+
+Here we answer three questions: (1) why are a dot product and a softmax the right choice for "comparing" and "choosing"? (2) how does the matrix form come about, and what shape does each object have? (3) where does the factor $1/\sqrt{d_k}$ come from, and what goes wrong without it?
+
+### Step 1: the dot product as a compatibility measure
+
+For two vectors $\mathbf{q},\mathbf{k}\in\mathbb{R}^{d}$ the dot product can be written with the angle $\varphi$ between them (lesson 0.2):
+
+$$
+\mathbf{q}^{\top}\mathbf{k}=\sum_{t=1}^{d}q_t k_t=\lVert\mathbf{q}\rVert\,\lVert\mathbf{k}\rVert\cos\varphi
+$$
+
+It is largest when the two vectors point the same way ($\cos\varphi=1$), zero when they are perpendicular, negative when they are opposite. So $s_{ij}$ is high if the question of word $i$ is *aligned* with the label of word $j$. The length $\lVert\mathbf{k}_j\rVert$ acts as a "volume": at equal alignment, a longer key attracts more attention. In the plane of the lab (*Easy* scenario) you see exactly this: the $\mathbf{k}$ arrows best aligned with the selected $\mathbf{q}$ arrow have the highest score.
+
+### Step 2: from scores to weights, the softmax
+
+The scores $s_{i1},\dots,s_{in}$ are arbitrary real numbers. We need positive weights that sum to 1, so that the average is well defined and a higher score never produces a lower weight. The softmax does this with the exponential: $\alpha_{ij}=e^{s_{ij}}/Z_i$, with $Z_i=\sum_l e^{s_{il}}$.
+
+- **Positivity and sum 1.** $e^{s}>0$ for every $s$, and $\sum_j\alpha_{ij}=\sum_j e^{s_{ij}}/Z_i=Z_i/Z_i=1$.
+- **Shift invariance.** Adding a constant $c$ to all the scores, $e^{s_{ij}+c}=e^{c}e^{s_{ij}}$: the factor $e^{c}$ appears in the numerator and inside $Z_i$ and cancels. So $\operatorname{softmax}(\mathbf{s}+c\mathbf{1})=\operatorname{softmax}(\mathbf{s})$. In practice one subtracts the row maximum before exponentiating, to avoid overflow, without changing the result (the coding exercise asks for it).
+- **Only differences matter.** $\alpha_{ij}/\alpha_{il}=e^{s_{ij}-s_{il}}$: a score higher by 1 multiplies the weight by $e\approx 2.72$, one higher by 3 by about 20.
+- **Two limiting cases.** If all the scores are multiplied by $\lambda$, then for $\lambda\to\infty$ the weight concentrates on the largest score ("hard" attention, one-hot) and for $\lambda\to 0$ it becomes uniform. The factor $1/\sqrt{d_k}$ and the temperature of lesson 7.5 act in exactly this way.
+
+The derivatives of the softmax will be needed in Step 6. With $\alpha_j=e^{s_j}/Z$ (we drop the index $i$ for readability) and $\partial Z/\partial s_l=e^{s_l}$:
+
+- if $j=l$: $\dfrac{\partial\alpha_j}{\partial s_j}=\dfrac{e^{s_j}Z-e^{s_j}e^{s_j}}{Z^2}=\alpha_j-\alpha_j^2=\alpha_j(1-\alpha_j)$;
+- if $j\neq l$: $\dfrac{\partial\alpha_j}{\partial s_l}=\dfrac{0\cdot Z-e^{s_j}e^{s_l}}{Z^2}=-\alpha_j\alpha_l$.
+
+The two cases are summarized by $\partial\alpha_j/\partial s_l=\alpha_j(\delta_{jl}-\alpha_l)$, with $\delta_{jl}=1$ if $j=l$ and $0$ otherwise. In matrix form the **Jacobian** of the softmax is $\mathbf{J}=\operatorname{diag}(\boldsymbol{\alpha})-\boldsymbol{\alpha}\boldsymbol{\alpha}^{\top}$. If $\boldsymbol{\alpha}$ is one-hot ($\alpha_m=1$, all others 0) every entry of $\mathbf{J}$ is zero: $\alpha_m(1-\alpha_m)=0$ and $-\alpha_j\alpha_l=0$.
+
+### Step 3: from weights to output
+
+With the weights in hand, the output of token $i$ is $\mathbf{o}_i=\sum_j\alpha_{ij}\mathbf{v}_j$. Since $\alpha_{ij}\ge 0$ and $\sum_j\alpha_{ij}=1$, every component of $\mathbf{o}_i$ is a weighted average of the corresponding components of the values: it lies between the minimum and the maximum of those components. If a single weight equals 1, the output *copies* that value (hard attention); if the weights are all equal, the output is the arithmetic mean of the values (no selection at all).
+
+### Step 4: the matrix form and the shapes
+
+Let us collect the computations into matrices. Row $i$ of $\mathbf{Q}$ is $\mathbf{q}_i^{\top}$ and row $j$ of $\mathbf{K}$ is $\mathbf{k}_j^{\top}$, so the $(i,j)$ entry of the product $\mathbf{Q}\mathbf{K}^{\top}$ is
+
+$$
+(\mathbf{Q}\mathbf{K}^{\top})_{ij}=\sum_{t=1}^{d_k}Q_{it}K_{jt}=\mathbf{q}_i^{\top}\mathbf{k}_j
+$$
+
+that is, all the query-key dot products in a single multiplication. Writing $\operatorname{softmax}_{\text{rows}}$ for the softmax applied to each row:
+
+$$
+\mathbf{S}=\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}},\qquad \mathbf{A}=\operatorname{softmax}_{\text{rows}}(\mathbf{S}),\qquad \mathbf{O}=\mathbf{A}\mathbf{V}
+$$
+
+The last product does exactly what we need: row $i$ of $\mathbf{O}$ is $\sum_j A_{ij}\,(\text{row } j \text{ of } \mathbf{V})=\mathbf{o}_i^{\top}$. The shapes all match, and it pays to check them every time:
+
+- $\mathbf{Q}$: $n\times d_k$; $\mathbf{K}^{\top}$: $d_k\times n$; so $\mathbf{S}$ and $\mathbf{A}$: $n\times n$;
+- $\mathbf{V}$: $n\times d_v$; so $\mathbf{O}=\mathbf{A}\mathbf{V}$: $(n\times n)(n\times d_v)=n\times d_v$.
+
+Queries and keys must have the same dimension $d_k$ (to take the dot product); values may have a different dimension $d_v$.
+
+### Step 5: why we divide by $\sqrt{d_k}$
+
+Suppose the components of $\mathbf{q}$ and $\mathbf{k}$ are **independent**, with mean 0 and variance 1: this is roughly the situation at the start of training, when the weights are randomly initialized. We study the unscaled score $s=\sum_{t=1}^{d_k}q_t k_t$.
+
+Every term has mean zero: $E[q_t k_t]=E[q_t]\,E[k_t]=0$, by independence. Its variance is
+
+$$
+\operatorname{Var}(q_t k_t)=E[q_t^2k_t^2]-\big(E[q_tk_t]\big)^2=E[q_t^2]\,E[k_t^2]-0=1\cdot 1=1
+$$
+
+The $d_k$ terms are independent of each other, and for independent variables the variance of a sum is the sum of the variances:
+
+$$
+\operatorname{Var}(s)=\sum_{t=1}^{d_k}\operatorname{Var}(q_tk_t)=d_k,\qquad\text{so}\qquad \operatorname{std}(s)=\sqrt{d_k}
+$$
+
+The standard deviation of the score **grows with the dimension**: with $d_k=64$ it is 8. Dividing a variable by a constant $c$ divides its standard deviation by $c$ (and its variance by $c^2$); choosing $c=\sqrt{d_k}$ gives
+
+$$
+\operatorname{Var}\!\left(\frac{s}{\sqrt{d_k}}\right)=\frac{d_k}{d_k}=1
+$$
+
+regardless of $d_k$. Dividing by $d_k$ would give variance $1/d_k$, which tends to 0: the scores would all be almost equal and attention almost uniform. The square root is the right compromise. In the lab's *Hard* scenario you can measure it: the readout value $\mathrm{std}(\mathbf{S})$ (the standard deviation of all the scores in the matrix) is about 9 without the division and about 1 with it, at $d=64$.
+
+### Step 6: what goes wrong without the division
+
+Why is a large standard deviation a problem? Because of the softmax. Consider the simplest case, just two tokens with scores $s_1,s_2$ and $\Delta=s_1-s_2$:
+
+$$
+\alpha_1=\frac{e^{s_1}}{e^{s_1}+e^{s_2}}=\frac{1}{1+e^{-\Delta}}=\sigma(\Delta)
+$$
+
+the logistic function of the difference. Since $\alpha_1=\sigma(\Delta)$ and, by the case $j=l$ of Step 2, $\sigma'(\Delta)=\sigma(\Delta)(1-\sigma(\Delta))$, the sensitivity of $\alpha_1$ to a change in the scores is exactly $\sigma(\Delta)(1-\sigma(\Delta))$. This quantity is at most $1/4$ (at $\Delta=0$) and decays like $e^{-|\Delta|}$ for large $|\Delta|$: $\sigma(\Delta)(1-\sigma(\Delta))\approx e^{-|\Delta|}$.
+
+Now the numbers. Without the division, $s_1$ and $s_2$ are independent with standard deviation $\sqrt{d_k}$, so $\operatorname{Var}(\Delta)=2d_k$ and $\operatorname{std}(\Delta)=\sqrt{2d_k}$. With $d_k=64$ a typical value is $|\Delta|\approx 11.3$ and the sensitivity is about $e^{-11.3}\approx 1.2\cdot 10^{-5}$: the softmax is **saturated**. The weight is practically 0 or 1 and, if the gradient of the loss flows through the softmax, it gets multiplied by a tiny number (this is the same mechanism as vanishing gradients, lesson 2.8). With the division, $\operatorname{std}(\Delta)=\sqrt{2}\approx 1.4$ and the typical sensitivity is of the order of $0.2$, close to the maximum.
+
+With more than two tokens the same thing happens: if the scores have a large standard deviation, the maximum stands out from the runner-up by many units and its softmax is almost 1. The norm of the Jacobian $\lVert\operatorname{diag}(\boldsymbol{\alpha})-\boldsymbol{\alpha}\boldsymbol{\alpha}^{\top}\rVert_F$ measures the overall sensitivity: it equals $\sqrt{n-1}/n$ for uniform attention (0.4 with $n=5$) and 0 for one-hot attention. In the lab, *Hard* scenario, you find it in the readout: about 0.36 with the division, about 0.0001 without.
+
+## Limits and caveats
+
+**Self-attention does not know about order.** Let us prove it. Let $\mathbf{P}$ be a permutation matrix (one for every reordering of the tokens) and $\mathbf{X}'=\mathbf{P}\mathbf{X}$ the shuffled sequence. The projections act row by row, so $\mathbf{Q}'=\mathbf{P}\mathbf{Q}$, $\mathbf{K}'=\mathbf{P}\mathbf{K}$, $\mathbf{V}'=\mathbf{P}\mathbf{V}$. Since $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$:
+
+$$
+\mathbf{S}'=\frac{\mathbf{P}\mathbf{Q}\,(\mathbf{P}\mathbf{K})^{\top}}{\sqrt{d_k}}=\frac{\mathbf{P}\mathbf{Q}\mathbf{K}^{\top}\mathbf{P}^{\top}}{\sqrt{d_k}}=\mathbf{P}\mathbf{S}\mathbf{P}^{\top}
+$$
+
+The row-wise softmax commutes with permuting rows and columns, so $\mathbf{A}'=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}$, and finally $\mathbf{O}'=\mathbf{A}'\mathbf{V}'=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}\mathbf{P}\mathbf{V}=\mathbf{P}\mathbf{A}\mathbf{V}=\mathbf{P}\mathbf{O}$. Shuffling the input shuffles the output in the same way: "the cat drinks the milk" and "milk the drinks cat the" produce the same vectors, only in a different order. Position must therefore be *added* to the input vectors (lesson 7.3).
+
+**The cost.** For $n$ tokens the matrix $\mathbf{S}$ has $n^2$ entries; for a 100 000-token window that is $10^{10}$ scores for every head and every layer. A large part of the engineering of modern models (lesson 7.7) aims at reducing this cost.
+
+**Weights and explanations.** An attention map shows *where* information can come from, but on its own it does not explain the model's decision: the values are transformed by the following layers, and several heads and layers combine. Read it as a clue, not as proof.
+
+**What is missing.** A single computation like this is one "head": the Transformer uses many in parallel (lesson 7.2), and in models that generate text a token is prevented from looking at the following ones by setting $s_{ij}=-\infty$ for $j>i$ (causal mask, lesson 7.4).
+
+<Callout type="deep-dive" title="The gradient through attention">
+
+How are $\mathbf{W}_Q$, $\mathbf{W}_K$, $\mathbf{W}_V$ trained? With backpropagation (lesson 2.3): it is enough to propagate the gradient of the loss $\mathcal{L}$ backward through the three operations $\mathbf{S}\to\mathbf{A}\to\mathbf{O}$. Let $\mathbf{G}=\partial\mathcal{L}/\partial\mathbf{O}$ (an $n\times d_v$ matrix) be the gradient arriving from above.
+
+**(a) Through $\mathbf{O}=\mathbf{A}\mathbf{V}$.** From the rule for matrix products: $\partial\mathcal{L}/\partial\mathbf{A}=\mathbf{G}\mathbf{V}^{\top}$ and $\partial\mathcal{L}/\partial\mathbf{V}=\mathbf{A}^{\top}\mathbf{G}$. In components, $\partial\mathcal{L}/\partial A_{ij}=\mathbf{g}_i^{\top}\mathbf{v}_j$: how much the loss would change if word $i$ gave a little more weight to token $j$.
+
+**(b) Through the softmax of each row.** For row $i$, with $\mathbf{r}_i=\partial\mathcal{L}/\partial\mathbf{A}_{i,:}$ and the Jacobian of Step 2 (symmetric):
+
+$$
+\frac{\partial\mathcal{L}}{\partial s_{il}}=\sum_j r_{ij}\,\alpha_{ij}(\delta_{jl}-\alpha_{il})=\alpha_{il}\Big(r_{il}-\sum_j\alpha_{ij}r_{ij}\Big)
+$$
+
+In vector form, $\mathbf{d}_i=\boldsymbol{\alpha}_i\odot\big(\mathbf{r}_i-(\boldsymbol{\alpha}_i^{\top}\mathbf{r}_i)\mathbf{1}\big)$: each weight receives its own gradient $r_{il}$ minus the average of all the gradients in the row (weighted with the $\alpha_{ij}$), and the whole is multiplied by $\alpha_{il}$. If the row is saturated ($\alpha_{il}\in\{0,1\}$) the result is identically zero: the same phenomenon as in Step 6.
+
+**(c) Through $\mathbf{S}=\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k}$.** Calling $\mathbf{D}=\partial\mathcal{L}/\partial\mathbf{S}$ the matrix of the derivatives from point (b):
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{Q}}=\frac{1}{\sqrt{d_k}}\,\mathbf{D}\mathbf{K},\qquad \frac{\partial\mathcal{L}}{\partial\mathbf{K}}=\frac{1}{\sqrt{d_k}}\,\mathbf{D}^{\top}\mathbf{Q}
+$$
+
+and finally, with $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, we get $\partial\mathcal{L}/\partial\mathbf{W}_Q=\mathbf{X}^{\top}\,\partial\mathcal{L}/\partial\mathbf{Q}$ (and likewise for $\mathbf{W}_K$ and $\mathbf{W}_V$). The factor $1/\sqrt{d_k}$ shows up in the gradient too, as expected.
+
+</Callout>
+
+## Summary
+
+- Every token produces a **query** (what it looks for), a **key** (what it offers) and a **value** (what it carries), through three linear projections $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, $\mathbf{K}=\mathbf{X}\mathbf{W}_K$, $\mathbf{V}=\mathbf{X}\mathbf{W}_V$.
+- Scaled dot-product attention is $\operatorname{softmax}\!\big(\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k}\big)\mathbf{V}$: each row of $\mathbf{A}$ is a probability distribution over the tokens, and a token's output is the average of the values weighted by that row.
+- The score $\mathbf{q}_i^{\top}\mathbf{k}_j$ measures the alignment between query and key; the softmax turns it into positive weights that sum to 1 and is shift-invariant (hence the stable implementation that subtracts the maximum).
+- With independent components of mean 0 and variance 1, $\operatorname{Var}(\mathbf{q}^{\top}\mathbf{k})=d_k$: dividing by $\sqrt{d_k}$ brings the variance back to 1. Without it the softmax saturates, its Jacobian vanishes and the gradient does not flow.
+- Self-attention connects every pair of tokens in one step, costs $n^2$ and does not know about order: shuffling the input shuffles the output.
+- Next steps: several heads in parallel (**7.2 Multi-head attention**), position (**7.3 Positional encoding**) and the complete block with the causal mask (**7.4 The complete Transformer block**). How the next token is chosen from the output is the topic of **7.5 Generation**.

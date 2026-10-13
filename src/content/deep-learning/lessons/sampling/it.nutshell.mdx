@@ -1,0 +1,7 @@
+Questa lezione spiega come un modello di linguaggio **sceglie la parola successiva**. A ogni passo il modello non scrive una parola: assegna una probabilità a ogni parola possibile. Dopo "La capitale della Francia è", "Parigi" ha quasi tutta la probabilità e "banana" quasi niente. Poi bisogna scegliere, e come si sceglie cambia molto il testo. Questa scelta si chiama **campionamento** (*sampling*), e la **temperatura** è la manopola che decide quanto osare: bassa, il modello gioca sul sicuro; alta, rischia di più.
+
+<Example title="il dado truccato">
+
+Lanci un dado truccato con quattro facce: la prima esce 6 volte su 10, le altre meno. Se scegli sempre la faccia più probabile, il risultato è prevedibile e ripetitivo. Se tiri il dado com'è, ottieni varietà. Se lo rendi ancora più sbilanciato, esce quasi sempre la prima faccia; se lo rendi più equilibrato, escono anche le facce strane. Nel modello è lo stesso: le facce sono le parole, i pesi sono le loro probabilità, e la temperatura sbilancia o riequilibra il dado prima del lancio.
+
+</Example>

@@ -1,0 +1,276 @@
+import starter from './code/sampling.starter.py?raw';
+import solution from './code/sampling.solution.py?raw';
+import tests from './code/sampling.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Si abbassa la temperatura da $T = 1$ a $T = 0.5$ senza usare filtri. Che cosa succede alla distribuzione sul token successivo?"
+  options={[
+    {
+      text: "Diventa più appuntita: il token più probabile guadagna probabilità e quelli improbabili ne perdono.",
+      correct: true,
+      explanation: "Giusto: i logit sono divisi per $0.5$, cioè raddoppiati, e le differenze tra token aumentano. Equivale a elevare al quadrato le probabilità e rinormalizzare."
+    },
+    {
+      text: "Diventa più piatta: tutti i token si avvicinano alla stessa probabilità.",
+      explanation: "No, è l'effetto opposto, che si ha per $T > 1$. Per $T \\to \\infty$ la distribuzione tende all'uniforme."
+    },
+    {
+      text: "Non cambia: la temperatura agisce solo sull'estrazione, non sulle probabilità.",
+      explanation: "No: la temperatura modifica le probabilità stesse, perché i logit vengono divisi per $T$ prima della softmax."
+    },
+    {
+      text: "Cambia l'ordine dei token: il più probabile diventa meno probabile del secondo.",
+      explanation: "No: dividere per una costante positiva non cambia l'ordine dei logit, quindi nemmeno quello delle probabilità."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Che cosa significa impostare top-p $= 0.9$?"
+  options={[
+    {
+      text: "Si tiene il più piccolo insieme dei token più probabili la cui probabilità cumulata raggiunge almeno 0.9, poi si rinormalizza.",
+      correct: true,
+      explanation: "Giusto: è il nucleo. Può contenere un solo token (se uno ha già almeno il 90%) oppure centinaia (se la distribuzione è piatta)."
+    },
+    {
+      text: "Si tiene il 90% dei token del vocabolario, i più probabili.",
+      explanation: "No: top-p si misura in probabilità cumulata, non in numero di token. Il numero di token tenuti dipende dalla distribuzione."
+    },
+    {
+      text: "Si tengono solo i token che hanno probabilità maggiore di 0.9.",
+      explanation: "No: sarebbe una soglia sulla probabilità del singolo token. Con top-p $= 0.9$ si tengono anche molti token con probabilità molto minore, finché la loro somma non raggiunge 0.9."
+    },
+    {
+      text: "Si scartano i token con probabilità minore di $1 - 0.9 = 0.1$.",
+      explanation: "No: il criterio non guarda la probabilità del singolo token ma la somma cumulata, ordinando dal più al meno probabile."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Che cosa succede alla scelta del token quando la temperatura $T \to 0^{+}$? Seleziona tutte le risposte corrette."
+  options={[
+    {
+      text: "La distribuzione tende a una one-hot sul token con il logit più alto: la scelta diventa greedy.",
+      correct: true,
+      explanation: "Corretto: il vantaggio $z_m - z_i > 0$ del massimo sugli altri viene diviso per $T \\to 0$ e $e^{-(z_m - z_i)/T} \\to 0$."
+    },
+    {
+      text: "L'entropia della distribuzione tende a zero.",
+      correct: true,
+      explanation: "Corretto: la one-hot ha entropia 0, e l'entropia non cresce al diminuire di $T$ ($dH/dT = \\operatorname{Var}(z)/T^3 \\ge 0$)."
+    },
+    {
+      text: "L'ordine dei token per probabilità resta quello dei logit.",
+      correct: true,
+      explanation: "Corretto: dividere per $T > 0$ preserva l'ordine dei logit, quindi anche delle probabilità."
+    },
+    {
+      text: "La distribuzione tende all'uniforme.",
+      explanation: "No, è il limite $T \\to \\infty$."
+    },
+    {
+      text: "Il modello diventa più accurato, perché sceglie sempre la risposta giusta.",
+      explanation: "No: il greedy sceglie la risposta più *probabile* secondo il modello, che può essere sbagliata. La temperatura non aggiunge conoscenza."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Confronta top-k e top-p. Quali affermazioni sono vere?"
+  options={[
+    {
+      text: "Top-k tiene sempre lo stesso numero di token, qualunque sia la forma della distribuzione.",
+      correct: true,
+      explanation: "Corretto: con $k = 5$ restano 5 token anche se il primo ha già il 99% della probabilità."
+    },
+    {
+      text: "Con top-p il numero di token tenuti cresce quando la distribuzione è più piatta.",
+      correct: true,
+      explanation: "Corretto: per una distribuzione uniforme su $N$ token il nucleo ne contiene $\\lceil P N\\rceil$; per una molto appuntita ne contiene uno solo."
+    },
+    {
+      text: "Con top-p è sempre presente il token più probabile.",
+      correct: true,
+      explanation: "Corretto: il nucleo ha almeno un token (il minimo $m$ è almeno 1) e si costruisce partendo dal più probabile."
+    },
+    {
+      text: "Dopo il filtro le probabilità dei token rimasti non vanno modificate, perché sono già giuste.",
+      explanation: "Falso: sommano a meno di 1 e vanno divise per la probabilità tenuta $M$ (rinormalizzazione), altrimenti l'estrazione è sbagliata."
+    },
+    {
+      text: "Top-k e top-p non possono essere usati insieme.",
+      explanation: "Falso: si usano spesso insieme, nell'ordine temperatura, top-k, top-p, con una rinormalizzazione finale."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un modello assegna i logit $(2, 0)$ a due token. Con temperatura $T = 2$, qual è la probabilità del primo token?"
+  options={[
+    {
+      text: "Circa 0.73.",
+      correct: true,
+      explanation: "Giusto: i logit diventano $(1, 0)$ e la probabilità è $e^{1}/(e^{1} + e^{0}) = 2.718/3.718 \\approx 0.731$."
+    },
+    {
+      text: "Circa 0.88.",
+      explanation: "È la probabilità a $T = 1$: $e^{2}/(e^{2} + 1) = 7.389/8.389 \\approx 0.881$. A $T = 2$ la distribuzione è più piatta."
+    },
+    {
+      text: "Circa 0.98.",
+      explanation: "Sarebbe la probabilità per $T = 0.5$ (logit $(4, 0)$, $e^4/(e^4 + 1) \\approx 0.982$), cioè nel verso opposto: $T = 2$ riduce le differenze."
+    },
+    {
+      text: "Esattamente 0.5.",
+      explanation: "0.5 si avrebbe solo per $T \\to \\infty$ (uniforme). Con $T = 2$ il vantaggio del primo token, pur dimezzato, resta."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Applicare la temperatura a logit dati">
+
+Un modello assegna i logit $\mathbf{z} = (2,\ 1,\ 0)$ a tre token.
+
+**(a)** Calcola le probabilità a $T = 1$.
+
+**(b)** Calcola le probabilità a $T = 0.5$.
+
+**(c)** Verifica che la distribuzione di (b) si ottiene elevando al quadrato le probabilità di (a) e rinormalizzando. Perché?
+
+**(d)** Di quanto cambia la probabilità del primo token? E se $T = 2$?
+
+<Hint>
+
+Per (b) dividi prima i logit per $0.5$ (cioè raddoppiali) e poi applica la softmax. Usa $e^{4} \approx 54.598$, $e^{2} \approx 7.389$, $e^{1} \approx 2.718$, $e^{0} = 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Gli esponenziali sono $e^{2} = 7.389$, $e^{1} = 2.718$, $e^{0} = 1$, con somma $11.107$. Le probabilità sono
+
+$$
+\mathbf{p} = \left(\tfrac{7.389}{11.107},\ \tfrac{2.718}{11.107},\ \tfrac{1}{11.107}\right) \approx (0.6652,\ 0.2447,\ 0.0900)
+$$
+
+**(b)** I logit divisi per $0.5$ sono $(4,\ 2,\ 0)$. Gli esponenziali sono $e^{4} = 54.598$, $e^{2} = 7.389$, $e^{0} = 1$, con somma $62.987$:
+
+$$
+\mathbf{p}(0.5) = \left(\tfrac{54.598}{62.987},\ \tfrac{7.389}{62.987},\ \tfrac{1}{62.987}\right) \approx (0.8668,\ 0.1173,\ 0.0159)
+$$
+
+**(c)** I quadrati di (a) sono $0.6652^{2} \approx 0.4425$, $0.2447^{2} \approx 0.0599$, $0.0900^{2} \approx 0.0081$, con somma $0.5105$. Dividendo: $(0.8668,\ 0.1173,\ 0.0159)$, cioè proprio (b). Il motivo: $p_i(T) = e^{z_i/T}/Z(T)$ e $p_i = e^{z_i}/Z$, quindi $p_i^{1/T} = e^{z_i/T}/Z^{1/T}$ è proporzionale a $e^{z_i/T}$; la costante $Z^{-1/T}$ si elimina rinormalizzando. Con $1/T = 2$ si eleva al quadrato.
+
+**(d)** Il primo token passa da $0.665$ a $0.867$ (circa $+0.20$). Per $T = 2$ i logit diventano $(1,\ 0.5,\ 0)$ con esponenziali $(2.718,\ 1.649,\ 1)$ e somma $5.367$: la probabilità del primo token scende a $2.718/5.367 \approx 0.507$, e la distribuzione è $(0.5065,\ 0.3072,\ 0.1863)$, più piatta di quella a $T = 1$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Top-k e top-p a mano">
+
+Dopo la temperatura, un modello ha queste probabilità su cinque token (già ordinati): $\mathbf{p} = (0.40,\ 0.30,\ 0.15,\ 0.10,\ 0.05)$.
+
+**(a)** Applica top-k con $k = 2$: quali token restano, quanta probabilità $M$ si tiene e quanto valgono le probabilità rinormalizzate?
+
+**(b)** Applica top-p con $P = 0.8$: quanti token restano e quali sono le probabilità rinormalizzate?
+
+**(c)** Per quali valori di $P$ il nucleo contiene esattamente 2 token?
+
+**(d)** Quanta probabilità sposta il taglio in (a) e in (b), cioè quanto vale $1 - M$?
+
+<Hint>
+
+Per top-p calcola la somma cumulata $0.40,\ 0.70,\ \dots$ e fermati al primo valore che raggiunge $P$. Rinormalizzare significa dividere ogni probabilità tenuta per $M$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Restano i primi due token, con $M = 0.40 + 0.30 = 0.70$. Rinormalizzando:
+
+$$
+\tilde{\mathbf{p}} = \left(\tfrac{0.40}{0.70},\ \tfrac{0.30}{0.70},\ 0,\ 0,\ 0\right) \approx (0.5714,\ 0.4286,\ 0,\ 0,\ 0)
+$$
+
+**(b)** Le somme cumulate sono $0.40,\ 0.70,\ 0.85,\ 0.95,\ 1.00$. La prima che raggiunge $0.8$ è $0.85$, al terzo token: $m = 3$ e $M = 0.85$. Rinormalizzando:
+
+$$
+\tilde{\mathbf{p}} = \left(\tfrac{0.40}{0.85},\ \tfrac{0.30}{0.85},\ \tfrac{0.15}{0.85},\ 0,\ 0\right) \approx (0.4706,\ 0.3529,\ 0.1765,\ 0,\ 0)
+$$
+
+**(c)** Il nucleo ha 2 token se e solo se la cumulata dopo il primo è minore di $P$ e quella dopo il secondo è almeno $P$: $0.40 < P \le 0.70$. Per $P \le 0.40$ basta un token; per $P > 0.70$ ne servono almeno 3.
+
+**(d)** In (a): $1 - M = 1 - 0.70 = 0.30$. In (b): $1 - M = 1 - 0.85 = 0.15$. La distanza di variazione totale tra distribuzione originale e rinormalizzata è proprio $1 - M$ (vedi l'approfondimento nella lezione): il taglio top-p con $P = 0.8$ sposta al più il $20\%$ di probabilità (qui il $15\%$), mentre top-k $= 2$ ne sposta il $30\%$: top-k non offre una garanzia analoga, perché non guarda quanta probabilità sta tagliando.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quale temperatura?">
+
+Un modello ha logit $\mathbf{z} = (2,\ 1,\ 0)$ su tre token.
+
+**(a)** Dimostra che, per ogni coppia di token, $p_i(T)/p_j(T) = e^{(z_i - z_j)/T}$.
+
+**(b)** Trova la temperatura $T$ per cui il primo token è esattamente due volte più probabile del secondo.
+
+**(c)** Con quel $T$, calcola le tre probabilità.
+
+**(d)** Che cosa succede ai rapporti $p_1/p_2$ e $p_1/p_3$ per $T \to 0^{+}$ e per $T \to \infty$?
+
+<Hint>
+
+In (a) il denominatore $Z(T)$ è uguale per tutti i token e si semplifica nel rapporto. In (b) imposta $e^{(z_1 - z_2)/T} = 2$ e prendi il logaritmo naturale.
+
+</Hint>
+
+<Solution>
+
+**(a)** $p_i(T) = e^{z_i/T}/Z(T)$ e $p_j(T) = e^{z_j/T}/Z(T)$ con lo stesso $Z(T) = \sum_l e^{z_l/T}$. Dividendo:
+
+$$
+\frac{p_i(T)}{p_j(T)} = \frac{e^{z_i/T}}{e^{z_j/T}} = e^{(z_i - z_j)/T}
+$$
+
+**(b)** Qui $z_1 - z_2 = 1$, quindi $p_1/p_2 = e^{1/T}$. Imponendo $e^{1/T} = 2$ e passando ai logaritmi: $1/T = \ln 2$, cioè $T = 1/\ln 2 \approx 1.443$.
+
+**(c)** Con $T = 1/\ln 2$ si ha $z_i/T = z_i\ln 2$, quindi $e^{z_i/T} = 2^{z_i}$: gli esponenziali sono $(2^{2},\ 2^{1},\ 2^{0}) = (4,\ 2,\ 1)$, con somma $7$. Le probabilità sono
+
+$$
+\mathbf{p} = \left(\tfrac47,\ \tfrac27,\ \tfrac17\right) \approx (0.5714,\ 0.2857,\ 0.1429)
+$$
+
+e infatti $p_1/p_2 = 2$ e $p_2/p_3 = 2$.
+
+**(d)** $p_1/p_2 = e^{1/T}$ e $p_1/p_3 = e^{2/T}$. Per $T \to 0^{+}$ gli esponenti tendono a $+\infty$ e i rapporti divergono: tutta la probabilità va al primo token (greedy). Per $T \to \infty$ gli esponenti tendono a $0$ e i rapporti tendono a $e^{0} = 1$: i tre token diventano equiprobabili.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa temperatura, top-k e top-p" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `next_token_probs(logits, temperature=1.0, top_k=None, top_p=None)`. Riceve il vettore dei logit (array NumPy di forma `(N,)`) e restituisce la distribuzione **finale** da cui estrarre il token, sempre di forma `(N,)` e con somma 1.
+
+La softmax stabile è già fornita. Nello scheletro mancano quattro passi, indicati dai `TODO`: (1) il caso `temperature == 0`, che deve restituire un vettore one-hot sul massimo (greedy, senza dividere per zero); (2) la divisione dei logit per la temperatura prima della softmax; (3) top-k: tieni i `top_k` token più probabili, azzera gli altri e **rinormalizza**; (4) top-p: calcola la somma cumulata delle probabilità ordinate in modo decrescente, tieni il più piccolo numero di token che la porta ad almeno `top_p`, azzera gli altri e **rinormalizza**. L'ordine è temperatura, top-k, top-p.
+
+Premi *Esegui* per vedere tre distribuzioni dell'esempio con logit $(3, 2, 1, 0)$ e *Verifica* per i test. Poi sperimenta: confronta `top_p=0.8` a `temperature=1` e a `temperature=2` e conta quanti elementi sono diversi da zero. Ritrovi l'effetto del livello *Difficile* del laboratorio?
+
+</CodeExercise>
+
+</ExerciseGroup>

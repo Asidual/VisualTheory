@@ -1,0 +1,242 @@
+import starter from './code/perceptron.starter.py?raw';
+import solution from './code/perceptron.solution.py?raw';
+import tests from './code/perceptron.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un percettrone ha $\mathbf{w} = (3, 4)$ e $b = -5$. A che distanza dall'origine passa la retta di decisione $3x_1 + 4x_2 - 5 = 0$, e da quale parte rispetto alla retta si trova l'origine?"
+  options={[
+    {
+      text: "Distanza $1$, e l'origine sta dalla parte della risposta 0.",
+      correct: true,
+      explanation: "Giusto: la distanza è $|b|/\\|\\mathbf{w}\\| = 5/\\sqrt{3^2 + 4^2} = 5/5 = 1$. In $(0,0)$ la somma pesata vale $z = b = -5 < 0$, quindi l'origine è sul lato dello 0: $\\mathbf{w}$ punta via dall'origine."
+    },
+    {
+      text: "Distanza $5$, e l'origine sta dalla parte della risposta 0.",
+      explanation: "No: $5$ è il valore di $|b|$, ma la distanza si ottiene dividendo per la norma di $\\mathbf{w}$, che qui vale $5$. Senza la divisione si confonde la «quantità di somma» con la distanza geometrica."
+    },
+    {
+      text: "Distanza $1$, e l'origine sta dalla parte della risposta 1.",
+      explanation: "La distanza è giusta, ma il lato no: in $(0,0)$ si ha $z = -5 < 0$, quindi la risposta è 0. L'origine sta dalla parte della risposta 1 solo se $b \\ge 0$."
+    },
+    {
+      text: "Distanza $1/5$, perché bisogna dividere per $5$ due volte.",
+      explanation: "No: $z/\\|\\mathbf{w}\\|$ divide una sola volta per la norma. La distanza con segno di un punto è $(\\mathbf{w}\\cdot\\mathbf{x} + b)/\\|\\mathbf{w}\\|$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali di queste funzioni logiche di due ingressi $x_1, x_2 \in \{0, 1\}$ può calcolare un singolo percettrone? Seleziona tutte le risposte corrette."
+  options={[
+    {
+      text: "AND",
+      correct: true,
+      explanation: "Corretto: ad esempio $\\mathbf{w} = (1, 1)$, $b = -1.5$. È la prima configurazione del laboratorio."
+    },
+    {
+      text: "OR",
+      correct: true,
+      explanation: "Corretto: ad esempio $\\mathbf{w} = (1, 1)$, $b = -0.5$. Basta alzare il bias rispetto ad AND."
+    },
+    {
+      text: "NAND (il contrario di AND)",
+      correct: true,
+      explanation: "Corretto: cambiando segno a tutti i parametri di AND si scambiano i due lati della retta. Con $\\mathbf{w} = (-1, -1)$, $b = 1.5$ la risposta è 0 solo in $(1, 1)$, dove $z = -0.5$."
+    },
+    {
+      text: "XOR",
+      explanation: "No: i quattro punti di XOR non sono separabili da una retta. Lo dimostra la sezione Derivazione: le quattro condizioni sui parametri sono incompatibili."
+    },
+    {
+      text: "XNOR (il contrario di XOR)",
+      explanation: "No: scambiare i due lati della retta scambia le due classi, ma se per XOR non esiste una retta non esiste neppure per XNOR. Le due classi stanno ancora sulle due diagonali."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Per un esempio $(\mathbf{x}, y)$ con $y = 1$ il percettrone risponde $\hat y = 0$. Che cosa fa la regola di apprendimento?"
+  options={[
+    {
+      text: "Somma $\\eta\\,\\mathbf{x}$ a $\\mathbf{w}$ e $\\eta$ a $b$.",
+      correct: true,
+      explanation: "Giusto: $y - \\hat y = +1$, quindi $\\mathbf{w} \\leftarrow \\mathbf{w} + \\eta\\,\\mathbf{x}$ e $b \\leftarrow b + \\eta$. La somma pesata su quello stesso punto aumenta di $\\eta(\\|\\mathbf{x}\\|^2 + 1) > 0$."
+    },
+    {
+      text: "Sottrae $\\eta\\,\\mathbf{x}$ da $\\mathbf{w}$ e $\\eta$ da $b$.",
+      explanation: "No: questo accade per un falso positivo ($y = 0$, $\\hat y = 1$). Qui il neurone doveva accendersi e non l'ha fatto: la somma pesata va aumentata, non diminuita."
+    },
+    {
+      text: "Non cambia nulla, perché la regola agisce solo quando $\\hat y = 1$.",
+      explanation: "No: la regola agisce quando $y \\ne \\hat y$, in entrambe le direzioni. Se la risposta è giusta il fattore $(y - \\hat y)$ vale 0 e allora non cambia nulla."
+    },
+    {
+      text: "Moltiplica $\\mathbf{w}$ per $\\eta$.",
+      explanation: "No: la correzione è additiva, proporzionale all'ingresso $\\mathbf{x}$, non un cambio di scala. Moltiplicare $\\mathbf{w}$ per un numero positivo non cambierebbe nemmeno la retta."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si esegue la regola del percettrone su un insieme di punti che NON è separabile da una retta (come XOR). Che cosa succede?"
+  options={[
+    {
+      text: "Si ferma comunque dopo al più $(R/\\gamma)^2$ aggiornamenti.",
+      explanation: "No: il limite vale solo se esiste una retta con margine $\\gamma > 0$. Qui non esiste, e la dimostrazione non si applica."
+    },
+    {
+      text: "Non si ferma mai: a ogni giro c'è almeno un errore e i pesi continuano a cambiare, restando comunque limitati.",
+      correct: true,
+      explanation: "Giusto: se si fermasse, i pesi finali separerebbero i dati, contro l'ipotesi. I pesi tornano ciclicamente su valori già visti, quindi non divergono; nel laboratorio, scenario Difficile, la retta continua a girare."
+    },
+    {
+      text: "I pesi crescono senza limite fino a divergere all'infinito.",
+      explanation: "No: l'aggiornamento è sempre una somma di termini limitati e, nei casi come XOR, i pesi si ripetono in un ciclo. Il percettrone non diverge, semplicemente non converge."
+    },
+    {
+      text: "Converge a una retta che classifica correttamente almeno il 90% dei punti.",
+      explanation: "No: non c'è alcuna garanzia di questo tipo. Su XOR l'accuratezza massima possibile è $3/4$, e la regola oscilla tra stati diversi senza fermarsi su uno buono."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Classificare a mano">
+
+Un percettrone ha $\mathbf{w} = (1, -1)$ e $b = 0.5$.
+
+**(a)** Calcola la somma pesata $z$ e la risposta $\hat y$ per i punti $A = (2, 1)$, $B = (0, 2)$ e $C = (1, 1.5)$.
+
+**(b)** Calcola la distanza con segno del punto $A$ dalla retta di decisione.
+
+**(c)** Trova i punti in cui la retta incontra gli assi $x_1$ e $x_2$.
+
+<Hint>
+
+Per (c): l'asse $x_1$ è dove $x_2 = 0$; l'asse $x_2$ dove $x_1 = 0$. Per (b) ricorda che la distanza con segno è $z/\|\mathbf{w}\|$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La somma pesata è $z = x_1 - x_2 + 0.5$.
+
+- $A = (2, 1)$: $z = 2 - 1 + 0.5 = 1.5 \ge 0$, quindi $\hat y = 1$.
+- $B = (0, 2)$: $z = 0 - 2 + 0.5 = -1.5 < 0$, quindi $\hat y = 0$.
+- $C = (1, 1.5)$: $z = 1 - 1.5 + 0.5 = 0$, quindi $\hat y = 1$ (il punto è esattamente sulla retta, e per convenzione $z = 0$ dà 1).
+
+**(b)** La norma di $\mathbf{w}$ è $\|\mathbf{w}\| = \sqrt{1^2 + (-1)^2} = \sqrt 2 \approx 1.414$. La distanza con segno di $A$ è
+
+$$
+d = \frac{z}{\|\mathbf{w}\|} = \frac{1.5}{\sqrt 2} \approx 1.06
+$$
+
+Il segno positivo dice che $A$ sta dal lato verso cui punta $\mathbf{w}$, cioè dal lato della risposta 1.
+
+**(c)** Sull'asse $x_1$ si ha $x_2 = 0$: l'equazione diventa $x_1 + 0.5 = 0$, quindi $x_1 = -0.5$ e il punto è $(-0.5, 0)$. Sull'asse $x_2$ si ha $x_1 = 0$: $-x_2 + 0.5 = 0$, quindi $x_2 = 0.5$ e il punto è $(0, 0.5)$. La retta passa per questi due punti, ha pendenza $1$ (è la retta $x_2 = x_1 + 0.5$) ed è quindi perpendicolare a $\mathbf{w} = (1, -1)$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Due aggiornamenti della regola">
+
+Partendo da $\mathbf{w} = (0, 0)$, $b = -1$ e $\eta = 0.5$, applica in ordine la regola del percettrone ai tre esempi
+
+$$
+(\mathbf{x}, y):\quad \big((1, 2),\ 1\big),\quad \big((2, 0),\ 0\big),\quad \big((1, 2),\ 1\big)
+$$
+
+**(a)** Per ciascun esempio calcola $z$, la risposta $\hat y$ e, se serve, i nuovi $\mathbf{w}$ e $b$.
+
+**(b)** Verifica che dopo il primo aggiornamento la somma pesata sul primo esempio sia aumentata di $\eta(\|\mathbf{x}\|^2 + 1)$.
+
+<Hint>
+
+La risposta è 1 quando $z \ge 0$. Se $y - \hat y = +1$ si aggiunge $\eta\mathbf{x}$ a $\mathbf{w}$ e $\eta$ a $b$; se vale $-1$ si sottrae.
+
+</Hint>
+
+<Solution>
+
+**(a)**
+
+*Esempio 1*, $\mathbf{x} = (1, 2)$, $y = 1$. La somma pesata è $z = 0\cdot 1 + 0\cdot 2 - 1 = -1 < 0$, quindi $\hat y = 0 \ne y$. È un falso negativo, $y - \hat y = +1$:
+
+$$
+\mathbf{w} \leftarrow (0, 0) + 0.5\,(1, 2) = (0.5, 1), \qquad b \leftarrow -1 + 0.5 = -0.5
+$$
+
+*Esempio 2*, $\mathbf{x} = (2, 0)$, $y = 0$. Ora $z = 0.5\cdot 2 + 1\cdot 0 - 0.5 = 0.5 \ge 0$, quindi $\hat y = 1 \ne y$. È un falso positivo, $y - \hat y = -1$:
+
+$$
+\mathbf{w} \leftarrow (0.5, 1) - 0.5\,(2, 0) = (-0.5, 1), \qquad b \leftarrow -0.5 - 0.5 = -1
+$$
+
+*Esempio 3*, di nuovo $\mathbf{x} = (1, 2)$, $y = 1$. Ora $z = -0.5\cdot 1 + 1\cdot 2 - 1 = 0.5 \ge 0$, quindi $\hat y = 1 = y$: risposta giusta, nessun cambiamento. Risultato: $\mathbf{w} = (-0.5, 1)$ e $b = -1$.
+
+**(b)** Dopo il primo aggiornamento ($\mathbf{w} = (0.5, 1)$, $b = -0.5$) la somma pesata su $(1, 2)$ è $0.5 + 2 - 0.5 = 2$. Prima valeva $-1$, quindi è aumentata di $3$. Il valore previsto è $\eta(\|\mathbf{x}\|^2 + 1) = 0.5\,(1 + 4 + 1) = 3$. ✓. Il secondo aggiornamento, invece, ha cambiato la somma sul punto $(1, 2)$ da $2$ a $0.5$: ha peggiorato quel punto (che restava comunque giusto) per correggerne un altro. È l'effetto collaterale di cui parla la lezione.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="XOR con due strati">
+
+**(a)** Trova $\mathbf{w}$ e $b$ di un singolo percettrone che calcola NAND (0 solo quando entrambi gli ingressi valgono 1).
+
+**(b)** Siano $h_1 = \mathrm{OR}(x_1, x_2)$ (con $\mathbf{w} = (1,1)$, $b = -0.5$) e $h_2 = \mathrm{AND}(x_1, x_2)$ (con $\mathbf{w} = (1,1)$, $b = -1.5$). Un terzo percettrone riceve $(h_1, h_2)$ e ha $\mathbf{w} = (1, -1)$, $b = -0.5$. Compila la tabella dei valori $h_1, h_2$ e dell'uscita finale per i quattro ingressi: calcola XOR?
+
+**(c)** Perché la rete di (b) non contraddice la dimostrazione che XOR non è calcolabile da un singolo percettrone?
+
+<Hint>
+
+Per (a) parti dall'AND e cambia il segno di tutti i parametri. Per (b) calcola prima $h_1$ e $h_2$ a parte, poi l'uscita $\hat y = H(h_1 - h_2 - 0.5)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** AND ha $\mathbf{w} = (1, 1)$, $b = -1.5$: $z_{\text{AND}} = x_1 + x_2 - 1.5$. NAND è il contrario, quindi basta cambiare segno a $z$: $\mathbf{w} = (-1, -1)$, $b = 1.5$. Verifica: $(0,0)$ dà $z = 1.5 \ge 0$ (risposta 1), $(0,1)$ e $(1,0)$ danno $z = 0.5$ (1), $(1,1)$ dà $z = -0.5 < 0$ (0). ✓
+
+**(b)** Calcoliamo le righe:
+
+$$
+\begin{array}{c|c|c|c|c}
+(x_1, x_2) & h_1 & h_2 & z = h_1 - h_2 - 0.5 & \hat y \\ \hline
+(0, 0) & 0 & 0 & -0.5 & 0 \\
+(0, 1) & 1 & 0 & 0.5 & 1 \\
+(1, 0) & 1 & 0 & 0.5 & 1 \\
+(1, 1) & 1 & 1 & -0.5 & 0
+\end{array}
+$$
+
+Le uscite $0, 1, 1, 0$ sono esattamente XOR. ✓ Interpretazione: l'uscita è "almeno uno acceso ($h_1$) ma non entrambi ($h_2$)".
+
+**(c)** La dimostrazione riguarda un *singolo* percettrone, cioè una sola retta applicata direttamente agli ingressi $(x_1, x_2)$. Nella rete di (b) il neurone finale non vede gli ingressi originali ma le coordinate trasformate $(h_1, h_2)$. In quello spazio i quattro punti diventano $(0,0)$, $(1,0)$, $(1,0)$, $(1,1)$: la classe 1 è il punto $(1, 0)$ e la classe 0 sono $(0,0)$ e $(1,1)$, separabili con la retta $h_1 - h_2 = 0.5$. I due primi neuroni hanno *deformato* lo spazio fino a rendere il problema lineare: è l'idea della lezione 1.4.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il percettrone" starter={starter} solution={solution} tests={tests}>
+
+Scrivi il cuore di `train_perceptron(X, y, eta, epochs)`, che allena un percettrone con la regola di apprendimento. Riceve gli ingressi `X` (array NumPy con una riga per esempio), le classi `y` (0 o 1), il learning rate `eta` e il numero massimo di epoche. Parte da $\mathbf{w} = \mathbf{0}$ e $b = 0$, scorre gli esempi nell'ordine dato e restituisce `(w, b, errori_per_epoca)`; si ferma appena un'epoca non ha errori.
+
+Lo scheletro con il ciclo e il conteggio degli errori è già scritto: devi sostituire il `TODO` con le due righe che aggiornano `w` e `b` secondo $\mathbf{w} \leftarrow \mathbf{w} + \eta\,(y - \hat y)\,\mathbf{x}$ e $b \leftarrow b + \eta\,(y - \hat y)$. Premi *Esegui* per vedere i pesi che trova su AND e *Verifica* per lanciare i test.
+
+Poi sperimenta: cambia `y_and` in `[0, 1, 1, 0]` (XOR) e guarda il vettore degli errori per epoca: non arriva mai a zero. Prova anche `eta=0.5`: i pesi cambiano scala (si dimezzano) ma la retta e il numero di aggiornamenti restano gli stessi. (Meglio una potenza di due come 0.5 o 0.25: con `eta=0.1` gli errori di arrotondamento dei numeri in virgola mobile possono far venire una somma che dovrebbe essere esattamente $0$ come $-4\cdot 10^{-17}$, ribaltando la risposta su un pareggio e cambiando il percorso.)
+
+</CodeExercise>
+
+</ExerciseGroup>

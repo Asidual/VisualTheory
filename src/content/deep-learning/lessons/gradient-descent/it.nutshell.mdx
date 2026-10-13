@@ -1,0 +1,7 @@
+Questa lezione spiega come una rete neurale **impara**. Non trova la risposta giusta in un colpo solo: la migliora un pochino alla volta. Prima misura quanto sta sbagliando, poi capisce in quale direzione cambiare i propri numeri interni per sbagliare un po' meno, e fa un piccolo passo in quella direzione. Poi ripete, migliaia di volte. Il metodo si chiama **discesa del gradiente**, e la domanda più delicata è: quanto deve essere lungo ogni passo?
+
+<Example title="la manopola della doccia">
+
+Devi regolare la doccia senza guardare la manopola. L'acqua è fredda: giri un po' verso il caldo e senti di nuovo. Ancora fredda? Giri ancora un po'. Se invece giri di colpo fino in fondo, l'acqua diventa bollente e devi tornare indietro, magari esagerando dall'altra parte. Con giri piccoli arrivi alla temperatura giusta in pochi tentativi; con giri minuscoli ci metti un'eternità. La rete fa lo stesso: quanto l'acqua è lontana dalla temperatura giusta è il suo **errore**, e ogni giro di manopola è un **passo**.
+
+</Example>

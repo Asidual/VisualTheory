@@ -1,0 +1,265 @@
+## Intuition
+
+Picture a student preparing for an exam by memorizing the answers to 18 worked exercises. On the exercises they have seen, they are perfect; faced with a new one, they have no idea where to start: they memorized the quirks of each problem instead of understanding the method. Another student only read the chapter title and always gives the same answer: wrong on the old exercises and wrong on the new ones.
+
+These are the two classic ways a model can fail. The goal of learning is not to reproduce the training data but to **generalize**: to do well on data the model has never seen. The trouble is that every measurement mixes two things: the **signal**, the rule we want to learn, and the **noise**, random fluctuations that will never repeat in the same way. A flexible enough model learns both, and the noise it learns is useless, even harmful, on new data.
+
+- **Underfitting** is the second student: the model is too rigid to capture the signal. It is wrong on the training data and wrong on new data.
+- **Overfitting** is the first student: the model is so flexible that it chases the noise too. The error on the training data is tiny; the error on new data is large.
+
+A model's flexibility is called its **capacity**: how many different functions it can represent. In this lesson's lab the model is a polynomial and the capacity is its **degree** $d$: a line ($d=1$) can only tilt, while a degree-15 polynomial can wiggle almost at will. In the preview at the top of the page the degree sweeps by itself from 1 to 15 over the same set of points: watch the dark line chase the points and read the errors printed under the chart. The surprising thing is that the training error always goes down, but the error on new data does not. The rest of the lesson explains *why*, and how to spot it in practice.
+
+<Callout type="notation">
+
+- $(x_i, y_i)$, for $i = 1, \dots, N$, are the $N$ training examples; $N$ is the sample size.
+- $f(x)$ is the true (unknown) function, $\varepsilon$ the noise and $\sigma^2$ its variance, also called the irreducible error or noise floor.
+- $\hat{y}(x;\boldsymbol{\theta})$ is the model's prediction and $\boldsymbol{\theta}$ the vector of its parameters; for a polynomial of degree $d$ there are $p = d + 1$ parameters.
+- $\mathcal{L}_{\mathrm{train}}$ and $\mathcal{L}_{\mathrm{val}}$ are the loss (mean squared error) computed on the training and validation data.
+- $\|\boldsymbol{\theta}\|$ is the Euclidean norm of the parameters.
+
+</Callout>
+
+## Formalization
+
+Let us start from the data model. We assume each observation is the true function plus random noise with zero mean, independent from one example to the next:
+
+$$
+y_i = f(x_i) + \varepsilon_i, \qquad \mathbb{E}[\varepsilon_i] = 0, \qquad \mathrm{Var}(\varepsilon_i) = \sigma^2
+$$
+
+In the lab $f(x) = \sin(2.6\,x + 0.6) + 0.3\,x$ for $x \in [-1, 1]$, but the model does not know that: it only sees the pairs $(x_i, y_i)$. The three scenarios differ in the quantity and quality of the data: *Easy* has $N = 60$ points and $\sigma = 0.12$, *Medium* $N = 28$ and $\sigma = 0.25$, *Hard* $N = 18$ and $\sigma = 0.4$.
+
+The model is the family of polynomials of degree at most $d$. A prediction is a linear combination of the powers of $x$, which we can write as a dot product between the parameter vector and the vector of powers $\boldsymbol{\phi}(x) = (1, x, x^2, \dots, x^d)^{\top}$:
+
+$$
+\hat{y}(x;\boldsymbol{\theta}) = \sum_{j=0}^{d} \theta_j\,x^j = \boldsymbol{\phi}(x)^{\top}\boldsymbol{\theta}, \qquad \boldsymbol{\theta}\in\mathbb{R}^{p},\quad p = d + 1
+$$
+
+The degree-$d$ family contains the degree-$(d-1)$ one (just set $\theta_d = 0$): the families are **nested** and the capacity grows with $d$.
+
+The loss is the mean squared error over a set $\mathcal{S}$ of pairs:
+
+$$
+\mathcal{L}(\boldsymbol{\theta};\mathcal{S}) = \frac{1}{|\mathcal{S}|}\sum_{(x,y)\in\mathcal{S}}\big(\hat{y}(x;\boldsymbol{\theta}) - y\big)^2
+$$
+
+For a fixed $d$, training picks the parameters that minimize the loss on the training data: $\hat{\boldsymbol{\theta}}_d = \arg\min_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta};\mathcal{S}_{\mathrm{train}})$. The degree $d$, on the other hand, is not learned by this minimization: it is a **hyperparameter**, a choice we make before training. We will see shortly that the training error cannot guide that choice.
+
+The quantity we really care about is the **generalization error**: the average error on a new example $(x, y)$ drawn from the same distribution as the data,
+
+$$
+\mathcal{L}_{\mathrm{gen}}(\boldsymbol{\theta}) = \mathbb{E}_{(x,y)}\Big[\big(\hat{y}(x;\boldsymbol{\theta}) - y\big)^2\Big]
+$$
+
+We cannot compute it, because we do not know the distribution. We **estimate** it on data the model did not use for training.
+
+### Train, validation and test
+
+That is why the data are split into three sets, each with a different role:
+
+| Set | Who uses it | What it is for |
+|---|---|---|
+| training set | the learning algorithm | choosing the parameters $\boldsymbol{\theta}$ |
+| validation set | the person designing the model | choosing hyperparameters, such as the degree $d$ |
+| test set | only at the very end | estimating the final error, **once** |
+
+The lab has a training set (filled circles) and a validation set (hollow squares, 50 points). The test set exists for a subtle reason: if we choose $d$ by looking at the validation error, we have in a sense «trained» $d$ on the validation set, so the validation error of the chosen degree becomes a little optimistic. To report an honest number we need a third set that was never touched.
+
+<Callout type="mistake">
+
+**A low training error does not prove the model is good.** The training error measures how well the model *memorized* the examples, and it always decreases as capacity grows (we prove it in step 2). A degree-15 polynomial on 18 points has a nearly zero training error (0.004 in the *Hard* scenario) and on new data its validation error (mean squared error) exceeds 100. The right question is always: how wrong is it on data it has never seen?
+
+</Callout>
+
+### Recognizing underfitting and overfitting from the curves
+
+Plotting training and validation error against capacity reveals three regimes.
+
+| Regime | Training error | Validation error | What to do |
+|---|---|---|---|
+| underfitting | high | high, close to the training error | increase capacity, use better features |
+| good fit | low (close to the noise $\sigma^2$) | close to its minimum | stay here |
+| overfitting | very low | high, far above the training error | more data, less capacity, regularization |
+
+The **generalization gap**, the difference $\mathcal{L}_{\mathrm{val}} - \mathcal{L}_{\mathrm{train}}$ or their ratio, is the symptom of overfitting. The lab uses a simple rule: a degree is a «good fit» if its validation error is within 15% of the minimum; it is underfitting if it is simpler than the best degree and overfitting if it is more complex. In practice the threshold depends on the problem.
+
+Here are the numbers of the *Medium* scenario ($N = 28$, $\sigma^2 = 0.0625$), all of which you can check in the lab:
+
+| Degree $d$ | $\mathcal{L}_{\mathrm{train}}$ | $\mathcal{L}_{\mathrm{val}}$ | Regime |
+|---|---|---|---|
+| 1 | 0.238 | 0.269 | underfitting |
+| 3 | 0.094 | 0.072 | good fit |
+| 5 | 0.085 | 0.0675 | good fit (minimum) |
+| 10 | 0.051 | 0.110 | overfitting |
+| 15 | 0.027 | 0.362 | overfitting |
+
+The training error falls all the way down the column; the validation error draws a **U** with its bottom at $d = 5$, a whisker above the irreducible noise $\sigma^2 = 0.0625$.
+
+<Callout type="insight">
+
+The number that matters is not $p$ but **$p / N$**: parameters per data point. With 60 points, degree 15 (16 parameters) is almost harmless; with 18 points the same degree is a disaster. More noise and fewer points lower the best capacity: in the three scenarios the best degree is 8, 5 and 3. Step 6 of the derivation explains it with a formula.
+
+</Callout>
+
+## Derivation
+
+We want to answer four questions: (1) how is the least-squares fit computed? (2) why does the training error always go down with $d$? (3) when can the polynomial pass through every point? (4) why does the error on new data have a U shape? For (4) we split the expected error into three interpretable pieces and derive by how much the training error underestimates the true one.
+
+### Step 1: the least-squares fit
+
+Collect the training targets in the vector $\mathbf{y} = (y_1, \dots, y_N)^{\top}$ and the powers of the $x_i$ in the **Vandermonde matrix** $\mathbf{X}\in\mathbb{R}^{N\times p}$, whose row $i$ is $\boldsymbol{\phi}(x_i)^{\top}$. The predictions on the training points are then $\mathbf{X}\boldsymbol{\theta}$ and the loss becomes
+
+$$
+\mathcal{L}_{\mathrm{train}}(\boldsymbol{\theta}) = \frac{1}{N}\,\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2
+$$
+
+This is a quadratic function of $\boldsymbol{\theta}$ (a $p$-dimensional «bowl», like the first scenario of lesson 2.2). Its gradient follows from the chain rule: if $\mathbf{r} = \mathbf{X}\boldsymbol{\theta} - \mathbf{y}$, then $\|\mathbf{r}\|^2 = \mathbf{r}^{\top}\mathbf{r}$ has gradient $2\,\mathbf{X}^{\top}\mathbf{r}$ with respect to $\boldsymbol{\theta}$, so
+
+$$
+\nabla_{\boldsymbol{\theta}}\mathcal{L}_{\mathrm{train}} = \frac{2}{N}\,\mathbf{X}^{\top}(\mathbf{X}\boldsymbol{\theta} - \mathbf{y})
+$$
+
+The minimum is where the gradient vanishes. Setting it to zero gives the **normal equations**:
+
+$$
+\mathbf{X}^{\top}\mathbf{X}\,\boldsymbol{\theta} = \mathbf{X}^{\top}\mathbf{y} \quad\Longrightarrow\quad \hat{\boldsymbol{\theta}} = (\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{y}
+$$
+
+where the inverse exists when the columns of $\mathbf{X}$ are independent, which happens when the $x_i$ contain at least $p$ distinct values. Since the loss is a convex quadratic, that point is truly the minimum, and gradient descent (lesson 2.2) with a small enough $\eta$ would reach it too: here the closed form saves us the iterations.
+
+*A three-point example.* Take the points $(0,1)$, $(1,2)$, $(2,2)$ and $d = 1$:
+
+$$
+\mathbf{X} = \begin{pmatrix}1&0\\1&1\\1&2\end{pmatrix},\quad \mathbf{X}^{\top}\mathbf{X} = \begin{pmatrix}3&3\\3&5\end{pmatrix},\quad \mathbf{X}^{\top}\mathbf{y} = \begin{pmatrix}5\\6\end{pmatrix}
+$$
+
+The determinant of $\mathbf{X}^{\top}\mathbf{X}$ is $15 - 9 = 6$, its inverse is $\tfrac{1}{6}\begin{pmatrix}5&-3\\-3&3\end{pmatrix}$, and therefore $\hat{\boldsymbol{\theta}} = \tfrac{1}{6}(25 - 18,\ -15 + 18)^{\top} = (7/6,\ 1/2)^{\top}$: the line is $\hat{y} = 7/6 + x/2$. The residuals are $1/6$, $-1/3$, $1/6$ and the training error is $\tfrac{1}{3}\left(\tfrac{1}{36}+\tfrac{4}{36}+\tfrac{1}{36}\right) = \tfrac{1}{18}$.
+
+*A numerical note.* In practice the normal equations are not solved by inverting $\mathbf{X}^{\top}\mathbf{X}$: forming $\mathbf{X}^{\top}\mathbf{X}$ squares the condition number of $\mathbf{X}$ (lesson 2.2), and at high degree the Vandermonde matrix is already badly conditioned. The lab, like `numpy.linalg.lstsq`, uses stable methods (QR or SVD) that give the same solution.
+
+### Step 2: the training error never increases with $d$
+
+Let $\mathcal{H}_d$ be the set of polynomials of degree at most $d$. Since $\mathcal{H}_{d} \subset \mathcal{H}_{d+1}$, the minimum of the loss over a larger set cannot exceed the minimum over a smaller one:
+
+$$
+\min_{h\in\mathcal{H}_{d+1}}\mathcal{L}_{\mathrm{train}}(h) \;\le\; \min_{h\in\mathcal{H}_{d}}\mathcal{L}_{\mathrm{train}}(h)
+$$
+
+This is why the training error alone would always pick the most complex model, and why a validation set is needed. It holds for the *minimum* error, that is, when the minimization is exact, and the lab confirms it: in all three scenarios the $\mathcal{L}_{\mathrm{train}}$ column never goes up.
+
+### Step 3: with enough parameters you hit every point
+
+If $p \ge N$ and the $x_i$ are all distinct, there is a polynomial passing exactly through every point and the training error is zero. When $p = N$, that is $d = N - 1$, the matrix $\mathbf{X}$ is square and invertible, so the system $\mathbf{X}\boldsymbol{\theta} = \mathbf{y}$ has a unique solution: the **interpolating polynomial**. With the three points above and $d = 2$ we get $\hat{y} = 1 + \tfrac{3}{2}x - \tfrac{1}{2}x^2$, which passes through $(0,1)$, $(1,2)$ and $(2,2)$. In the lab the extreme case is the *Hard* scenario at degree 15: 16 parameters for 18 points, just two parameters short of interpolation, and a training error of 0.004 against a real noise level $\sigma^2 = 0.16$.
+
+<Callout type="deep-dive" title="Why N points can be interpolated with degree N − 1">
+
+**Claim.** If $x_1, \dots, x_N$ are distinct, the Vandermonde matrix $\mathbf{X}\in\mathbb{R}^{N\times N}$ (with $p = N$) is invertible.
+
+**Proof.** A square matrix is invertible if and only if its kernel is trivial. Let $\mathbf{c}$ be such that $\mathbf{X}\mathbf{c} = \mathbf{0}$. Component $i$ of $\mathbf{X}\mathbf{c}$ is $q(x_i)$, where $q(x) = c_0 + c_1 x + \dots + c_{N-1}x^{N-1}$. So $q$ vanishes at all $N$ points $x_i$, which are distinct. But a nonzero polynomial of degree at most $N-1$ has at most $N-1$ roots. Hence $q$ is the zero polynomial, that is $\mathbf{c} = \mathbf{0}$. The kernel is trivial, $\mathbf{X}$ is invertible, and for every $\mathbf{y}$ there is a unique $\boldsymbol{\theta} = \mathbf{X}^{-1}\mathbf{y}$ with $\mathbf{X}\boldsymbol{\theta} = \mathbf{y}$. $\square$
+
+For $p > N$ there are infinitely many solutions (one can pick one, for example the minimum-norm one). This is the territory of *double descent*, which we discuss in the section on neural networks.
+
+</Callout>
+
+### Step 4: expected error = noise + bias² + variance
+
+Now for the U shape. Fix a point $x_0$ and call $\hat{y}_0 = \hat{y}(x_0;\hat{\boldsymbol{\theta}})$ the prediction of the trained model. This quantity is **random**: it depends on the noise $\varepsilon_i$ that happened to accompany the training data. With another draw of the data we would have obtained another curve. For simplicity we keep the inputs $x_1, \dots, x_N$ fixed and let only the noise be random.
+
+A new example at $x_0$ has $y_0 = f(x_0) + \varepsilon_0$, where $\varepsilon_0$ is noise independent of the training noise. We want the expected squared error $\mathbb{E}\big[(y_0 - \hat{y}_0)^2\big]$. To split it up, add and subtract the average prediction $\bar{y}_0 = \mathbb{E}[\hat{y}_0]$ and write $f_0 = f(x_0)$:
+
+$$
+y_0 - \hat{y}_0 = \underbrace{\varepsilon_0}_{\text{noise}} + \underbrace{(f_0 - \bar{y}_0)}_{\text{bias}} + \underbrace{(\bar{y}_0 - \hat{y}_0)}_{\text{fluctuation}}
+$$
+
+Squaring gives three squares and three cross products. All the cross products have zero mean: $\varepsilon_0$ is independent of the other two terms and has mean zero, and the bias $f_0 - \bar{y}_0$ is a fixed number multiplying the fluctuation, which has mean $\mathbb{E}[\bar{y}_0 - \hat{y}_0] = 0$. What remains is
+
+$$
+\mathbb{E}\big[(y_0 - \hat{y}_0)^2\big] = \underbrace{\sigma^2}_{\text{irreducible noise}} + \underbrace{(f_0 - \bar{y}_0)^2}_{\text{bias}^2} + \underbrace{\mathrm{Var}(\hat{y}_0)}_{\text{variance}}
+$$
+
+Three pieces, three meanings:
+
+- $\sigma^2$ is the irreducible noise: no model, not even the true function $f$, can do better than this on average on new data. It is the grey line in the lab charts.
+- The **bias** is the systematic error: by how much the *average* prediction misses the truth. A model that is too rigid has high bias whatever the sample of data.
+- The **variance** measures how much the prediction changes from one data sample to another. A model that is too flexible has high variance: it follows the noise of the sample it saw.
+
+Averaging over $x_0$ in the interval $[-1, 1]$ gives the three values the lab draws in the «Bias and variance» view.
+
+### Step 5: bias and variance of least squares
+
+For polynomials both can be computed exactly. The prediction is linear in $\mathbf{y}$:
+
+$$
+\hat{y}_0 = \boldsymbol{\phi}_0^{\top}\hat{\boldsymbol{\theta}} = \boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{y} = \mathbf{h}_0^{\top}\mathbf{y}, \qquad \mathbf{h}_0^{\top} = \boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}
+$$
+
+with $\boldsymbol{\phi}_0 = \boldsymbol{\phi}(x_0)$. Write $\mathbf{y} = \mathbf{f} + \boldsymbol{\varepsilon}$, with $\mathbf{f} = (f(x_1), \dots, f(x_N))^{\top}$ and $\boldsymbol{\varepsilon}$ having mean zero and covariance $\sigma^2\mathbf{I}$. Then:
+
+$$
+\bar{y}_0 = \mathbf{h}_0^{\top}\mathbf{f}, \qquad \mathrm{Var}(\hat{y}_0) = \mathbf{h}_0^{\top}(\sigma^2\mathbf{I})\mathbf{h}_0 = \sigma^2\|\mathbf{h}_0\|^2 = \sigma^2\,\boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\boldsymbol{\phi}_0
+$$
+
+The last step expands $\|\mathbf{h}_0\|^2 = \boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{X}(\mathbf{X}^{\top}\mathbf{X})^{-1}\boldsymbol{\phi}_0$ and cancels $\mathbf{X}^{\top}\mathbf{X}$ against its inverse. The bias is $\bar{y}_0 - f(x_0) = \mathbf{h}_0^{\top}\mathbf{f} - f(x_0)$: the gap between the true function and the fit to *noise-free data*. With these two computations the lab draws, with no simulation at all, the bias² and the variance for every degree (averaged over 201 points of $[-1, 1]$).
+
+What do the data show? In the *Medium* scenario, going from $d=1$ to $d=5$ the bias² collapses from 0.185 to below $10^{-4}$, because the polynomial can finally follow the true function. Meanwhile the variance creeps up from 0.004 to 0.012, since every extra parameter is one more «knob» the noise can turn. From $d=5$ on the bias is used up and only the growth of the variance remains, and it accelerates: 0.025 at $d=10$, 0.139 at $d=15$. The expected error $\sigma^2 + \text{bias}^2 + \text{variance}$ therefore has a minimum: **that is the U shape**. The compromise between the two terms is the *bias–variance trade-off*.
+
+### Step 6: by how much the training error underestimates the true error
+
+One last computation explains why more parameters per point and more noise make things worse. On the training points the predictions are $\hat{\mathbf{y}} = \mathbf{H}\mathbf{y}$ with the **hat matrix** $\mathbf{H} = \mathbf{X}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}$. The rows of $\mathbf{H}$ are the vectors $\mathbf{h}_i^{\top}$ of step 5 evaluated at $x_i$. $\mathbf{H}$ is symmetric and idempotent ($\mathbf{H}\mathbf{H} = \mathbf{H}$): it is the orthogonal projection onto a subspace of dimension $p$, so $\operatorname{tr}(\mathbf{H}) = p$. Also $\mathbf{I} - \mathbf{H}$ is a projection, with trace $N - p$.
+
+Keep the inputs fixed and compare two average errors. The first is the training error, with residuals $\mathbf{y} - \hat{\mathbf{y}} = (\mathbf{I} - \mathbf{H})\mathbf{y} = (\mathbf{I} - \mathbf{H})\mathbf{f} + (\mathbf{I} - \mathbf{H})\boldsymbol{\varepsilon}$. For a random vector with mean zero and covariance $\sigma^2\mathbf{I}$ we have $\mathbb{E}\|\mathbf{A}\boldsymbol{\varepsilon}\|^2 = \sigma^2\operatorname{tr}(\mathbf{A}^{\top}\mathbf{A})$, and the cross product has mean zero. With $\mathbf{A} = \mathbf{I} - \mathbf{H}$ (symmetric and idempotent, so $\mathbf{A}^{\top}\mathbf{A} = \mathbf{A}$):
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{train}}] = \frac{1}{N}\Big(\|(\mathbf{I} - \mathbf{H})\mathbf{f}\|^2 + \sigma^2(N - p)\Big) = b + \sigma^2\Big(1 - \frac{p}{N}\Big), \qquad b = \frac{\|(\mathbf{I} - \mathbf{H})\mathbf{f}\|^2}{N}
+$$
+
+The second is the error on *new* examples observed at the same inputs, that is, with fresh independent noise $\boldsymbol{\varepsilon}'$: $\mathbf{y}' - \hat{\mathbf{y}} = (\mathbf{I} - \mathbf{H})\mathbf{f} + \boldsymbol{\varepsilon}' - \mathbf{H}\boldsymbol{\varepsilon}$. The three terms are uncorrelated (the cross products have mean zero) and $\mathbb{E}\|\mathbf{H}\boldsymbol{\varepsilon}\|^2 = \sigma^2\operatorname{tr}(\mathbf{H}) = \sigma^2 p$, hence
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{new}}] = b + \sigma^2 + \frac{\sigma^2 p}{N}
+$$
+
+Subtracting, the term $b$ cancels and what is left is the **optimism** of the training error:
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{new}}] - \mathbb{E}[\mathcal{L}_{\mathrm{train}}] = \sigma^2 + \frac{\sigma^2 p}{N} - \sigma^2 + \frac{\sigma^2 p}{N} = \frac{2\,\sigma^2\,p}{N}
+$$
+
+On average, the training error underestimates the error on new data by $2\sigma^2 p/N$: it grows with the noise and with the number of parameters per point. At degree 15 the three scenarios give $2\sigma^2 p / N = 0.008,\ 0.071,\ 0.284$ (with $\sigma^2 = 0.0144,\ 0.0625,\ 0.16$ and $p/N = 16/60,\ 16/28,\ 16/18$). That is exactly the order in which the three scenarios get harder. The same computation shows that the variance *at the training points* averages $\sigma^2 p/N$: for the *Hard* scenario at degree 15 that is $0.16\cdot 16/18 \approx 0.14$.
+
+Why, then, is the variance of the same model averaged over $[-1, 1]$ equal to 49.6? Because $\sigma^2 p / N$ concerns only the points where the data *constrain* the polynomial. Between the points, and above all near the edges, a high-degree polynomial is held by nothing and swings: the true generalization error is far larger than the optimism computed at the same inputs. The lab shows the curve leaving the chart exactly there.
+
+### Step 7: the lesson of the three scenarios
+
+To summarize: the bias² depends only on the model family and on whether the true function lies inside it, and it falls with $d$; the variance is proportional to $\sigma^2$ and grows with $p/N$. The best degree is where their sum is smallest. If you raise the noise or cut the points, the variance goes up at every degree and the minimum moves toward simpler models: the best degrees 8, 5 and 3 of the three scenarios are exactly this. With more data, on the contrary, you can «afford» more capacity.
+
+## From polynomials to neural networks
+
+All of this holds, in different words, for neural networks. A network's capacity grows with the number of layers and neurons, hence of parameters; it also grows with training time, because a network trained for long can memorize more and more details of the training set. The plot of $\mathcal{L}_{\mathrm{train}}$ and $\mathcal{L}_{\mathrm{val}}$ against the epochs often has the same U shape, unrolled in time: validation goes down, reaches a minimum, and rises again. One symptom you can see in the lab is the parameter norm $\|\boldsymbol{\theta}\|$: from degree 3 to degree 15 in the *Hard* scenario it goes from 3 to about 158,000. Huge parameters that cancel each other out are the signature of a function that oscillates.
+
+The remedies are the protagonists of the rest of Module 3:
+
+- **more data** (and more variety, for instance through *data augmentation*, lesson 3.6): the variance falls with $N$, as $2\sigma^2 p/N$ shows;
+- **less capacity**: choose the degree, or the architecture, with the validation set;
+- **regularization**: penalize solutions with a large $\|\boldsymbol{\theta}\|$, which forces flexible models to behave like simple ones (L1/L2, lesson 3.2; dropout, lesson 3.3);
+- **early stopping**: stop training at the minimum of the validation curve (lesson 3.6).
+
+The standard way to choose hyperparameters when data are scarce is **cross-validation**: split the training set into $K$ parts, train $K$ times leaving out a different part each time, and use the average of the $K$ errors on the held-out part. This way every point is used both to train and to validate, but never both in the same round.
+
+<Callout type="mistake">
+
+**Choosing the degree by looking at the test set.** If you try dozens of configurations and keep the one with the lowest test error, the test set has become a second validation set: the error you report is optimistic, because you picked exactly the configuration that happened to suit it. Another way to contaminate the data is **data leakage**: for example normalizing with a mean and variance computed on the whole dataset before splitting, or having the same (or nearly the same) example in both training and validation. Rule of thumb: the test set is opened once, at the end.
+
+</Callout>
+
+One honest caveat, which the lab does not show because here $p < N$. Modern networks often have far more parameters than examples ($p \gg N$) and interpolate the training data, yet they generalize well. After the error peak around $p \approx N$ the test error can **go down again** as capacity keeps growing: this is *double descent*, described by [Belkin et al. (2019)](https://arxiv.org/abs/1812.11118). The U shape is thus the first half of a longer story, and the practical conclusion of this lesson still stands: always compare the error on unseen data with the training error, and do not trust the latter.
+
+## Summary
+
+- Data are signal plus noise. The goal is **generalization**, the error on new data, not the training error.
+- A model that is too simple **underfits** (high bias: high errors everywhere); one that is too flexible **overfits** (high variance: low training error, high validation error).
+- **Capacity** (here the polynomial degree $d$) is a hyperparameter: the training error never increases with it, so it must be chosen with a **validation set**; the **test set** is only for the final number.
+- The expected error on new data splits into $\sigma^2 + \text{bias}^2 + \text{variance}$: the bias² falls and the variance rises with capacity, hence the **U shape** of the validation error.
+- For least squares the training error underestimates the true one by $2\sigma^2 p/N$ on average: more noise and more parameters per point mean more overfitting.
+- With $p \ge N$ a polynomial can interpolate the data; between the points, however, it swings out of control.
+- The remedies (more data, less capacity, regularization, early stopping) are the subject of the next lessons: **L1/L2 regularization** (3.2), **dropout** (3.3) and **data augmentation and early stopping** (3.6).

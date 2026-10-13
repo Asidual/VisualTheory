@@ -1,0 +1,7 @@
+A function gives you a number for every point: for example how wrong a network is with certain values of its weights. The **gradient** answers a simple question: from this point, in which direction does the number grow fastest, and how steeply? To find out, it is enough to measure one variable at a time: if I change only this one, how much does the result change? Each of these measurements is a **partial derivative**, and put together they form an arrow. Following the arrow leads uphill, going the opposite way leads downhill: this is the idea that neural network learning rests on.
+
+<Example title="the radiator in the dark">
+
+You are in a dark room with a single radiator and you want to warm up as fast as you can. You take a step east and feel the temperature rise by 3 degrees per meter; you take a step north and it rises by 4 degrees per meter. Now you know where to go: in an in-between direction, a bit more north than east, and along that direction the temperature rises by 5 degrees per meter (3, 4 and 5 are the sides of a right triangle). The two measurements are the partial derivatives; the arrow that combines them is the gradient.
+
+</Example>

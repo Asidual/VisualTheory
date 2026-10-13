@@ -1,0 +1,214 @@
+import starter from './code/warp.starter.py?raw';
+import solution from './code/warp.solution.py?raw';
+import tests from './code/warp.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A matrix $\mathbf{A}$ has the vectors $(3, 0)$ and $(0, 0.5)$ as columns. What does it do to the unit square with vertices $(0,0)$, $(1,0)$, $(0,1)$, $(1,1)$?"
+  options={[
+    {
+      text: "It stretches it by a factor $3$ horizontally and compresses it by a factor $2$ vertically: it becomes a rectangle of area $1.5$.",
+      correct: true,
+      explanation: "Right: the columns are the images of $\\mathbf{e}_1$ and $\\mathbf{e}_2$, so $(1,0)\\mapsto(3,0)$ and $(0,1)\\mapsto(0,0.5)$. The square becomes the $3\\times 0.5$ rectangle, with area $3\\cdot 0.5 = 1.5 = |\\det\\mathbf{A}|$."
+    },
+    {
+      text: "It rotates it by $90^\\circ$, leaving the area unchanged.",
+      explanation: "No: a rotation has determinant $1$ and columns of length $1$ perpendicular to each other, like $(0,1)$ and $(-1,0)$. Here the columns have lengths $3$ and $0.5$."
+    },
+    {
+      text: "It squashes it onto a line, losing information.",
+      explanation: "No: that happens only if the determinant is zero (parallel columns). Here $\\det\\mathbf{A} = 3\\cdot 0.5 - 0\\cdot 0 = 1.5 \\ne 0$, so $\\mathbf{A}$ is invertible."
+    },
+    {
+      text: "It folds it, because it turns lines into curves.",
+      explanation: "No: a linear transformation never folds: it maps lines to lines. Curves appear only with a non-linearity such as the tanh."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="An invertible affine transformation $\mathbf{x}\mapsto\mathbf{A}\mathbf{x} + \mathbf{b}$ (a linear stage of a network) is applied to a set of points. Which statements are correct?"
+  options={[
+    {
+      text: "Lines are mapped to lines and parallel lines stay parallel.",
+      correct: true,
+      explanation: "Correct: $T(\\mathbf{p} + t\\mathbf{d}) = T(\\mathbf{p}) + t\\,\\mathbf{A}\\mathbf{d}$ is a line, and lines with the same direction $\\mathbf{d}$ have images with the same direction $\\mathbf{A}\\mathbf{d}$."
+    },
+    {
+      text: "The midpoint of two points is mapped to the midpoint of their images.",
+      correct: true,
+      explanation: "Correct: $T\\bigl(\\tfrac{\\mathbf{p}+\\mathbf{q}}{2}\\bigr) = \\tfrac{T(\\mathbf{p}) + T(\\mathbf{q})}{2}$. It is a consequence of the linearity of $\\mathbf{A}$."
+    },
+    {
+      text: "Two sets that no line separates can become separable by a line after the transformation.",
+      explanation: "No: if a line separated the images, applying $T^{-1}$ (itself affine) would give one that separates the original sets. Linear separability is preserved in both directions."
+    },
+    {
+      text: "The maximum accuracy a line can reach on the points does not change.",
+      correct: true,
+      explanation: "Correct: a line in the transformed space corresponds to a line in the original space that classifies the same points in the same way, and vice versa. In the lab, the «best line» is identical at stages 0 and 1."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The tanh is applied coordinate by coordinate, $(u, v)\mapsto(\tanh u, \tanh v)$, to the horizontal line $v = 0.5$. What do you get?"
+  options={[
+    {
+      text: "Again a horizontal segment, at height $\\tanh 0.5 \\approx 0.46$, between $u = -1$ and $u = 1$.",
+      correct: true,
+      explanation: "Right: the coordinate $v$ is constant, hence so is $\\tanh v = \\tanh 0.5$; the coordinate $u$ runs over $\\mathbb{R}$ and $\\tanh u$ runs over $(-1, 1)$. A line aligned with an axis stays a line."
+    },
+    {
+      text: "An S-shaped curve bending upwards.",
+      explanation: "No: the tanh acts separately on the coordinates, and here one of them does not change. The S-curve is the graph of the tanh itself, not the image of this line."
+    },
+    {
+      text: "An arc of a circle.",
+      explanation: "No: the image has constant $v$, so it lies in a horizontal line; an arc of a circle has varying $v$."
+    },
+    {
+      text: "A single point, because the tanh squashes everything.",
+      explanation: "No: the tanh is a bijection between $\\mathbb{R}$ and $(-1,1)$ (it is strictly increasing), so the image of a segment does not degenerate into a point. It only loses scale: large values are compressed near $\\pm 1$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A 2-2-1 network with identity activation (no tanh) is trained on XOR. Why can't it exceed 75% accuracy?"
+  options={[
+    {
+      text: "Because without non-linearity the two layers merge into a single affine transformation: the logit is $\\mathbf{u}\\cdot\\mathbf{x} + c$ and the boundary is a line already in the data plane.",
+      correct: true,
+      explanation: "Right: $\\mathbf{w}^\\top(\\mathbf{W}\\mathbf{x} + \\mathbf{b}) + c$ is an affine function of $\\mathbf{x}$. No line separates XOR (lesson 1.1), and the best a line can do on the four groups is about 75%."
+    },
+    {
+      text: "Because two hidden neurons are too few for any problem.",
+      explanation: "No: with the tanh or the ReLU two neurons are enough for XOR (the lesson shows it). What blocks the network is the lack of non-linearity, not the number of neurons."
+    },
+    {
+      text: "Because gradient descent does not work on linear functions.",
+      explanation: "No: gradient descent works perfectly well (the loss is convex in the weights of the last layer). It simply finds the best possible line, which for XOR stops at 75%."
+    },
+    {
+      text: "Because the identity is not differentiable.",
+      explanation: "No: the identity is differentiable, with derivative $1$. The problem is the capacity of the model, not the computation of the gradient."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="A tilt of the plane">
+
+Let $\mathbf{A} = \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}$ (a tilt, or *shear*) and $T(\mathbf{x}) = \mathbf{A}\mathbf{x}$.
+
+**(a)** Compute the images of the vertices of the unit square $(0,0)$, $(1,0)$, $(0,1)$, $(1,1)$ and the area of the resulting parallelogram.
+
+**(b)** What is the image of the line $y = x$ (direction $\mathbf{d} = (1, 1)$, through the origin)? Write its equation.
+
+**(c)** The line $y = x + 1$ is parallel to the previous one. Find the direction and a point of its image, and check that the two images are parallel.
+
+<Hint>
+
+The columns of $\mathbf{A}$ are the images of $(1,0)$ and $(0,1)$; the image of a line $\mathbf{p} + t\mathbf{d}$ is $\mathbf{A}\mathbf{p} + t\,\mathbf{A}\mathbf{d}$. The area comes from the determinant.
+
+</Hint>
+
+<Solution>
+
+**(a)** The columns of $\mathbf{A}$ are $(1, 0)$ and $(2, 1)$, so
+
+$$
+(0,0)\mapsto(0,0),\quad (1,0)\mapsto(1,0),\quad (0,1)\mapsto(2,1),\quad (1,1)\mapsto(1+2,\ 0+1) = (3,1)
+$$
+
+The area is $|\det\mathbf{A}| = 1\cdot 1 - 2\cdot 0 = 1$: the shear shifts points horizontally by an amount proportional to the height but does not change the area.
+
+**(b)** The direction $\mathbf{d} = (1, 1)$ goes to $\mathbf{A}\mathbf{d} = (1 + 2,\ 0 + 1) = (3, 1)$ and the line still goes through the origin, so the image is $\{t(3, 1)\}$, i.e. the line $y' = x'/3$.
+
+**(c)** A point of $y = x + 1$ is $\mathbf{p} = (0, 1)$, whose image is $\mathbf{A}\mathbf{p} = (2, 1)$. The direction is still $\mathbf{d} = (1, 1)$, so the image has direction $\mathbf{A}\mathbf{d} = (3, 1)$: it is the line $(2, 1) + t(3, 1)$, i.e. $y' = (x' - 2)/3 + 1 = x'/3 + 1/3$. The two images have the same slope $1/3$, so they are parallel. ✓
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The hand-made XOR network, and where its boundary runs">
+
+Consider the network from the lesson: $h_1 = \tanh(2x - 2y - 1.2)$, $h_2 = \tanh(-2x + 2y - 1.2)$, logit $z = h_1 + h_2 + 1$, class 1 if $z > 0$.
+
+**(a)** Compute $h_1$, $h_2$ and $z$ for the points $(0.3, -0.9)$ and $(0.2, 0.1)$ (use $\tanh(1.2) \approx 0.834$, $\tanh(-3.6) \approx -0.998$, $\tanh(-1) \approx -0.762$, $\tanh(-1.4) \approx -0.885$). Which class is predicted?
+
+**(b)** Since $h_1$ and $h_2$ depend only on $d = x - y$, the logit is a function of $d$. Compute $z$ for $d = 0.5$ and $d = 0.6$ (use $\tanh(-0.2) \approx -0.197$, $\tanh(2.2) \approx 0.976$, $\tanh(0) = 0$, $\tanh(2.4) \approx 0.984$).
+
+**(c)** Estimate the value of $d > 0$ where $z = 0$, and describe the decision boundary in the $(x, y)$ plane.
+
+<Hint>
+
+For (a) compute $d = x - y$ first. For (c) notice that $z$ changes sign between the two values computed in (b): interpolate linearly.
+
+</Hint>
+
+<Solution>
+
+**(a)** For $(0.3, -0.9)$: $d = 1.2$, so $z_1 = 2\cdot 1.2 - 1.2 = 1.2$ and $z_2 = -2\cdot 1.2 - 1.2 = -3.6$; $h_1 = 0.834$, $h_2 = -0.998$ and $z = 0.834 - 0.998 + 1 = 0.836 > 0$: class 1.
+
+For $(0.2, 0.1)$: $d = 0.1$, so $z_1 = 0.2 - 1.2 = -1.0$ and $z_2 = -0.2 - 1.2 = -1.4$; $h_1 = -0.762$, $h_2 = -0.885$ and $z = -0.762 - 0.885 + 1 = -0.647 < 0$: class 0. Both predictions match the XOR groups ($xy < 0$ for the first, $xy > 0$ for the second).
+
+**(b)** For $d = 0.5$: $z_1 = 2(0.5) - 1.2 = -0.2$ and $z_2 = -2(0.5) - 1.2 = -2.2$, so $h_1 = -0.197$, $h_2 = -0.976$ and $z = -0.197 - 0.976 + 1 = -0.173 < 0$. For $d = 0.6$: $z_1 = 0$ and $z_2 = -2.4$, so $h_1 = 0$, $h_2 = -0.984$ and $z = 0 - 0.984 + 1 = 0.016 > 0$.
+
+**(c)** The logit goes from $-0.173$ to $+0.016$ between $d = 0.5$ and $d = 0.6$: interpolating linearly, $d^{\ast} \approx 0.5 + 0.1\cdot\dfrac{0.173}{0.173 + 0.016} \approx 0.59$. By the symmetry $z(d) = z(-d)$ (swapping $x$ and $y$ swaps $h_1$ and $h_2$) there is also $d^{\ast} \approx -0.59$. The decision boundary is therefore the **two parallel lines** $x - y = \pm 0.59$: class 1 is the region $|x - y| > 0.59$ (the two corners with $xy<0$) and class 0 the central strip $|x - y| < 0.59$. It is a boundary made of lines, already in the original plane: this happens because this hand-made network depends only on the difference $x - y$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Separability survives an invertible linear transformation">
+
+Class-0 points: $(0,0)$ and $(1,0)$. Class-1 points: $(0,1)$ and $(1,1)$. The line $y = 0.5$ separates them. Let $T(\mathbf{x}) = \mathbf{A}\mathbf{x}$ with $\mathbf{A} = \begin{pmatrix} 1 & 1 \\ 0 & 2 \end{pmatrix}$.
+
+**(a)** Compute the images of the four points.
+
+**(b)** Find a line that separates the images, using the formula $\mathbf{u}' = \mathbf{A}^{-\top}\mathbf{u}$ from Step 2 (here $\mathbf{u} = (0, 1)$, $c = -0.5$ and $\mathbf{b} = \mathbf{0}$), and check it on the points.
+
+<Hint>
+
+For $\mathbf{A} = \begin{pmatrix} a & b \\ c & d \end{pmatrix}$ the inverse is $\dfrac{1}{ad - bc}\begin{pmatrix} d & -b \\ -c & a \end{pmatrix}$. Then $\mathbf{A}^{-\top}$ is the transpose of $\mathbf{A}^{-1}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $(0,0)\mapsto(0,0)$; $(1,0)\mapsto(1,0)$; $(0,1)\mapsto(1,2)$; $(1,1)\mapsto(1 + 1,\ 0 + 2) = (2,2)$. The images of the class-0 points lie on the axis $y' = 0$, those of class 1 at height $y' = 2$.
+
+**(b)** With $\det\mathbf{A} = 2$ we have $\mathbf{A}^{-1} = \tfrac{1}{2}\begin{pmatrix} 2 & -1 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 1 & -0.5 \\ 0 & 0.5 \end{pmatrix}$ and therefore $\mathbf{A}^{-\top} = \begin{pmatrix} 1 & 0 \\ -0.5 & 0.5 \end{pmatrix}$. Then
+
+$$
+\mathbf{u}' = \mathbf{A}^{-\top}\begin{pmatrix} 0 \\ 1 \end{pmatrix} = \begin{pmatrix} 0 \\ 0.5 \end{pmatrix}, \qquad c' = c - \mathbf{u}^\top\mathbf{A}^{-1}\mathbf{b} = -0.5
+$$
+
+The separating line in the transformed space is $0.5\,y' - 0.5 = 0$, i.e. $y' = 1$. Check: class-0 points have $y' = 0$ (value $-0.5 < 0$) and class-1 points have $y' = 2$ (value $+0.5 > 0$). ✓ The transformation has deformed the square into a parallelogram, but the line that separates the classes still exists, as predicted.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Warping the plane layer by layer" starter={starter} solution={solution} tests={tests}>
+
+Implement the heart of the lab. `affine(P, W, b)` applies $\mathbf{x}\mapsto\mathbf{W}\mathbf{x} + \mathbf{b}$ to every point, where `P` is an $N\times 2$ matrix with one point per row (so `P @ W.T + b`). `warp_stages(P, layers, activation)` receives the list `layers` of `(W, b)` pairs and returns **all the stages** `[P0, Z1, H1, Z2, H2, ...]`: the input, then for every layer the linear stage $\mathbf{Z} = $ `affine(H, W, b)` and the one with the activation $\mathbf{H} = $ `activation(Z)`. With $H$ layers there are $2H + 1$ stages.
+
+The `logit` function is already written and uses your `warp_stages`. Press *Run* to see the four XOR centres folded by the lesson's hand-made network (you expect two identical points for the class-0 centres) and *Check* to run the tests.
+
+Then experiment: call `warp_stages(centers, layers, activation=lambda z: z)` to switch off the tanh and notice that the final stage is an affine transformation of the centres, and try adding a second layer.
+
+</CodeExercise>
+
+</ExerciseGroup>

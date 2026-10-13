@@ -1,0 +1,258 @@
+import starter from './code/info.starter.py?raw';
+import solution from './code/info.solution.py?raw';
+import tests from './code/info.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Which of these events gives you the most information (the most surprise) when it happens?"
+  options={[
+    {
+      text: "A fair coin lands heads.",
+      explanation: "The probability is $1/2$, so the surprisal is $-\\log_2(1/2) = 1$ bit: it is the reference value, the lowest among these non-certain events."
+    },
+    {
+      text: "A fair die shows a 6.",
+      explanation: "The probability is $1/6$, so the surprisal is $\\log_2 6 = 2.585$ bits: more than the coin, but less than the card."
+    },
+    {
+      text: "You draw exactly the ace of spades from a well-shuffled 52-card deck.",
+      correct: true,
+      explanation: "The probability is $1/52$, the lowest of the four events, and the surprisal is $\\log_2 52 = 5.70$ bits. The rarer an event, the more it tells you when it happens."
+    },
+    {
+      text: "The sun rises tomorrow.",
+      explanation: "The probability is practically $1$, so the surprisal is practically $0$ bits: an almost certain event tells you nothing new."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Four possible outcomes. Which of these distributions has the highest entropy?"
+  options={[
+    {
+      text: "$(0.25, 0.25, 0.25, 0.25)$",
+      correct: true,
+      explanation: "It is the uniform distribution: $H = \\log_2 4 = 2$ bits, the largest possible with four outcomes. You have no clue about what will come up."
+    },
+    {
+      text: "$(0.7, 0.1, 0.1, 0.1)$",
+      explanation: "One outcome dominates: $H = 0.7\\cdot 0.515 + 3\\cdot 0.1\\cdot 3.322 = 1.357$ bits, below the $2$ bits of the uniform."
+    },
+    {
+      text: "$(0.97, 0.01, 0.01, 0.01)$",
+      explanation: "Almost certain: $H = 0.242$ bits. It is the most predictable of the four, hence the one with the lowest entropy."
+    },
+    {
+      text: "$(0.5, 0.5, 0, 0)$",
+      explanation: "Two outcomes are impossible and do not count ($0\\log 0 = 0$): what is left is a fair coin, $H = 1$ bit."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Let $P$ be the true distribution and $Q$ the model. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "$H(P, Q) \\ge H(P)$ for every model $Q$.",
+      correct: true,
+      explanation: "Correct: $H(P, Q) = H(P) + D_{\\mathrm{KL}}(P\\,\\|\\,Q)$ and the KL is never negative. The entropy of the data is a floor for the loss."
+    },
+    {
+      text: "$D_{\\mathrm{KL}}(P\\,\\|\\,Q) = D_{\\mathrm{KL}}(Q\\,\\|\\,P)$ always.",
+      explanation: "No: with $P = (0.9, 0.1)$ and $Q = (0.5, 0.5)$ the two divergences are $0.531$ and $0.737$ bits. The KL is not symmetric, so it is not a distance."
+    },
+    {
+      text: "If $Q$ gives probability $0$ to an outcome that $P$ can produce, $H(P, Q)$ is infinite.",
+      correct: true,
+      explanation: "Correct: the sum contains $-p_i\\log 0 = +\\infty$ with $p_i > 0$. The model said “it will never happen” and it does."
+    },
+    {
+      text: "$D_{\\mathrm{KL}}(P\\,\\|\\,Q) = 0$ if and only if $Q = P$.",
+      correct: true,
+      explanation: "Correct: the inequality $\\ln x \\le x - 1$ has equality only at $x = 1$, that is $q_i = p_i$ for every possible outcome."
+    },
+    {
+      text: "If $Q$ is very wrong, the KL can become negative.",
+      explanation: "No: $D_{\\mathrm{KL}} \\ge 0$ for every pair of distributions (Gibbs' inequality). A wrong model makes the KL large or infinite, never negative."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A cross-entropy loss equals $1.75$ bits. What is the same quantity expressed in nats?"
+  options={[
+    {
+      text: "$1.213$ nats",
+      correct: true,
+      explanation: "One bit is worth $\\ln 2 \\approx 0.693$ nats, so $1.75\\cdot 0.693 = 1.213$ nats. You multiply by $\\ln 2$ because $\\ln x = \\ln 2\\cdot\\log_2 x$."
+    },
+    {
+      text: "$2.525$ nats",
+      explanation: "You divided by $\\ln 2$ instead of multiplying: $1.75/0.693 = 2.525$. That is the inverse step, from nats to bits."
+    },
+    {
+      text: "$1.75$ nats: the unit does not change the number.",
+      explanation: "No: it is the same quantity in another unit, and the number changes by a factor $\\ln 2$ (like 1 km and 0.62 miles)."
+    },
+    {
+      text: "$0.693$ nats",
+      explanation: "That is the value of $\\ln 2$, that is $1$ bit in nats, not your loss."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The entropy of a biased coin">
+
+A coin lands heads with probability $0.8$ and tails with probability $0.2$.
+
+**(a)** Compute the surprisal of heads and of tails, in bits.
+
+**(b)** Compute the entropy $H(P)$ in bits.
+
+**(c)** A model $Q = (0.5, 0.5)$ believes the coin is fair. Compute $H(P, Q)$ and $D_{\mathrm{KL}}(P\,\|\,Q)$ and say what they mean.
+
+**(d)** Express $H(P)$ in nats.
+
+<Hint>
+
+For the logarithms: $\log_2 0.8 = \log_2 4 - \log_2 5 = 2 - 2.322 = -0.322$, and $\log_2 0.2 = -\log_2 5 = -2.322$. Then weight each surprisal by the probability of its outcome.
+
+</Hint>
+
+<Solution>
+
+**(a)** The surprisal is $-\log_2 p$:
+
+$$
+-\log_2 0.8 = 0.322 \text{ bits}, \qquad -\log_2 0.2 = 2.322 \text{ bits}
+$$
+
+Heads is the common outcome and surprises little; tails is rare and surprises a lot.
+
+**(b)** Entropy is the average surprisal, each value weighted by its probability:
+
+$$
+H(P) = 0.8\cdot 0.322 + 0.2\cdot 2.322 = 0.258 + 0.464 = 0.722 \text{ bits}
+$$
+
+It is less than the fair coin ($1$ bit): the coin is more predictable.
+
+**(c)** Since $\log_2 0.5 = -1$ for both outcomes:
+
+$$
+H(P, Q) = -0.8\log_2 0.5 - 0.2\log_2 0.5 = 0.8 + 0.2 = 1 \text{ bit}
+$$
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = H(P, Q) - H(P) = 1 - 0.722 = 0.278 \text{ bits}
+$$
+
+Whoever uses the "fair coin" model pays $1$ bit per toss instead of the $0.722$ of the right model: it wastes on average $0.278$ bits per toss. (A uniform model always pays $\log_2 n = 1$ bit, whatever the coin.)
+
+**(d)** You multiply by $\ln 2 = 0.693$:
+
+$$
+H(P) = 0.722\cdot 0.693 = 0.500 \text{ nats}
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Cross-entropy and KL by hand">
+
+Let $P = (1/2,\ 1/4,\ 1/4)$ be the true distribution and $Q = (1/4,\ 1/4,\ 1/2)$ the model.
+
+**(a)** Compute $H(P)$ in bits.
+
+**(b)** Compute $H(P, Q)$ in bits.
+
+**(c)** Get $D_{\mathrm{KL}}(P\,\|\,Q)$ as a difference and check it with the formula $\sum_i p_i\log_2(p_i/q_i)$.
+
+**(d)** Check that $H(P)$ respects the bound $H(P) \le \log_2 3$.
+
+<Hint>
+
+Here all the probabilities are powers of $1/2$, so the base-2 logarithms are integers: $\log_2(1/2) = -1$, $\log_2(1/4) = -2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $H(P) = -\tfrac12\log_2\tfrac12 - \tfrac14\log_2\tfrac14 - \tfrac14\log_2\tfrac14 = 0.5\cdot 1 + 0.25\cdot 2 + 0.25\cdot 2 = 1.5$ bits.
+
+**(b)** The probabilities of $P$ are the weights and those of $Q$ go inside the logarithm:
+
+$$
+H(P, Q) = -\tfrac12\log_2\tfrac14 - \tfrac14\log_2\tfrac14 - \tfrac14\log_2\tfrac12 = 0.5\cdot 2 + 0.25\cdot 2 + 0.25\cdot 1 = 1.75 \text{ bits}
+$$
+
+**(c)** As a difference: $D_{\mathrm{KL}}(P\,\|\,Q) = 1.75 - 1.5 = 0.25$ bits. With the direct formula:
+
+$$
+\tfrac12\log_2\frac{1/2}{1/4} + \tfrac14\log_2\frac{1/4}{1/4} + \tfrac14\log_2\frac{1/4}{1/2} = 0.5\cdot 1 + 0.25\cdot 0 + 0.25\cdot(-1) = 0.25 \text{ bits}
+$$
+
+The two results coincide, as $H(P, Q) = H(P) + D_{\mathrm{KL}}(P\,\|\,Q)$ guarantees. Note that a single KL term (the last) can be negative: only the sum matters.
+
+**(d)** The bound is $\log_2 3 = 1.585$ bits and $1.5 \le 1.585$: the condition holds. There is no equality because $P$ is not uniform; with $P = (1/3, 1/3, 1/3)$ we would get exactly $H = 1.585$ bits.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Asymmetry and infinity">
+
+Let $P = (1/2,\ 1/2,\ 0)$ be the true distribution and $Q = (1/2,\ 1/4,\ 1/4)$ the model.
+
+**(a)** Compute $D_{\mathrm{KL}}(P\,\|\,Q)$ in bits. How do you treat the third outcome, which has $p_3 = 0$?
+
+**(b)** What happens to $D_{\mathrm{KL}}(Q\,\|\,P)$? Why?
+
+**(c)** What do the two results tell you about $Q$ as a model of the data from $P$?
+
+<Hint>
+
+Remember the convention $0\log 0 = 0$ for the terms with $p_i = 0$. In the computation of $D_{\mathrm{KL}}(Q\,\|\,P)$ the weights are the probabilities $q_i$ and the denominator in the quotient is $p_i$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Outcome $3$ has $p_3 = 0$: it contributes nothing (convention $0\log 0 = 0$). The first two remain:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q) = \tfrac12\log_2\frac{1/2}{1/2} + \tfrac12\log_2\frac{1/2}{1/4} = 0.5\cdot 0 + 0.5\cdot 1 = 0.5 \text{ bits}
+$$
+
+It is equivalent to $H(P, Q) - H(P) = 1.5 - 1$, with $H(P) = 1$ (a fair coin) and $H(P, Q) = 0.5\cdot 1 + 0.5\cdot 2 = 1.5$.
+
+**(b)** Here the weights are the $q_i$. The third term is $q_3\log_2(q_3/p_3) = \tfrac14\log_2\frac{1/4}{0}$: it has a positive weight ($q_3 = 1/4$) and a zero denominator, so it is $+\infty$. Hence $D_{\mathrm{KL}}(Q\,\|\,P) = \infty$. The reason: if the data came from $Q$ and the model were $P$, outcome $3$ would show up one time in four, but $P$ considers it impossible.
+
+**(c)** The two directions measure different things. $D_{\mathrm{KL}}(P\,\|\,Q) = 0.5$ bits is finite: $Q$ gives positive probability to everything $P$ can produce, and it wastes only half a bit because it spreads $1/4$ over an outcome that never comes up. $D_{\mathrm{KL}}(Q\,\|\,P)$, instead, is infinite because direction matters: the KL is not symmetric. In training what is needed is $D_{\mathrm{KL}}(P\,\|\,Q)$, with the data on the left, and the danger is the other case, a model that rules out outcomes the data contain.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Entropy, cross-entropy and KL" starter={starter} solution={solution} tests={tests}>
+
+Write the three functions `entropy(p)`, `cross_entropy(p, q)` and `kl_divergence(p, q)`, all in **bits** (base-2 logarithm, `np.log2`). They receive probability distributions as lists or NumPy arrays and return a number.
+
+Two edge cases are the point of the exercise. Outcomes with $p_i = 0$ do not contribute (convention $0\log 0 = 0$): computing `0 * np.log2(0)` would give `nan`, so sum only over the outcomes with `p > 0`. If `q_i = 0` where `p_i > 0`, the cross-entropy is `float("inf")`, and so is the KL. The KL comes from the two previous functions with $D_{\mathrm{KL}}(P\,\|\,Q) = H(P, Q) - H(P)$.
+
+Press *Run* to see the values of the coin $(0.9, 0.1)$ against the fair model, and *Check* to run the tests. Then experiment: compute the entropy of a fair die (`[1/6] * 6`, expected $2.585$) and switch to nats by replacing `np.log2` with `np.log`: the values get multiplied by $\ln 2$.
+
+</CodeExercise>
+
+</ExerciseGroup>

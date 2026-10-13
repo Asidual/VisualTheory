@@ -1,0 +1,262 @@
+import starter from './code/gd.starter.py?raw';
+import solution from './code/gd.solution.py?raw';
+import tests from './code/gd.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="At a point $\boldsymbol{\theta}$ the gradient of the loss is $\nabla\mathcal{L}(\boldsymbol{\theta}) = (3, -4)$. Which way does one gradient descent step with $\eta > 0$ move?"
+  options={[
+    {
+      text: "Toward $(3, -4)$, the direction of the gradient.",
+      explanation: "No: the gradient points in the direction of steepest ascent, so moving along it would increase the loss. The step carries a minus sign: $\\boldsymbol{\\theta}_{t+1} = \\boldsymbol{\\theta}_t - \\eta\\,\\nabla\\mathcal{L}$."
+    },
+    {
+      text: "Toward $(-3, 4)$, opposite to the gradient.",
+      correct: true,
+      explanation: "Right: the step is $-\\eta\\,(3, -4) = (-3\\eta,\\ 4\\eta)$, parallel to $(-3, 4)$. Its length is $5\\eta$, because $\\|(3, -4)\\| = 5$."
+    },
+    {
+      text: "Toward $(4, 3)$, perpendicular to the gradient.",
+      explanation: "No: $(4, 3)$ has dot product $3\\cdot 4 + (-4)\\cdot 3 = 0$ with the gradient, so it is tangent to the level curve. Moving that way leaves the loss unchanged (to first order): it is not a descent."
+    },
+    {
+      text: "It depends on $\\eta$: a large $\\eta$ reverses the direction.",
+      explanation: "No: $\\eta > 0$ changes the step's length, not its direction. The direction is fixed by the gradient. A very large $\\eta$ can overshoot the minimum, but the step still points against the gradient."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Gradient descent is run on $f(x) = x^2$ with $\eta = 1.2$, starting from $x_0 = 1$. What happens?"
+  options={[
+    {
+      text: "$x_t$ converges to $0$ without ever crossing it.",
+      explanation: "No: monotone convergence needs $\\rho = 1 - \\eta\\lambda \\in (0, 1)$. Here $\\lambda = 2$ and $\\rho = 1 - 2.4 = -1.4$ is negative."
+    },
+    {
+      text: "$x_t$ converges to $0$, swinging around it with shrinking amplitude.",
+      explanation: "That would hold for $\\rho \\in (-1, 0)$, i.e. $1/\\lambda < \\eta < 2/\\lambda$, here $0.5 < \\eta < 1$. With $\\eta = 1.2$ we are past the limit: $|\\rho| = 1.4 > 1$."
+    },
+    {
+      text: "$x_t$ bounces between $+1$ and $-1$ forever.",
+      explanation: "That happens only exactly at the limit $\\eta = 2/\\lambda = 1$, where $\\rho = -1$. With $\\eta = 1.2$ we are already beyond it."
+    },
+    {
+      text: "$|x_t|$ grows at every step and the sign alternates: the method diverges.",
+      correct: true,
+      explanation: "Right: $\\rho = 1 - 1.2\\cdot 2 = -1.4$, so $x_t = (-1.4)^t$, that is $1,\\ -1.4,\\ 1.96,\\ -2.74,\\dots$. Since $\\eta > 2/\\lambda = 1$, the distance from the minimum is multiplied by $1.4$ at every step."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="On the elongated valley $f(x, y) = x^2 + 10\,y^2$ the path zig-zags between the two walls. Which statements explain this? Select all that apply."
+  options={[
+    {
+      text: "The level curves are stretched ellipses, and the gradient, being perpendicular to them, points across the valley rather than toward the minimum.",
+      correct: true,
+      explanation: "Correct: the gradient is perpendicular to the level curves. On a very flat ellipse that direction is nearly the direction of the closest wall, not of the valley floor."
+    },
+    {
+      text: "The curvature along $y$ is 10 times that along $x$: the same $\\eta$ is \"large\" for $y$ and \"small\" for $x$.",
+      correct: true,
+      explanation: "Correct: the coordinate $y$ is multiplied by $1 - 20\\eta$ and $x$ by $1 - 2\\eta$. A step size that suits $x$ (slowly) is already at the limit for $y$."
+    },
+    {
+      text: "For $\\eta > 0.05$ the factor $1 - 20\\eta$ along $y$ is negative, so $y$ changes sign at every step.",
+      correct: true,
+      explanation: "Correct: $1 - 20\\eta < 0$ is equivalent to $\\eta > 0.05$. At every step the point lands on the other side of the valley; if $|1 - 20\\eta| < 1$ the swings shrink, otherwise they do not."
+    },
+    {
+      text: "The gradient changes direction randomly at every step.",
+      explanation: "No: gradient descent is deterministic. The zig-zag comes from the shape of the function, not from noise (noise only appears with SGD)."
+    },
+    {
+      text: "The minimum of $f$ is a saddle point, so the point cannot decide where to stop.",
+      explanation: "No: $f$ is convex with a single minimum at $(0, 0)$. A saddle has curvatures of opposite sign, while here both are positive ($2$ and $20$)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="At a point $\boldsymbol{\theta}^{\star}$ the gradient is zero: $\nabla\mathcal{L}(\boldsymbol{\theta}^{\star}) = \mathbf{0}$. Which statements are correct?"
+  options={[
+    {
+      text: "Gradient descent started exactly at $\\boldsymbol{\\theta}^{\\star}$ never moves.",
+      correct: true,
+      explanation: "Correct: the step is $-\\eta\\,\\mathbf{0} = \\mathbf{0}$, so $\\boldsymbol{\\theta}_{t+1} = \\boldsymbol{\\theta}_t$. This is also why the algorithm stops at a saddle."
+    },
+    {
+      text: "The point can be a saddle point.",
+      correct: true,
+      explanation: "Correct: at $(0, 0)$ the function $(x^2 - 1)^2 + y^2$ has zero gradient but falls along $x$ and rises along $y$. Telling minimum, maximum and saddle apart requires the second derivatives."
+    },
+    {
+      text: "The point is certainly a minimum.",
+      explanation: "No: besides minima, maxima and saddles also have zero gradient."
+    },
+    {
+      text: "The loss at that point equals zero.",
+      explanation: "No: a zero gradient is about the slope, not the height. The parabola $x^2 + 5$ has zero gradient at $x = 0$ and a loss of $5$ there."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Two steps on a parabola">
+
+Consider $f(x) = x^2$ and gradient descent with $\eta = 0.1$ starting from $x_0 = 1$.
+
+**(a)** Compute $x_1$ and $x_2$ by applying the update rule.
+
+**(b)** Compute the loss $f(x_0)$, $f(x_1)$, $f(x_2)$: by what factor does it shrink at each step?
+
+**(c)** After how many steps is $|x_t| < 0.01$?
+
+<Hint>
+
+First compute the derivative $f'(x)$ and write the rule as $x_{t+1} = x_t - \eta f'(x_t)$. For (c), remember that at every step $x$ is multiplied by the same number.
+
+</Hint>
+
+<Solution>
+
+**(a)** The derivative is $f'(x) = 2x$, so the update rule becomes
+
+$$
+x_{t+1} = x_t - 0.1\cdot 2x_t = 0.8\,x_t
+$$
+
+From $x_0 = 1$:
+
+$$
+x_1 = 0.8\cdot 1 = 0.8, \qquad x_2 = 0.8\cdot 0.8 = 0.64
+$$
+
+**(b)** The loss is $f(x_0) = 1^2 = 1$, $f(x_1) = 0.8^2 = 0.64$, $f(x_2) = 0.64^2 = 0.4096$. The ratio of consecutive values is $0.64/1 = 0.4096/0.64 = 0.64 = 0.8^2$: the loss is multiplied by $\rho^2$ with $\rho = 0.8$ at every step, as predicted by $f(x_t) = \rho^{2t}f(x_0)$.
+
+**(c)** From the closed form $x_t = 0.8^t$ we need $0.8^t < 0.01$. Taking logarithms (and remembering that $\ln 0.8 < 0$, so the inequality flips):
+
+$$
+t\,\ln 0.8 < \ln 0.01 \iff t > \frac{\ln 0.01}{\ln 0.8} = \frac{-4.605}{-0.2231} \approx 20.6
+$$
+
+The first valid integer is $t = 21$. Check: $0.8^{20} \approx 0.0115$ (still above $0.01$) and $0.8^{21} \approx 0.0092$ (below).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The stability condition">
+
+Let $f(x) = \tfrac{\lambda}{2}x^2$ with $\lambda > 0$.
+
+**(a)** Write the update rule and derive $x_t$ as a function of $x_0$.
+
+**(b)** Prove that $x_t\to 0$ for every $x_0$ if and only if $0 < \eta < 2/\lambda$.
+
+**(c)** For $\lambda = 4$, which values of $\eta$ give convergence? Which $\eta$ reaches the minimum in a single step?
+
+<Hint>
+
+Part (a) gives a geometric progression $x_t = \rho^t x_0$. A power $\rho^t$ tends to zero if and only if $|\rho| < 1$. Then solve the absolute-value inequality by splitting it into two sides.
+
+</Hint>
+
+<Solution>
+
+**(a)** Since $f'(x) = \lambda x$:
+
+$$
+x_{t+1} = x_t - \eta\lambda x_t = (1 - \eta\lambda)\,x_t
+$$
+
+Call $\rho = 1 - \eta\lambda$. Applying the rule $t$ times, $x_t = \rho\,x_{t-1} = \rho^2 x_{t-2} = \dots = \rho^t x_0$.
+
+**(b)** If $x_0 = 0$ we are already at the minimum and there is nothing to prove; let $x_0 \neq 0$. Then $x_t = \rho^t x_0 \to 0$ if and only if $\rho^t \to 0$, that is if and only if $|\rho| < 1$ (if $|\rho| \ge 1$ then $|\rho^t| \ge 1$ for every $t$). Solving:
+
+$$
+|1 - \eta\lambda| < 1 \iff -1 < 1 - \eta\lambda < 1
+$$
+
+Subtracting $1$ from every part:
+
+$$
+-2 < -\eta\lambda < 0
+$$
+
+Multiplying by $-1$ (the inequalities flip):
+
+$$
+0 < \eta\lambda < 2
+$$
+
+Dividing by $\lambda > 0$ (the direction does not change) gives $0 < \eta < 2/\lambda$, the required condition. Every step is an equivalence, so the "only if" holds too.
+
+**(c)** With $\lambda = 4$ convergence requires $0 < \eta < 2/4 = 0.5$. The minimum is reached in a single step when $\rho = 0$, that is $1 - 4\eta = 0$, which gives $\eta = 1/\lambda = 0.25$. Check: $x_1 = (1 - 0.25\cdot 4)\,x_0 = 0$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="A less steep valley">
+
+Consider $f(x, y) = x^2 + 5\,y^2$, with gradient $(2x,\ 10y)$.
+
+**(a)** Write the factors $\rho_x$ and $\rho_y$ by which $x$ and $y$ are multiplied at each step.
+
+**(b)** Find the largest value of $\eta$ for which the algorithm converges.
+
+**(c)** Find the value of $\eta$ that makes the larger of $|\rho_x|$ and $|\rho_y|$ as small as possible, and the value of that maximum.
+
+<Hint>
+
+The two coordinates evolve independently. For (c), look for the point where $\rho_x$ and $\rho_y$ have the same absolute value and opposite signs.
+
+</Hint>
+
+<Solution>
+
+**(a)** The partial derivatives are $2x$ and $10y$, so
+
+$$
+x_{t+1} = x_t - \eta\cdot 2x_t = (1 - 2\eta)\,x_t, \qquad y_{t+1} = y_t - \eta\cdot 10y_t = (1 - 10\eta)\,y_t
+$$
+
+that is $\rho_x = 1 - 2\eta$ and $\rho_y = 1 - 10\eta$ (curvatures $\lambda_x = 2$ and $\lambda_y = 10$).
+
+**(b)** We need $|\rho_x| < 1$ and $|\rho_y| < 1$, that is $0 < \eta < 2/2 = 1$ and $0 < \eta < 2/10 = 0.2$. Both hold if and only if $0 < \eta < 0.2$: the limit is $\eta_{\max} = 2/\lambda_{\max} = 0.2$, set by the largest curvature.
+
+**(c)** For small $\eta$, $\rho_x$ dominates, being the closest to $1$; as $\eta$ grows $\rho_x$ decreases, while $\rho_y$ passes through zero at $\eta = 0.1$ and then becomes negative with growing absolute value. The larger of the two absolute values is smallest when $\rho_x = -\rho_y$:
+
+$$
+1 - 2\eta = -(1 - 10\eta) \iff 1 - 2\eta = 10\eta - 1 \iff 2 = 12\eta \iff \eta = \frac{1}{6} \approx 0.167
+$$
+
+With this value $\rho_x = 1 - 2/6 = 2/3$ and $\rho_y = 1 - 10/6 = -2/3$, so the larger absolute value is $2/3$. This matches the formula $\eta^{*} = 2/(\lambda_{\min} + \lambda_{\max}) = 2/12$ and $\rho^{*} = (\kappa - 1)/(\kappa + 1) = 4/6$ with $\kappa = 5$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement gradient descent" starter={starter} solution={solution} tests={tests}>
+
+Write the function `gradient_descent(grad, x0, lr, steps)`. It receives a function `grad` that, given a point `x` (a NumPy array), returns the gradient at that point; the starting point `x0`; the learning rate `lr`; and the number of steps `steps`. It must return the **list of all visited points**, from the starting point to the last one: `steps + 1` NumPy arrays.
+
+The loop is already set up: you only have to write the line that updates `x` according to $\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_t)$. Press *Run* to see a trial path on the bowl $x^2 + y^2$, and *Check* to run the tests.
+
+Then experiment: change `lr` from `0.1` to `0.5`, to `1.0` and to `1.05`, and look at the printed points. Do you recognize the regimes from the lesson? On the bowl the limit is $2/\lambda = 1$.
+
+</CodeExercise>
+
+</ExerciseGroup>

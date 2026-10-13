@@ -1,0 +1,214 @@
+import starter from './code/warp.starter.py?raw';
+import solution from './code/warp.solution.py?raw';
+import tests from './code/warp.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una matrice $\mathbf{A}$ ha come colonne i vettori $(3, 0)$ e $(0, 0.5)$. Che cosa fa al quadrato unitario con vertici $(0,0)$, $(1,0)$, $(0,1)$, $(1,1)$?"
+  options={[
+    {
+      text: "Lo stira di un fattore $3$ in orizzontale e lo comprime di un fattore $2$ in verticale: diventa un rettangolo di area $1.5$.",
+      correct: true,
+      explanation: "Giusto: le colonne sono le immagini di $\\mathbf{e}_1$ e $\\mathbf{e}_2$, quindi $(1,0)\\mapsto(3,0)$ e $(0,1)\\mapsto(0,0.5)$. Il quadrato diventa il rettangolo $3\\times 0.5$, con area $3\\cdot 0.5 = 1.5 = |\\det\\mathbf{A}|$."
+    },
+    {
+      text: "Lo ruota di $90^\\circ$, lasciando invariata l'area.",
+      explanation: "No: una rotazione ha determinante $1$ e colonne di lunghezza $1$ perpendicolari tra loro, come $(0,1)$ e $(-1,0)$. Qui le colonne hanno lunghezze $3$ e $0.5$."
+    },
+    {
+      text: "Lo schiaccia su una retta, perdendo informazione.",
+      explanation: "No: ciò accade solo se il determinante è nullo (colonne parallele). Qui $\\det\\mathbf{A} = 3\\cdot 0.5 - 0\\cdot 0 = 1.5 \\ne 0$, quindi $\\mathbf{A}$ è invertibile."
+    },
+    {
+      text: "Lo piega, perché trasforma le linee in curve.",
+      explanation: "No: una trasformazione lineare non piega mai: manda rette in rette. Le curve compaiono solo con una non linearità come la tanh."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Si applica a un insieme di punti una trasformazione affine invertibile $\mathbf{x}\mapsto\mathbf{A}\mathbf{x} + \mathbf{b}$ (uno stadio lineare di una rete). Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "Le rette vengono mandate in rette e le rette parallele restano parallele.",
+      correct: true,
+      explanation: "Corretto: $T(\\mathbf{p} + t\\mathbf{d}) = T(\\mathbf{p}) + t\\,\\mathbf{A}\\mathbf{d}$ è una retta, e rette con la stessa direzione $\\mathbf{d}$ hanno immagini con la stessa direzione $\\mathbf{A}\\mathbf{d}$."
+    },
+    {
+      text: "Il punto medio di due punti viene mandato nel punto medio delle loro immagini.",
+      correct: true,
+      explanation: "Corretto: $T\\bigl(\\tfrac{\\mathbf{p}+\\mathbf{q}}{2}\\bigr) = \\tfrac{T(\\mathbf{p}) + T(\\mathbf{q})}{2}$. È una conseguenza della linearità di $\\mathbf{A}$."
+    },
+    {
+      text: "Due insiemi che nessuna retta separa possono diventare separabili da una retta dopo la trasformazione.",
+      explanation: "No: se una retta separasse le immagini, applicando $T^{-1}$ (anch'essa affine) ne otterremmo una che separa gli insiemi di partenza. La separabilità lineare si conserva in entrambe le direzioni."
+    },
+    {
+      text: "La massima accuratezza raggiungibile da una retta sui punti non cambia.",
+      correct: true,
+      explanation: "Corretto: una retta nello spazio trasformato corrisponde a una retta nello spazio originale che classifica gli stessi punti allo stesso modo, e viceversa. Nel laboratorio, la «migliore retta» è identica agli stadi 0 e 1."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si applica la tanh coordinata per coordinata, $(u, v)\mapsto(\tanh u, \tanh v)$, alla retta orizzontale $v = 0.5$. Che cosa si ottiene?"
+  options={[
+    {
+      text: "Ancora un segmento orizzontale, a quota $\\tanh 0.5 \\approx 0.46$, compreso tra $u = -1$ e $u = 1$.",
+      correct: true,
+      explanation: "Giusto: la coordinata $v$ è costante, quindi lo è anche $\\tanh v = \\tanh 0.5$; la coordinata $u$ percorre $\\mathbb{R}$ e $\\tanh u$ percorre $(-1, 1)$. Una retta allineata con un asse resta una retta."
+    },
+    {
+      text: "Una curva a forma di S che si incurva verso l'alto.",
+      explanation: "No: la tanh agisce separatamente sulle coordinate, e qui una delle due non cambia. La curva a S è il grafico della tanh stessa, non l'immagine di questa retta."
+    },
+    {
+      text: "Un arco di circonferenza.",
+      explanation: "No: l'immagine ha $v$ costante, quindi è contenuta in una retta orizzontale; un arco di circonferenza ha $v$ variabile."
+    },
+    {
+      text: "Un solo punto, perché la tanh schiaccia tutto.",
+      explanation: "No: la tanh è una biiezione tra $\\mathbb{R}$ e $(-1,1)$ (è strettamente crescente), quindi l'immagine di un segmento non degenera in un punto. Perde solo la scala: valori grandi vengono compressi vicino a $\\pm 1$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una rete 2-2-1 con attivazione identità (nessuna tanh) viene addestrata su XOR. Perché non può superare il 75% di accuratezza?"
+  options={[
+    {
+      text: "Perché senza non linearità i due strati si fondono in una sola trasformazione affine: il logit è $\\mathbf{u}\\cdot\\mathbf{x} + c$ e il confine è una retta già nel piano dei dati.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{w}^\\top(\\mathbf{W}\\mathbf{x} + \\mathbf{b}) + c$ è una funzione affine di $\\mathbf{x}$. Nessuna retta separa XOR (lezione 1.1), e il meglio che una retta riesce a fare sui quattro gruppi è circa il 75%."
+    },
+    {
+      text: "Perché due neuroni nascosti sono troppo pochi per qualunque problema.",
+      explanation: "No: con la tanh o la ReLU due neuroni bastano per XOR (lo mostra la lezione). È la mancanza di non linearità a bloccare la rete, non il numero di neuroni."
+    },
+    {
+      text: "Perché la discesa del gradiente non funziona su funzioni lineari.",
+      explanation: "No: la discesa del gradiente funziona benissimo (la loss è convessa nei pesi dell'ultimo strato). Trova semplicemente la migliore retta possibile, che per XOR si ferma al 75%."
+    },
+    {
+      text: "Perché l'identità non è derivabile.",
+      explanation: "No: l'identità è derivabile, con derivata $1$. Il problema è la capacità del modello, non il calcolo del gradiente."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Un'inclinazione del piano">
+
+Sia $\mathbf{A} = \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}$ (un'inclinazione, o *shear*) e $T(\mathbf{x}) = \mathbf{A}\mathbf{x}$.
+
+**(a)** Calcola le immagini dei vertici del quadrato unitario $(0,0)$, $(1,0)$, $(0,1)$, $(1,1)$ e l'area del parallelogramma ottenuto.
+
+**(b)** Qual è l'immagine della retta $y = x$ (direzione $\mathbf{d} = (1, 1)$, passa per l'origine)? Scrivine l'equazione.
+
+**(c)** La retta $y = x + 1$ è parallela alla precedente. Trova la direzione e un punto della sua immagine, e verifica che le due immagini siano parallele.
+
+<Hint>
+
+Le colonne di $\mathbf{A}$ sono le immagini di $(1,0)$ e $(0,1)$; l'immagine di una retta $\mathbf{p} + t\mathbf{d}$ è $\mathbf{A}\mathbf{p} + t\,\mathbf{A}\mathbf{d}$. L'area si ottiene dal determinante.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le colonne di $\mathbf{A}$ sono $(1, 0)$ e $(2, 1)$, quindi
+
+$$
+(0,0)\mapsto(0,0),\quad (1,0)\mapsto(1,0),\quad (0,1)\mapsto(2,1),\quad (1,1)\mapsto(1+2,\ 0+1) = (3,1)
+$$
+
+L'area è $|\det\mathbf{A}| = 1\cdot 1 - 2\cdot 0 = 1$: l'inclinazione sposta i punti in orizzontale di una quantità proporzionale all'altezza ma non cambia l'area.
+
+**(b)** La direzione $\mathbf{d} = (1, 1)$ va in $\mathbf{A}\mathbf{d} = (1 + 2,\ 0 + 1) = (3, 1)$ e la retta passa ancora per l'origine, quindi l'immagine è $\{t(3, 1)\}$, cioè la retta $y' = x'/3$.
+
+**(c)** Un punto di $y = x + 1$ è $\mathbf{p} = (0, 1)$, la cui immagine è $\mathbf{A}\mathbf{p} = (2, 1)$. La direzione è ancora $\mathbf{d} = (1, 1)$, quindi l'immagine ha direzione $\mathbf{A}\mathbf{d} = (3, 1)$: è la retta $(2, 1) + t(3, 1)$, ossia $y' = (x' - 2)/3 + 1 = x'/3 + 1/3$. Le due immagini hanno la stessa pendenza $1/3$, quindi sono parallele. ✓
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La rete XOR a mano, e dove passa il suo confine">
+
+Considera la rete della lezione: $h_1 = \tanh(2x - 2y - 1.2)$, $h_2 = \tanh(-2x + 2y - 1.2)$, logit $z = h_1 + h_2 + 1$, classe 1 se $z > 0$.
+
+**(a)** Calcola $h_1$, $h_2$ e $z$ per i punti $(0.3, -0.9)$ e $(0.2, 0.1)$ (usa $\tanh(1.2) \approx 0.834$, $\tanh(-3.6) \approx -0.998$, $\tanh(-1) \approx -0.762$, $\tanh(-1.4) \approx -0.885$). Quale classe viene prevista?
+
+**(b)** Poiché $h_1$ e $h_2$ dipendono solo da $d = x - y$, il logit è una funzione di $d$. Calcola $z$ per $d = 0.5$ e $d = 0.6$ (usa $\tanh(-0.2) \approx -0.197$, $\tanh(2.2) \approx 0.976$, $\tanh(0) = 0$, $\tanh(2.4) \approx 0.984$).
+
+**(c)** Stima il valore di $d > 0$ in cui $z = 0$, e descrivi il confine di decisione nel piano $(x, y)$.
+
+<Hint>
+
+Per (a) calcola prima $d = x - y$. Per (c) osserva che $z$ cambia segno tra i due valori calcolati in (b): interpola linearmente.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per $(0.3, -0.9)$: $d = 1.2$, quindi $z_1 = 2\cdot 1.2 - 1.2 = 1.2$ e $z_2 = -2\cdot 1.2 - 1.2 = -3.6$; $h_1 = 0.834$, $h_2 = -0.998$ e $z = 0.834 - 0.998 + 1 = 0.836 > 0$: classe 1.
+
+Per $(0.2, 0.1)$: $d = 0.1$, quindi $z_1 = 0.2 - 1.2 = -1.0$ e $z_2 = -0.2 - 1.2 = -1.4$; $h_1 = -0.762$, $h_2 = -0.885$ e $z = -0.762 - 0.885 + 1 = -0.647 < 0$: classe 0. Entrambe le previsioni corrispondono ai gruppi di XOR ($xy < 0$ per il primo, $xy > 0$ per il secondo).
+
+**(b)** Per $d = 0.5$: $z_1 = 2(0.5) - 1.2 = -0.2$ e $z_2 = -2(0.5) - 1.2 = -2.2$, quindi $h_1 = -0.197$, $h_2 = -0.976$ e $z = -0.197 - 0.976 + 1 = -0.173 < 0$. Per $d = 0.6$: $z_1 = 0$ e $z_2 = -2.4$, quindi $h_1 = 0$, $h_2 = -0.984$ e $z = 0 - 0.984 + 1 = 0.016 > 0$.
+
+**(c)** Il logit passa da $-0.173$ a $+0.016$ tra $d = 0.5$ e $d = 0.6$: interpolando linearmente, $d^{\ast} \approx 0.5 + 0.1\cdot\dfrac{0.173}{0.173 + 0.016} \approx 0.59$. Per la simmetria $z(d) = z(-d)$ (scambiare $x$ con $y$ scambia $h_1$ e $h_2$) c'è anche $d^{\ast} \approx -0.59$. Il confine di decisione sono quindi le **due rette parallele** $x - y = \pm 0.59$: la classe 1 è la zona con $|x - y| > 0.59$ (i due angoli $xy<0$) e la classe 0 la striscia centrale $|x - y| < 0.59$. È un confine fatto di rette, già nel piano originale: succede perché questa rete a mano dipende solo dalla differenza $x - y$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La separabilità sopravvive a una trasformazione lineare invertibile">
+
+Punti di classe 0: $(0,0)$ e $(1,0)$. Punti di classe 1: $(0,1)$ e $(1,1)$. La retta $y = 0.5$ li separa. Sia $T(\mathbf{x}) = \mathbf{A}\mathbf{x}$ con $\mathbf{A} = \begin{pmatrix} 1 & 1 \\ 0 & 2 \end{pmatrix}$.
+
+**(a)** Calcola le immagini dei quattro punti.
+
+**(b)** Trova una retta che separi le immagini, usando la formula $\mathbf{u}' = \mathbf{A}^{-\top}\mathbf{u}$ del Passo 2 (qui $\mathbf{u} = (0, 1)$ e $c = -0.5$, e $\mathbf{b} = \mathbf{0}$), e verificala sui punti.
+
+<Hint>
+
+Per $\mathbf{A} = \begin{pmatrix} a & b \\ c & d \end{pmatrix}$ l'inversa è $\dfrac{1}{ad - bc}\begin{pmatrix} d & -b \\ -c & a \end{pmatrix}$. Poi $\mathbf{A}^{-\top}$ è la trasposta di $\mathbf{A}^{-1}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $(0,0)\mapsto(0,0)$; $(1,0)\mapsto(1,0)$; $(0,1)\mapsto(1,2)$; $(1,1)\mapsto(1 + 1,\ 0 + 2) = (2,2)$. Le immagini dei punti di classe 0 stanno sull'asse $y' = 0$, quelle di classe 1 sulla quota $y' = 2$.
+
+**(b)** Con $\det\mathbf{A} = 2$ si ha $\mathbf{A}^{-1} = \tfrac{1}{2}\begin{pmatrix} 2 & -1 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 1 & -0.5 \\ 0 & 0.5 \end{pmatrix}$ e quindi $\mathbf{A}^{-\top} = \begin{pmatrix} 1 & 0 \\ -0.5 & 0.5 \end{pmatrix}$. Allora
+
+$$
+\mathbf{u}' = \mathbf{A}^{-\top}\begin{pmatrix} 0 \\ 1 \end{pmatrix} = \begin{pmatrix} 0 \\ 0.5 \end{pmatrix}, \qquad c' = c - \mathbf{u}^\top\mathbf{A}^{-1}\mathbf{b} = -0.5
+$$
+
+La retta separatrice nello spazio trasformato è $0.5\,y' - 0.5 = 0$, cioè $y' = 1$. Verifica: i punti di classe 0 hanno $y' = 0$ (valore $-0.5 < 0$) e quelli di classe 1 hanno $y' = 2$ (valore $+0.5 > 0$). ✓ La trasformazione ha deformato il quadrato in un parallelogramma, ma la retta che separa le classi esiste ancora, come previsto.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Deformare il piano strato per strato" starter={starter} solution={solution} tests={tests}>
+
+Implementa il cuore del laboratorio. `affine(P, W, b)` applica $\mathbf{x}\mapsto\mathbf{W}\mathbf{x} + \mathbf{b}$ a ogni punto, dove `P` è una matrice $N\times 2$ con un punto per riga (quindi `P @ W.T + b`). `warp_stages(P, layers, activation)` riceve la lista `layers` di coppie `(W, b)` e restituisce **tutti gli stadi** `[P0, Z1, H1, Z2, H2, ...]`: l'ingresso, poi per ogni strato lo stadio lineare $\mathbf{Z} = $ `affine(H, W, b)` e quello con l'attivazione $\mathbf{H} = $ `activation(Z)`. Con $H$ strati ci sono $2H + 1$ stadi.
+
+La funzione `logit` è già scritta e usa la tua `warp_stages`. Premi *Esegui* per vedere i quattro centri di XOR piegati dalla rete a mano della lezione (ti aspetti due punti uguali per i centri di classe 0) e *Verifica* per lanciare i test.
+
+Poi sperimenta: chiama `warp_stages(centers, layers, activation=lambda z: z)` per spegnere la tanh e osserva che lo stadio finale è una trasformazione affine dei centri, e prova ad aggiungere un secondo strato.
+
+</CodeExercise>
+
+</ExerciseGroup>

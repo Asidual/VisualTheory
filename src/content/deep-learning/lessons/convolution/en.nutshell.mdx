@@ -1,0 +1,7 @@
+To a network, a photo is a grid of numbers: the pixels. Looking at all of them at once is wasteful and expensive, because to recognize an edge a few neighboring pixels are enough. **Convolution** uses a small **filter** (*kernel*): a grid of a few weights that slides over the image and, at every position, measures how much the patch underneath resembles its pattern. It is always the same filter, everywhere, so very few numbers are enough to look at the whole image.
+
+<Example title="the searching window">
+
+You are looking for vertical strokes in a photo. You take a 3 by 3 pixel window and place it in a corner. You ask yourself, "is there a vertical stroke here?" and write a score from 0 to 10 on a sheet. Then you move the window one pixel over and repeat, until the whole photo is covered. You do not need a different searcher for each position: it is always the same window. The scores, laid out in a grid, form a new image: the **feature map**.
+
+</Example>

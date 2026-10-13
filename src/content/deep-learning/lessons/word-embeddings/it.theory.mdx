@@ -1,0 +1,233 @@
+## Intuizione
+
+«Conoscerai una parola dalla compagnia che frequenta» scriveva il linguista John Firth nel 1957. È l'idea alla base di tutto questo capitolo. Che cosa significa «gatto»? Un dizionario lo spiega con altre parole; un computer, che vede solo sequenze di lettere, non può farci niente. Ma se leggi milioni di frasi noti che «gatto» compare accanto a «miagola», «pelo», «divano», «latte», proprio come «cane» compare accanto a «abbaia», «pelo», «divano», «osso». Le due parole hanno compagnie simili, quindi significati simili. La compagnia non dice che cosa sia una parola, ma dice con chi si confonde.
+
+Il primo tentativo per dare una parola in pasto a una rete è l'etichetta più ingenua: numerare il vocabolario e rappresentare ogni parola con un vettore **one-hot** (*one-hot vector*), tutto zeri con un solo 1 nella posizione della parola. È un'etichetta, non una descrizione: due parole diverse sono sempre ugualmente lontane, «gatto» è tanto distante da «cane» quanto da «tasse». E il vettore è lunghissimo: tanti numeri quante sono le parole del vocabolario.
+
+Un **embedding di parole** (*word embedding*) risolve entrambi i problemi con una mossa sola: ogni parola diventa un punto di uno spazio con poche centinaia di dimensioni (invece delle decine di migliaia di una one-hot), e le coordinate non si scelgono a mano, si **imparano** dai testi, in modo che parole con compagnie simili finiscano in punti vicini. Succede qualcosa di sorprendente: non solo i vicini hanno senso, ma anche le *differenze* tra punti hanno senso. Lo spostamento da «uomo» a «donna» è quasi lo stesso da «re» a «regina»; quello da «Francia» a «Parigi» è quasi lo stesso da «Italia» a «Roma». Una relazione diventa una freccia, e si può sommare a un'altra parola.
+
+Nell'anteprima in cima alla pagina muovi il cursore λ da 0 a 1: la freccia che parte da «re» applica la differenza «donna − uomo» e atterra accanto a «regina». Il resto della lezione spiega come si imparano le coordinate, come si misura la vicinanza e perché la freccia atterra proprio lì.
+
+<Callout type="mistake" title="Questo non è il vero word2vec">
+
+Gli spazi veri hanno da 100 a 300 dimensioni e si imparano da miliardi di parole. Il laboratorio di questa lezione usa invece uno **spazio giocattolo** (*toy space*): 60 parole in sole 3 dimensioni, **disegnate a mano** perché le relazioni della lezione siano visibili e solo approssimativamente vere. Non sono numeri calcolati da word2vec, e le cifre che leggi (coseno 0.997, ecc.) non vanno prese come misure di un modello reale. Serve a manipolare l'idea; per esplorare spazi reali apri il *Embedding Projector* nelle letture.
+
+</Callout>
+
+<Callout type="notation">
+
+- $\mathcal{V}$ è il **vocabolario** (*vocabulary*), $|\mathcal{V}|$ il numero di parole; $d$ è la dimensione dell'embedding, molto minore di $|\mathcal{V}|$.
+- $\mathbf{e}_i$ è il vettore one-hot della parola $i$; $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ è la **matrice di embedding** (*embedding matrix*), una riga per parola.
+- $\mathbf{v}_w$ è il vettore di $w$ quando fa da parola *centrale*, $\mathbf{u}_w$ quando fa da parola di *contesto*; $\mathbf{V}$ e $\mathbf{U}$ sono le matrici che li raccolgono, e $\boldsymbol{\theta}=(\mathbf{V},\mathbf{U})$ i parametri del modello.
+- $\varphi$ è l'angolo tra due vettori (si usa $\varphi$ e non $\theta$, che nel sito indica i parametri). $\hat{\mathbf{u}}=\mathbf{u}/\|\mathbf{u}\|$ è il vettore normalizzato.
+- $\mathcal{L}$ è la loss e $\eta$ il learning rate, come nelle lezioni precedenti; $\nabla$ indica il gradiente.
+
+</Callout>
+
+## Formalizzazione
+
+### Dai simboli ai vettori
+
+Sia $\mathcal{V}=\{w_1,\dots,w_{|\mathcal{V}|}\}$ il vocabolario. Il vettore one-hot della parola $w_i$ ha lunghezza $|\mathcal{V}|$, vale $1$ alla posizione $i$ e $0$ altrove. Il prodotto scalare (*dot product*) di due one-hot è
+
+$$
+\mathbf{e}_i\cdot\mathbf{e}_j=\begin{cases}1 & i=j\\ 0 & i\neq j\end{cases}
+$$
+
+cioè tutte le coppie di parole diverse sono **ortogonali**: la rappresentazione non contiene alcuna informazione di somiglianza. Una matrice di embedding $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ la sostituisce: la riga $i$ è il vettore denso $\mathbf{v}_{w_i}\in\mathbb{R}^d$ della parola $w_i$. Ottenere questo vettore equivale a moltiplicare la matrice per la one-hot:
+
+$$
+\mathbf{v}_{w_i}=\mathbf{E}^{\top}\mathbf{e}_i
+$$
+
+perché moltiplicare per un vettore con un solo $1$ **seleziona una riga**. In pratica nessuno fa la moltiplicazione: l'embedding è una tabella da cui si legge la riga $i$, ed è la tabella stessa a contenere i parametri da imparare. Con $|\mathcal{V}|=50\,000$ parole e $d=300$ dimensioni sono $15\cdot 10^{6}$ numeri; ogni parola, però, è descritta da soli $300$ numeri e non da $50\,000$.
+
+### La similarità coseno
+
+Per dire quanto due vettori si assomigliano si guarda il **coseno dell'angolo** tra loro (*cosine similarity*). Dalla formula del prodotto scalare, $\mathbf{u}\cdot\mathbf{v}=\|\mathbf{u}\|\,\|\mathbf{v}\|\cos\varphi$ (lezione 0.2), si ricava $\cos\varphi$:
+
+$$
+\cos\varphi=\frac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}=\hat{\mathbf{u}}\cdot\hat{\mathbf{v}}\in[-1,\,1]
+$$
+
+Vale $1$ se i vettori puntano nella stessa direzione, $0$ se sono ortogonali, $-1$ se sono opposti. Si divide per le lunghezze perché interessa la direzione, non la grandezza: moltiplicare un vettore per $5$ non cambia il suo coseno con nessun altro. Un esempio con numeri: $\mathbf{u}=(3,4)$ e $\mathbf{v}=(4,3)$ hanno $\mathbf{u}\cdot\mathbf{v}=24$ e $\|\mathbf{u}\|=\|\mathbf{v}\|=5$, quindi
+
+$$
+\cos\varphi=\frac{24}{5\cdot 5}=0.96\qquad\Longrightarrow\qquad \varphi=\arccos(0.96)\approx 16.3^{\circ}
+$$
+
+Nel laboratorio, l'elenco «Classifica per similarità coseno» ordina tutte le parole per questo numero, dal più alto al più basso: la **parola più vicina** a un punto $\mathbf{q}$ è $\arg\max_w\cos(\mathbf{v}_w,\mathbf{q})$. I valori sono esatti nello spazio 3D, anche quando sulla mappa 2D due punti sembrano vicini o lontani per un effetto di prospettiva.
+
+<Callout type="mistake" title="Vicino non vuol dire sinonimo">
+
+Due parole sono vicine se compaiono negli stessi contesti, e i contrari compaiono negli stessi contesti: «una giornata ___» accetta tanto «calda» quanto «fredda». Nello spazio giocattolo, il vicino più vicino di «caldo» è proprio «freddo» (coseno 0.987). Un embedding misura la **somiglianza d'uso**, non l'identità di significato: per distinguere «buono» da «cattivo» servono altre informazioni (per esempio un compito supervisionato in cima agli embedding).
+
+</Callout>
+
+### Il compito di addestramento: skip-gram
+
+Come si trovano le coordinate? Si inventa un compito di previsione che si può risolvere solo se le parole con contesti simili hanno vettori simili. Nel **skip-gram** (la variante di word2vec introdotta da Mikolov e colleghi nel 2013) si prende un testo $w_1,\dots,w_T$ e una **finestra di contesto** (*context window*) di ampiezza $m$. Per ogni posizione $t$, la parola centrale $w_t$ deve predire ciascuna parola $w_{t+j}$ con $j\in\{-m,\dots,-1,1,\dots,m\}$. Con $m=1$ la frase «il gatto beve il latte» genera $8$ coppie (centro $\to$ contesto): il$\to$gatto, gatto$\to$il, gatto$\to$beve, beve$\to$gatto, beve$\to$il, il$\to$beve, il$\to$latte, latte$\to$il.
+
+Ogni parola ha due vettori, $\mathbf{v}_w$ quando è centrale e $\mathbf{u}_w$ quando è di contesto. Il **punteggio** (*score*) di una parola candidata $y$ per un centro $w$ è il prodotto scalare $s_y=\mathbf{u}_y^{\top}\mathbf{v}_w$ (grande se i due vettori puntano nella stessa direzione), e la probabilità di osservare $x$ come contesto di $w$ si ottiene con la softmax su tutto il vocabolario:
+
+$$
+P(x\mid w)=\frac{\exp(\mathbf{u}_x^{\top}\mathbf{v}_w)}{\sum_{y\in\mathcal{V}}\exp(\mathbf{u}_y^{\top}\mathbf{v}_w)}
+$$
+
+La loss è la media, sulle coppie osservate, dell'opposto del logaritmo della probabilità assegnata alla parola di contesto vera, cioè l'entropia incrociata (*cross-entropy*) della lezione 2.1:
+
+$$
+\mathcal{L}(\boldsymbol{\theta})=-\frac{1}{T}\sum_{t=1}^{T}\ \sum_{\substack{-m\le j\le m\\ j\neq 0}}\log P(w_{t+j}\mid w_t),\qquad \boldsymbol{\theta}=(\mathbf{V},\mathbf{U})
+$$
+
+È una rete minuscola: una one-hot entra, un primo strato lineare senza attivazione ($\mathbf{V}$) la trasforma in $\mathbf{v}_w$, un secondo strato lineare ($\mathbf{U}$) calcola un punteggio per ogni parola, e la softmax li trasforma in probabilità. Si addestra con la discesa del gradiente (lezione 2.2). Alla fine si butta via la parte che predice e **si tiene la tabella**: $\mathbf{v}_w$ è l'embedding della parola $w$. (Una variante, CBOW, fa l'inverso: predice la parola centrale dal contesto.)
+
+### L'aritmetica delle analogie
+
+Una relazione si legge come differenza tra due parole: $\mathbf{v}_c-\mathbf{v}_b$ è la freccia che va da $b$ («uomo») a $c$ («donna»). Per rispondere a «uomo sta a donna come $a$ («re») sta a ?», si somma la freccia ad $a$ e si cerca la parola più vicina al punto che si raggiunge:
+
+$$
+\mathbf{q}=\mathbf{v}_a-\mathbf{v}_b+\mathbf{v}_c,\qquad \hat w=\arg\max_{w\in\mathcal{V}\setminus\{a,b,c\}}\cos(\mathbf{v}_w,\mathbf{q})
+$$
+
+Le tre parole di partenza sono **escluse** dai candidati: senza questa regola il risultato è spesso una di esse (nel laboratorio, con $\lambda=0$ la parola più vicina a $\mathbf{q}=\mathbf{v}_a$ è $a$ stessa). Nel laboratorio il cursore $\lambda$ regola quanto della freccia applicare, $\mathbf{q}=\mathbf{v}_a+\lambda(\mathbf{v}_c-\mathbf{v}_b)$: con $\lambda=0$ si resta in $a$, con $\lambda=1$ si ottiene l'aritmetica classica. Sulla mappa si vede un **parallelogramma**: la freccia tratteggiata $b\to c$ e la sua copia $a\to\mathbf{q}$ sono parallele e della stessa lunghezza.
+
+<Callout type="insight" title="Una relazione è una direzione">
+
+Se tra tutte le coppie «maschile → femminile» c'è sempre (circa) lo stesso spostamento, allora il genere è una **direzione** dello spazio, e si può sommare a qualunque parola. Lo stesso vale per «paese → capitale» o «presente → passato». Nessuno ha insegnato queste direzioni alla rete: emergono perché la differenza tra «re» e «regina» è, nei testi, la stessa che tra «uomo» e «donna». La Derivazione mostra da dove viene questa regolarità e fin dove si può contare su di essa.
+
+</Callout>
+
+## Derivazione
+
+Rispondiamo a due domande: (1) in che modo la loss dello skip-gram sposta i vettori di parole che compaiono in contesti simili l'uno verso l'altro? (2) perché le differenze tra vettori codificano relazioni, cioè perché il parallelogramma esiste?
+
+### Passo 1: la loss di una coppia (centro, contesto)
+
+Fissiamo una coppia osservata: parola centrale $w$, parola di contesto $x$. Chiamiamo $s_y=\mathbf{u}_y^{\top}\mathbf{v}_w$ il punteggio di una parola candidata $y$ e $Z=\sum_{y\in\mathcal{V}}e^{s_y}$ il denominatore della softmax. La loss della coppia è $\ell(w,x)=-\log P(x\mid w)$. Sostituendo $P(x\mid w)=e^{s_x}/Z$ e usando $\log(a/b)=\log a-\log b$:
+
+$$
+\ell(w,x)=-\log\frac{e^{s_x}}{Z}=-s_x+\log Z
+$$
+
+La loss totale è la media di questi termini sulle coppie, quindi basta derivare un termine alla volta.
+
+### Passo 2: il gradiente rispetto ai punteggi, poi ai vettori
+
+Cominciamo dai punteggi. Il termine $-s_x$ ha derivata $-1$ rispetto a $s_x$ e $0$ rispetto agli altri punteggi, cioè $-\mathbb{1}[y=x]$, dove $\mathbb{1}[\cdot]$ vale $1$ se la condizione è vera e $0$ altrimenti. Per $\log Z$ si usa la regola della catena, $\partial\log Z/\partial s_y=\tfrac{1}{Z}\,\partial Z/\partial s_y=e^{s_y}/Z=P(y\mid w)$. Sommando:
+
+$$
+\frac{\partial\ell}{\partial s_y}=P(y\mid w)-\mathbb{1}[y=x]
+$$
+
+È il risultato noto della softmax con entropia incrociata («probabilità prevista meno one-hot del bersaglio»): vale $P(y\mid w)>0$ per ogni parola sbagliata e $P(x\mid w)-1<0$ per quella giusta. Ora i punteggi dipendono linearmente dai vettori: $\partial s_y/\partial\mathbf{v}_w=\mathbf{u}_y$ e $\partial s_y/\partial\mathbf{u}_y=\mathbf{v}_w$. La regola della catena dà, sommando su tutte le parole $y$ perché $\mathbf{v}_w$ influenza ogni punteggio,
+
+$$
+\nabla_{\mathbf{v}_w}\ell=\sum_{y\in\mathcal{V}}\big(P(y\mid w)-\mathbb{1}[y=x]\big)\mathbf{u}_y=-\mathbf{u}_x+\sum_{y\in\mathcal{V}}P(y\mid w)\,\mathbf{u}_y,\qquad \nabla_{\mathbf{u}_y}\ell=\big(P(y\mid w)-\mathbb{1}[y=x]\big)\,\mathbf{v}_w
+$$
+
+### Passo 3: che cosa fa l'aggiornamento
+
+Indichiamo con $\bar{\mathbf{u}}_w=\sum_{y}P(y\mid w)\,\mathbf{u}_y$ il vettore di contesto **medio previsto** dal modello per la parola centrale $w$. Un passo di discesa del gradiente con learning rate $\eta$ sul vettore centrale dà
+
+$$
+\mathbf{v}_w\ \leftarrow\ \mathbf{v}_w-\eta\,\nabla_{\mathbf{v}_w}\ell=\mathbf{v}_w+\eta\,\big(\mathbf{u}_x-\bar{\mathbf{u}}_w\big)
+$$
+
+Si legge facilmente: $\mathbf{v}_w$ si **avvicina al vettore del contesto vero** $\mathbf{u}_x$ e si **allontana dalla media di ciò che il modello si aspettava**. Il passo si annulla quando $\bar{\mathbf{u}}_w=\mathbf{u}_x$, cioè quando il modello prevede, in media, il contesto giusto. Ora il punto chiave: due parole centrali, «gatto» e «cane», ricevono nel corso dell'addestramento spinte verso gli stessi vettori di contesto $\mathbf{u}_{\text{miagola}}$, $\mathbf{u}_{\text{pelo}}$, $\mathbf{u}_{\text{divano}}\dots$, perché quei contesti compaiono accanto a entrambe. Vettori spinti verso le stesse direzioni diventano simili: è la formula che trasforma l'idea di Firth in geometria. L'esercizio 3 di carta e penna svolge un passo con numeri piccoli.
+
+Un'avvertenza pratica: il gradiente somma su tutte le $|\mathcal{V}|$ parole, e con vocabolari da milioni di parole è troppo lento. Per questo word2vec usa una variante chiamata *negative sampling*, che confronta il contesto vero con poche parole scelte a caso invece che con tutto il vocabolario (vedi il *deep dive* più sotto).
+
+### Passo 4: coseno e distanza euclidea
+
+Perché il laboratorio ordina per coseno e non per distanza? Per due vettori normalizzati ($\|\hat{\mathbf{u}}\|=\|\hat{\mathbf{v}}\|=1$) si sviluppa il quadrato della distanza:
+
+$$
+\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^{2}=\|\hat{\mathbf{u}}\|^{2}+\|\hat{\mathbf{v}}\|^{2}-2\,\hat{\mathbf{u}}\cdot\hat{\mathbf{v}}=2-2\cos\varphi
+$$
+
+La distanza è una funzione decrescente del coseno: ordinare per coseno massimo o per distanza minima tra i vettori normalizzati dà la **stessa classifica**. Il coseno ha il vantaggio di non dipendere dalle lunghezze, che nei modelli reali sono influenzate da fattori come la frequenza della parola. Verifica con i numeri: per $\hat{\mathbf{u}}=(0.6,0.8)$ e $\hat{\mathbf{v}}=(0.8,0.6)$ (i vettori $(3,4)$ e $(4,3)$ divisi per $5$) si ha $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2=0.04+0.04=0.08=2-2\cdot0.96$.
+
+### Passo 5: perché le analogie funzionano
+
+Servono due ingredienti. Il primo è un risultato di Levy e Goldberg (2014): al suo ottimo, lo skip-gram con *negative sampling* (con $k$ esempi negativi per ogni coppia) soddisfa, per ogni coppia di parole $(w,x)$,
+
+$$
+\mathbf{u}_x^{\top}\mathbf{v}_w=\mathrm{PMI}(w,x)-\log k,\qquad \mathrm{PMI}(w,x)=\log\frac{P(w,x)}{P(w)\,P(x)}
+$$
+
+dove la **informazione mutua puntuale** (*pointwise mutual information*, PMI) misura di quanto $w$ e $x$ compaiono insieme più (o meno) di quanto accadrebbe per caso. La dimostrazione è nel *deep dive* più sotto. Qui la usiamo: il prodotto scalare tra il vettore di una parola e quello di un contesto *è* la loro PMI, a meno di una costante.
+
+Il secondo ingrediente è un'ipotesi sui testi. Sfruttiamo che $\mathrm{PMI}(w,x)-\mathrm{PMI}(w',x)=\log\dfrac{P(x\mid w)}{P(x\mid w')}$, perché $P(w,x)/P(w)=P(x\mid w)$ e $P(x)$ si semplifica. Supponiamo che il passaggio da «uomo» a «re» cambi la probabilità di *ogni* contesto $x$ di uno stesso fattore, indipendentemente dal genere: se «trono» è, poniamo, $20$ volte più probabile accanto a «re» che accanto a «uomo», lo è all'incirca anche accanto a «regina» rispetto a «donna». In formule, per ogni $x$:
+
+$$
+\mathrm{PMI}(\text{re},x)-\mathrm{PMI}(\text{uomo},x)\approx\mathrm{PMI}(\text{regina},x)-\mathrm{PMI}(\text{donna},x)
+$$
+
+Sostituiamo PMI con il prodotto scalare e raccogliamo $\mathbf{u}_x$ (la costante $-\log k$ si cancella nella differenza):
+
+$$
+\mathbf{u}_x^{\top}\,\underbrace{\big(\mathbf{v}_{\text{re}}-\mathbf{v}_{\text{uomo}}-\mathbf{v}_{\text{regina}}+\mathbf{v}_{\text{donna}}\big)}_{\mathbf{r}}\approx 0\qquad\text{per ogni contesto }x
+$$
+
+Il vettore $\mathbf{r}$ è ortogonale a tutti i vettori di contesto. Poiché i $|\mathcal{V}|\gg d$ vettori $\mathbf{u}_x$ generano tutto $\mathbb{R}^d$, l'unico vettore ortogonale a tutti loro è il vettore nullo: $\mathbf{r}\approx\mathbf{0}$, cioè
+
+$$
+\mathbf{v}_{\text{regina}}\approx\mathbf{v}_{\text{re}}-\mathbf{v}_{\text{uomo}}+\mathbf{v}_{\text{donna}}
+$$
+
+Il parallelogramma, dunque, non è un'intenzione del modello ma una conseguenza della PMI e di un'ipotesi sui testi. L'ipotesi vale solo a grandi linee, e il segno $\approx$ di tutta la catena è essenziale: dove la regolarità non vale (la coppia è rara, la relazione è irregolare, il contesto è ambiguo) l'analogia sbaglia. Nel laboratorio si vede nello scenario *Difficile*.
+
+<Callout type="deep-dive" title="Dimostrazione: il negative sampling fattorizza la PMI">
+
+Il *negative sampling* sostituisce la softmax con un classificatore binario «coppia vera o falsa?». Per ogni coppia osservata $(w,x)$ si estraggono $k$ parole $n_1,\dots,n_k$ a caso dalla distribuzione di frequenza delle parole, e si massimizza
+
+$$
+\log\sigma(\mathbf{u}_x^{\top}\mathbf{v}_w)+\sum_{i=1}^{k}\log\sigma(-\mathbf{u}_{n_i}^{\top}\mathbf{v}_w)
+$$
+
+con $\sigma(s)=1/(1+e^{-s})$. Sia $D$ l'insieme delle coppie del corpus e $\#(\cdot)$ i conteggi. Una coppia $(w,x)$ compare come positiva $\#(w,x)$ volte; come negativa compare in media $\#(w)\cdot k\cdot\#(x)/|D|$ volte, perché ogni occorrenza di $w$ estrae $k$ negativi e $x$ è estratta con probabilità $\#(x)/|D|$. Chiamiamo $s=\mathbf{u}_x^{\top}\mathbf{v}_w$. Il contributo di quella coppia all'obiettivo totale è
+
+$$
+\ell(s)=A\log\sigma(s)+B\log\sigma(-s),\qquad A=\#(w,x),\quad B=\frac{k\,\#(w)\,\#(x)}{|D|}
+$$
+
+Se la dimensione $d$ è abbastanza grande da poter scegliere $s$ liberamente per ogni coppia, si massimizza ciascun termine da solo. Le derivate sono $\tfrac{d}{ds}\log\sigma(s)=1-\sigma(s)=\sigma(-s)$ e $\tfrac{d}{ds}\log\sigma(-s)=-\sigma(s)$, quindi
+
+$$
+\ell'(s)=A\,\sigma(-s)-B\,\sigma(s)=0\quad\Longleftrightarrow\quad\frac{\sigma(s)}{\sigma(-s)}=\frac{A}{B}
+$$
+
+Ma $\sigma(s)/\sigma(-s)=\dfrac{e^{s}/(1+e^{s})}{1/(1+e^{s})}=e^{s}$. Quindi
+
+$$
+s=\log\frac{A}{B}=\log\frac{\#(w,x)\,|D|}{k\,\#(w)\,\#(x)}=\log\frac{\#(w,x)\,|D|}{\#(w)\,\#(x)}-\log k=\mathrm{PMI}(w,x)-\log k
+$$
+
+L'ultimo passaggio riconosce la PMI empirica. Con $d$ finito la fattorizzazione è solo approssimata (una matrice di rango $d$): per questo anche le analogie sono approssimate.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+Gli embedding statici sono potenti ma hanno limiti precisi, e il laboratorio ne mette in scena tre nello scenario *Difficile* (*Dove la geometria sbaglia*).
+
+**Una parola, un solo vettore (polisemia, *polysemy*).** Il vettore di «mela/Apple» è uno solo, anche se la parola ha due significati, il frutto e l'azienda. Poiché il vettore si impara dalla media di tutti i contesti, finisce in un punto a metà strada: i suoi vicini sono sia cibo sia tecnologia. Lo stesso accade a «topo/mouse» tra animali e computer. Il rimedio, che incontrerai nella lezione 7.1, è dare a ogni *occorrenza* un vettore diverso, calcolato dal contesto della frase (embedding contestuali, *contextual embeddings*). Da qui deriva anche il fatto che un embedding come questo non sa dire a quale senso ti riferisci.
+
+**Pregiudizi (bias).** Gli embedding imparano dai testi, e i testi riflettono gli stereotipi. Nel lavoro di Bolukbasi e colleghi (2016) analogie come «uomo : programmatore = donna : ?» producevano risposte stereotipate. Nello spazio giocattolo l'effetto è stato inserito apposta: «dottore − uomo + donna» dà «infermiera». Non perché sia vero, ma perché il vettore di «dottore» è un po' più vicino al lato maschile della direzione di genere e quello di «infermiera» al lato femminile. Misurare e correggere questi effetti è un'area di ricerca; la prima regola è sapere che esistono.
+
+**Le analogie sono approssimate.** Il primo risultato non è sempre il giusto. Nel laboratorio, «Madrid − Spagna + Russia» non restituisce «Mosca» al primo posto, ma al terzo: la coppia Russia → Mosca è irregolare nello spazio giocattolo, come molte relazioni reali lo sono in modo meno evidente. Guarda sempre la classifica e non solo il primo elemento, e ricorda di escludere le parole di partenza. I benchmark standard indicano che, anche con embedding addestrati bene, una quota non trascurabile delle analogie fallisce.
+
+**La mappa è un'ombra.** Una proiezione 2D di uno spazio a molte dimensioni deforma distanze e angoli: due punti vicini sulla mappa possono essere lontani nello spazio e viceversa (ruota la vista nel laboratorio per verlo). Le somme di vettori sopravvivono perché la proiezione è lineare; le distanze no. I numeri nella classifica sono calcolati nello spazio vero. Tecniche come PCA e t-SNE (lezione 6.3) scelgono la proiezione in modo da perdere il meno possibile.
+
+Il [laboratorio completo](#lab) ha tre scenari. **Facile** (*Chi è vicino a chi*): cerca i vicini di una parola e osserva che i contrari sono vicini quanto i sinonimi. **Medio** (*Aritmetica di parole*): applica relazioni diverse (genere, capitale, tempo verbale, età) con il cursore λ. **Difficile** (*Dove la geometria sbaglia*): polisemia, pregiudizio e un'analogia che sbaglia il primo posto. Usa i pulsanti «Provalo» e poi cambia le parole con i menu.
+
+## Riepilogo
+
+- Un **embedding** assegna a ogni parola un vettore denso di poche centinaia di numeri; una one-hot è lunga quanto il vocabolario e dice solo «chi è»: tutte le coppie di parole sono ortogonali.
+- La **similarità coseno** $\cos\varphi=\dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\|\mathbf{v}\|}$ confronta le direzioni; per vettori normalizzati ordina come la distanza euclidea, perché $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2=2-2\cos\varphi$.
+- Il **skip-gram** impara i vettori prevedendo le parole di contesto dalla parola centrale: la softmax su punteggi $\mathbf{u}_y^{\top}\mathbf{v}_w$ e la cross-entropy hanno gradiente $-\mathbf{u}_x+\sum_yP(y\mid w)\mathbf{u}_y$ rispetto a $\mathbf{v}_w$, che avvicina $\mathbf{v}_w$ ai contesti veri; parole con gli stessi contesti diventano vicine.
+- Le **analogie** si risolvono con $\mathbf{q}=\mathbf{v}_a-\mathbf{v}_b+\mathbf{v}_c$ e il coseno massimo, escludendo $a$, $b$, $c$. Funzionano perché il prodotto scalare è (a meno di una costante) la PMI e perché una relazione agisce in modo simile su tutti i contesti: è un'approssimazione, non una legge.
+- Limiti: un solo vettore per parola (polisemia), pregiudizi ereditati dai testi, relazioni irregolari, e le mappe 2D sono ombre. I vicini misurano la somiglianza d'uso, non il sinonimo.
+- Lo spazio del laboratorio è un **giocattolo** a 3 dimensioni disegnato a mano, non l'output di word2vec.
+- Prossimi passi: la **tokenizzazione** (lezione 6.2) spiega che cosa sono davvero le «parole» che entrano nel modello, gli **spazi latenti** (6.3) trattano la proiezione di embedding, e la **self-attention** (7.1) produce embedding che dipendono dal contesto.

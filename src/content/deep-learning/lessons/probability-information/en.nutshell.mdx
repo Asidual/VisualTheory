@@ -1,0 +1,7 @@
+This lesson is about **information**: how much what happens surprises you. An almost certain event tells you little; a rare, unexpected event tells you a lot. **Entropy** is the average surprise of an uncertain situation, and it is measured in **bits**. **Cross-entropy** is the average surprise of someone who predicts with a wrong model: the further the model is from reality, the higher it is. It is the error measure used to train almost every network that classifies.
+
+<Example title="two weather forecasters">
+
+In one city there are 95 sunny days out of every 100. Someone who knows it well is rarely surprised: there is little uncertainty. In a city where sun and rain are equally likely, every morning is a surprise. Now listen to two forecasters of the first city. The first always says "95% sun": he understood the climate, and his forecasts surprise you as little as possible. The second always says "99.9% sun": on the 5 rainy days out of every 100 he catches you completely unprepared, and those mistakes weigh enormously. The second one has a higher cross-entropy than the first, and the difference measures how wrong his model is.
+
+</Example>

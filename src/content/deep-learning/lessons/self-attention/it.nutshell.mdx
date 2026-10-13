@@ -1,0 +1,7 @@
+Questa lezione spiega come un modello capisce una parola **in base alle parole che ha intorno**. Nella frase "il gatto non ha bevuto il latte perché era troppo caldo", chi è "era"? Il latte. Se cambi un paio di parole, diventa il gatto. Il significato dipende dal contesto. Per questo ogni parola guarda tutte le altre e decide a quali dare più peso, per poi ricostruirsi usando soprattutto quelle. Questo meccanismo si chiama **auto-attenzione** (*self-attention*) ed è il cuore dei Transformer, i modelli dietro ai chatbot di oggi.
+
+<Example title="la ricerca in biblioteca">
+
+Cerchi un libro sui vulcani. Hai una domanda in testa e ogni scaffale ha un'etichetta. Confronti la domanda con le etichette: "geografia" va un po' bene, "vulcani" benissimo, "cucina" per niente. Poi leggi un po' di ogni scaffale, ma molto di più dove l'etichetta corrispondeva. Nell'auto-attenzione ogni parola fa lo stesso con le altre parole della frase: la sua **domanda** (*query*) viene confrontata con le **etichette** (*key*), e prende più contenuto da chi corrisponde meglio.
+
+</Example>

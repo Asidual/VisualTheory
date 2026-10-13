@@ -1,0 +1,41 @@
+---
+import { langFromParams } from '../../lib/astro-lang';
+import { renderMathText } from '../../lib/math-text';
+import type { Lang } from '../../i18n';
+import QuizIsland from './QuizIsland';
+import { shuffleDeterministic, validateQuiz, validateQuizText } from './quiz-logic';
+
+type Props = {
+  question: string;
+  multiple?: boolean;
+  options: { text: string; correct?: boolean; explanation: string }[];
+  lang?: Lang;
+};
+
+const { question, multiple = false, options, lang: langProp } = Astro.props;
+const lang = langProp ?? langFromParams(Astro.params);
+
+const problems = [
+  ...validateQuiz(options.map((o) => Boolean(o.correct)), multiple),
+  ...validateQuizText([question, ...options.flatMap((o) => [o.text, o.explanation])]),
+];
+if (problems.length > 0) {
+  throw new Error(`Invalid <Quiz> "${question.slice(0, 60)}": ${problems.join('; ')}`);
+}
+
+// Math is rendered here, at build time: the island never needs to ship KaTeX.
+// The order is shuffled deterministically (seeded by the question) so the correct answer is not always first.
+const islandOptions = shuffleDeterministic(options, question).map((o) => ({
+  html: renderMathText(o.text),
+  correct: Boolean(o.correct),
+  explanationHtml: renderMathText(o.explanation),
+}));
+---
+
+<QuizIsland
+  client:visible
+  lang={lang}
+  questionHtml={renderMathText(question)}
+  multiple={multiple}
+  options={islandOptions}
+/>

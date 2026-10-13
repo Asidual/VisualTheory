@@ -1,0 +1,46 @@
+---
+import { t, type Lang } from '../../i18n';
+import type { CurriculumLesson } from '../../lib/curriculum';
+import { areaPath, lessonPath, withBase } from '../../lib/paths';
+
+type Props = {
+  lang: Lang;
+  lesson: CurriculumLesson;
+  prev: CurriculumLesson | null;
+  next: CurriculumLesson | null;
+};
+
+const { lang, lesson, prev, next } = Astro.props;
+const href = (target: CurriculumLesson) => withBase(lessonPath(lang, target.area, target.slug));
+---
+
+<nav class="lesson-nav" aria-label={t(lang, 'lesson.moduleMap')} data-testid="lesson-nav">
+  {
+    prev ? (
+      <a rel="prev" href={href(prev)} data-testid="nav-prev">
+        <span class="lesson-nav-label">{t(lang, 'lesson.prev')}</span>
+        <span class="lesson-nav-title">{prev.title[lang]}</span>
+      </a>
+    ) : (
+      <span class="lesson-nav-empty" aria-hidden="true">
+        <span class="lesson-nav-label">&nbsp;</span>
+      </span>
+    )
+  }
+  <a class="lesson-nav-map" href={`${withBase(areaPath(lang, lesson.area))}#${lesson.moduleId}`} data-testid="nav-map">
+    <span class="lesson-nav-title">{t(lang, 'lesson.moduleMap')}</span>
+    <span class="lesson-nav-label">{lesson.moduleTitle[lang]}</span>
+  </a>
+  {
+    next ? (
+      <a class="lesson-nav-next" rel="next" href={href(next)} data-testid="nav-next">
+        <span class="lesson-nav-label">{t(lang, 'lesson.next')}</span>
+        <span class="lesson-nav-title">{next.title[lang]}</span>
+      </a>
+    ) : (
+      <span class="lesson-nav-empty" aria-hidden="true">
+        <span class="lesson-nav-label">&nbsp;</span>
+      </span>
+    )
+  }
+</nav>

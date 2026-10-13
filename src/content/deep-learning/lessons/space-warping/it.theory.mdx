@@ -1,0 +1,143 @@
+## Intuizione
+
+Immagina i tuoi dati disegnati su un foglio di gomma elastica: da una parte punti arancioni, dall'altra punti blu, ma così mescolati che nessun taglio dritto li separa. Non puoi spostare i punti uno a uno. Puoi però **deformare tutto il foglio**: stirarlo, ruotarlo, piegarlo, senza strapparlo. Se lo deformi nel modo giusto, i punti arancioni finiscono da una parte e i blu dall'altra, e ora un taglio dritto, una retta, li separa. Poi, tornando al foglio originale, quel taglio dritto è diventato una curva.
+
+Questa è la lettura geometrica di una rete neurale. L'ultimo neurone di una rete di classificazione è un percettrone (lezione 1.1): sa solo tracciare una retta. Tutti gli strati che lo precedono hanno un compito diverso e molto più interessante: **trasformare lo spazio** dei dati finché il problema diventa lineare. L'addestramento è la ricerca della deformazione giusta.
+
+Ogni strato fa due cose distinte, e il laboratorio le mostra una alla volta:
+
+- la parte **lineare**, $\mathbf{W}\mathbf{h} + \mathbf{b}$, ruota, stira, inclina e sposta il piano, ma lo tratta come un foglio rigido: le rette restano rette e le parallele restano parallele;
+- la parte **non lineare**, la tanh, applicata a ogni coordinata, schiaccia tutto dentro un quadrato e, combinata con la rotazione precedente, **piega** le linee. È il solo momento in cui il foglio si piega davvero.
+
+Nell'anteprima in cima alla pagina muovi lo "stadio" da 0 a 2: all'inizio vedi i quattro gruppi di XOR, impossibili da separare con una retta; alla fine, il piano è stato piegato e due soli gruppi stanno ai lati di una retta (la linea scura). Nel laboratorio completo puoi anche riavvolgere l'addestramento con il player delle epoche, e spegnere la tanh per vedere la rete crollare a una sola trasformazione lineare. I dati dell'addestramento sono precalcolati in NumPy: una piccola rete che impara su tre problemi di difficoltà crescente, a due gruppi, XOR e due spirali.
+
+<Callout type="notation">
+
+- Gli strati nascosti di questa lezione hanno **2 neuroni**, così ogni rappresentazione $\mathbf{h}^{(l)} \in \mathbb{R}^2$ è un punto del piano e si può disegnare. Il punto di partenza è $\mathbf{h}^{(0)} = \mathbf{x}$.
+- Un **passo** della rete è $\mathbf{h}^{(l)} = \tanh\bigl(\mathbf{W}^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}\bigr)$, spezzato in due **stadi** (*stages*): lo stadio $2l-1$ è la parte lineare $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}$, lo stadio $2l$ è la tanh $\mathbf{h}^{(l)} = \tanh(\mathbf{z}^{(l)})$. Lo stadio $0$ è l'ingresso. Con $H$ strati nascosti ci sono $2H$ stadi dopo l'ingresso.
+- L'ultimo strato calcola il logit $z = \mathbf{w}^\top\mathbf{h}^{(H)} + c$ e la probabilità della classe 1 è $p = \sigma(z)$ (sigmoide, lezione 1.2); la classe prevista è 1 se $z > 0$.
+- $\mathcal{L}$ è la loss di entropia incrociata binaria; $\boldsymbol{\theta}$ l'insieme di tutti i pesi e bias. "Addestrare" significa cambiare $\boldsymbol{\theta}$, quindi cambiare la deformazione.
+
+</Callout>
+
+## Formalizzazione
+
+### Una trasformazione lineare del piano
+
+Una matrice $2\times 2$ $\mathbf{A}$ trasforma ogni punto $\mathbf{x}$ del piano nel punto $\mathbf{A}\mathbf{x}$. Il modo più rapido per leggerla è guardare dove finiscono i due vettori di base $\mathbf{e}_1 = (1, 0)$ e $\mathbf{e}_2 = (0, 1)$: le **colonne** di $\mathbf{A}$ sono le loro immagini, e tutto il resto segue per linearità, perché $\mathbf{A}(x_1\mathbf{e}_1 + x_2\mathbf{e}_2) = x_1\mathbf{A}\mathbf{e}_1 + x_2\mathbf{A}\mathbf{e}_2$. Per esempio
+
+$$
+\mathbf{A} = \begin{pmatrix} 2 & 0 \\ 1 & 1 \end{pmatrix}: \qquad \mathbf{e}_1 \mapsto (2, 1), \quad \mathbf{e}_2 \mapsto (0, 1)
+$$
+
+Il quadrato unitario diventa un parallelogramma con vertici $(0,0)$, $(2,1)$, $(0,1)$, $(2,2)$, la cui area è $|\det\mathbf{A}| = 2$ volte quella originale. Con una rotazione l'area non cambia ($\det = 1$), con uno stiramento cresce o si riduce, e una matrice con $\det = 0$ schiaccia il piano su una retta, perdendo informazione. L'**aggiunta di un bias** $\mathbf{b}$ sposta tutto senza deformare: $\mathbf{x}\mapsto\mathbf{A}\mathbf{x} + \mathbf{b}$ è una trasformazione **affine**.
+
+Le trasformazioni affini hanno una proprietà essenziale, dimostrata nella Derivazione: **mandano rette in rette, parallele in parallele, e conservano i punti medi**. La griglia del piano, dopo uno stadio lineare, è ancora una griglia (di parallelogrammi).
+
+### La non linearità piega
+
+La tanh agisce su ogni coordinata separatamente: $(u, v)\mapsto(\tanh u, \tanh v)$. Spinge ogni punto dentro il quadrato $(-1, 1)^2$ e lo comprime tanto più, quanto più è lontano dall'origine. Un fatto sottile e importante: una retta **orizzontale o verticale**, oppure la diagonale $v = u$, viene mappata di nuovo in una retta (la diagonale va in $(\tanh t, \tanh t)$, ancora la diagonale), ma una retta con un'altra inclinazione, come $v = 2u$, viene **incurvata**: i punti $t = 0, 1, 2$ della retta vanno in $(0, 0)$, $(0.762, 0.964)$, $(0.964, 0.999)$, e questi tre punti non sono allineati (la pendenza passa da $1.27$ a $0.17$). Ecco perché a ogni tanh conviene un passo lineare davanti: la matrice $\mathbf{W}$ ruota e inclina le linee del piano, e subito dopo la tanh le piega.
+
+### La rete come composizione di deformazioni
+
+Una rete con $H$ strati nascosti da due neuroni è la catena
+
+$$
+\mathbf{x} \;\xrightarrow{\ \mathbf{W}^{(1)},\,\mathbf{b}^{(1)}\ }\; \mathbf{z}^{(1)} \;\xrightarrow{\ \tanh\ }\; \mathbf{h}^{(1)} \;\xrightarrow{\ \mathbf{W}^{(2)},\,\mathbf{b}^{(2)}\ }\; \mathbf{z}^{(2)} \;\xrightarrow{\ \tanh\ }\; \cdots \;\xrightarrow{\ \tanh\ }\; \mathbf{h}^{(H)} \;\xrightarrow{\ \mathbf{w}^\top\mathbf{h}+c\ }\; z
+$$
+
+L'ultima freccia è una funzione affine di $\mathbf{h}^{(H)}$, quindi il **confine di decisione** $z = 0$ è, nello spazio $\mathbf{h}^{(H)}$, una **retta** $w_1h_1 + w_2h_2 + c = 0$. Nello spazio di partenza è l'insieme dei $\mathbf{x}$ che finiscono su quella retta, cioè la sua **controimmagine** (*preimage*), tipicamente una curva. Il laboratorio traccia questa curva nell'ingresso e la trasporta stadio per stadio: nell'ultimo stadio la vedi tornare retta.
+
+### Separabilità lineare
+
+Due insiemi di punti sono **linearmente separabili** (*linearly separable*) se esiste una retta con i punti del primo da una parte e quelli del secondo dall'altra. Dire che una rete "risolve" un problema di classificazione vuol dire che i suoi strati nascosti trasformano i dati in una configurazione linearmente separabile. Misuriamo quanto lo sono con una quantità semplice: la **migliore retta** (*best line*), cioè la massima accuratezza ottenibile da *qualsiasi* retta sui punti di training in un certo stadio. Il laboratorio la mostra nei valori e nello stato: sui dati originali di XOR vale 75.5%, dopo la tanh del primo strato 100%.
+
+### L'addestramento nel laboratorio
+
+I tre scenari sono tre addestramenti precalcolati con NumPy (seme fisso, discesa del gradiente con Adam, loss di entropia incrociata binaria, 80% dei punti per il training e 20% per la validazione): due gruppi separabili con una rete 2-2-1, XOR con una rete 2-2-1 e due spirali con una rete 2-2-2-2-1 (tre strati nascosti da due neuroni). Per ciascuno il file contiene i pesi di 67-80 epoche scelte tra l'epoca 0 e l'ultima, più fitte all'inizio, dove il disegno cambia più in fretta. Il browser ricalcola il passaggio in avanti con questi pesi e disegna la griglia: il player delle epoche mostra la deformazione che *nasce* durante l'addestramento.
+
+<Callout type="mistake">
+
+**Credere che la rete "sposti i punti" o che la deformazione sia l'apprendimento.** I dati non cambiano mai: la deformazione è il risultato del passaggio in avanti con i pesi *attuali*, ricalcolato per ogni ingresso. L'apprendimento cambia i pesi $\boldsymbol{\theta}$ (le matrici e i bias) e quindi, di conseguenza, la deformazione: per questo la griglia cambia scorrendo le epoche, mentre a epoca fissa lo stadio mostra soltanto la stessa rete vista a profondità diverse. E ancora: gli strati lineari *da soli* non deformano in modo utile. Senza la tanh la griglia resta una griglia a ogni stadio (provalo con la casella "Senza tanh") e la rete non può fare meglio di una retta.
+
+</Callout>
+
+## Derivazione
+
+Dimostriamo che cosa conservano le trasformazioni lineari, perché per questo la non linearità è indispensabile, come la tanh piega, e costruiamo a mano una rete 2-2-1 che risolve XOR con numeri verificabili.
+
+### Passo 1: una trasformazione affine manda rette in rette
+
+Una retta del piano è l'insieme $\{\mathbf{p} + t\,\mathbf{d} : t\in\mathbb{R}\}$ per un punto $\mathbf{p}$ e una direzione $\mathbf{d}\ne\mathbf{0}$. Applichiamo la trasformazione affine $T(\mathbf{x}) = \mathbf{A}\mathbf{x} + \mathbf{b}$ a un punto della retta:
+
+$$
+T(\mathbf{p} + t\,\mathbf{d}) = \mathbf{A}\mathbf{p} + t\,\mathbf{A}\mathbf{d} + \mathbf{b} = \underbrace{T(\mathbf{p})}_{\text{punto}} + t\,\underbrace{\mathbf{A}\mathbf{d}}_{\text{direzione}}
+$$
+
+È ancora una retta, con punto $T(\mathbf{p})$ e direzione $\mathbf{A}\mathbf{d}$ (non nulla se $\mathbf{A}$ è invertibile). Due rette parallele hanno la stessa direzione $\mathbf{d}$ e quindi le immagini hanno la stessa direzione $\mathbf{A}\mathbf{d}$: restano parallele. Il punto medio di due punti $\mathbf{p}, \mathbf{q}$ ha immagine $T\bigl(\tfrac{\mathbf{p}+\mathbf{q}}{2}\bigr) = \tfrac{T(\mathbf{p}) + T(\mathbf{q})}{2}$: i punti medi si conservano. Il test del laboratorio verifica numericamente che nello stadio lineare le linee della griglia restano rette.
+
+### Passo 2: una trasformazione affine invertibile conserva la separabilità lineare
+
+Supponiamo che la retta $\{\mathbf{x} : \mathbf{u}\cdot\mathbf{x} + c = 0\}$ separi due insiemi $S_0$ e $S_1$: $\mathbf{u}\cdot\mathbf{x} + c < 0$ su $S_0$ e $> 0$ su $S_1$. Sia $T(\mathbf{x}) = \mathbf{A}\mathbf{x} + \mathbf{b}$ con $\mathbf{A}$ invertibile, e $\mathbf{y} = T(\mathbf{x})$, cioè $\mathbf{x} = \mathbf{A}^{-1}(\mathbf{y} - \mathbf{b})$. Sostituendo,
+
+$$
+\mathbf{u}\cdot\mathbf{x} + c = \mathbf{u}^\top\mathbf{A}^{-1}(\mathbf{y} - \mathbf{b}) + c = \underbrace{\bigl(\mathbf{A}^{-\top}\mathbf{u}\bigr)}_{\mathbf{u}'}\cdot\mathbf{y} + \underbrace{\bigl(c - \mathbf{u}^\top\mathbf{A}^{-1}\mathbf{b}\bigr)}_{c'}
+$$
+
+Questa è una funzione affine di $\mathbf{y}$, con lo stesso segno di prima su ogni punto: la retta $\mathbf{u}'\cdot\mathbf{y} + c' = 0$ separa $T(S_0)$ da $T(S_1)$. Vale anche il viceversa (applicando $T^{-1}$, anch'essa affine). **Quindi uno stadio lineare invertibile non cambia mai la separabilità**: ciò che era inseparabile, resta inseparabile. È esattamente quello che mostra il laboratorio: la "migliore retta" non cambia passando dallo stadio 0 allo stadio 1.
+
+### Passo 3: senza non linearità la profondità non serve
+
+Una composizione di trasformazioni affini è affine (lezione 1.2, Passo 6): $\mathbf{W}^{(2)}\bigl(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}\bigr) + \mathbf{b}^{(2)} = \mathbf{W}'\mathbf{x} + \mathbf{b}'$. Una rete senza tanh calcola quindi un logit affine $z = \mathbf{u}\cdot\mathbf{x} + c$ e il suo confine è una retta già nello spazio di ingresso: la sua accuratezza non può superare la migliore retta dei dati, 75.5% per XOR nel laboratorio, comunque si scelgano i pesi. È questo il significato del test "Senza tanh" del laboratorio: stessi pesi, ma l'accuratezza scende (51% sul medio) e resta sotto il tetto di ogni retta.
+
+### Passo 4: come la tanh piega una retta
+
+Consideriamo la retta $v = m\,u$ attraverso l'origine e applichiamo la tanh a ciascuna coordinata: l'immagine è la curva $t\mapsto(\tanh t,\ \tanh(m t))$. Per $m = 1$ i due componenti sono uguali, quindi l'immagine sta sulla retta $v=u$. Per $m = 2$ la pendenza della curva è
+
+$$
+\frac{dv}{du} = \frac{2\,\mathrm{sech}^2(2t)}{\mathrm{sech}^2 t}
+$$
+
+che vale $2$ in $t = 0$ ma tende a $0$ per $t$ grande, perché $\mathrm{sech}^2(2t)$ decade molto più in fretta di $\mathrm{sech}^2 t$: la curva parte con pendenza 2 e si appiattisce verso $v = 1$. Una pendenza che cambia è una curva, non una retta. In generale una retta $v = m u$ con $|m|\ne 0, 1$ si incurva, perché le due coordinate saturano a velocità diverse. È la ragione per cui conta l'ordine "lineare poi tanh": la parte lineare **orienta** il piano, e la tanh piega le linee non allineate con gli assi.
+
+### Passo 5: XOR con due neuroni tanh, a mano
+
+Prendiamo i quattro centri dei gruppi di XOR del laboratorio, $(0.6, -0.6)$ e $(-0.6, 0.6)$ di classe 1, $(0.6, 0.6)$ e $(-0.6, -0.6)$ di classe 0, e la rete
+
+$$
+\mathbf{W}^{(1)} = \begin{pmatrix} 2 & -2 \\ -2 & 2 \end{pmatrix},\quad \mathbf{b}^{(1)} = \begin{pmatrix} -1.2 \\ -1.2 \end{pmatrix},\quad z = h_1 + h_2 + 1
+$$
+
+Le due preattivazioni sono $z_1 = 2(x - y) - 1.2$ e $z_2 = -2(x - y) - 1.2$: dipendono solo dalla differenza $x - y$. Calcoliamo i quattro punti:
+
+- $(0.6, -0.6)$: $x - y = 1.2$, quindi $z_1 = 1.2$ e $z_2 = -3.6$; dopo la tanh $\mathbf{h} = (0.834,\ -0.998)$ e il logit vale $0.834 - 0.998 + 1 = 0.835 > 0$: classe 1. ✓
+- $(-0.6, 0.6)$: $x - y = -1.2$, quindi $\mathbf{h} = (-0.998,\ 0.834)$ e il logit vale ancora $0.835 > 0$: classe 1. ✓
+- $(0.6, 0.6)$ e $(-0.6, -0.6)$: $x - y = 0$, quindi $z_1 = z_2 = -1.2$ e $\mathbf{h} = (-0.834,\ -0.834)$ per **entrambi**; il logit vale $-1.668 + 1 = -0.667 < 0$: classe 0. ✓
+
+Ecco la deformazione: la parte lineare calcola la differenza $x - y$ (la direzione "da un angolo all'altro"), e la tanh la trasforma in due "interruttori" $h_1, h_2$. I due centri di classe 0, lontani nel piano originale, vengono **piegati sullo stesso punto** $(-0.834, -0.834)$, mentre quelli di classe 1 finiscono in due punti vicini agli angoli $(1, -1)$ e $(-1, 1)$. La retta $h_1 + h_2 = -1$ li separa. Per verifica: con la matrice di sopra e senza tanh l'accuratezza è al massimo $3/4$ (Passo 3). I test del laboratorio controllano questi numeri.
+
+<Callout type="insight">
+
+**Rete = deformazione + percettrone.** Tutto il lavoro degli strati nascosti è rendere il problema abbastanza facile da risolvere con ciò che il percettrone della lezione 1.1 sa fare, una retta. Il confine curvo che vedi nello spazio di partenza è soltanto la retta finale vista attraverso la deformazione. E la misura di quanto il problema è diventato facile è la "migliore retta" a ogni stadio, che nel laboratorio sale da 82.5% a quasi 99% già al primo strato delle spirali.
+
+</Callout>
+
+<Callout type="deep-dive" title="Deformazioni senza strappi: perché servono dimensioni extra (Olah)">
+
+Se $\mathbf{W}^{(l)}$ è quadrata e invertibile, ogni passo $\mathbf{h}\mapsto\tanh(\mathbf{W}\mathbf{h} + \mathbf{b})$ è una funzione liscia e invertibile dal piano a un quadrato aperto (la tanh è una biiezione da $\mathbb{R}$ a $(-1,1)$, la parte lineare lo è per l'ipotesi): è un **omeomorfismo** (*homeomorphism*) sull'immagine, cioè una deformazione continua che non può strappare né incollare punti. Quindi una rete con strati larghi due non può modificare la *topologia* dei dati: una nuvola di punti completamente circondata da un anello di un'altra classe, per esempio, resta circondata. Per quegli insiemi servono strati più larghi dell'ingresso, che "alzano" i punti in uno spazio con più dimensioni dove la separazione diventa possibile (come sollevare il disco fuori dal piano per poterlo tagliare). Due spirali, invece, sono topologicamente semplici (si possono svolgere con una deformazione continua del piano), e infatti bastano tre strati nascosti da due neuroni. Con pesi molto grandi la tanh satura e la funzione diventa numericamente quasi non invertibile: punti diversi vengono compressi agli stessi valori vicini a $\pm 1$, e in pratica la rete può "incollare" regioni. Per approfondire: l'articolo di Olah tra le referenze.
+
+</Callout>
+
+## E nelle reti vere?
+
+I laboratori usano strati da due neuroni perché il piano si può disegnare, ma le reti reali funzionano nello stesso modo in centinaia o migliaia di dimensioni. Tre cose cambiano. Prima: gli strati nascosti larghi (più larghi dell'ingresso) permettono di "sollevare" i dati in uno spazio più grande, dove la separabilità lineare è molto più facile da ottenere (nella geometria dei punti in $\mathbb{R}^d$ la probabilità che un insieme di punti sia linearmente separabile cresce con la dimensione $d$). Seconda: la tanh è sostituita da attivazioni come la ReLU, che non comprime ma **piega lo spazio in due semispazi**, e il piano viene "ripiegato" lungo gli iperpiani $\mathbf{w}\cdot\mathbf{h} + b = 0$. Terza: nessuno scrive i pesi a mano come nel Passo 5, ma li trova la discesa del gradiente (lezione 2.2) con i gradienti calcolati dalla backpropagation (lezione 2.3), e la deformazione che vedi nel laboratorio è esattamente il risultato di quel processo.
+
+## Riepilogo
+
+- Ogni strato di una rete è una trasformazione dello spazio dei dati: la parte **lineare** $\mathbf{W}\mathbf{h} + \mathbf{b}$ (ruota, stira, inclina, sposta) e la parte **non lineare** (la tanh, che schiaccia in $(-1,1)^2$ e piega le linee non allineate con gli assi).
+- Le trasformazioni affini mandano rette in rette, conservano parallelismo e punti medi, e **se invertibili conservano la separabilità lineare**: gli strati lineari non rendono mai separabile ciò che non lo era, e senza tanh la rete non fa meglio della migliore retta.
+- L'ultimo neurone è un percettrone: nell'ultimo spazio il confine di decisione è una retta; nello spazio di partenza è una curva, la sua controimmagine.
+- "Risolvere" un problema di classificazione = trasformare i dati finché sono linearmente separabili. La "migliore retta" a ogni stadio misura i progressi: XOR passa da 75.5% a 100% con un solo strato tanh; le spirali, da 82.5% a quasi 99% con il primo.
+- L'apprendimento cambia i pesi e quindi la deformazione (il player delle epoche); i dati non cambiano mai.
+- Con strati da due neuroni e matrici invertibili la deformazione è continua e non può cambiare la topologia dei dati: per insiemi più intrecciati servono strati più larghi, come nelle reti vere.
+- Avanti: come si cercano i pesi giusti (modulo 2, a partire da loss e discesa del gradiente), e come si costruisce una funzione qualunque da pezzi di ReLU (lezione 1.5).

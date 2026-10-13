@@ -1,0 +1,33 @@
+---
+tags: [roadmap, backlog, debito-tecnico]
+aggiornato: 2026-10-13
+---
+
+# Backlog tecnico
+
+Punti aperti emersi dalle integrazioni, dalle revisioni e dalla mia verifica finale. Nessuno è bloccante oggi.
+
+## Priorità alta (prima della seconda ondata)
+- [ ] **Componenti condivisi mancanti nel lab kit**: istogramma, mappa di calore, bande o zone di saturazione, retta tangente, cursore su più serie in `Plot2D`, classi dei campioni della legenda configurabili, valore iniziale per `useStepper`. Oggi diversi laboratori se li sono costruiti da soli (ActivationPlot, Histogram, Heatmap, WarpPlot…).
+- [ ] **Peso di KaTeX nei laboratori**: il chunk condiviso dello Slider (circa 75 KB gzip) include KaTeX tramite `Readout`. Possibile soluzione: pre-renderizzare al build le etichette TeX del Readout, oppure caricare KaTeX in modo pigro.
+- [ ] **Minuti di partenza dei video**: tutti i video hanno `start: 0`. La specifica chiede il punto rilevante del video, verificato.
+- [ ] **Test `@slow` di tutti gli esercizi di codice nel vero Pyodide**: oggi in automatico c'è solo quello della pilota. Dal 13/10 c'è lo script `.claude/skills/scrivi-lezione/scripts/verify-pyodide.mjs` (da Node), usato dalla skill; resta da agganciarlo a `npm run verify`/CI.
+
+## Priorità media
+- [ ] **Ricerca nel sito** con Pagefind (bilingue): prevista in SP2, non ancora fatta.
+- [ ] **`PrecomputedFile<T>` con `meta` tipizzato** (generico): oggi `space-warping` e `overfitting` fanno un cast.
+- [ ] **Dichiarare in `package.json`** `@codemirror/language` e `@lezer/highlight`, importati ma presenti solo come dipendenze transitive.
+- [ ] **`word-embeddings`** non segue lo schema `easy`/`medium`/`hard.json`: va documentato come eccezione, o allineato se si aggiunge un controllo "3 JSON per laboratorio".
+- [x] **Test e2e instabili** (13/10): due test dei laboratori fallivano nella suite completa. Causa: Playwright riusava un `astro dev` già aperto sulla porta 4321 (più lento della build). Ora la porta è configurabile con `E2E_PORT` e la skill controlla la porta prima dei test.
+- [ ] **Avviso Vite per i chunk sopra 500 KB** (three.js, CodeMirror): sono caricati in modo pigro, ma si può alzare la soglia o dividerli meglio.
+
+## Priorità bassa
+- [ ] A 320 px di larghezza, `sampling` e `loss-functions` scorrono orizzontalmente di qualche pixel (a 360 px e oltre va bene).
+- [ ] Linee guida di stile scritte per i laboratori futuri (colori dei dati, densità delle etichette), ricavate dai 12 attuali.
+
+## Quando si attiverà git
+- [ ] `git init` (lo fa l'utente) e primo commit. `.gitignore` esclude già `node_modules`, `dist`, `.astro`, `.venv`, i report dei test e `__pycache__`.
+- [ ] Versionare i **JSON precalcolati** in `public/data/`.
+- [ ] Valutare una CI (GitHub Actions) che lanci `npm run verify` e i test `@slow`.
+
+Collegamenti: [[Roadmap]] · [[Lab kit e contratto dei laboratori]] · [[Stato attuale]]

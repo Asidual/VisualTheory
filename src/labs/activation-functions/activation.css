@@ -1,0 +1,239 @@
+/* Activation-functions lab. Colors come from the global tokens only; curves also differ by dash pattern. */
+
+.ap-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--bg);
+}
+
+.ap-bg {
+  fill: var(--surface);
+}
+
+.ap-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.ap-axis,
+.ap-tick-line {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.ap-zero {
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+  stroke-dasharray: 3 3;
+}
+
+.ap-tick,
+.ap-axis-label {
+  fill: var(--muted);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.ap-axis-label {
+  font-size: 12px;
+}
+
+.ap-band {
+  fill: var(--warn);
+  fill-opacity: 0.14;
+}
+
+.ap-curve {
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ap-c-sigmoid {
+  stroke: var(--accent);
+}
+
+.ap-c-tanh {
+  stroke: var(--path);
+  stroke-dasharray: 8 4;
+}
+
+.ap-c-relu {
+  stroke: var(--good);
+  stroke-dasharray: 2 4;
+}
+
+.ap-c-leakyRelu {
+  stroke: var(--warn);
+  stroke-dasharray: 10 3 2 3;
+}
+
+.ap-c-gelu {
+  stroke: var(--start);
+}
+
+.ap-c-derivative {
+  stroke: var(--path);
+  stroke-dasharray: 8 4;
+}
+
+.ap-tangent {
+  stroke: var(--text);
+  stroke-width: 1.75;
+  stroke-opacity: 0.85;
+}
+
+.ap-cursor {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+
+.ap-dot {
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.ap-dot.ap-c-sigmoid,
+.ap-dot.ap-c-tanh,
+.ap-dot.ap-c-relu,
+.ap-dot.ap-c-leakyRelu,
+.ap-dot.ap-c-gelu,
+.ap-dot.ap-c-derivative {
+  stroke-dasharray: none;
+}
+
+.ap-dot.ap-c-sigmoid {
+  fill: var(--accent);
+}
+
+.ap-dot.ap-c-tanh {
+  fill: var(--path);
+}
+
+.ap-dot.ap-c-relu {
+  fill: var(--good);
+}
+
+.ap-dot.ap-c-leakyRelu {
+  fill: var(--warn);
+}
+
+.ap-dot.ap-c-gelu {
+  fill: var(--start);
+}
+
+.ap-dot.ap-c-derivative {
+  fill: var(--path);
+}
+
+.ap-strip rect {
+  stroke: none;
+}
+
+.ap-strip.ap-c-sigmoid rect {
+  fill: var(--accent);
+}
+
+.ap-strip.ap-c-tanh rect {
+  fill: var(--path);
+}
+
+.ap-strip.ap-c-relu rect {
+  fill: var(--good);
+}
+
+.ap-strip.ap-c-leakyRelu rect {
+  fill: var(--warn);
+}
+
+.ap-strip.ap-c-gelu rect {
+  fill: var(--start);
+}
+
+.ap-strip.ap-c-derivative rect {
+  fill: var(--path);
+}
+
+.ap-bar {
+  fill: var(--accent);
+}
+
+.ap-bar-value {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.ap-softmax {
+  max-height: 14rem;
+}
+
+/* ---- legend swatches ---------------------------------------------------------------------- */
+
+.lk-swatch.ap-sw-line {
+  height: 0;
+  background: none;
+  border-top: 3px solid currentColor;
+}
+
+.lk-swatch.ap-sw-sigmoid {
+  color: var(--accent);
+}
+
+.lk-swatch.ap-sw-tanh {
+  color: var(--path);
+  border-top-style: dashed;
+}
+
+.lk-swatch.ap-sw-relu {
+  color: var(--good);
+  border-top-style: dotted;
+}
+
+.lk-swatch.ap-sw-leakyRelu {
+  color: var(--warn);
+  border-top-style: dashed;
+  border-top-width: 2px;
+}
+
+.lk-swatch.ap-sw-gelu {
+  color: var(--start);
+}
+
+.lk-swatch.ap-sw-derivative {
+  color: var(--path);
+  border-top-style: dashed;
+}
+
+.lk-swatch.ap-sw-tangent {
+  height: 0.125rem;
+  background: var(--text);
+}
+
+.lk-swatch.ap-sw-cursor {
+  height: 0.875rem;
+  width: 0;
+  background: none;
+  border-left: 2px dashed var(--muted);
+  margin-inline: 0.5rem;
+}
+
+.lk-swatch.ap-sw-band {
+  background: var(--warn);
+  opacity: 0.3;
+}
+
+.lk-swatch.ap-sw-bar {
+  width: 0.875rem;
+  background: var(--accent);
+}
+
+.ap-values {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}

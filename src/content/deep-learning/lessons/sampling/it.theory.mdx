@@ -1,0 +1,208 @@
+## Intuizione
+
+Un modello di linguaggio (*large language model*, LLM) non «scrive una parola»: a ogni passo produce una **distribuzione di probabilità sul vocabolario**, cioè un numero per ciascuno delle decine di migliaia di token possibili (un token è una parola o un pezzo di parola). Dopo «La capitale della Francia è» il modello potrebbe assegnare circa il 92% a «Parigi», una frazione di punto percentuale a «banana» e le briciole a tutto il resto. Per generare un testo si sceglie un token da quella distribuzione, lo si aggiunge al testo e si ripete: la generazione procede un token alla volta (si dice **autoregressiva**).
+
+Come si sceglie, però, è una decisione di progetto con effetti molto visibili sul testo:
+
+- **Greedy** (*greedy decoding*): prendere sempre il token più probabile. È deterministico e sicuro, ma tende a produrre testi ripetitivi e piatti, e può entrare in cicli.
+- **Campionamento** (*sampling*): estrarre il token a caso, con probabilità uguali a quelle della distribuzione, come tirare un dado truccato. Dà testi vari, ma ogni tanto pesca un token dalla «coda» della distribuzione, quelli che da soli hanno poca probabilità e che insieme ne hanno molta.
+
+Tre manopole controllano il compromesso. La **temperatura** (*temperature*) cambia la forma della distribuzione: bassa, la rende più appuntita (quasi greedy); alta, la appiattisce (più varietà e più rischio). **Top-k** e **top-p** (o *nucleus sampling*) *tagliano* la distribuzione prima dell'estrazione: tolgono dal dado le facce più improbabili, tenendo solo le $k$ migliori oppure quelle che insieme coprono la probabilità $P$ desiderata.
+
+Nell'anteprima in cima alla pagina muovi la temperatura e guarda come cambiano le barre. Il resto della lezione definisce le tre manopole, ricava le loro proprietà e mostra perché non sono indipendenti.
+
+<Callout type="notation">
+
+- $\mathbf{z}\in\mathbb{R}^{N}$ sono i **logit**: i punteggi grezzi che il modello assegna agli $N=|\mathcal{V}|$ token del vocabolario $\mathcal{V}$ (l'ultimo livello della rete li produce; la lettera $\mathbf{V}$ senza calligrafico resta la matrice dei value della lezione 7.1).
+- $p_i=\exp(z_i)/\sum_j\exp(z_j)$ è la probabilità del token $i$ secondo il modello; con la temperatura la indichiamo $p_i(T)$.
+- $T\ge 0$ è la **temperatura**; $k$ è la soglia di **top-k** (un intero); $P\in(0,1]$ è la soglia di **top-p** (non confonderla con le probabilità $p_i$: la maiuscola è la soglia).
+- $S$ è l'insieme dei token che sopravvivono ai filtri, $M=\sum_{i\in S}p_i(T)$ è la probabilità che resta in gioco, e $\tilde{p}_i=p_i(T)/M$ per $i\in S$ (e $0$ altrimenti) è la distribuzione **rinormalizzata** da cui si estrae.
+- La softmax è la stessa funzione della lezione 7.1, applicata però al vettore dei logit. Non compaiono $\boldsymbol{\theta}$, $\eta$ e $\mathcal{L}$: il modello è già addestrato e qui lo si usa soltanto, con i parametri fissi.
+
+</Callout>
+
+## Formalizzazione
+
+### Dai logit alla distribuzione
+
+Il modello restituisce un vettore di logit $\mathbf{z}$ e la softmax lo trasforma in probabilità (positive e con somma 1):
+
+$$
+p_i=\frac{e^{z_i}}{\sum_{j=1}^{N}e^{z_j}}
+$$
+
+### Greedy e campionamento
+
+La decodifica **greedy** sceglie $i^{*}=\arg\max_i p_i$. Il **campionamento** estrae $i$ a caso con $P(\text{token}=i)=p_i$: un token con probabilità 0.2 esce, in media, una volta su cinque.
+
+### Temperatura
+
+La temperatura divide i logit prima della softmax:
+
+$$
+p_i(T)=\frac{e^{z_i/T}}{\sum_{j=1}^{N}e^{z_j/T}}
+$$
+
+Con $T=1$ si ha la distribuzione originale; con $T<1$ le differenze tra i logit vengono amplificate, con $T>1$ ridotte. Per $T\to 0$ la distribuzione diventa greedy; per $T\to\infty$ diventa uniforme (lo dimostriamo più sotto). Nell'implementazione, $T=0$ si tratta come caso a parte: si prende l'argmax invece di dividere per zero.
+
+### Top-k
+
+Si tengono i $k$ token più probabili, $S_k$, e si **rinormalizza** perché le probabilità tornino a sommare a 1:
+
+$$
+\tilde{p}_i=\begin{cases}\dfrac{p_i}{\sum_{j\in S_k}p_j} & i\in S_k\\[1ex] 0 & i\notin S_k\end{cases}
+$$
+
+### Top-p (nucleus sampling)
+
+Si ordinano i token per probabilità decrescente, $p_{(1)}\ge p_{(2)}\ge\dots$, e si prende il **più piccolo** $m$ tale che la somma cumulata raggiunga la soglia $P$:
+
+$$
+m=\min\Big\{r:\ \sum_{s=1}^{r}p_{(s)}\ge P\Big\}
+$$
+
+Il **nucleo** $S_P$ è formato dai primi $m$ token, e anche qui si rinormalizza. A differenza di top-k, il numero di token tenuti non è fisso: dipende dalla forma della distribuzione.
+
+### L'ordine delle operazioni e un esempio con i numeri
+
+Le implementazioni più diffuse applicano in questo ordine: **temperatura → top-k → top-p → rinormalizzazione → estrazione**. Con top-p dopo top-k, la somma cumulata di top-p si calcola sulle probabilità già rinormalizzate dopo top-k.
+
+Prendiamo quattro token con logit $\mathbf{z}=(3,\ 2,\ 1,\ 0)$. Gli esponenziali sono $e^3=20.086$, $e^2=7.389$, $e^1=2.718$, $e^0=1$, che sommano a $31.193$:
+
+- **$T=1$:** $\mathbf{p}=(0.6439,\ 0.2369,\ 0.0871,\ 0.0321)$.
+- **$T=0.5$:** logit divisi per $0.5$ cioè $(6,4,2,0)$, esponenziali $(403.43,\ 54.60,\ 7.39,\ 1)$ con somma $466.42$, quindi $\mathbf{p}(0.5)=(0.8650,\ 0.1171,\ 0.0158,\ 0.0021)$: il primo token è salito da 64% a 86.5%.
+- **$T=1$, top-k $=2$:** si tengono i primi due, $M=0.6439+0.2369=0.8808$, e $\tilde{\mathbf{p}}=(0.7311,\ 0.2689,\ 0,\ 0)$.
+- **$T=1$, top-p $P=0.8$:** cumulate $0.6439,\ 0.8808,\dots$: la seconda supera $0.8$, quindi $m=2$ e il risultato è lo stesso di top-k $=2$.
+- **$T=1$, top-p $P=0.95$:** cumulate $0.6439,\ 0.8808,\ 0.9679$: serve $m=3$, $M=0.9679$ e $\tilde{\mathbf{p}}=(0.6653,\ 0.2448,\ 0.0900,\ 0)$.
+- **$T=2$, top-p $P=0.8$:** la distribuzione si appiattisce, $\mathbf{p}(2)=(0.4551,\ 0.2760,\ 0.1674,\ 0.1015)$, con cumulate $0.4551,\ 0.7311,\ 0.8985$: ora servono **3** token invece di 2. La temperatura cambia la dimensione del nucleo.
+
+Nel laboratorio ritrovi lo stesso comportamento: livello *Facile* per la temperatura su una distribuzione appuntita, *Medio* per confrontare top-k e top-p su una distribuzione piatta, *Difficile* per la coda di rumore e per l'effetto della temperatura sul top-p.
+
+<Callout type="insight">
+
+La temperatura agisce sui **logit**, cioè sul *logaritmo delle probabilità* (a meno di una costante), non sulle probabilità. Un modo equivalente di leggerla: $p_i(T)\propto p_i^{1/T}$, ovvero «eleva le probabilità alla $1/T$ e rinormalizza». Con $T=0.5$ si **elevano al quadrato** le probabilità originali e si rinormalizza: nell'esempio qui sopra $0.6439^2,\ 0.2369^2,\ 0.0871^2,\ 0.0321^2$ diventano, dopo la normalizzazione, $(0.8650,\ 0.1171,\ 0.0158,\ 0.0021)$, cioè $\mathbf{p}(0.5)$ (a meno degli arrotondamenti degli ingressi). Così si capisce perché un token già probabile guadagna più di uno improbabile quando $T<1$.
+
+</Callout>
+
+<Callout type="mistake">
+
+Quattro equivoci frequenti:
+
+- **«Temperatura alta = testo più creativo e più bravo».** La temperatura non aggiunge conoscenza: appiattisce la distribuzione, e un vocabolario con decine di migliaia di token ha una coda lunga che, appiattita, pesa molto. Più varietà significa anche più errori (livello *Difficile*).
+- **«$T=0$ divide per zero».** È un caso limite: $T\to 0$ dà l'argmax (Passo 2), e le implementazioni lo trattano a parte.
+- **«Top-p = 0.9 tiene il 90% dei token».** Tiene i token più probabili finché coprono *almeno il 90% della probabilità*: possono essere 1 token o 500.
+- **Dimenticare di rinormalizzare.** Dopo aver tolto dei token le probabilità restanti sommano a meno di 1 e vanno divise per $M$; in caso contrario l'estrazione è sbagliata.
+
+</Callout>
+
+## Derivazione
+
+Qui rispondiamo a quattro domande: (1) che cosa fa, precisamente, la temperatura? (2) perché $T\to 0$ dà il greedy e $T\to\infty$ l'uniforme, e perché l'entropia cresce con $T$? (3) perché top-k e top-p restano distribuzioni corrette, e perché il nucleo si adatta? (4) come si estrae davvero un token da una distribuzione, e perché l'ordine delle operazioni conta?
+
+### Passo 1: la temperatura scala i log-odds
+
+Per due token $i$ e $j$, il rapporto delle loro probabilità a temperatura $T$ è
+
+$$
+\frac{p_i(T)}{p_j(T)}=\frac{e^{z_i/T}/Z(T)}{e^{z_j/T}/Z(T)}=e^{(z_i-z_j)/T}
+$$
+
+perché il denominatore $Z(T)=\sum_l e^{z_l/T}$ si semplifica. Prendendo il logaritmo, $\ln\frac{p_i(T)}{p_j(T)}=\frac{z_i-z_j}{T}$: la temperatura **divide il logaritmo del rapporto delle probabilità** per $T$. Con $T=0.5$ ogni gap di logit raddoppia (un rapporto di probabilità $e^{1}\approx 2.7$ diventa $e^{2}\approx 7.4$); con $T=2$ ogni gap si dimezza. Conta solo la differenza dei logit: sommare la stessa costante a tutti i logit non cambia nulla, come per la softmax della lezione 7.1.
+
+### Passo 2: i casi limite
+
+**$T\to 0^{+}$.** Sia $m$ il token con il logit massimo, supposto unico, e $\Delta_i=z_m-z_i>0$ il suo vantaggio su $i\neq m$. Dividendo numeratore e denominatore per $e^{z_m/T}$:
+
+$$
+p_m(T)=\frac{1}{1+\sum_{i\neq m}e^{-\Delta_i/T}}\xrightarrow[T\to 0^{+}]{}1,\qquad p_i(T)=p_m(T)\,e^{-\Delta_i/T}\xrightarrow[T\to 0^{+}]{}0
+$$
+
+perché $\Delta_i/T\to+\infty$ e quindi $e^{-\Delta_i/T}\to 0$. Il limite è la distribuzione one-hot sull'argmax: la decodifica greedy. (Con pari merito tra più massimi, la probabilità si divide equamente fra loro.)
+
+**$T\to\infty$.** Allora $z_i/T\to 0$ per ogni $i$, quindi $e^{z_i/T}\to 1$ e $p_i(T)\to 1/N$: la distribuzione uniforme, in cui il modello non distingue più nulla. Al primo ordine, $p_i(T)\approx\frac1N\big(1+\frac{z_i-\bar{z}}{T}\big)$ con $\bar{z}$ la media dei logit.
+
+### Passo 3: l'entropia cresce con la temperatura
+
+L'**entropia** (*entropy*) $H=-\sum_ip_i\ln p_i$ misura quanto è dispersa una distribuzione (0 per la one-hot, $\ln N$ per l'uniforme). Mostriamo che $dH/dT\ge 0$: alzare $T$ non rende mai la distribuzione più concentrata. Indichiamo con $E[\cdot]$ e $\operatorname{Var}(\cdot)$ media e varianza di $z$ sotto la distribuzione $p(T)$. Da $\ln p_i=z_i/T-\ln Z$ segue
+
+$$
+H=-\sum_ip_i\Big(\frac{z_i}{T}-\ln Z\Big)=\ln Z-\frac{E[z]}{T}
+$$
+
+Derivando $\ln Z(T)$ rispetto a $T$ si ottiene $\frac{d\ln Z}{dT}=\frac{1}{Z}\sum_ie^{z_i/T}\Big(-\frac{z_i}{T^2}\Big)=-\frac{E[z]}{T^2}$. Derivando $\ln p_i$ si ottiene $\frac{d\ln p_i}{dT}=-\frac{z_i}{T^2}+\frac{E[z]}{T^2}=-\frac{z_i-E[z]}{T^2}$, quindi $\frac{dp_i}{dT}=-p_i\frac{z_i-E[z]}{T^2}$ e
+
+$$
+\frac{dE[z]}{dT}=\sum_iz_i\frac{dp_i}{dT}=-\frac{1}{T^2}\sum_ip_i\,z_i\,(z_i-E[z])=-\frac{\operatorname{Var}(z)}{T^2}
+$$
+
+(la somma è $E[z^2]-E[z]^2$). Mettendo tutto insieme:
+
+$$
+\frac{dH}{dT}=\frac{d\ln Z}{dT}-\frac{1}{T}\frac{dE[z]}{dT}+\frac{E[z]}{T^2}=-\frac{E[z]}{T^2}+\frac{\operatorname{Var}(z)}{T^3}+\frac{E[z]}{T^2}=\frac{\operatorname{Var}(z)}{T^3}\ \ge\ 0
+$$
+
+L'entropia è non decrescente in $T$ ed è strettamente crescente se i logit non sono tutti uguali (varianza positiva). Il suo valore va da 0 (per $T\to 0^{+}$) a $\ln N$ (per $T\to\infty$). Con i logit $(3,2,1,0)$ dell'esempio, in bit, l'entropia vale circa $0.66$ per $T=0.5$, $1.37$ per $T=1$ e $1.80$ per $T=2$, contro il massimo di $2$ bit.
+
+### Passo 4: top-k e top-p sono probabilità condizionate
+
+Sia $S$ l'insieme dei token tenuti e $M=\sum_{i\in S}p_i$. La distribuzione rinormalizzata è
+
+$$
+\tilde{p}_i=\frac{p_i}{M}\ \ (i\in S),\qquad \sum_{i\in S}\tilde{p}_i=\frac{1}{M}\sum_{i\in S}p_i=1
+$$
+
+ed è esattamente la probabilità **condizionata** all'evento «il token è in $S$»: $\tilde{p}_i=P(i\mid i\in S)$. Quindi le proporzioni *dentro* $S$ non cambiano ($\tilde{p}_i/\tilde{p}_j=p_i/p_j$ per $i,j\in S$): il taglio non riscrive il modello, ne elimina solo una parte. 
+
+*Perché il nucleo si costruisce ordinando.* Tra tutti gli insiemi di $m$ token, quello con la massima probabilità totale è formato dagli $m$ più probabili (se ne scambiassi uno con un token meno probabile, la somma non potrebbe che calare). Quindi il più piccolo insieme con probabilità $\ge P$ è sempre un insieme «dei primi $m$», ed è quello che l'algoritmo cerca. In particolare $M\ge P$ per costruzione, e il token più probabile è sempre nel nucleo (anche per $P$ minuscolo: $m\ge 1$).
+
+*Perché il nucleo si adatta.* Se la distribuzione è appuntita, ad esempio $p_{(1)}\ge P$, allora $m=1$: il nucleo è un solo token. Se è uniforme su $N$ token, la cumulata dopo $m$ token vale $m/N$ e il nucleo ha $m=\lceil PN\rceil$ token. Top-k tiene invece sempre $k$ token, anche quando il modello è sicuro (e allora tiene candidati inutili) o quando è molto incerto (e allora taglia opzioni valide). È il confronto tra i livelli *Facile* e *Medio* del laboratorio.
+
+### Passo 5: come si estrae un token (inversione della CDF)
+
+Per estrarre da una distribuzione $\tilde{\mathbf{p}}$ basta un numero casuale $u$ uniforme in $[0,1)$ e la **funzione di ripartizione** (*cumulative distribution function*, CDF) $F_i=\sum_{r\le i}\tilde{p}_r$, con $F_0=0$: si sceglie il più piccolo $i$ tale che $u<F_i$. I punti $F_0<F_1<\dots<F_N=1$ dividono $[0,1)$ in $N$ intervalli di lunghezza $\tilde{p}_i$, e
+
+$$
+P(\text{token}=i)=P(F_{i-1}\le u<F_i)=F_i-F_{i-1}=\tilde{p}_i
+$$
+
+perché per una variabile uniforme la probabilità di un intervallo è la sua lunghezza. I token con $\tilde{p}_i=0$ hanno un intervallo vuoto e non escono mai. Un generatore pseudocasuale con **seed fisso** produce sempre la stessa sequenza di $u$: nel laboratorio «Campiona» dà quindi risultati riproducibili. E per la legge dei grandi numeri la frequenza osservata di ogni token tende a $\tilde{p}_i$ al crescere delle estrazioni (prova «Campiona ×100»).
+
+### Passo 6: l'ordine delle operazioni conta
+
+Applicare la temperatura *prima* o *dopo* il filtro non è equivalente. Con i logit $(3,2,1,0)$ e $P=0.8$: filtrando a $T=1$ si tengono 2 token. Ma se prima si porta $T$ a 2 la distribuzione si appiattisce e per superare $0.8$ ne servono 3 (esempio sopra). Nella pratica la temperatura viene applicata per prima (lo fanno le librerie più diffuse), quindi **un'alta temperatura allarga il nucleo e rende meno efficace il filtro**. Nel livello *Difficile* del laboratorio: con $P=0.7$ il nucleo ha 2 token a $T=1$ e 6 token a $T=2$, tre dei quali sono rumore.
+
+<Callout type="deep-dive" title="Quanta probabilità sposta un taglio">
+
+Misuriamo quanto la distribuzione rinormalizzata $\tilde{\mathbf{p}}$ differisce dall'originale $\mathbf{p}$ con la **distanza di variazione totale** (*total variation distance*) $\operatorname{TV}(\mathbf{p},\tilde{\mathbf{p}})=\frac12\sum_i|p_i-\tilde{p}_i|$. Sia $M=\sum_{i\in S}p_i$ la probabilità tenuta.
+
+Per $i\in S$: $\tilde{p}_i-p_i=p_i\big(\tfrac1M-1\big)=p_i\tfrac{1-M}{M}\ge 0$, e sommando su $S$ si ottiene $M\cdot\tfrac{1-M}{M}=1-M$. Per $i\notin S$: $\tilde{p}_i=0$, quindi $|p_i-\tilde{p}_i|=p_i$, che sommati danno $1-M$. Quindi
+
+$$
+\operatorname{TV}(\mathbf{p},\tilde{\mathbf{p}})=\frac12\Big[(1-M)+(1-M)\Big]=1-M
+$$
+
+Il taglio sposta *esattamente* la probabilità $1-M$ che è stata tolta. Per top-p, $M\ge P$, quindi $\operatorname{TV}\le 1-P$: con $P=0.9$ la distribuzione da cui si estrae differisce da quella del modello per al più il 10% in variazione totale, e la differenza è tutta nella coda. Per top-k non c'è una garanzia analoga: $M$ può essere 0.99 oppure 0.3, come mostra il livello *Medio* del laboratorio, dove top-k $=3$ lascia il 50% circa della probabilità.
+
+Un'altra conseguenza, in un'idealizzazione in cui la distribuzione fosse la stessa a ogni passo e le estrazioni indipendenti: la probabilità che $L$ token estratti da $\tilde{\mathbf{p}}$ contengano *almeno uno* fuori da $S$ è zero, mentre estraendo dalla distribuzione piena sarebbe $1-M^L$, che cresce con la lunghezza. Per questo il taglio della coda aiuta soprattutto nei testi lunghi.
+
+</Callout>
+
+## Limiti e buone pratiche
+
+**Perché non si usa sempre il greedy.** Holtzman e colleghi (*The Curious Case of Neural Text Degeneration*, 2019) hanno mostrato che il testo umano *non* è la sequenza di token più probabili: a ogni passo una persona sceglie spesso una parola che il modello giudica poco probabile. Il greedy e il beam search producono invece testi ripetitivi, che possono ricadere in cicli, mentre il campionamento puro dalla distribuzione piena pesca troppo spesso dalla coda e produce incoerenze. Top-p e top-k nascono per stare nel mezzo.
+
+**Valori tipici.** Per una chat o un testo creativo si usano spesso $T\in[0.7,1]$ con $P\approx 0.9$–$0.95$ (oppure $k\approx 40$–$50$); per compiti con una risposta precisa (estrazione, codice, calcoli) $T$ basso o $T=0$. Sono convenzioni, non teoremi: il giusto valore dipende dal modello e dal compito, e il laboratorio mostra perché (distribuzioni appuntite e piatte richiedono impostazioni diverse).
+
+**Il campionamento non è tutto.** La temperatura e i filtri agiscono solo *dopo* che il modello ha prodotto la distribuzione: non correggono un modello sbagliato (può essere molto sicuro di una risposta errata, e $T$ basso renderebbe quella risposta ancora più probabile) e non garantiscono verità. Esistono varianti più recenti, come min-p (soglia relativa alla probabilità massima) o le penalità di ripetizione, e metodi non basati sul campionamento come il beam search; qui ci fermiamo ai tre strumenti di base.
+
+**Determinismo.** Con $T=0$ la scelta è deterministica *a parità di logit*: piccole differenze numeriche (ordine delle somme, hardware) possono cambiare i logit e rompere un pari merito, quindi la riproducibilità bit-a-bit non è garantita in sistemi reali.
+
+## Riepilogo
+
+- A ogni passo un LLM produce **logit** $\mathbf{z}$ e quindi una distribuzione $p_i=\operatorname{softmax}(\mathbf{z})_i$ sui token; il testo si genera scegliendo un token alla volta.
+- **Greedy** prende l'argmax (deterministico, ripetitivo); il **campionamento** estrae a caso con le probabilità del modello (vario, ma pesca anche dalla coda).
+- La **temperatura** divide i logit: $p_i(T)\propto e^{z_i/T}\propto p_i^{1/T}$. Scala i log-odds di $1/T$; per $T\to 0$ dà il greedy, per $T\to\infty$ l'uniforme; l'entropia cresce con $T$ ($dH/dT=\operatorname{Var}(z)/T^3\ge 0$).
+- **Top-k** tiene i $k$ token più probabili; **top-p** tiene il più piccolo insieme con probabilità cumulata $\ge P$, e il suo numero di token si adatta alla forma della distribuzione. Entrambi **rinormalizzano**: $\tilde{p}_i=p_i/M$ è una probabilità condizionata e il taglio sposta esattamente $1-M$ di probabilità.
+- L'estrazione usa un numero uniforme $u$ e la CDF: $P(i)=F_i-F_{i-1}=\tilde{p}_i$; con un seed fisso la sequenza è riproducibile.
+- Le manopole **non sono indipendenti**: la temperatura si applica prima dei filtri, quindi un $T$ alto allarga il nucleo e indebolisce top-p.
+- Per vedere dove nascono i logit: **7.1 Self-attention** e **7.4 Il blocco Transformer**; per come questi modelli vengono addestrati: **7.6 Addestramento degli LLM**.

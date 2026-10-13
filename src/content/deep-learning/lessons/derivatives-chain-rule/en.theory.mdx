@@ -1,0 +1,161 @@
+## Intuition
+
+Drive a car and look at the speedometer: it does not tell you where you are, it tells you **how fast your position is changing** right now. That is the idea of a **derivative**. On the graph of a function, the derivative at a point is the **slope** of the curve there: how much $y$ rises (or falls) per unit that $x$ moves.
+
+How do you measure a slope that changes from point to point? Take a second point on the curve, at distance $h$ from the first, and draw the line through both: the **secant line**. Its slope is "how much $y$ changed, divided by $h$". Then bring the second point closer to the first. As $h$ shrinks, the secant rotates and settles onto the curve until it becomes the **tangent line**: the line that touches the curve at that single point. If you zoom in far enough around the point, all you see is the tangent. In the preview at the top of the page, move the slider: the tangent slides along the parabola and tilts differently at every point. The full lab also has the secant, with an adjustable width $h$.
+
+Why does this matter for artificial intelligence? Because *learning* means correcting the internal numbers of a network, and to correct them you must know **how much the error would change if you nudged one number**. That is exactly a derivative: the slope of the error with respect to that number. A network, however, is not a single function: it is a **chain** of functions, each taking the output of the previous one. A small change at the input travels through the stages one after the other, like motion passing from one gear to the next: **each gear multiplies it by its own ratio**, that is, by its local derivative. The **chain rule** says exactly this: the derivative of the whole is the product of the derivatives of the parts.
+
+This lesson shows the rule at work on the case you will meet everywhere: a neuron $\sigma(wx+b)$ and the question "how much does the output change if I tweak the weight $w$?". You will meet these tools again in **activation functions** (lesson 1.2), **gradient descent** (lesson 2.2) and **backpropagation** (lesson 2.3).
+
+<Callout type="notation">
+
+- $f'(x)$ and $\dfrac{df}{dx}$ mean the same thing: the derivative of $f$ with respect to $x$. The second form (Leibniz notation) reads "change of $f$ per change of $x$" and is handy when functions are chained.
+- $h$ is a small change of $x$; $\Delta y = f(x+h) - f(x)$ is the corresponding change of $y$.
+- $u = g(x)$ is the intermediate variable of a composition: $y = f(u) = f(g(x))$.
+- $\sigma(z) = \dfrac{1}{1+e^{-z}}$ is the **sigmoid**. $x$ is a neuron's input, $w$ its weight, $b$ its bias. In this lesson they are all single numbers (scalars), so not bold: vectors are the topic of lesson 0.1.
+- When you differentiate with respect to $w$ you hold $x$ and $b$ fixed. With several variables we speak of partial derivatives ($\partial$), the topic of lesson 0.4.
+
+</Callout>
+
+## Formalization
+
+### The derivative as a limit
+
+The slope of the secant between $x$ and $x+h$ is the difference quotient; the derivative is the value it approaches as $h \to 0$:
+
+$$
+f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}
+$$
+
+A numerical example. Take $f(x) = x^2$ at $x = 1$, where $f(1) = 1$. The slope of the secant between $1$ and $1+h$ is $\bigl((1+h)^2 - 1\bigr)/h$ and equals:
+
+- $h = 1$: $(4 - 1)/1 = 3$
+- $h = 0.5$: $(2.25 - 1)/0.5 = 2.5$
+- $h = 0.1$: $(1.21 - 1)/0.1 = 2.1$
+- $h = 0.01$: $(1.0201 - 1)/0.01 = 2.01$
+
+The values approach $2$, which is $f'(1)$. The tangent at $x_0$ is the line $y = f(x_0) + f'(x_0)\,(x - x_0)$: here $y = 1 + 2(x - 1)$. For small changes the curve and its tangent almost coincide, that is $f(x+h) \approx f(x) + f'(x)\,h$. With $h = 0.1$ the tangent predicts $1 + 2\cdot 0.1 = 1.2$, while the true value is $1.1^2 = 1.21$.
+
+A few rules are enough for this lesson: the derivative of a constant is $0$; $(x^n)' = n\,x^{n-1}$; $(c\,f)' = c\,f'$ for a constant $c$; $(f+g)' = f' + g'$; $(e^{x})' = e^{x}$.
+
+### The chain rule
+
+If $y = f(u)$ and $u = g(x)$, that is $y = f(g(x))$, the derivative of $y$ with respect to $x$ is
+
+$$
+\frac{dy}{dx} = f'\bigl(g(x)\bigr)\cdot g'(x) \qquad\text{that is}\qquad \frac{dy}{dx} = \frac{dy}{du}\cdot\frac{du}{dx}
+$$
+
+Read it as two gears in series: a change $dx$ becomes $du = g'(x)\,dx$ after the first, then $dy = f'(u)\,du$ after the second. With more functions in the chain there are three, four, and more factors: $\dfrac{dy}{dx} = \dfrac{dy}{dv}\cdot\dfrac{dv}{du}\cdot\dfrac{du}{dx}$.
+
+Example: $y = (3x+1)^2$ at $x = 1$. The inner function is $u = 3x + 1$, the outer one $y = u^2$. At $x = 1$ we have $u = 4$, then $\dfrac{du}{dx} = 3$ and $\dfrac{dy}{du} = 2u = 8$. Therefore
+
+$$
+\frac{dy}{dx} = 8 \cdot 3 = 24
+$$
+
+Check: expanding, $y = 9x^2 + 6x + 1$, whose derivative is $18x + 6 = 24$ at $x = 1$.
+
+## Derivation
+
+Here we derive the results you will use most: the derivative of $x^2$ from the definition, that of the sigmoid, why the chain rule works and, finally, the derivative of a neuron with respect to its weight.
+
+### Step 1: the derivative of $x^2$ from the limit
+
+Expand the numerator of the difference quotient: $(x+h)^2 - x^2 = 2xh + h^2$. Dividing by $h \neq 0$:
+
+$$
+\frac{(x+h)^2 - x^2}{h} = 2x + h
+$$
+
+As $h \to 0$ what remains is $2x$, so $(x^2)' = 2x$. Notice that the secant has slope exactly $2x + h$: that is why, at $x = 1$, the values found above were $2 + h$. The error of the secant is proportional to $h$.
+
+### Step 2: the derivative of the sigmoid
+
+Write $\sigma(z) = (1+e^{-z})^{-1}$: it is a chain. The outer function is the power $-1$, whose derivative is $-(\cdot)^{-2}$. The inner function is $1 + e^{-z}$, whose derivative is $-e^{-z}$: the chain rule again, because $e^{-z}$ is $e^u$ with $u = -z$, so $\dfrac{d}{dz}e^{-z} = e^{u}\cdot\dfrac{du}{dz} = e^{-z}\cdot(-1)$. Multiplying the two factors:
+
+$$
+\sigma'(z) = -\bigl(1+e^{-z}\bigr)^{-2}\cdot\bigl(-e^{-z}\bigr) = \frac{e^{-z}}{\bigl(1+e^{-z}\bigr)^{2}}
+$$
+
+Split the fraction into two factors and observe that $1 - \sigma(z) = \dfrac{1 + e^{-z} - 1}{1+e^{-z}} = \dfrac{e^{-z}}{1+e^{-z}}$:
+
+$$
+\sigma'(z) = \frac{1}{1+e^{-z}}\cdot\frac{e^{-z}}{1+e^{-z}} = \sigma(z)\,\bigl(1 - \sigma(z)\bigr)
+$$
+
+The derivative is computed from the value of the function itself. It is largest where $\sigma = \tfrac12$, that is at $z = 0$, where it equals $\tfrac12\cdot\tfrac12 = 0.25$. It drops quickly away from there: $\sigma'(2) \approx 0.105$, $\sigma'(5) \approx 0.0066$, $\sigma'(10) \approx 4.5\cdot 10^{-5}$.
+
+### Step 3: why the chain rule works
+
+Replace each function by its tangent, valid for small changes. A change $h$ of $x$ moves $u = g(x)$ by $k = g(x+h) - g(x) \approx g'(x)\,h$. That change $k$ moves $y = f(u)$ by
+
+$$
+f(u + k) - f(u) \approx f'(u)\,k \approx f'(u)\,g'(x)\,h
+$$
+
+Dividing by $h$ and letting $h$ tend to $0$, the ratio tends to $f'(u)\,g'(x)$. Two lines in series have as slope the product of the slopes: that is the meaning of the rule.
+
+<Callout type="deep-dive" title="A proof that never divides by zero">
+
+The intuitive argument "$\dfrac{\Delta y}{\Delta x} = \dfrac{\Delta y}{\Delta u}\cdot\dfrac{\Delta u}{\Delta x}$" has a hole: if $\Delta u = 0$ for some values of $h$, the division is impossible. Here is how to avoid it. Since $g$ is differentiable at $x$ we can write $k = g(x+h) - g(x) = \bigl(g'(x) + \varepsilon_1(h)\bigr)h$, with $\varepsilon_1(h) \to 0$ as $h \to 0$. Since $f$ is differentiable at $u = g(x)$, for every $k$ we have $f(u+k) - f(u) = \bigl(f'(u) + \varepsilon_2(k)\bigr)k$, where we set $\varepsilon_2(0) = 0$ and $\varepsilon_2(k) \to 0$ as $k \to 0$. Putting the two equalities together:
+
+$$
+\frac{f(g(x+h)) - f(g(x))}{h} = \bigl(f'(u) + \varepsilon_2(k)\bigr)\bigl(g'(x) + \varepsilon_1(h)\bigr)
+$$
+
+As $h \to 0$ also $k \to 0$ (because $g$ is continuous), so $\varepsilon_1 \to 0$ and $\varepsilon_2 \to 0$ and the limit is $f'(u)\,g'(x)$. The case $k = 0$ causes no trouble: then both sides of the second equality are zero.
+
+</Callout>
+
+### Step 4: differentiating $\sigma(wx+b)$ with respect to $w$
+
+This is the central computation of the lab, *Hard* scenario. A neuron with input $x$, weight $w$ and bias $b$ gives $y = \sigma(wx + b)$. It is a two-stage chain: $u = wx + b$ and $y = \sigma(u)$. With respect to $w$, with $x$ and $b$ constant:
+
+$$
+\frac{du}{dw} = x, \qquad \frac{dy}{du} = \sigma'(u) = \sigma(u)\bigl(1-\sigma(u)\bigr)
+$$
+
+The product of the two gears gives
+
+$$
+\frac{dy}{dw} = \sigma'(wx+b)\cdot x = x\,\sigma(u)\bigl(1-\sigma(u)\bigr)
+$$
+
+With numbers: $x = 2$, $b = -1$, $w = 1$. Then $u = 2\cdot 1 - 1 = 1$, $\sigma(1) \approx 0.7311$ and $\sigma'(1) = 0.7311\cdot 0.2689 \approx 0.1966$. Therefore
+
+$$
+\frac{dy}{dw} = 2 \cdot 0.1966 \approx 0.3932
+$$
+
+Check with the secant: for $h = 0.001$, $\bigl(\sigma(2\cdot 1.001 - 1) - \sigma(1)\bigr)/0.001 \approx 0.3930$, close to $0.3932$. If $w$ increases by $0.1$, the linear prediction gives $\Delta y \approx 0.3932\cdot 0.1 = 0.0393$, while the true value is $\sigma(1.2) - \sigma(1) \approx 0.0375$: the difference comes from the curve bending when $h$ is not tiny.
+
+For the bias the chain is identical, but $\dfrac{du}{db} = 1$: so $\dfrac{dy}{db} = \sigma'(u) \approx 0.1966$ at the same point.
+
+<Callout type="mistake">
+
+**Forgetting the derivative of the inner gear.** Differentiating $\sigma(wx+b)$ with respect to $w$ and stopping at $\sigma'(wx+b)$ is the most common error. At the point of the previous paragraph it would give $0.1966$ instead of $0.3932$: half the correct value, because the factor $x = 2$ was skipped. In the same way, $\dfrac{d}{dx}(3x+1)^2$ is not $2(3x+1) = 8$ at $x=1$, but $8\cdot 3 = 24$. A quick check: with $x = 0$ the weight has no influence on the output, so the derivative with respect to $w$ must be $0$, and only the inner factor $x$ guarantees that.
+
+</Callout>
+
+## When things go wrong
+
+**Saturation.** The factor $\sigma'(u)$ vanishes as $|u|$ grows. Take $x = 3$, $w = 2$, $b = -1$: $u = 5$, $\sigma'(5) \approx 0.0066$ and $\dfrac{dy}{dw} = 3\cdot 0.0066 \approx 0.02$. Despite the large input, tweaking $w$ barely changes the output: the neuron is **saturated**. A gradient descent step moves that weight very little, and its learning slows down.
+
+**Long chains of small derivatives.** In a deep network the gradient toward the first layers is a product of many factors, one per layer. Each sigmoid-type factor is at most $0.25$, so with $10$ layers the product is at most $0.25^{10} \approx 9.5\cdot 10^{-7}$: the signal practically disappears. This is the **vanishing gradient** problem, which we will revisit in lesson 2.8 (with factors larger than $1$ the opposite happens and the gradient explodes).
+
+**Points without a derivative.** A curve with a corner has no single tangent. For $|x|$ at $x = 0$ the secants on the right have slope $+1$ and those on the left $-1$: the limit does not exist. ReLU has the same corner at $0$ and in practice a value is chosen by convention (usually $0$). It works because landing exactly on that point is extremely rare.
+
+**Computing the derivative with a computer.** You can approximate $f'(x)$ with a very narrow secant. An $h$ that is too large gives a systematic error (for $x^2$ at $x = 1$ the secant with $h = 0.1$ equals $2.1$). But an $h$ that is too small is also trouble: in finite-precision arithmetic $(1+h)^2 - 1$ loses its significant digits. In double-precision Python, $h = 10^{-8}$ gives $1.99999998\ldots$ (excellent), $h = 10^{-12}$ gives $2.00018$ (already inaccurate) and $h = 10^{-16}$ gives $0.0$, completely wrong. This is why networks use the chain rule in exact form, not finite differences.
+
+The [full lab](#lab) stages these behaviors. **Easy** (*The parabola*) to watch the secant become the tangent and to try an inner gear. **Medium** (*The sigmoid and saturation*) to watch the slope vanish on the tails. **Hard** (*Differentiating σ(wx + b) with respect to w*) for the computation in the previous paragraph, with adjustable input and bias. Use the "Try it" buttons, then change the sliders.
+
+## Summary
+
+- The **derivative** $f'(x)$ is the slope of the tangent at $x$: the limit of the secant slope $\dfrac{f(x+h) - f(x)}{h}$ as $h \to 0$. For small changes, $f(x+h) \approx f(x) + f'(x)\,h$.
+- Rules used: $(x^n)' = n\,x^{n-1}$, the derivative is linear, $(e^x)' = e^x$ and $\sigma'(z) = \sigma(z)\bigl(1-\sigma(z)\bigr)$, which is at most $0.25$.
+- **Chain rule**: $\dfrac{dy}{dx} = f'\bigl(g(x)\bigr)\cdot g'(x)$. A change crosses the stages like a series of gears and each stage multiplies it by its own local derivative.
+- For a neuron, $\dfrac{d}{dw}\,\sigma(wx+b) = \sigma'(wx+b)\cdot x$. The inner factor $x$ must not be forgotten, and the derivative is small if the neuron is saturated ($|wx+b|$ large) or if the input is small.
+- Products of many small derivatives make the gradient vanish in deep networks.
+- With several variables this idea extends to the **gradient** (lesson 0.4); gradient descent (lesson 2.2) uses it to correct the weights and **backpropagation** (lesson 2.3) is the chain rule applied systematically to the whole network.

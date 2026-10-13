@@ -1,0 +1,269 @@
+import starter from './code/dot.starter.py?raw';
+import solution from './code/dot.solution.py?raw';
+import tests from './code/dot.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Quanto vale il prodotto scalare di $\mathbf{a} = (3, -1)$ e $\mathbf{b} = (2, 6)$, e che cosa significa?"
+  options={[
+    {
+      text: "$0$: i due vettori sono perpendicolari.",
+      correct: true,
+      explanation: "Giusto: $3\\cdot 2 + (-1)\\cdot 6 = 6 - 6 = 0$. Nessuno dei due è il vettore nullo ($\\|\\mathbf{a}\\| = \\sqrt{10}$, $\\|\\mathbf{b}\\| = \\sqrt{40}$), quindi $\\cos\\varphi = 0$ e l'angolo è di $90^{\\circ}$."
+    },
+    {
+      text: "$6$: i due vettori formano un angolo acuto.",
+      explanation: "No: $6 = 3\\cdot 2$ è solo il primo termine. Il prodotto scalare è la somma di tutti i prodotti tra componenti nella stessa posizione, compreso $(-1)\\cdot 6 = -6$."
+    },
+    {
+      text: "$-6$: i due vettori formano un angolo ottuso.",
+      explanation: "No: $-6$ è solo il secondo termine. Va sommato anche $3\\cdot 2 = 6$, e la somma è $0$."
+    },
+    {
+      text: "$0$: uno dei due è il vettore nullo.",
+      explanation: "No: un prodotto scalare nullo può venire da un vettore nullo, ma qui i due vettori hanno lunghezza $\\sqrt{10}$ e $\\sqrt{40}$. Il risultato $0$ dipende dalla perpendicolarità."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Raddoppi la lunghezza del vettore $\mathbf{b}$ senza cambiarne la direzione, e lasci fermo $\mathbf{a}$. Che cosa succede?"
+  options={[
+    {
+      text: "Il prodotto scalare raddoppia, il coseno resta lo stesso.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{a}\\cdot(2\\mathbf{b}) = 2\\,(\\mathbf{a}\\cdot\\mathbf{b})$, mentre nel coseno il fattore $2$ compare sia al numeratore sia nella norma $\\|2\\mathbf{b}\\| = 2\\|\\mathbf{b}\\|$ e si semplifica."
+    },
+    {
+      text: "Il prodotto scalare e il coseno raddoppiano.",
+      explanation: "No: il coseno sta sempre tra $-1$ e $1$ e non può raddoppiare a piacere. Dipende solo dall'angolo, che non è cambiato."
+    },
+    {
+      text: "Né il prodotto scalare né il coseno cambiano.",
+      explanation: "No: il prodotto scalare contiene le lunghezze dei vettori ($\\mathbf{a}\\cdot\\mathbf{b} = \\|\\mathbf{a}\\|\\|\\mathbf{b}\\|\\cos\\varphi$), quindi raddoppiando $\\|\\mathbf{b}\\|$ raddoppia anche lui."
+    },
+    {
+      text: "Il prodotto scalare resta lo stesso, il coseno raddoppia.",
+      explanation: "È l'inverso di quanto accade: il coseno è proprio la quantità che ignora le lunghezze."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sono vere per la similarità coseno ma NON in generale per il prodotto scalare? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Il suo valore sta sempre tra $-1$ e $1$.",
+      correct: true,
+      explanation: "Corretto: $|\\cos\\varphi| \\le 1$. Il prodotto scalare invece vale $\\|\\mathbf{a}\\|\\|\\mathbf{b}\\|\\cos\\varphi$ e può essere grande quanto lo sono le lunghezze."
+    },
+    {
+      text: "Due vettori paralleli e concordi hanno sempre lo stesso valore, $1$, qualunque siano le loro lunghezze.",
+      correct: true,
+      explanation: "Corretto: per $\\varphi = 0^{\\circ}$ il coseno è $1$. Il prodotto scalare di due vettori paralleli e concordi vale invece $\\|\\mathbf{a}\\|\\|\\mathbf{b}\\|$, che cambia con le lunghezze."
+    },
+    {
+      text: "Non cambia se si moltiplica uno dei due vettori per $7$.",
+      correct: true,
+      explanation: "Corretto: il fattore $7$ si semplifica tra numeratore e norma. Il prodotto scalare invece si moltiplica per $7$."
+    },
+    {
+      text: "Vale $0$ per due vettori perpendicolari.",
+      explanation: "Vero, ma vale anche per il prodotto scalare: $\\cos 90^{\\circ} = 0$ e quindi anche $\\|\\mathbf{a}\\|\\|\\mathbf{b}\\|\\cos 90^{\\circ} = 0$. Non distingue le due misure."
+    },
+    {
+      text: "È positivo quando l'angolo tra i vettori è minore di $90^{\\circ}$.",
+      explanation: "Vero, ma anche per il prodotto scalare: le norme sono positive, quindi i due hanno sempre lo stesso segno."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Due vettori hanno $\mathbf{a}\cdot\mathbf{b} = -4$, $\|\mathbf{a}\| = 2$ e $\|\mathbf{b}\| = 4$. Quanto vale l'angolo $\varphi$ tra loro?"
+  options={[
+    {
+      text: "$120^{\\circ}$",
+      correct: true,
+      explanation: "Giusto: $\\cos\\varphi = -4/(2\\cdot 4) = -0.5$, e l'angolo il cui coseno vale $-0.5$ è $120^{\\circ}$. È ottuso, coerente con il prodotto scalare negativo."
+    },
+    {
+      text: "$60^{\\circ}$",
+      explanation: "No: $60^{\\circ}$ ha coseno $+0.5$. Il segno meno del prodotto scalare significa angolo ottuso."
+    },
+    {
+      text: "$150^{\\circ}$",
+      explanation: "No: $\\cos 150^{\\circ} \\approx -0.866$, non $-0.5$."
+    },
+    {
+      text: "$90^{\\circ}$",
+      explanation: "No: a $90^{\\circ}$ il prodotto scalare sarebbe $0$, qui è $-4$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché la proiezione scalare di $\mathbf{b}$ su $\mathbf{a}$, cioè $(\mathbf{a}\cdot\mathbf{b})/\|\mathbf{a}\|$, non cambia se allunghi $\mathbf{a}$ lasciandone ferma la direzione?"
+  options={[
+    {
+      text: "Perché equivale a $\\|\\mathbf{b}\\|\\cos\\varphi$, che dipende solo da $\\mathbf{b}$ e dall'angolo.",
+      correct: true,
+      explanation: "Giusto: se $\\mathbf{a}$ diventa $s\\,\\mathbf{a}$ con $s > 0$, il numeratore e $\\|\\mathbf{a}\\|$ si moltiplicano entrambi per $s$ e il rapporto non cambia. Cambia invece il prodotto scalare, che è la proiezione moltiplicata per $\\|\\mathbf{a}\\|$."
+    },
+    {
+      text: "Perché $\\mathbf{a}$ non compare nella formula.",
+      explanation: "No: $\\mathbf{a}$ compare sia nel numeratore sia nella norma. È la sua direzione a contare, non la sua lunghezza."
+    },
+    {
+      text: "Perché il prodotto scalare $\\mathbf{a}\\cdot\\mathbf{b}$ non cambia quando si allunga $\\mathbf{a}$.",
+      explanation: "No: $(s\\,\\mathbf{a})\\cdot\\mathbf{b} = s\\,(\\mathbf{a}\\cdot\\mathbf{b})$ cambia eccome. È la divisione per $\\|\\mathbf{a}\\|$ a compensarlo."
+    },
+    {
+      text: "Perché la proiezione è sempre uguale a $\\|\\mathbf{b}\\|$.",
+      explanation: "No: la proiezione è $\\|\\mathbf{b}\\|\\cos\\varphi$, uguale a $\\|\\mathbf{b}\\|$ solo quando i vettori sono paralleli e concordi, e può anche essere negativa."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Tutte le quantità a mano">
+
+Siano $\mathbf{a} = (3, 4)$ e $\mathbf{b} = (2, -1)$.
+
+**(a)** Calcola il prodotto scalare $\mathbf{a}\cdot\mathbf{b}$.
+
+**(b)** Calcola le norme $\|\mathbf{a}\|$ e $\|\mathbf{b}\|$, la similarità coseno e l'angolo $\varphi$ (in gradi, con un decimale).
+
+**(c)** Calcola la proiezione scalare e la proiezione vettoriale di $\mathbf{b}$ su $\mathbf{a}$, e verifica che il resto $\mathbf{b}-\mathbf{p}$ sia perpendicolare ad $\mathbf{a}$.
+
+<Hint>
+
+Per (b) servono $\|\mathbf{a}\| = \sqrt{3^2 + 4^2}$ e $\|\mathbf{b}\| = \sqrt{2^2 + (-1)^2}$. Per (c) usa $\mathbf{p} = \dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Si moltiplicano le componenti nella stessa posizione e si somma:
+
+$$
+\mathbf{a}\cdot\mathbf{b} = 3\cdot 2 + 4\cdot(-1) = 6 - 4 = 2
+$$
+
+**(b)** Le norme sono $\|\mathbf{a}\| = \sqrt{9 + 16} = 5$ e $\|\mathbf{b}\| = \sqrt{4 + 1} = \sqrt{5} \approx 2.236$. Il coseno è
+
+$$
+\cos\varphi = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\,\|\mathbf{b}\|} = \frac{2}{5\sqrt{5}} = \frac{2}{11.18} \approx 0.179
+$$
+
+e l'angolo è $\varphi = \arccos(0.179) \approx 79.7^{\circ}$: un angolo acuto, vicino a un angolo retto, coerente con un prodotto scalare positivo ma piccolo.
+
+**(c)** La proiezione scalare è $(\mathbf{a}\cdot\mathbf{b})/\|\mathbf{a}\| = 2/5 = 0.4$. Il fattore della proiezione vettoriale è $t = (\mathbf{a}\cdot\mathbf{b})/(\mathbf{a}\cdot\mathbf{a}) = 2/25 = 0.08$, quindi
+
+$$
+\mathbf{p} = 0.08\,(3, 4) = (0.24,\ 0.32)
+$$
+
+Il resto è $\mathbf{b}-\mathbf{p} = (2 - 0.24,\ -1 - 0.32) = (1.76,\ -1.32)$ e il suo prodotto scalare con $\mathbf{a}$ è $3\cdot 1.76 + 4\cdot(-1.32) = 5.28 - 5.28 = 0$ ✓. Controllo: la lunghezza di $\mathbf{p}$ è $0.08\cdot 5 = 0.4$, uguale alla proiezione scalare.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quando il prodotto scalare è zero">
+
+Considera $\mathbf{a} = (t, 2)$ e $\mathbf{b} = (3, -6)$, dove $t$ è un numero da trovare.
+
+**(a)** Scrivi $\mathbf{a}\cdot\mathbf{b}$ in funzione di $t$ e trova il valore di $t$ per cui i due vettori sono perpendicolari.
+
+**(b)** Per quali valori di $t$ il prodotto scalare è negativo? Che cosa dice questo sull'angolo?
+
+**(c)** Per $t = 0$ calcola la similarità coseno e l'angolo.
+
+<Hint>
+
+Il prodotto scalare è una somma di due prodotti, quindi (a) è un'equazione di primo grado in $t$. Per (b) risolvi una disuguaglianza.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il prodotto scalare è
+
+$$
+\mathbf{a}\cdot\mathbf{b} = 3t + 2\cdot(-6) = 3t - 12
+$$
+
+Due vettori non nulli sono perpendicolari se e solo se il prodotto scalare è zero: $3t - 12 = 0$, cioè $t = 4$. Verifica: $(4, 2)\cdot(3, -6) = 12 - 12 = 0$ ✓.
+
+**(b)** $3t - 12 < 0$ equivale a $t < 4$. Per ogni $t < 4$ il prodotto scalare è negativo, quindi $\cos\varphi < 0$ e l'angolo è **ottuso** (maggiore di $90^{\circ}$).
+
+**(c)** Per $t = 0$ si ha $\mathbf{a} = (0, 2)$, $\mathbf{a}\cdot\mathbf{b} = -12$, $\|\mathbf{a}\| = 2$ e $\|\mathbf{b}\| = \sqrt{9 + 36} = \sqrt{45} \approx 6.708$. Il coseno è
+
+$$
+\cos\varphi = \frac{-12}{2\cdot 6.708} \approx -0.894, \qquad \varphi = \arccos(-0.894) \approx 153.4^{\circ}
+$$
+
+Angolo ottuso, come previsto dal segno.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Prodotto scalare o coseno?">
+
+Una domanda è $\mathbf{q} = (1, 0)$. Due candidati sono $\mathbf{x} = (3, 3)$ e $\mathbf{y} = (1, 0.2)$.
+
+**(a)** Calcola $\mathbf{q}\cdot\mathbf{x}$ e $\mathbf{q}\cdot\mathbf{y}$. Quale candidato vince secondo il prodotto scalare?
+
+**(b)** Calcola le due similarità coseno. Quale candidato vince secondo il coseno?
+
+**(c)** Sostituisci $\mathbf{y}$ con $\mathbf{y}' = 10\,\mathbf{y} = (10, 2)$. Come cambiano il prodotto scalare e il coseno?
+
+**(d)** Normalizza $\mathbf{q}$, $\mathbf{x}$ e $\mathbf{y}$ e verifica che il prodotto scalare dei vettori normalizzati coincida con i coseni di (b).
+
+<Hint>
+
+Le norme che servono sono $\|\mathbf{q}\| = 1$, $\|\mathbf{x}\| = \sqrt{18}$ e $\|\mathbf{y}\| = \sqrt{1.04}$. Per (d) dividi ogni vettore per la sua norma.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{q}\cdot\mathbf{x} = 1\cdot 3 + 0\cdot 3 = 3$ e $\mathbf{q}\cdot\mathbf{y} = 1\cdot 1 + 0\cdot 0.2 = 1$. Secondo il prodotto scalare vince $\mathbf{x}$ ($3 > 1$).
+
+**(b)** Le norme sono $\|\mathbf{x}\| = \sqrt{18} \approx 4.243$ e $\|\mathbf{y}\| = \sqrt{1.04} \approx 1.020$. I coseni sono
+
+$$
+\cos\varphi_x = \frac{3}{1\cdot 4.243} \approx 0.707, \qquad \cos\varphi_y = \frac{1}{1\cdot 1.020} \approx 0.981
+$$
+
+Secondo il coseno vince $\mathbf{y}$ ($0.981 > 0.707$): punta quasi nella direzione di $\mathbf{q}$ (angolo di circa $11.3^{\circ}$ contro $45^{\circ}$ di $\mathbf{x}$).
+
+**(c)** Il prodotto scalare diventa $\mathbf{q}\cdot\mathbf{y}' = 10$: si è moltiplicato per $10$. Il coseno è $10/(1\cdot\sqrt{104}) = 10/10.198 \approx 0.981$: invariato. Ora il prodotto scalare darebbe la vittoria a $\mathbf{y}'$ ($10 > 3$), ma solo perché $\mathbf{y}'$ è diventato più lungo, non perché punti in un'altra direzione. Il coseno non si è accorto di niente.
+
+**(d)** I vettori normalizzati sono $\hat{\mathbf{q}} = (1, 0)$, $\hat{\mathbf{x}} = (3, 3)/4.243 \approx (0.707,\ 0.707)$ e $\hat{\mathbf{y}} = (1, 0.2)/1.020 \approx (0.981,\ 0.196)$. I loro prodotti scalari con $\hat{\mathbf{q}}$ sono $0.707$ e $0.981$: coincidono con i coseni di (b), come deve essere perché $\cos\varphi = \hat{\mathbf{a}}\cdot\hat{\mathbf{b}}$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Coseno e proiezione" starter={starter} solution={solution} tests={tests}>
+
+Il prodotto scalare `dot(u, v)` è già scritto. Completa due funzioni: `cosine_similarity(u, v)`, che restituisce $\cos\varphi = \dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}$ (o `0.0` se uno dei due vettori è nullo), e `project(b, a)`, che restituisce la proiezione vettoriale $\dfrac{\mathbf{a}\cdot\mathbf{b}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a}$ (un vettore di zeri se `a` è nullo).
+
+Ricorda che la norma è $\|\mathbf{u}\| = \sqrt{\mathbf{u}\cdot\mathbf{u}}$, quindi puoi usare `dot` anche per calcolarla. Premi *Esegui* per vedere i risultati sull'esempio della lezione e *Verifica* per lanciare i test.
+
+Poi sperimenta: sostituisci `b` con `10 * b` e osserva quale delle due quantità, prodotto scalare o coseno, cambia.
+
+</CodeExercise>
+
+</ExerciseGroup>

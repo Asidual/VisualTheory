@@ -1,0 +1,70 @@
+---
+import { t, type Lang } from '../../i18n';
+
+export interface TocItem {
+  id: string;
+  label: string;
+  /** Sub-headings shown under the item. */
+  children?: { id: string; label: string }[];
+}
+
+type Props = { lang: Lang; items: TocItem[] };
+
+const { lang, items } = Astro.props;
+---
+
+<nav class="lesson-toc" aria-label={t(lang, 'lesson.toc')} data-testid="toc">
+  <h2 class="toc-title">{t(lang, 'lesson.toc')}</h2>
+  <ul class="toc-list">
+    {
+      items.map((item) => (
+        <li>
+          <a href={`#${item.id}`} data-toc-link={item.id}>
+            {item.label}
+          </a>
+          {item.children && item.children.length > 0 && (
+            <ul class="toc-sub">
+              {item.children.map((child) => (
+                <li>
+                  <a href={`#${child.id}`} data-toc-link={child.id}>
+                    {child.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<script>
+  // Highlights the entry of the heading currently being read.
+  const links = new Map<string, HTMLAnchorElement>();
+  document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]').forEach((a) => {
+    if (a.dataset.tocLink) links.set(a.dataset.tocLink, a);
+  });
+  const targets = [...links.keys()]
+    .map((id) => document.getElementById(id))
+    .filter((el): el is HTMLElement => el !== null);
+
+  if (targets.length > 0 && 'IntersectionObserver' in window) {
+    const visible = new Set<string>();
+    const update = () => {
+      const current = targets.find((el) => visible.has(el.id));
+      links.forEach((a, id) => a.setAttribute('aria-current', String(current?.id === id)));
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target.id);
+          else visible.delete(entry.target.id);
+        }
+        update();
+      },
+      { rootMargin: '-80px 0px -60% 0px' },
+    );
+    targets.forEach((el) => observer.observe(el));
+  }
+</script>

@@ -1,0 +1,239 @@
+import starter from './code/activations.starter.py?raw';
+import solution from './code/activations.solution.py?raw';
+import tests from './code/activations.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Qual è il valore massimo della derivata della sigmoide $\sigma'(z)$, e in quale punto viene raggiunto?"
+  options={[
+    {
+      text: "$1/4$, in $z = 0$.",
+      correct: true,
+      explanation: "Giusto: $\\sigma' = \\sigma(1 - \\sigma)$ vale $s(1 - s) = \\tfrac14 - (s - \\tfrac12)^2$ con $s = \\sigma(z)$, massimo per $s = \\tfrac12$, cioè $z = 0$. Anche nel punto migliore la sigmoide trasmette al più un quarto del gradiente."
+    },
+    {
+      text: "$1$, in $z = 0$.",
+      explanation: "No: il valore $1$ è il massimo della derivata della tanh (in $z = 0$) e della ReLU (per $z > 0$). Per la sigmoide $\\sigma'(0) = 0.5\\cdot 0.5 = 0.25$."
+    },
+    {
+      text: "$1/2$, in $z = 0$.",
+      explanation: "No: $1/2$ è il valore della sigmoide in $z=0$, non della sua derivata. La derivata è $\\sigma(0)(1 - \\sigma(0)) = 1/4$."
+    },
+    {
+      text: "Cresce all'infinito per $z$ molto grandi.",
+      explanation: "No: al contrario, per $|z|$ grande la curva diventa piatta e $\\sigma'(z) \\to 0$ (saturazione). Per $z = 5$ vale circa $0.0066$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Una rete profonda ha 10 strati nascosti con attivazione sigmoide e i suoi gradienti diventano minuscoli negli strati vicini all'ingresso. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "A ogni strato il gradiente viene moltiplicato per $\\sigma'(z) \\le 1/4$, quindi decade in modo esponenziale con la profondità (salvo pesi grandi).",
+      correct: true,
+      explanation: "Corretto: nella regola della catena compare un fattore $\\sigma'$ per ogni strato, ciascuno al più $1/4$; il prodotto di dieci fattori $\\le 1/4$ è al più $0.25^{10} \\approx 10^{-6}$ (se i pesi non compensano)."
+    },
+    {
+      text: "Sostituire la sigmoide con la ReLU negli strati nascosti attenua il problema, perché per $z > 0$ la derivata vale 1.",
+      correct: true,
+      explanation: "Corretto: un prodotto di derivate uguali a 1 non svanisce. La ReLU non satura per $z > 0$; è uno dei motivi del suo successo."
+    },
+    {
+      text: "Il problema sparisce se si aumenta il numero di epoche di addestramento.",
+      explanation: "No: più epoche non cambiano la dimensione dei gradienti negli strati iniziali; si aggiornano solo molto lentamente. La causa è strutturale (il prodotto dei fattori), non il tempo."
+    },
+    {
+      text: "Il problema dipende dal fatto che la sigmoide non è derivabile.",
+      explanation: "No: la sigmoide è derivabile ovunque, e con derivata continua. Il guaio è che la derivata è piccola, non che non esista."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si applica la softmax al vettore di logit $\mathbf{z} = (0,\ \ln 2,\ \ln 3)$. Quali probabilità si ottengono?"
+  options={[
+    {
+      text: "$(1/6,\\ 1/3,\\ 1/2)$",
+      correct: true,
+      explanation: "Giusto: $e^{0} = 1$, $e^{\\ln 2} = 2$, $e^{\\ln 3} = 3$, somma $6$, quindi le probabilità sono $1/6,\\ 2/6,\\ 3/6$. L'esponenziale «annulla» il logaritmo."
+    },
+    {
+      text: "$(0,\\ 0.69,\\ 1.10)$ normalizzati dividendo per la somma dei logit.",
+      explanation: "No: la softmax non normalizza i logit ma i loro esponenziali. Inoltre il logit $0$ darebbe probabilità $0$, mentre la softmax dà sempre valori strettamente positivi."
+    },
+    {
+      text: "$(1/3,\\ 1/3,\\ 1/3)$, perché la softmax appiattisce le differenze.",
+      explanation: "No: la softmax *amplifica* le differenze tra i logit (tramite l'esponenziale). L'uniforme si ottiene solo con logit uguali, o con una temperatura molto alta."
+    },
+    {
+      text: "$(0,\\ 2/5,\\ 3/5)$, perché il logit $0$ corrisponde a probabilità nulla.",
+      explanation: "No: tutte le probabilità di una softmax sono strettamente positive. Il logit $0$ non vuol dire «assente»: $e^0 = 1$, quindi la prima classe ha probabilità $1/6$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una rete deve prevedere il prezzo di una casa (un numero reale qualsiasi, positivo). Quale attivazione ha più senso nell'ultimo strato?"
+  options={[
+    {
+      text: "Nessuna (identità), eventualmente con un vincolo di positività esterno.",
+      correct: true,
+      explanation: "Giusto: per la regressione l'uscita deve poter assumere qualunque valore reale. Sigmoide e tanh limitano l'uscita a un intervallo piccolo, e la softmax produce probabilità."
+    },
+    {
+      text: "Sigmoide.",
+      explanation: "No: la sigmoide restituisce valori in $(0, 1)$, adatti a una probabilità ma non a un prezzo (a meno di riscalare la variabile da prevedere)."
+    },
+    {
+      text: "Softmax.",
+      explanation: "No: la softmax produce un vettore di probabilità che sommano a 1, adatto alla classificazione, non a un singolo valore reale."
+    },
+    {
+      text: "Tanh.",
+      explanation: "No: la tanh limita l'uscita a $(-1, 1)$, quindi non può rappresentare un prezzo di migliaia di euro e può dare valori negativi."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Calcolare una softmax a mano">
+
+Sia $\mathbf{z} = (2,\ 1,\ 0)$.
+
+**(a)** Calcola $\mathrm{softmax}(\mathbf{z})$ con tre cifre decimali, usando $e \approx 2.718$.
+
+**(b)** Rifai il calcolo sottraendo prima il massimo, $\mathbf{z} - 2 = (0, -1, -2)$: ottieni lo stesso risultato?
+
+**(c)** Calcola la softmax con temperatura $T = 2$ di $\mathbf{z}$. La distribuzione è più o meno concentrata?
+
+<Hint>
+
+La softmax divide ogni $e^{z_i}$ per la somma di tutti gli esponenziali. Per (c) dividi i logit per $T$ *prima* di esponenziare.
+
+</Hint>
+
+<Solution>
+
+**(a)** Gli esponenziali sono $e^{2} \approx 7.389$, $e^{1} \approx 2.718$, $e^{0} = 1$. La somma è $S = 7.389 + 2.718 + 1 = 11.107$. Quindi
+
+$$
+p = \left(\frac{7.389}{11.107},\ \frac{2.718}{11.107},\ \frac{1}{11.107}\right) \approx (0.665,\ 0.245,\ 0.090)
+$$
+
+Controllo: $0.665 + 0.245 + 0.090 = 1.000$. ✓
+
+**(b)** Con $\mathbf{z} - 2 = (0, -1, -2)$ gli esponenziali sono $1,\ e^{-1} \approx 0.368,\ e^{-2} \approx 0.135$, somma $1.503$:
+
+$$
+p = \left(\frac{1}{1.503},\ \frac{0.368}{1.503},\ \frac{0.135}{1.503}\right) \approx (0.665,\ 0.245,\ 0.090)
+$$
+
+Stesso risultato, come previsto: sommando (o sottraendo) una costante a tutti i logit il fattore $e^{c}$ si semplifica tra numeratore e denominatore. La versione con il massimo sottratto è quella usata nel codice perché tutti gli esponenti sono $\le 0$ e non c'è overflow.
+
+**(c)** Con $T = 2$ i logit diventano $\mathbf{z}/T = (1,\ 0.5,\ 0)$. Gli esponenziali sono $e^{1} \approx 2.718$, $e^{0.5} \approx 1.649$, $e^{0} = 1$, somma $5.367$:
+
+$$
+p \approx (0.506,\ 0.307,\ 0.186)
+$$
+
+La distribuzione è *meno* concentrata (il massimo scende da $0.665$ a $0.506$): una temperatura alta appiattisce le probabilità, una bassa le concentra sul logit più grande.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il gradiente attraverso un neurone sigmoide">
+
+Un neurone ha un solo ingresso $x = 2$, peso $w = 0.5$, bias $b = -1$ e attivazione sigmoide: $a = \sigma(wx + b)$. Il target è $y = 1$ e la loss è $\mathcal{L} = (a - y)^2$.
+
+**(a)** Calcola $z$, $a$ e $\mathcal{L}$.
+
+**(b)** Calcola $\partial\mathcal{L}/\partial w$ con la regola della catena, scrivendo i tre fattori.
+
+**(c)** Esegui un passo di discesa del gradiente con $\eta = 0.5$ e calcola il nuovo $w$.
+
+<Hint>
+
+La catena è $\mathcal{L} \to a \to z \to w$: $\dfrac{\partial\mathcal{L}}{\partial w} = \dfrac{\partial\mathcal{L}}{\partial a}\cdot\dfrac{\partial a}{\partial z}\cdot\dfrac{\partial z}{\partial w}$. Ricorda $\sigma'(z) = \sigma(z)(1 - \sigma(z))$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = wx + b = 0.5\cdot 2 - 1 = 0$. Quindi $a = \sigma(0) = 0.5$ e $\mathcal{L} = (0.5 - 1)^2 = 0.25$.
+
+**(b)** I tre fattori:
+
+- $\dfrac{\partial\mathcal{L}}{\partial a} = 2(a - y) = 2(0.5 - 1) = -1$;
+- $\dfrac{\partial a}{\partial z} = \sigma'(z) = \sigma(0)(1 - \sigma(0)) = 0.25$;
+- $\dfrac{\partial z}{\partial w} = x = 2$.
+
+Il prodotto è
+
+$$
+\frac{\partial\mathcal{L}}{\partial w} = (-1)\cdot 0.25\cdot 2 = -0.5
+$$
+
+Il segno negativo dice che aumentando $w$ la loss diminuisce. Si noti che il fattore $\sigma'(0) = 0.25$ è il *massimo* possibile: in un punto saturo il gradiente sarebbe molto più piccolo.
+
+**(c)** Il passo di discesa è $w \leftarrow w - \eta\,\dfrac{\partial\mathcal{L}}{\partial w} = 0.5 - 0.5\cdot(-0.5) = 0.75$. Con il nuovo peso $z = 0.75\cdot 2 - 1 = 0.5$, $a = \sigma(0.5) \approx 0.622$ e $\mathcal{L} \approx (0.622 - 1)^2 \approx 0.143$: la loss è scesa da $0.25$ a circa $0.143$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Perché servono le attivazioni">
+
+Una rete a due strati ha $\mathbf{W}^{(1)} = \begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix}$, $\mathbf{b}^{(1)} = \begin{pmatrix} 0 \\ 1 \end{pmatrix}$, $\mathbf{W}^{(2)} = \begin{pmatrix} 1 & -1 \end{pmatrix}$, $b^{(2)} = 2$.
+
+**(a)** Senza attivazioni, $y = \mathbf{W}^{(2)}(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}) + b^{(2)}$. Trova la matrice $\mathbf{W}' = \mathbf{W}^{(2)}\mathbf{W}^{(1)}$ e il bias $b'$ tali che $y = \mathbf{W}'\mathbf{x} + b'$.
+
+**(b)** Verifica la formula per $\mathbf{x} = (1, -3)$.
+
+**(c)** Inserisci una ReLU tra i due strati, $y = \mathbf{W}^{(2)}\,\mathrm{ReLU}(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}) + b^{(2)}$, e calcola $y$ per lo stesso $\mathbf{x}$. È ancora uguale al risultato di (b)?
+
+<Hint>
+
+Il prodotto di una matrice $1\times 2$ per una $2\times 2$ è una matrice $1\times 2$. Per il bias: $b' = \mathbf{W}^{(2)}\mathbf{b}^{(1)} + b^{(2)}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il prodotto delle matrici è
+
+$$
+\mathbf{W}' = \begin{pmatrix} 1 & -1 \end{pmatrix}\begin{pmatrix} 1 & 2 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 1\cdot 1 + (-1)\cdot 0 & 1\cdot 2 + (-1)\cdot 1 \end{pmatrix} = \begin{pmatrix} 1 & 1 \end{pmatrix}
+$$
+
+e il bias è $b' = \mathbf{W}^{(2)}\mathbf{b}^{(1)} + b^{(2)} = 1\cdot 0 + (-1)\cdot 1 + 2 = 1$. Quindi $y = x_1 + x_2 + 1$: la rete a due strati lineari è una sola funzione lineare.
+
+**(b)** Per $\mathbf{x} = (1, -3)$ la formula compatta dà $y = 1 - 3 + 1 = -1$. Per controllo, strato per strato: $\mathbf{a}^{(1)} = \mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)} = (1 - 6 + 0,\ 0 - 3 + 1) = (-5,\ -2)$, poi $y = 1\cdot(-5) + (-1)\cdot(-2) + 2 = -5 + 2 + 2 = -1$. ✓
+
+**(c)** Con la ReLU, $\mathrm{ReLU}(-5, -2) = (0, 0)$ e quindi $y = 1\cdot 0 + (-1)\cdot 0 + 2 = 2 \ne -1$. La non linearità ha spezzato l'uguaglianza: la rete con ReLU non è più riducibile a $x_1 + x_2 + 1$ e può rappresentare funzioni che nessuna trasformazione lineare può esprimere.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Funzioni di attivazione e softmax in NumPy" starter={starter} solution={solution} tests={tests}>
+
+Implementa quattro funzioni che lavorano sia su numeri sia su array NumPy: `sigmoid(z)`, la sua derivata `sigmoid_prime(z)`, `leaky_relu(z, alpha)` e `softmax(z, T)`. Lo scheletro restituisce per ora `z` invariato: sostituisci ogni `TODO` con la formula giusta.
+
+Per la softmax ricorda i due dettagli della lezione: si divide per la temperatura `T` e si sottrae il massimo prima di esponenziare (altrimenti `np.exp(1000)` va in overflow); inoltre deve agire sull'*ultimo asse*, così funziona anche su una matrice con un vettore di logit per riga (`np.max(z, axis=-1, keepdims=True)`). Premi *Esegui* per confrontare i risultati con i numeri della lezione e *Verifica* per lanciare i test.
+
+Poi sperimenta: calcola `sigmoid_prime(5.0)` e confrontalo con `sigmoid_prime(0.0)`, e prova `softmax([1000, 1000, 0])` senza sottrarre il massimo per vedere i `nan`.
+
+</CodeExercise>
+
+</ExerciseGroup>

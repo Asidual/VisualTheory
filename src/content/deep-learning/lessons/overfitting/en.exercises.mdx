@@ -1,0 +1,269 @@
+import starter from './code/ov.starter.py?raw';
+import solution from './code/ov.solution.py?raw';
+import tests from './code/ov.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A regression model has training error $\mathcal{L}_{\mathrm{train}} = 0.02$ and validation error $\mathcal{L}_{\mathrm{val}} = 0.45$. From the data we know the noise has variance $\sigma^2 = 0.04$. What is the most plausible diagnosis?"
+  options={[
+    {
+      text: "Underfitting: the model is too simple.",
+      explanation: "No: a model that is too simple has a high error on the training data too, close to its validation error. Here the training error (0.02) is very low."
+    },
+    {
+      text: "Overfitting: the model has also learned the noise of the training data.",
+      correct: true,
+      explanation: "Right: the training error (0.02) is even below the irreducible noise ($\\sigma^2 = 0.04$), a sign that the model is reproducing the noise of the points, and the validation error is more than 11 times the noise. The generalization gap $0.45 - 0.02$ is the typical symptom."
+    },
+    {
+      text: "Good fit: validation is much higher only because the validation set is smaller.",
+      explanation: "No: a small validation set makes the estimate noisy, but it cannot explain an error 11 times the irreducible noise. A good fit has a validation error close to $\\sigma^2$."
+    },
+    {
+      text: "Impossible: the validation error cannot exceed the training error.",
+      explanation: "No: it can, and that is exactly what happens in overfitting. The training error is an optimistic indication of the error on new data."
+    }
+  ]}
+/>
+
+<Quiz
+  question="On the same training set, a degree-5 and then a degree-6 polynomial are fitted by least squares. What can be said about the training error?"
+  options={[
+    {
+      text: "The degree-6 one is never larger than the degree-5 one.",
+      correct: true,
+      explanation: "Right: polynomials of degree at most 5 are also polynomials of degree at most 6 (just set the last coefficient to zero), so the minimum over a larger family cannot be higher. This is why the training error alone cannot be used to choose the degree."
+    },
+    {
+      text: "The degree-6 one is always strictly smaller.",
+      explanation: "No: the inequality is weak. It can stay (almost) equal, for example when the new optimal coefficient is zero or very small: in the first scenario of the lab, from degree 5 to degree 6, the error goes from 0.01847 to 0.01845."
+    },
+    {
+      text: "The degree-6 one can be larger if the data are very noisy.",
+      explanation: "No: noise does not matter. As long as the least-squares problem is solved exactly, the training error does not increase with the degree, however noisy the data."
+    },
+    {
+      text: "It depends on the validation error of the two models.",
+      explanation: "No: the training error is computed on the training data only and does not depend on validation. It is the validation error that can rise as the degree grows."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which of these actions typically reduce a model's overfitting? Select all that apply."
+  options={[
+    {
+      text: "Collecting more training data.",
+      correct: true,
+      explanation: "Correct: the variance of the estimator falls with $N$ (the optimism of the training error is $2\\sigma^2 p/N$), so the same model generalizes better. In the lab, degree 15 is harmless with 60 points and a disaster with 18."
+    },
+    {
+      text: "Reducing the model's capacity (for example a lower degree or a smaller network).",
+      correct: true,
+      explanation: "Correct: fewer parameters per point means less variance. The price is a higher bias, so the right level is found with the validation set."
+    },
+    {
+      text: "Penalizing large parameters with a regularization term.",
+      correct: true,
+      explanation: "Correct: regularization (lessons 3.2 and 3.3) forces a flexible model to behave like a simple one. In the lab the symptom is $\\|\\boldsymbol{\\theta}\\|$ blowing up as the degree grows."
+    },
+    {
+      text: "Adding parameters until the training error reaches zero.",
+      explanation: "No: that is the recipe for overfitting. With $p \\ge N$ every point is interpolated, noise included, and the error on new data typically gets worse."
+    },
+    {
+      text: "Choosing the degree with the lowest error on the test set and reporting that error.",
+      explanation: "No: using the test set to choose turns it into a second validation set, and the reported error becomes optimistic. The test set is looked at once, at the end."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You have $N = 12$ training points with all distinct values of $x$ and fit a degree-11 polynomial by least squares. What is the training error?"
+  options={[
+    {
+      text: "Zero, whatever the noise.",
+      correct: true,
+      explanation: "Right: with $d = 11$ there are $p = 12 = N$ parameters, the Vandermonde matrix is square and invertible (a nonzero polynomial of degree at most 11 cannot vanish at 12 distinct points), so the system $\\mathbf{X}\\boldsymbol{\\theta} = \\mathbf{y}$ has an exact solution."
+    },
+    {
+      text: "About $\\sigma^2$, the noise level.",
+      explanation: "No: that would be the expected error on new data of a perfect model. On the training points a model with $p = N$ reproduces every $y_i$, noise included."
+    },
+    {
+      text: "High, because with 12 points you need a simpler model.",
+      explanation: "No: it is the error on new data that is high, not the training error. The training error of a very flexible model is low by construction."
+    },
+    {
+      text: "It cannot be said without the validation set.",
+      explanation: "No: the training error depends only on the training data and the model; the validation set measures something else entirely."
+    }
+  ]}
+/>
+
+<Quiz
+  question="While training a network the training loss goes down at every epoch, while the validation loss goes down until epoch 20 and then slowly rises. What does this suggest, and what should you do?"
+  options={[
+    {
+      text: "Overfitting from epoch 20 on: stop near epoch 20 (early stopping) or regularize.",
+      correct: true,
+      explanation: "Right: after epoch 20 the network keeps improving on the training data but loses its ability to generalize, because it starts memorizing the noise. The minimum of the validation curve shows where to stop (lesson 3.6)."
+    },
+    {
+      text: "Underfitting: the network has not learned enough yet, train it for longer.",
+      explanation: "No: in underfitting both losses are high and stay close. Here the training loss falls and the validation loss rises: the gap is growing."
+    },
+    {
+      text: "The model is perfect: only the training loss matters.",
+      explanation: "No: the training loss measures how well the model memorized the data, not how well it generalizes."
+    },
+    {
+      text: "There is a bug in the code: the two losses should always go down together.",
+      explanation: "No: this is normal behavior. The two curves go down together only while the model is still learning the signal."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="A line and a parabola through three points">
+
+Take the training data $(0, 1)$, $(1, 2)$, $(2, 2)$ and one validation point $(3, 3)$. Two models: the line $A(x) = \tfrac{7}{6} + \tfrac{1}{2}x$ (the example from the lesson) and the parabola $B(x) = 1 + \tfrac{3}{2}x - \tfrac{1}{2}x^2$.
+
+**(a)** Check that $B$ passes through the three points and compute the training mean squared error of $A$ and of $B$.
+
+**(b)** Compute the predictions of $A$ and $B$ at $x = 3$ and their validation errors.
+
+**(c)** Which model would you choose? What does the training error of $B$ tell you?
+
+<Hint>
+
+For (a), plug $x = 0, 1, 2$ into $B$. For (b), the validation error is the square of the difference between the prediction and the observed value $y = 3$.
+
+</Hint>
+
+<Solution>
+
+**(a)** For $B$: $B(0) = 1$, $B(1) = 1 + \tfrac{3}{2} - \tfrac{1}{2} = 2$, $B(2) = 1 + 3 - 2 = 2$. It passes through all three points, so the residuals vanish and $\mathcal{L}_{\mathrm{train}}(B) = 0$. For $A$: $A(0) = \tfrac{7}{6}$, $A(1) = \tfrac{5}{3}$, $A(2) = \tfrac{13}{6}$, so the residuals $A(x_i) - y_i$ are $\tfrac{1}{6}$, $-\tfrac{1}{3}$, $\tfrac{1}{6}$ and
+
+$$
+\mathcal{L}_{\mathrm{train}}(A) = \frac{1}{3}\left(\frac{1}{36} + \frac{4}{36} + \frac{1}{36}\right) = \frac{1}{18} \approx 0.056
+$$
+
+**(b)** At $x = 3$: $A(3) = \tfrac{7}{6} + \tfrac{3}{2} = \tfrac{16}{6} = \tfrac{8}{3} \approx 2.67$ and $B(3) = 1 + \tfrac{9}{2} - \tfrac{9}{2} = 1$. The validation errors are
+
+$$
+\mathcal{L}_{\mathrm{val}}(A) = \left(3 - \tfrac{8}{3}\right)^2 = \tfrac{1}{9} \approx 0.111, \qquad \mathcal{L}_{\mathrm{val}}(B) = (3 - 1)^2 = 4
+$$
+
+**(c)** You would choose $A$: its validation error is 36 times lower ($4 / 0.111 = 36$). The parabola $B$ has zero training error because it has $p = 3 = N$ parameters and interpolates: it passes through the points, noise included, and then bends downward where the data keep rising. A zero training error proves nothing about the quality of the model. With a single validation point the estimate is of course very noisy: the comparison is meant to show the mechanism, not to settle a real case.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The optimism of the training error">
+
+In the lab's *Hard* scenario there are $N = 18$ points and noise of variance $\sigma^2 = 0.16$. Use the formulas of the derivation (step 6), neglecting the bias term $b$.
+
+**(a)** Compute the expected training error $\sigma^2(1 - p/N)$ and the expected error on new examples at the same inputs $\sigma^2 + \sigma^2 p / N$ for degree 3 ($p = 4$) and for degree 15 ($p = 16$).
+
+**(b)** Compute the optimism $2\sigma^2 p/N$ in the two cases.
+
+**(c)** How many points $N$ would be needed so that, with $p = 16$ and the same noise, the optimism does not exceed $0.05$?
+
+<Hint>
+
+The optimism is the difference between the two expected errors in (a). For (c), solve the inequality $2\sigma^2 p / N \le 0.05$ for $N$.
+
+</Hint>
+
+<Solution>
+
+**(a)** For $d = 3$, $p = 4$, $p/N = 4/18 \approx 0.222$:
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{train}}] \approx 0.16\left(1 - \tfrac{4}{18}\right) = 0.16\cdot\tfrac{14}{18} \approx 0.124, \qquad \mathbb{E}[\mathcal{L}_{\mathrm{new}}] \approx 0.16 + 0.16\cdot\tfrac{4}{18} \approx 0.196
+$$
+
+For $d = 15$, $p = 16$, $p/N = 16/18 \approx 0.889$:
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{train}}] \approx 0.16\cdot\tfrac{2}{18} \approx 0.018, \qquad \mathbb{E}[\mathcal{L}_{\mathrm{new}}] \approx 0.16 + 0.16\cdot\tfrac{16}{18} \approx 0.302
+$$
+
+**(b)** The optimism is the difference: for $d = 3$ it is $0.196 - 0.124 = 0.071$, and indeed $2\cdot 0.16\cdot 4/18 = 1.28/18 \approx 0.071$. For $d = 15$ it is $0.302 - 0.018 = 0.284$, and $2\cdot 0.16\cdot 16/18 = 5.12/18 \approx 0.284$. With $p$ four times larger the optimism is four times larger: the training error becomes an ever less reliable indicator.
+
+**(c)** We need $\dfrac{2\cdot 0.16\cdot 16}{N} \le 0.05$, that is $N \ge \dfrac{5.12}{0.05} = 102.4$. So at least $N = 103$ points are needed, more than five times those of the scenario. In general the optimism is inversely proportional to $N$ and directly proportional to $\sigma^2$: to cut it by a factor of ten you need ten times the points, or ten times less noise. That is why the *Easy* scenario (more points, less noise) tolerates degree 15 and the *Hard* one does not.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="A little bias to cut the variance">
+
+You want to estimate the mean $\mu$ of a population from $N$ independent observations $y_i = \mu + \varepsilon_i$, with $\mathbb{E}[\varepsilon_i] = 0$ and $\mathrm{Var}(\varepsilon_i) = \sigma^2$. Compare two estimators: the sample mean $\bar{y} = \tfrac{1}{N}\sum_i y_i$ and its «shrunk» version $\hat{\mu}_\lambda = \lambda\,\bar{y}$ with $0 < \lambda \le 1$.
+
+**(a)** Compute the bias, the variance and the mean squared error $\mathbb{E}[(\hat{\mu}_\lambda - \mu)^2]$ of $\hat{\mu}_\lambda$.
+
+**(b)** Find the value $\lambda^{*}$ that minimizes the mean squared error.
+
+**(c)** With $\mu = 1$, $\sigma = 2$, $N = 4$ compute $\lambda^{*}$ and compare the error of $\hat{\mu}_{\lambda^{*}}$ with that of $\bar{y}$ ($\lambda = 1$).
+
+<Hint>
+
+For (a) use $\mathbb{E}[\bar{y}] = \mu$ and $\mathrm{Var}(\bar{y}) = \sigma^2/N$; the split of the mean squared error into bias² plus variance is the one from step 4 (without the noise $\sigma^2$ of the new example). For (b), differentiate with respect to $\lambda$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Since $\mathbb{E}[\bar{y}] = \mu$ and $\mathrm{Var}(\bar{y}) = \sigma^2/N$ (the variance of the mean of $N$ independent variables):
+
+$$
+\text{bias} = \mathbb{E}[\hat{\mu}_\lambda] - \mu = (\lambda - 1)\mu, \qquad \mathrm{Var}(\hat{\mu}_\lambda) = \lambda^2\,\frac{\sigma^2}{N}
+$$
+
+and therefore
+
+$$
+\mathrm{MSE}(\lambda) = (1 - \lambda)^2\mu^2 + \lambda^2\,\frac{\sigma^2}{N}
+$$
+
+For $\lambda = 1$ the bias is zero and the error is $\sigma^2/N$: the sample mean is unbiased.
+
+**(b)** Differentiating with respect to $\lambda$ and setting the derivative to zero:
+
+$$
+\frac{d\,\mathrm{MSE}}{d\lambda} = -2(1 - \lambda)\mu^2 + 2\lambda\,\frac{\sigma^2}{N} = 0 \quad\Longrightarrow\quad \lambda\left(\mu^2 + \frac{\sigma^2}{N}\right) = \mu^2 \quad\Longrightarrow\quad \lambda^{*} = \frac{\mu^2}{\mu^2 + \sigma^2/N}
+$$
+
+The second derivative is $2\mu^2 + 2\sigma^2/N > 0$, so this is a minimum. Since $\lambda^{*} < 1$ for every $\sigma^2 > 0$, **accepting a little bias lowers the total error**.
+
+**(c)** With the numbers: $\sigma^2/N = 4/4 = 1$ and $\lambda^{*} = 1/(1 + 1) = 0.5$. The error of $\bar{y}$ is $\mathrm{MSE}(1) = \sigma^2/N = 1$. The error of the shrunk estimator is $\mathrm{MSE}(0.5) = 0.25\cdot 1 + 0.25\cdot 1 = 0.5$: half. This is the idea behind regularization (lesson 3.2): parameters are «shrunk» toward zero, a little bias is introduced, and the variance falls by more than the bias costs.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Choose the capacity with a validation set" starter={starter} solution={solution} tests={tests}>
+
+Implement the choice of a polynomial's degree in NumPy. The file already contains `predict(coeffs, x)` and `mse(prediction, target)`. You have to complete two functions.
+
+**1.** `fit_poly(x, y, degree)` returns the coefficients $[c_0, c_1, \dots, c_d]$ of the least-squares polynomial of degree `degree`: build the Vandermonde matrix $\mathbf{X}$ with `np.vander(x, degree + 1, increasing=True)` (row $i$ is $[1, x_i, x_i^2, \dots]$) and solve $\min_{\boldsymbol{\theta}}\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2$ with `np.linalg.lstsq`.
+
+**2.** In `select_degree` the loop already fits degrees 1 to `max_degree` and collects the training and validation errors. What is left is to choose `best_degree`: the degree with the **lowest** validation error (careful: the list starts at degree 1).
+
+Press *Run* to see the errors on the sample data (15 training points and 100 validation points) and *Check* to run the tests. Then experiment: change the noise amplitude (`0.3`) or the number of training points (`15`) and see how the best degree moves and how much worse validation gets at high degrees. What happens with `max_degree = 14` and 15 points?
+
+</CodeExercise>
+
+</ExerciseGroup>

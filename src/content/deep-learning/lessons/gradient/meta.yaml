@@ -1,0 +1,52 @@
+slug: gradient
+level: base
+readingMinutes: 25
+oneLiner:
+  it: "Il gradiente raccoglie le derivate parziali in una freccia che indica dove la funzione sale più in fretta."
+  en: "The gradient collects the partial derivatives into an arrow pointing where the function rises fastest."
+prerequisites: [derivatives-chain-rule, vectors-matrices, dot-product]
+knowledge:
+  it:
+    - "Derivata di una funzione di una variabile come pendenza (lezione 0.3)"
+    - "Vettori nel piano (lezione 0.1) e prodotto scalare, anche con l'angolo tra i vettori (lezione 0.2)"
+    - "Curve di livello di una mappa topografica"
+  en:
+    - "Derivative of a one-variable function as a slope (lesson 0.3)"
+    - "Vectors in the plane (lesson 0.1) and the dot product, including the angle between the vectors (lesson 0.2)"
+    - "Contour lines of a topographic map"
+lab: gradient
+videos:
+  - youtubeId: "1CMDS4-PKKQ"
+    title: "Partial derivatives | Multivariable Calculus | Khan Academy"
+    channel: "Khan Academy"
+    lang: en
+    start: 0
+    why:
+      it: "Introduzione alle derivate parziali: si deriva rispetto a una variabile tenendo ferme le altre, esattamente come nella prima parte della lezione."
+      en: "An introduction to partial derivatives: differentiate with respect to one variable while holding the others fixed, exactly as in the first part of the lesson."
+  - youtubeId: "tIpKfDc295M"
+    title: "Gradient"
+    channel: "Khan Academy"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra come il gradiente raccoglie in un vettore tutte le informazioni date dalle derivate parziali di una funzione a valori scalari."
+      en: "Shows how the gradient gathers all the information given by the partial derivatives of a scalar-valued function into one vector."
+  - youtubeId: "_-02ze7tf08"
+    title: "Gradient and graphs"
+    channel: "Khan Academy"
+    lang: en
+    start: 0
+    why:
+      it: "Interpreta il gradiente come la direzione di massima salita, lo stesso risultato che il laboratorio ti fa verificare con la derivata direzionale."
+      en: "Interprets the gradient as the direction of steepest ascent, the same result the lab lets you verify with the directional derivative."
+readings:
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §4.3 Gradient-Based Optimization (gradient, Jacobian, Hessian)"
+    url: "https://www.deeplearningbook.org/contents/numerical.html"
+    kind: book
+  - title: "Dive into Deep Learning - Calculus: partial derivatives and gradients"
+    url: "https://d2l.ai/chapter_preliminaries/calculus.html"
+    kind: book
+  - title: "Khan Academy - Gradient and directional derivatives"
+    url: "https://www.khanacademy.org/math/multivariable-calculus/multivariable-derivatives/gradient-and-directional-derivatives"
+    kind: course

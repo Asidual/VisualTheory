@@ -1,0 +1,42 @@
+slug: space-warping
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Ogni strato di una rete ruota, stira e piega lo spazio dei dati, finché le classi finiscono ai due lati di una retta."
+  en: "Every layer of a network rotates, stretches and folds the space of the data, until the classes end up on two sides of a line."
+prerequisites: [mlp, activation-functions, vectors-matrices]
+knowledge:
+  it:
+    - "Una matrice 2×2 come trasformazione del piano: dove finiscono i vettori di base (0.1)"
+    - "Retta nel piano come insieme dei punti p + t·d, con p un punto e d una direzione"
+  en:
+    - "A 2×2 matrix as a transformation of the plane: where the basis vectors go (0.1)"
+    - "A line in the plane as the set of points p + t·d, with p a point and d a direction"
+lab: space-warping
+videos:
+  - youtubeId: "kYB8IZa5AuE"
+    title: "Linear transformations and matrices | Chapter 3, Essence of linear algebra"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Il modo migliore per vedere una matrice come deformazione dello spazio: la griglia che ruota, si stira e si inclina. È esattamente ciò che fa la parte lineare di ogni strato."
+      en: "The best way to see a matrix as a warping of space: the grid that rotates, stretches and shears. This is exactly what the linear part of every layer does."
+  - youtubeId: "0QczhVg5HaI"
+    title: "Why Neural Networks can learn (almost) anything"
+    channel: "Emergent Garden"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra come una rete costruisca funzioni complicate combinando tanti pezzi semplici, e come la larghezza e la profondità servano a piegare le curve: il contesto di ciò che il laboratorio mostra sul piano."
+      en: "Shows how a network builds complicated functions by combining many simple pieces, and how width and depth are used to bend curves: the context for what the lab shows on the plane."
+readings:
+  - title: "Neural Networks, Manifolds, and Topology (Christopher Olah)"
+    url: "https://colah.github.io/posts/2014-03-NN-Manifolds-Topology/"
+    kind: article
+  - title: "TensorFlow Playground"
+    url: "https://playground.tensorflow.org/"
+    kind: interactive
+  - title: "A visual proof that neural nets can compute any function (Nielsen), cap. 4"
+    url: "http://neuralnetworksanddeeplearning.com/chap4.html"
+    kind: book

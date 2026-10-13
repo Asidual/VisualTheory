@@ -1,0 +1,44 @@
+---
+import type { Lang } from '../../i18n';
+import type { LabId } from '../../labs/registry';
+import type { LabMode } from '../../labs/types';
+import ActivationFunctions from '../../labs/activation-functions/Lab';
+import Backpropagation from '../../labs/backpropagation/Lab';
+import Convolution from '../../labs/convolution/Lab';
+import DerivativesChainRule from '../../labs/derivatives-chain-rule/Lab';
+import DotProduct from '../../labs/dot-product/Lab';
+import Gradient from '../../labs/gradient/Lab';
+import GradientDescent from '../../labs/gradient-descent/Lab';
+import LossFunctions from '../../labs/loss-functions/Lab';
+import Mlp from '../../labs/mlp/Lab';
+import Overfitting from '../../labs/overfitting/Lab';
+import Perceptron from '../../labs/perceptron/Lab';
+import ProbabilityInformation from '../../labs/probability-information/Lab';
+import Sampling from '../../labs/sampling/Lab';
+import SelfAttention from '../../labs/self-attention/Lab';
+import SpaceWarping from '../../labs/space-warping/Lab';
+import VectorsMatrices from '../../labs/vectors-matrices/Lab';
+import WordEmbeddings from '../../labs/word-embeddings/Lab';
+
+type Props = { id: LabId; mode: LabMode; lang: Lang };
+
+const { id, mode, lang } = Astro.props;
+---
+
+{id === 'vectors-matrices' && <VectorsMatrices client:visible mode={mode} lang={lang} />}
+{id === 'dot-product' && <DotProduct client:visible mode={mode} lang={lang} />}
+{id === 'derivatives-chain-rule' && <DerivativesChainRule client:visible mode={mode} lang={lang} />}
+{id === 'gradient' && <Gradient client:visible mode={mode} lang={lang} />}
+{id === 'probability-information' && <ProbabilityInformation client:visible mode={mode} lang={lang} />}
+{id === 'perceptron' && <Perceptron client:visible mode={mode} lang={lang} />}
+{id === 'activation-functions' && <ActivationFunctions client:visible mode={mode} lang={lang} />}
+{id === 'mlp' && <Mlp client:visible mode={mode} lang={lang} />}
+{id === 'space-warping' && <SpaceWarping client:visible mode={mode} lang={lang} />}
+{id === 'loss-functions' && <LossFunctions client:visible mode={mode} lang={lang} />}
+{id === 'gradient-descent' && <GradientDescent client:visible mode={mode} lang={lang} />}
+{id === 'backpropagation' && <Backpropagation client:visible mode={mode} lang={lang} />}
+{id === 'overfitting' && <Overfitting client:visible mode={mode} lang={lang} />}
+{id === 'convolution' && <Convolution client:visible mode={mode} lang={lang} />}
+{id === 'word-embeddings' && <WordEmbeddings client:visible mode={mode} lang={lang} />}
+{id === 'self-attention' && <SelfAttention client:visible mode={mode} lang={lang} />}
+{id === 'sampling' && <Sampling client:visible mode={mode} lang={lang} />}

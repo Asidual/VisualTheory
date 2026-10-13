@@ -1,0 +1,19 @@
+---
+import type { Lang } from '../../i18n';
+import { t } from '../../i18n';
+import { langFromParams } from '../../lib/astro-lang';
+
+// The everyday example of the "In a nutshell" block: plain words, small numbers, no formulas.
+type Props = { title?: string; lang?: Lang };
+
+const { title } = Astro.props;
+const lang = Astro.props.lang ?? langFromParams(Astro.params);
+const label = title ? `${t(lang, 'nutshell.example')}: ${title}` : t(lang, 'nutshell.example');
+---
+
+<div class="example" data-testid="nutshell-example" role="note">
+  <p class="example-title">{label}</p>
+  <div class="example-body">
+    <slot />
+  </div>
+</div>

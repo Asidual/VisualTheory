@@ -1,0 +1,21 @@
+---
+import { t, type Lang, type UiKey } from '../../i18n';
+import type { Reading } from '../../content/schemas';
+
+type Props = { lang: Lang; readings: Reading[] };
+
+const { lang, readings } = Astro.props;
+---
+
+<ul class="reading-list" data-testid="reading-list">
+  {
+    readings.map((reading) => (
+      <li class="reading-item">
+        <span class="badge">{t(lang, `refs.kind.${reading.kind}` as UiKey)}</span>
+        <a href={reading.url} target="_blank" rel="noopener noreferrer">
+          {reading.title}
+        </a>
+      </li>
+    ))
+  }
+</ul>

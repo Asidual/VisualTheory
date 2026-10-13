@@ -1,0 +1,265 @@
+## Intuizione
+
+Immagina uno studente che prepara un esame imparando a memoria le risposte di 18 esercizi già svolti. Sugli esercizi che ha visto è perfetto, ma davanti a un esercizio nuovo non sa da dove cominciare: ha memorizzato anche le particolarità di ogni testo, invece di capire il metodo. Un altro studente ha letto solo il titolo del capitolo e risponde sempre la stessa cosa: sbaglia sugli esercizi vecchi e su quelli nuovi.
+
+Sono i due modi classici in cui un modello può fallire. L'obiettivo dell'apprendimento non è riprodurre i dati di addestramento, ma la **generalizzazione** (*generalization*): fare bene su dati che il modello non ha mai visto. Il guaio è che ogni misura contiene due cose mescolate: il **segnale** (*signal*), cioè la regola che vogliamo imparare, e il **rumore** (*noise*), fluttuazioni casuali che non si ripeteranno mai uguali. Un modello abbastanza flessibile impara bene entrambi, e il rumore imparato è inutile, anzi dannoso, sui dati nuovi.
+
+- Il **sottoadattamento** (*underfitting*) è lo studente del titolo: il modello è troppo rigido per catturare il segnale. Sbaglia sui dati di addestramento e sbaglia sui dati nuovi.
+- Il **sovra-adattamento** (*overfitting*) è lo studente che memorizza: il modello è così flessibile da inseguire anche il rumore. L'errore sui dati di addestramento è bassissimo, quello sui dati nuovi è alto.
+
+La flessibilità di un modello si chiama **capacità** (*capacity*): quante funzioni diverse riesce a rappresentare. Nel laboratorio di questa lezione il modello è un polinomio e la capacità è il suo **grado** $d$: una retta ($d=1$) può solo inclinarsi, un polinomio di grado 15 può oscillare quasi a piacere. Nell'anteprima in cima alla pagina il grado percorre da solo i valori da 1 a 15 sullo stesso insieme di punti: guarda la linea scura inseguire i punti e osserva gli errori scritti sotto il grafico. La cosa sorprendente è che l'errore di addestramento scende sempre, ma quello sui dati nuovi no. Il resto della lezione spiega *perché*, e come accorgersene in pratica.
+
+<Callout type="notation">
+
+- $(x_i, y_i)$, con $i = 1, \dots, N$, sono gli $N$ esempi di addestramento; $N$ è la loro numerosità.
+- $f(x)$ è la funzione vera (sconosciuta), $\varepsilon$ il rumore e $\sigma^2$ la sua varianza, detta anche rumore irriducibile (*noise floor*).
+- $\hat{y}(x;\boldsymbol{\theta})$ è la predizione del modello e $\boldsymbol{\theta}$ il vettore dei suoi parametri; per un polinomio di grado $d$ i parametri sono $p = d + 1$.
+- $\mathcal{L}_{\mathrm{train}}$ e $\mathcal{L}_{\mathrm{val}}$ sono la loss (errore quadratico medio) calcolata sui dati di addestramento e di validazione.
+- $\|\boldsymbol{\theta}\|$ è la norma euclidea dei parametri.
+
+</Callout>
+
+## Formalizzazione
+
+Cominciamo dal modello dei dati. Supponiamo che ogni osservazione sia la funzione vera più un rumore casuale a media nulla, indipendente da un esempio all'altro:
+
+$$
+y_i = f(x_i) + \varepsilon_i, \qquad \mathbb{E}[\varepsilon_i] = 0, \qquad \mathrm{Var}(\varepsilon_i) = \sigma^2
+$$
+
+Nel laboratorio $f(x) = \sin(2.6\,x + 0.6) + 0.3\,x$ per $x \in [-1, 1]$, ma il modello non lo sa: vede solo le coppie $(x_i, y_i)$. I tre scenari differiscono per quantità e qualità dei dati: *Facile* ha $N = 60$ punti e $\sigma = 0.12$, *Medio* $N = 28$ e $\sigma = 0.25$, *Difficile* $N = 18$ e $\sigma = 0.4$.
+
+Il modello è la famiglia dei polinomi di grado al più $d$. Una predizione è una combinazione lineare delle potenze di $x$, che possiamo scrivere come prodotto scalare tra il vettore dei parametri e il vettore delle potenze $\boldsymbol{\phi}(x) = (1, x, x^2, \dots, x^d)^{\top}$:
+
+$$
+\hat{y}(x;\boldsymbol{\theta}) = \sum_{j=0}^{d} \theta_j\,x^j = \boldsymbol{\phi}(x)^{\top}\boldsymbol{\theta}, \qquad \boldsymbol{\theta}\in\mathbb{R}^{p},\quad p = d + 1
+$$
+
+La famiglia di grado $d$ contiene quella di grado $d-1$ (basta porre $\theta_d = 0$): le famiglie sono **annidate** e la capacità cresce con $d$.
+
+La loss è l'errore quadratico medio su un insieme $\mathcal{S}$ di coppie:
+
+$$
+\mathcal{L}(\boldsymbol{\theta};\mathcal{S}) = \frac{1}{|\mathcal{S}|}\sum_{(x,y)\in\mathcal{S}}\big(\hat{y}(x;\boldsymbol{\theta}) - y\big)^2
+$$
+
+Fissato $d$, l'addestramento sceglie i parametri che minimizzano la loss sui dati di addestramento: $\hat{\boldsymbol{\theta}}_d = \arg\min_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta};\mathcal{S}_{\mathrm{train}})$. Il grado $d$ invece non si impara con questa minimizzazione: è un **iperparametro** (*hyperparameter*), una scelta che facciamo noi prima di addestrare. Vedremo tra poco che l'errore di addestramento non può guidare questa scelta.
+
+La grandezza che ci interessa davvero è l'**errore di generalizzazione** (*generalization error*): l'errore medio su un esempio nuovo $(x, y)$ estratto dalla stessa distribuzione dei dati,
+
+$$
+\mathcal{L}_{\mathrm{gen}}(\boldsymbol{\theta}) = \mathbb{E}_{(x,y)}\Big[\big(\hat{y}(x;\boldsymbol{\theta}) - y\big)^2\Big]
+$$
+
+Non possiamo calcolarlo, perché la distribuzione non la conosciamo. Lo si **stima** su dati che il modello non ha usato per addestrarsi.
+
+### Train, validation e test
+
+Per questo i dati si dividono in tre insiemi, ciascuno con un ruolo diverso:
+
+| Insieme | Chi lo usa | A cosa serve |
+|---|---|---|
+| addestramento (*training set*) | l'algoritmo di apprendimento | scegliere i parametri $\boldsymbol{\theta}$ |
+| validazione (*validation set*) | chi progetta il modello | scegliere gli iperparametri, per esempio il grado $d$ |
+| test (*test set*) | solo alla fine | stimare l'errore finale, **una volta sola** |
+
+Nel laboratorio ci sono addestramento (cerchi pieni) e validazione (quadrati vuoti, 50 punti). Il test set serve a un motivo sottile: se scegliamo $d$ guardando l'errore di validazione, abbiamo in un certo senso «addestrato» $d$ sulla validazione, e l'errore di validazione del grado scelto diventa un po' ottimistico. Per riportare un numero onesto serve un terzo insieme mai toccato.
+
+<Callout type="mistake">
+
+**Un errore di addestramento basso non dimostra che il modello sia buono.** L'errore di addestramento misura quanto bene il modello ha *memorizzato* gli esempi, e aumentando la capacità si riduce sempre (lo dimostriamo nel passo 2). Un polinomio di grado 15 su 18 punti ha errore di addestramento quasi nullo (0.004 nello scenario *Difficile*) e sui dati nuovi il suo errore di validazione (errore quadratico medio) supera 100. La domanda giusta è sempre: quanto sbaglia su dati che non ha mai visto?
+
+</Callout>
+
+### Riconoscere underfitting e overfitting dalle curve
+
+Mettendo in grafico gli errori di addestramento e di validazione in funzione della capacità si leggono tre regimi.
+
+| Regime | Errore di addestramento | Errore di validazione | Cosa fare |
+|---|---|---|---|
+| sottoadattamento | alto | alto, vicino a quello di addestramento | aumentare la capacità, usare feature migliori |
+| buon adattamento | basso (vicino al rumore $\sigma^2$) | vicino al minimo | restare qui |
+| sovra-adattamento | molto basso | alto, molto sopra quello di addestramento | più dati, meno capacità, regolarizzazione |
+
+Il **divario di generalizzazione** (*generalization gap*), cioè la differenza $\mathcal{L}_{\mathrm{val}} - \mathcal{L}_{\mathrm{train}}$ o il loro rapporto, è il sintomo dell'overfitting. Il laboratorio usa una regola semplice: un grado è «buon adattamento» se il suo errore di validazione è entro il 15% del minimo; è sottoadattamento se è più semplice del grado migliore, sovra-adattamento se è più complesso. Nella pratica la soglia dipende dal problema.
+
+Ecco i numeri dello scenario *Medio* ($N = 28$, $\sigma^2 = 0.0625$), tutti verificabili nel laboratorio:
+
+| Grado $d$ | $\mathcal{L}_{\mathrm{train}}$ | $\mathcal{L}_{\mathrm{val}}$ | Regime |
+|---|---|---|---|
+| 1 | 0.238 | 0.269 | sottoadattamento |
+| 3 | 0.094 | 0.072 | buon adattamento |
+| 5 | 0.085 | 0.0675 | buon adattamento (minimo) |
+| 10 | 0.051 | 0.110 | sovra-adattamento |
+| 15 | 0.027 | 0.362 | sovra-adattamento |
+
+L'errore di addestramento scende lungo tutta la colonna; quello di validazione disegna una **U** con il fondo in $d = 5$, a un soffio dal rumore irriducibile $\sigma^2 = 0.0625$.
+
+<Callout type="insight">
+
+Il numero che conta non è $p$, ma **$p / N$**: i parametri per punto. Con 60 punti il grado 15 (16 parametri) è quasi innocuo; con 18 punti lo stesso grado è un disastro. Più rumore e meno dati abbassano la capacità ottimale: nei tre scenari il grado migliore è 8, 5 e 3. Il passo 6 della derivazione lo spiega con una formula.
+
+</Callout>
+
+## Derivazione
+
+Vogliamo rispondere a quattro domande: (1) come si calcola l'adattamento ai minimi quadrati? (2) perché l'errore di addestramento scende sempre con $d$? (3) quando il polinomio riesce a passare per tutti i punti? (4) perché l'errore sui dati nuovi ha la forma a U? Per la (4) scomponiamo l'errore atteso in tre pezzi interpretabili e ricaviamo di quanto l'errore di addestramento sottostima quello vero.
+
+### Passo 1: l'adattamento ai minimi quadrati
+
+Raccogliamo i dati di addestramento nel vettore $\mathbf{y} = (y_1, \dots, y_N)^{\top}$ e le potenze degli $x_i$ nella **matrice di Vandermonde** (*Vandermonde matrix*) $\mathbf{X}\in\mathbb{R}^{N\times p}$, la cui riga $i$ è $\boldsymbol{\phi}(x_i)^{\top}$. Così le predizioni sui punti di addestramento sono $\mathbf{X}\boldsymbol{\theta}$ e la loss diventa
+
+$$
+\mathcal{L}_{\mathrm{train}}(\boldsymbol{\theta}) = \frac{1}{N}\,\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2
+$$
+
+È una funzione quadratica di $\boldsymbol{\theta}$ (una «ciotola» a $p$ dimensioni, come quella del primo scenario della lezione 2.2). Il suo gradiente si calcola con la regola della catena: se $\mathbf{r} = \mathbf{X}\boldsymbol{\theta} - \mathbf{y}$, allora $\|\mathbf{r}\|^2 = \mathbf{r}^{\top}\mathbf{r}$ ha gradiente $2\,\mathbf{X}^{\top}\mathbf{r}$ rispetto a $\boldsymbol{\theta}$, quindi
+
+$$
+\nabla_{\boldsymbol{\theta}}\mathcal{L}_{\mathrm{train}} = \frac{2}{N}\,\mathbf{X}^{\top}(\mathbf{X}\boldsymbol{\theta} - \mathbf{y})
+$$
+
+Il minimo si trova dove il gradiente si annulla. Ponendolo uguale a zero si ottengono le **equazioni normali** (*normal equations*):
+
+$$
+\mathbf{X}^{\top}\mathbf{X}\,\boldsymbol{\theta} = \mathbf{X}^{\top}\mathbf{y} \quad\Longrightarrow\quad \hat{\boldsymbol{\theta}} = (\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{y}
+$$
+
+dove l'inversa esiste se le colonne di $\mathbf{X}$ sono indipendenti, cosa che accade quando gli $x_i$ sono almeno $p$ valori distinti. Poiché la loss è una quadratica convessa, quel punto è davvero il minimo, e la discesa del gradiente (lezione 2.2) con $\eta$ abbastanza piccolo ci arriverebbe comunque: qui la formula chiusa ci evita di iterare.
+
+*Esempio con tre punti.* Dati $(0,1)$, $(1,2)$, $(2,2)$ e $d = 1$:
+
+$$
+\mathbf{X} = \begin{pmatrix}1&0\\1&1\\1&2\end{pmatrix},\quad \mathbf{X}^{\top}\mathbf{X} = \begin{pmatrix}3&3\\3&5\end{pmatrix},\quad \mathbf{X}^{\top}\mathbf{y} = \begin{pmatrix}5\\6\end{pmatrix}
+$$
+
+Il determinante di $\mathbf{X}^{\top}\mathbf{X}$ è $15 - 9 = 6$, la sua inversa è $\tfrac{1}{6}\begin{pmatrix}5&-3\\-3&3\end{pmatrix}$ e quindi $\hat{\boldsymbol{\theta}} = \tfrac{1}{6}(25 - 18,\ -15 + 18)^{\top} = (7/6,\ 1/2)^{\top}$: la retta è $\hat{y} = 7/6 + x/2$. I residui sono $1/6$, $-1/3$, $1/6$ e l'errore di addestramento vale $\tfrac{1}{3}\left(\tfrac{1}{36}+\tfrac{4}{36}+\tfrac{1}{36}\right) = \tfrac{1}{18}$.
+
+*Nota numerica.* In pratica le equazioni normali non si risolvono invertendo $\mathbf{X}^{\top}\mathbf{X}$: elevare al quadrato $\mathbf{X}$ ne eleva al quadrato anche il numero di condizionamento (lezione 2.2), e a grado alto la matrice di Vandermonde è già molto mal condizionata. Il laboratorio, come `numpy.linalg.lstsq`, usa metodi stabili (QR o SVD) che danno la stessa soluzione.
+
+### Passo 2: l'errore di addestramento non cresce mai con $d$
+
+Sia $\mathcal{H}_d$ l'insieme dei polinomi di grado al più $d$. Poiché $\mathcal{H}_{d} \subset \mathcal{H}_{d+1}$, il minimo della loss su un insieme più grande non può essere maggiore del minimo su uno più piccolo:
+
+$$
+\min_{h\in\mathcal{H}_{d+1}}\mathcal{L}_{\mathrm{train}}(h) \;\le\; \min_{h\in\mathcal{H}_{d}}\mathcal{L}_{\mathrm{train}}(h)
+$$
+
+Per questo l'errore di addestramento, da solo, sceglierebbe sempre il modello più complesso: è la ragione per cui serve un insieme di validazione. Vale per l'errore *minimo*, cioè quando la minimizzazione è esatta, e il laboratorio lo verifica: in tutti e tre gli scenari la colonna $\mathcal{L}_{\mathrm{train}}$ non sale mai.
+
+### Passo 3: con abbastanza parametri si passa per tutti i punti
+
+Se $p \ge N$ e gli $x_i$ sono tutti distinti, esiste un polinomio che passa esattamente per ogni punto e l'errore di addestramento è zero. Nel caso $p = N$, cioè $d = N - 1$, la matrice $\mathbf{X}$ è quadrata e invertibile, quindi il sistema $\mathbf{X}\boldsymbol{\theta} = \mathbf{y}$ ha una soluzione unica: il **polinomio interpolatore** (*interpolating polynomial*). Con i tre punti di prima e $d = 2$ si ottiene $\hat{y} = 1 + \tfrac{3}{2}x - \tfrac{1}{2}x^2$, che passa per $(0,1)$, $(1,2)$ e $(2,2)$. Nel laboratorio il caso estremo è lo scenario *Difficile* a grado 15: 16 parametri per 18 punti, a due soli parametri dall'interpolazione, e un errore di addestramento di 0.004 contro il rumore reale $\sigma^2 = 0.16$.
+
+<Callout type="deep-dive" title="Perché N punti si interpolano con grado N − 1">
+
+**Tesi.** Se $x_1, \dots, x_N$ sono distinti, la matrice di Vandermonde $\mathbf{X}\in\mathbb{R}^{N\times N}$ (con $p = N$) è invertibile.
+
+**Dimostrazione.** Una matrice quadrata è invertibile se e solo se il suo nucleo è banale. Sia $\mathbf{c}$ tale che $\mathbf{X}\mathbf{c} = \mathbf{0}$. La componente $i$ di $\mathbf{X}\mathbf{c}$ è $q(x_i)$, dove $q(x) = c_0 + c_1 x + \dots + c_{N-1}x^{N-1}$. Quindi $q$ si annulla in tutti gli $N$ punti $x_i$, che sono distinti. Ma un polinomio non nullo di grado al più $N-1$ ha al più $N-1$ radici. Dunque $q$ è il polinomio nullo, cioè $\mathbf{c} = \mathbf{0}$. Il nucleo è banale, $\mathbf{X}$ è invertibile e per ogni $\mathbf{y}$ esiste un unico $\boldsymbol{\theta} = \mathbf{X}^{-1}\mathbf{y}$ con $\mathbf{X}\boldsymbol{\theta} = \mathbf{y}$. $\square$
+
+Per $p > N$ le soluzioni sono infinite (se ne può scegliere una, per esempio quella di norma minima). Questo è il territorio del *double descent*, di cui parliamo nella sezione sulle reti neurali.
+
+</Callout>
+
+### Passo 4: errore atteso = rumore + bias² + varianza
+
+Passiamo alla forma a U. Fissiamo un punto $x_0$ e chiamiamo $\hat{y}_0 = \hat{y}(x_0;\hat{\boldsymbol{\theta}})$ la predizione del modello addestrato. Questa grandezza è **casuale**: dipende dal rumore $\varepsilon_i$ che, per caso, ha accompagnato i dati di addestramento. Con un'altra estrazione dei dati avremmo ottenuto un'altra curva. Per semplicità teniamo fissati gli input $x_1, \dots, x_N$ e lasciamo casuale solo il rumore.
+
+Un nuovo esempio in $x_0$ ha $y_0 = f(x_0) + \varepsilon_0$, con $\varepsilon_0$ rumore indipendente da quello di addestramento. Vogliamo l'errore quadratico atteso $\mathbb{E}\big[(y_0 - \hat{y}_0)^2\big]$. Per scomporlo, aggiungiamo e sottraiamo la predizione media $\bar{y}_0 = \mathbb{E}[\hat{y}_0]$ e scriviamo $f_0 = f(x_0)$:
+
+$$
+y_0 - \hat{y}_0 = \underbrace{\varepsilon_0}_{\text{rumore}} + \underbrace{(f_0 - \bar{y}_0)}_{\text{bias}} + \underbrace{(\bar{y}_0 - \hat{y}_0)}_{\text{fluttuazione}}
+$$
+
+Elevando al quadrato compaiono tre quadrati e tre doppi prodotti. I doppi prodotti hanno tutti media nulla: $\varepsilon_0$ è indipendente dagli altri due termini e ha media zero, e il bias $f_0 - \bar{y}_0$ è un numero fisso moltiplicato per la fluttuazione, che ha media $\mathbb{E}[\bar{y}_0 - \hat{y}_0] = 0$. Rimane
+
+$$
+\mathbb{E}\big[(y_0 - \hat{y}_0)^2\big] = \underbrace{\sigma^2}_{\text{rumore irriducibile}} + \underbrace{(f_0 - \bar{y}_0)^2}_{\text{bias}^2} + \underbrace{\mathrm{Var}(\hat{y}_0)}_{\text{varianza}}
+$$
+
+Tre pezzi, tre significati:
+
+- $\sigma^2$ è il rumore irriducibile: nessun modello, nemmeno la funzione vera $f$, può fare meglio di questo in media su dati nuovi. È la linea grigia dei grafici del laboratorio.
+- La **distorsione** (*bias*) è l'errore sistematico: di quanto la predizione *media* si discosta dalla verità. Un modello troppo rigido ha bias alto, qualunque sia il campione di dati.
+- La **varianza** (*variance*) misura quanto la predizione cambia da un campione di dati all'altro. Un modello troppo flessibile ha varianza alta: segue il rumore del campione che ha visto.
+
+Mediando su $x_0$ nell'intervallo $[-1, 1]$ otteniamo i tre valori che il laboratorio disegna nella vista «Bias e varianza».
+
+### Passo 5: bias e varianza dei minimi quadrati
+
+Per i polinomi si possono calcolare esattamente. La predizione è lineare in $\mathbf{y}$:
+
+$$
+\hat{y}_0 = \boldsymbol{\phi}_0^{\top}\hat{\boldsymbol{\theta}} = \boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{y} = \mathbf{h}_0^{\top}\mathbf{y}, \qquad \mathbf{h}_0^{\top} = \boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}
+$$
+
+con $\boldsymbol{\phi}_0 = \boldsymbol{\phi}(x_0)$. Scriviamo $\mathbf{y} = \mathbf{f} + \boldsymbol{\varepsilon}$, con $\mathbf{f} = (f(x_1), \dots, f(x_N))^{\top}$ e $\boldsymbol{\varepsilon}$ a media zero e covarianza $\sigma^2\mathbf{I}$. Allora:
+
+$$
+\bar{y}_0 = \mathbf{h}_0^{\top}\mathbf{f}, \qquad \mathrm{Var}(\hat{y}_0) = \mathbf{h}_0^{\top}(\sigma^2\mathbf{I})\mathbf{h}_0 = \sigma^2\|\mathbf{h}_0\|^2 = \sigma^2\,\boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\boldsymbol{\phi}_0
+$$
+
+L'ultimo passaggio sviluppa $\|\mathbf{h}_0\|^2 = \boldsymbol{\phi}_0^{\top}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{X}(\mathbf{X}^{\top}\mathbf{X})^{-1}\boldsymbol{\phi}_0$ e semplifica $\mathbf{X}^{\top}\mathbf{X}$ con la sua inversa. Il bias è $\bar{y}_0 - f(x_0) = \mathbf{h}_0^{\top}\mathbf{f} - f(x_0)$: è la differenza tra la funzione vera e l'adattamento di *dati senza rumore*. Con questi due calcoli il laboratorio disegna, senza simulazioni, bias² e varianza per ogni grado (media su 201 punti di $[-1, 1]$).
+
+Cosa si legge nei dati? Nello scenario *Medio*, passando da $d=1$ a $d=5$ il bias² crolla da 0.185 a meno di $10^{-4}$, perché il polinomio può finalmente seguire la funzione vera. Intanto la varianza cresce lentamente da 0.004 a 0.012, perché ogni parametro in più è un'altra «manopola» che il rumore può girare. Da $d=5$ in poi il bias è esaurito e resta solo la crescita della varianza, che accelera: 0.025 a $d=10$, 0.139 a $d=15$. L'errore atteso $\sigma^2 + \text{bias}^2 + \text{varianza}$ ha quindi un minimo: **è la forma a U**. Il compromesso fra i due termini si chiama *bias–variance trade-off*.
+
+### Passo 6: di quanto l'errore di addestramento sottostima l'errore vero
+
+Un ultimo conto spiega perché più parametri per punto e più rumore peggiorano le cose. Sui punti di addestramento le predizioni sono $\hat{\mathbf{y}} = \mathbf{H}\mathbf{y}$ con la **matrice cappello** (*hat matrix*) $\mathbf{H} = \mathbf{X}(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}$. Le righe di $\mathbf{H}$ sono i vettori $\mathbf{h}_i^{\top}$ del passo 5 calcolati in $x_i$. $\mathbf{H}$ è simmetrica e idempotente ($\mathbf{H}\mathbf{H} = \mathbf{H}$): è la proiezione ortogonale su un sottospazio di dimensione $p$, quindi $\operatorname{tr}(\mathbf{H}) = p$. Anche $\mathbf{I} - \mathbf{H}$ è una proiezione, con traccia $N - p$.
+
+Fissiamo gli input e confrontiamo due errori medi. Il primo è l'errore di addestramento, con residui $\mathbf{y} - \hat{\mathbf{y}} = (\mathbf{I} - \mathbf{H})\mathbf{y} = (\mathbf{I} - \mathbf{H})\mathbf{f} + (\mathbf{I} - \mathbf{H})\boldsymbol{\varepsilon}$. Per un vettore casuale a media zero e covarianza $\sigma^2\mathbf{I}$ vale $\mathbb{E}\|\mathbf{A}\boldsymbol{\varepsilon}\|^2 = \sigma^2\operatorname{tr}(\mathbf{A}^{\top}\mathbf{A})$, e il doppio prodotto ha media nulla. Con $\mathbf{A} = \mathbf{I} - \mathbf{H}$ (simmetrica e idempotente, quindi $\mathbf{A}^{\top}\mathbf{A} = \mathbf{A}$):
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{train}}] = \frac{1}{N}\Big(\|(\mathbf{I} - \mathbf{H})\mathbf{f}\|^2 + \sigma^2(N - p)\Big) = b + \sigma^2\Big(1 - \frac{p}{N}\Big), \qquad b = \frac{\|(\mathbf{I} - \mathbf{H})\mathbf{f}\|^2}{N}
+$$
+
+Il secondo è l'errore su *nuovi* esempi osservati negli stessi input, cioè con un nuovo rumore $\boldsymbol{\varepsilon}'$ indipendente: $\mathbf{y}' - \hat{\mathbf{y}} = (\mathbf{I} - \mathbf{H})\mathbf{f} + \boldsymbol{\varepsilon}' - \mathbf{H}\boldsymbol{\varepsilon}$. I tre termini sono scorrelati (media dei doppi prodotti nulla) e $\mathbb{E}\|\mathbf{H}\boldsymbol{\varepsilon}\|^2 = \sigma^2\operatorname{tr}(\mathbf{H}) = \sigma^2 p$, perciò
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{new}}] = b + \sigma^2 + \frac{\sigma^2 p}{N}
+$$
+
+Sottraendo, il termine $b$ si cancella e resta l'**ottimismo** (*optimism*) dell'errore di addestramento:
+
+$$
+\mathbb{E}[\mathcal{L}_{\mathrm{new}}] - \mathbb{E}[\mathcal{L}_{\mathrm{train}}] = \sigma^2 + \frac{\sigma^2 p}{N} - \sigma^2 + \frac{\sigma^2 p}{N} = \frac{2\,\sigma^2\,p}{N}
+$$
+
+In media, l'errore di addestramento sottostima quello su dati nuovi di $2\sigma^2 p/N$: cresce con il rumore e con il numero di parametri per punto. A grado 15 i tre scenari danno $2\sigma^2 p / N = 0.008,\ 0.071,\ 0.284$ (con $\sigma^2 = 0.0144,\ 0.0625,\ 0.16$ e $p/N = 16/60,\ 16/28,\ 16/18$). È l'ordine in cui i tre scenari diventano più difficili. Dai conti segue anche che la varianza *sui punti di addestramento* vale in media $\sigma^2 p/N$: per lo scenario *Difficile* a grado 15 sono $0.16\cdot 16/18 \approx 0.14$.
+
+Perché allora la varianza media su $[-1, 1]$ dello stesso modello è 49.6? Perché $\sigma^2 p / N$ riguarda solo i punti dove i dati *vincolano* il polinomio. Tra un punto e l'altro, e soprattutto ai bordi, un polinomio di grado alto non è vincolato da nulla e oscilla: l'errore di generalizzazione è in realtà molto più grande dell'ottimismo calcolato sugli stessi input. Il laboratorio mostra la curva uscire dal grafico proprio lì.
+
+### Passo 7: la lezione dei tre scenari
+
+Riassumendo: il bias² dipende solo dalla famiglia di modelli e dal fatto che la funzione vera sia o no dentro di essa, e scende con $d$; la varianza è proporzionale a $\sigma^2$ e cresce con $p/N$. Il grado ottimale è dove la loro somma è minima. Se si aumenta il rumore o si riducono i punti, la varianza sale a ogni grado e il minimo si sposta verso modelli più semplici: i gradi migliori 8, 5 e 3 dei tre scenari sono proprio questo. Con più dati, invece, si può «permettere» più capacità.
+
+## Dal polinomio alle reti neurali
+
+Tutto ciò vale, con parole diverse, per le reti neurali. La capacità di una rete cresce con il numero di strati e di neuroni e quindi di parametri; e cresce anche con il tempo di addestramento, perché una rete addestrata a lungo può memorizzare sempre più dettagli del training set. Il grafico di $\mathcal{L}_{\mathrm{train}}$ e $\mathcal{L}_{\mathrm{val}}$ in funzione delle epoche ha spesso la stessa forma a U rovesciata nel tempo: la validazione scende, tocca un minimo, risale. Un sintomo che si vede nel laboratorio è la norma dei parametri $\|\boldsymbol{\theta}\|$: dal grado 3 al grado 15 nello scenario *Difficile* passa da 3 a circa 158 000. Parametri enormi che si compensano a vicenda sono la firma di una funzione che oscilla.
+
+I rimedi sono i protagonisti del resto del Modulo 3:
+
+- **più dati** (e più varietà, per esempio con la *data augmentation*, lezione 3.6): la varianza scende con $N$, come mostra $2\sigma^2 p/N$;
+- **meno capacità**: scegliere il grado, o l'architettura, con la validazione;
+- **regolarizzazione** (*regularization*): penalizzare le soluzioni con $\|\boldsymbol{\theta}\|$ grande, che costringe i modelli flessibili a comportarsi come modelli semplici (L1/L2, lezione 3.2; *dropout*, lezione 3.3);
+- **arresto anticipato** (*early stopping*): fermare l'addestramento al minimo della curva di validazione (lezione 3.6).
+
+Il metodo standard per scegliere gli iperparametri quando i dati sono pochi è la **convalida incrociata** (*cross-validation*): si divide il training set in $K$ parti, si addestra $K$ volte lasciandone fuori una diversa ogni volta, e si usa la media dei $K$ errori sulla parte esclusa. Così ogni punto serve sia per addestrare sia per validare, senza mai fare entrambe le cose nello stesso giro.
+
+<Callout type="mistake">
+
+**Scegliere il grado guardando il test set.** Se provi decine di configurazioni e tieni quella con il test error più basso, il test set è diventato un secondo insieme di validazione: l'errore che riporti è ottimistico, perché hai scelto proprio la configurazione che per caso gli andava meglio. Un altro modo di sporcare i dati è la **fuga di informazioni** (*data leakage*): per esempio normalizzare i dati con media e varianza calcolate su tutto il dataset prima della divisione, o avere lo stesso esempio (o quasi) sia in addestramento sia in validazione. Regola pratica: il test set si apre una volta sola, alla fine.
+
+</Callout>
+
+Una precisazione onesta, che il laboratorio non mostra perché qui $p < N$. Le reti moderne hanno spesso molti più parametri che esempi ($p \gg N$) e interpolano i dati di addestramento, eppure generalizzano bene. Dopo il picco di errore attorno a $p \approx N$ l'errore di test può **scendere di nuovo** aumentando ancora la capacità: è il *double descent*, descritto da [Belkin e coll. (2019)](https://arxiv.org/abs/1812.11118). La forma a U è dunque la prima metà di una storia più lunga, e la conclusione pratica di questa lezione resta valida: confronta sempre l'errore su dati mai visti con quello di addestramento e non fidarti del secondo.
+
+## Riepilogo
+
+- I dati sono segnale più rumore. L'obiettivo è la **generalizzazione**, cioè l'errore su dati nuovi, non l'errore di addestramento.
+- Un modello troppo semplice va in **underfitting** (bias alto: errori alti ovunque); uno troppo flessibile va in **overfitting** (varianza alta: errore di addestramento basso, di validazione alto).
+- La **capacità** (qui il grado $d$ del polinomio) è un iperparametro: l'errore di addestramento non cresce mai con essa, quindi va scelta con un **insieme di validazione**; il **test set** serve solo per il numero finale.
+- L'errore atteso su dati nuovi si scompone in $\sigma^2 + \text{bias}^2 + \text{varianza}$: bias² scende e varianza sale con la capacità, da cui la **forma a U** della validazione.
+- Per i minimi quadrati l'errore di addestramento sottostima quello vero in media di $2\sigma^2 p/N$: più rumore e più parametri per punto significano più overfitting.
+- Con $p \ge N$ un polinomio può interpolare i dati; tra i punti, però, oscilla senza controllo.
+- I rimedi (più dati, meno capacità, regolarizzazione, arresto anticipato) sono il tema delle lezioni successive: **regolarizzazione L1/L2** (3.2), **dropout** (3.3) e **data augmentation ed early stopping** (3.6).

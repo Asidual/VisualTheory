@@ -1,0 +1,50 @@
+---
+import type { GetStaticPaths } from 'astro';
+import katex from 'katex';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { notationRows } from '../../content/notation';
+import { langs, t } from '../../i18n';
+import { langFromParams } from '../../lib/astro-lang';
+
+export const getStaticPaths = (() => langs.map((lang) => ({ params: { lang } }))) satisfies GetStaticPaths;
+
+const lang = langFromParams(Astro.params);
+const tex = (source: string) => katex.renderToString(source, { throwOnError: false, output: 'htmlAndMathml' });
+const rows = notationRows.map((row) => ({
+  object: row.object[lang],
+  symbol: tex(row.tex),
+  example: tex(row.example),
+}));
+---
+
+<BaseLayout lang={lang} title={t(lang, 'notation.title')} description={t(lang, 'notation.intro')}>
+  <div class="container">
+    <header class="page-head">
+      <p class="eyebrow">Visual Theory</p>
+      <h1 class="page-title">{t(lang, 'notation.title')}</h1>
+      <p class="page-lead">{t(lang, 'notation.intro')}</p>
+    </header>
+    <div class="notation-wrap">
+      <table class="notation-table" data-testid="notation-table">
+        <thead>
+          <tr>
+            <th scope="col">{t(lang, 'notation.object')}</th>
+            <th scope="col">{t(lang, 'notation.symbol')}</th>
+            <th scope="col">{t(lang, 'notation.example')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            rows.map((row) => (
+              <tr>
+                <th scope="row">{row.object}</th>
+                <td set:html={row.symbol} />
+                <td set:html={row.example} />
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</BaseLayout>

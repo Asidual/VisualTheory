@@ -1,0 +1,50 @@
+slug: activation-functions
+level: base
+readingMinutes: 28
+oneLiner:
+  it: "Dopo la somma pesata, ogni neurone applica una funzione non lineare: la sua forma decide cosa la rete può rappresentare e quanto gradiente riesce a passare."
+  en: "After the weighted sum, every neuron applies a non-linear function: its shape decides what the network can represent and how much gradient gets through."
+prerequisites: [perceptron, derivatives-chain-rule]
+knowledge:
+  it:
+    - "La funzione esponenziale e^x e il suo comportamento per x molto grandi o molto negativi"
+    - "La derivata come pendenza della retta tangente a una curva"
+  en:
+    - "The exponential function e^x and how it behaves for very large or very negative x"
+    - "The derivative as the slope of the tangent line to a curve"
+lab: activation-functions
+videos:
+  - youtubeId: "68BZ5f7P94E"
+    title: "Neural Networks Pt. 3: ReLU In Action!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Segue passo passo come la ReLU piega e combina le curve fino a disegnare una funzione complessa: il modo più concreto per capire a cosa serve una non linearità."
+      en: "Follows step by step how the ReLU bends and combines curves into a complex shape: the most concrete way to see what a non-linearity is for."
+  - youtubeId: "KpKog-L9veg"
+    title: "Neural Networks Part 5: ArgMax and SoftMax"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega perché non basta prendere il massimo dei punteggi e come la softmax lo sostituisce con probabilità derivabili: utile per controllare gli esercizi sulla softmax."
+      en: "Explains why simply taking the maximum score is not enough and how the softmax replaces it with differentiable probabilities: useful to check the softmax exercises."
+  - youtubeId: "aircAruvnKk"
+    title: "But what is a neural network? | Deep learning chapter 1"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Nel finale confronta sigmoide e ReLU come modi di schiacciare la somma pesata: un riepilogo visivo del contesto in cui si usano le attivazioni."
+      en: "Towards the end it compares the sigmoid and the ReLU as ways of squashing the weighted sum: a visual recap of the setting in which activations are used."
+readings:
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §6.3 Hidden Units"
+    url: "https://www.deeplearningbook.org/contents/mlp.html"
+    kind: book
+  - title: "Dive into Deep Learning - Multilayer Perceptrons (activation functions)"
+    url: "https://d2l.ai/chapter_multilayer-perceptrons/mlp.html"
+    kind: book
+  - title: "Gaussian Error Linear Units (GELUs), Hendrycks & Gimpel"
+    url: "https://arxiv.org/abs/1606.08415"
+    kind: article

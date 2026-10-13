@@ -1,0 +1,65 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getCollection, getEntry, render } from 'astro:content';
+import { mdxComponents } from '../../../components/mdx-components';
+import { langs, otherLang } from '../../../i18n';
+import LessonLayout from '../../../layouts/LessonLayout.astro';
+import { pairAnchors } from '../../../lib/anchors';
+import { langFromParams } from '../../../lib/astro-lang';
+import { findLesson, lessonNeighbors, resolvePrerequisites } from '../../../lib/curriculum';
+import { getCurriculum } from '../../../lib/site-data';
+
+// One page per published lesson and language. A lesson is published when its meta.yaml exists.
+export const getStaticPaths = (async () => {
+  const [metas, curriculum] = await Promise.all([getCollection('lessons'), getCurriculum()]);
+  const paths = [];
+  for (const meta of metas) {
+    const { area } = findLesson(curriculum, meta.id);
+    for (const lang of langs) {
+      const [nutshell, theory, exercises] = await Promise.all([
+        getEntry('lessonBodies', `${meta.id}/${lang}.nutshell`),
+        getEntry('lessonBodies', `${meta.id}/${lang}.theory`),
+        getEntry('lessonBodies', `${meta.id}/${lang}.exercises`),
+      ]);
+      if (!nutshell || !theory || !exercises) {
+        throw new Error(`Lesson "${meta.id}" is missing its ${lang}.nutshell.mdx, ${lang}.theory.mdx or ${lang}.exercises.mdx`);
+      }
+      paths.push({ params: { lang, area, lesson: meta.id }, props: { meta: meta.data, nutshell, theory, exercises } });
+    }
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const lang = langFromParams(Astro.params);
+const { lesson: slug } = Astro.params;
+const { meta, nutshell, theory, exercises } = Astro.props;
+
+const curriculum = await getCurriculum();
+const lesson = findLesson(curriculum, slug as string);
+const { prev, next } = lessonNeighbors(curriculum, lesson.slug);
+const prerequisites = resolvePrerequisites(curriculum, meta.prerequisites);
+
+const { Content: Nutshell } = await render(nutshell);
+const { Content: Theory, headings } = await render(theory);
+const { Content: Exercises } = await render(exercises);
+
+// Heading slugs differ between languages: let the language switch map a #fragment to the same section.
+const otherTheory = await getEntry('lessonBodies', `${lesson.slug}/${otherLang(lang)}.theory`);
+const otherHeadings = otherTheory ? (await render(otherTheory)).headings : [];
+const anchorMap = pairAnchors(headings, otherHeadings);
+---
+
+<LessonLayout
+  lang={lang}
+  lesson={lesson}
+  meta={meta}
+  prerequisites={prerequisites}
+  prev={prev}
+  next={next}
+  headings={headings}
+  anchorMap={anchorMap}
+>
+  <Nutshell slot="nutshell" components={mdxComponents} />
+  <Theory slot="theory" components={mdxComponents} />
+  <Exercises slot="exercises" components={mdxComponents} />
+</LessonLayout>

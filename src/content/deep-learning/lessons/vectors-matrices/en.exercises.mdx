@@ -1,0 +1,226 @@
+import starter from './code/vm.starter.py?raw';
+import solution from './code/vm.solution.py?raw';
+import tests from './code/vm.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="The matrix $\mathbf{M} = \begin{pmatrix} 3 & 1 \\ 2 & 4 \end{pmatrix}$ is a transformation of the plane. Where does the basis vector $\hat{\jmath} = (0, 1)$ end up?"
+  options={[
+    {
+      text: "At $(1, 4)$, the second column.",
+      correct: true,
+      explanation: "Right: $\\mathbf{M}\\hat{\\jmath} = 0\\cdot(3, 2) + 1\\cdot(1, 4) = (1, 4)$. The images of the basis vectors are the columns: the first for $\\hat{\\imath}$, the second for $\\hat{\\jmath}$."
+    },
+    {
+      text: "At $(3, 2)$, the first column.",
+      explanation: "No: $(3, 2)$ is where $\\hat{\\imath} = (1, 0)$ ends up, because $\\mathbf{M}\\hat{\\imath} = 1\\cdot(3, 2) + 0\\cdot(1, 4)$."
+    },
+    {
+      text: "At $(2, 4)$, the second row.",
+      explanation: "No: it is the second row, but the images of the basis vectors are the columns. Reading the rows amounts to using the transposed matrix, which is a different transformation."
+    },
+    {
+      text: "At $(3, 1)$, the first row.",
+      explanation: "No: it is the first row. Rows and columns have been swapped here too: $\\hat{\\jmath}$ goes to the second column $(1, 4)$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A transformation has determinant $-2$. What does it do to shapes in the plane?"
+  options={[
+    {
+      text: "It doubles their area and flips their orientation, as in a mirror.",
+      correct: true,
+      explanation: "Right: the absolute value $|\\det| = 2$ is the factor by which areas are multiplied, and the negative sign says that orientation is reversed."
+    },
+    {
+      text: "It halves their area and flips their orientation.",
+      explanation: "No: areas are multiplied by $|\\det| = 2$, not by $1/2$. Halving areas would mean $|\\det| = 0.5$."
+    },
+    {
+      text: "It doubles their area and keeps their orientation.",
+      explanation: "The area is right, but the negative sign means the orientation is flipped. Orientation is kept when the determinant is positive."
+    },
+    {
+      text: "It squashes the plane onto a line.",
+      explanation: "No: collapse happens only for $\\det = 0$. With $\\det = -2$ the transformation is invertible."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about linear transformations of the plane and $2\times 2$ matrices are correct? Select all that apply."
+  options={[
+    {
+      text: "To know a $2\\times 2$ matrix it is enough to know where $\\hat{\\imath}$ and $\\hat{\\jmath}$ go.",
+      correct: true,
+      explanation: "Correct: every vector is $x_1\\hat{\\imath} + x_2\\hat{\\jmath}$ and linearity does the rest. The two images are the two columns."
+    },
+    {
+      text: "If $\\det\\mathbf{M} = 0$, two different points can land on the same point.",
+      correct: true,
+      explanation: "Correct: the columns are parallel and the plane is squashed onto a line. For $\\begin{pmatrix} 1 & 2 \\\\ 2 & 4 \\end{pmatrix}$ both $(2, 0)$ and $(0, 1)$ land on $(2, 4)$."
+    },
+    {
+      text: "A linear transformation keeps the center of the plane fixed and sends every line to a line or, if $\\det\\mathbf{M} = 0$, to a single point.",
+      correct: true,
+      explanation: "Correct: $T(\\mathbf{0}) = \\mathbf{0}$ follows from $T(0\\cdot\\mathbf{v}) = 0\\cdot T(\\mathbf{v})$. The line of points $\\mathbf{p} + t\\,\\mathbf{w}$ goes to the points $\\mathbf{M}\\mathbf{p} + t\\,\\mathbf{M}\\mathbf{w}$: a line if $\\mathbf{M}\\mathbf{w} \\neq \\mathbf{0}$, a single point if $\\mathbf{M}\\mathbf{w} = \\mathbf{0}$, which can only happen when $\\det\\mathbf{M} = 0$. For $\\begin{pmatrix} 1 & 2 \\\\ 2 & 4 \\end{pmatrix}$ and $\\mathbf{w} = (-2, 1)$ the whole line through $(2, 0)$ and $(0, 1)$ lands on $(2, 4)$."
+    },
+    {
+      text: "The shift $(x, y)\\mapsto(x + 1, y)$ is a linear transformation.",
+      explanation: "No: it sends the origin to $(1, 0)$. A linear transformation always keeps the origin fixed."
+    },
+    {
+      text: "$\\mathbf{A}\\mathbf{B} = \\mathbf{B}\\mathbf{A}$ for every pair of $2\\times 2$ matrices.",
+      explanation: "No: the product is not commutative. With the shear $\\mathbf{S}$ and the rotation $\\mathbf{R}$ of the theory, $\\mathbf{S}\\mathbf{R}(1, 2) = (-1, 1)$ but $\\mathbf{R}\\mathbf{S}(1, 2) = (-2, 3)$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You apply the rotation $\mathbf{R}$ first and then the shear $\mathbf{S}$. Which matrix describes the overall transformation?"
+  options={[
+    {
+      text: "$\\mathbf{S}\\mathbf{R}$: the matrix that acts first goes on the right.",
+      correct: true,
+      explanation: "Right: $(\\mathbf{S}\\mathbf{R})\\mathbf{x} = \\mathbf{S}(\\mathbf{R}\\mathbf{x})$. With the values of the theory, $(1, 2)$ rotates to $(-2, 1)$ and the shear takes it to $(-1, 1)$."
+    },
+    {
+      text: "$\\mathbf{R}\\mathbf{S}$: they are written in the order they are read.",
+      explanation: "No: that would be the shear followed by the rotation. From $(1, 2)$ you would get to $(3, 2)$ and then to $(-2, 3)$, a different point from $(-1, 1)$."
+    },
+    {
+      text: "$\\mathbf{S} + \\mathbf{R}$: you add the two matrices.",
+      explanation: "No: adding matrices is a different operation (entry by entry) and does not represent doing one thing after the other."
+    },
+    {
+      text: "Either one, because $\\mathbf{S}\\mathbf{R} = \\mathbf{R}\\mathbf{S}$.",
+      explanation: "No: the two matrices are $\\begin{pmatrix} 1 & -1 \\\\ 1 & 0 \\end{pmatrix}$ and $\\begin{pmatrix} 0 & -1 \\\\ 1 & 1 \\end{pmatrix}$, which are different."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Where does (1, 2) go">
+
+Consider the matrix $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$.
+
+**(a)** Where do $\hat{\imath}$ and $\hat{\jmath}$ end up?
+
+**(b)** Compute $\mathbf{M}\mathbf{x}$ for $\mathbf{x} = (1, 2)$, writing it as a linear combination of the columns.
+
+**(c)** Compute $\det\mathbf{M}$. By how much does the area of a rectangle of area $6$ change?
+
+<Hint>
+
+The images of the basis vectors are the columns. For (b) write $(1, 2) = 1\,\hat{\imath} + 2\,\hat{\jmath}$ and substitute the images. For (c) use $ad - bc$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The columns of $\mathbf{M}$ are the images: $\mathbf{M}\hat{\imath} = (2, 1)$ and $\mathbf{M}\hat{\jmath} = (-1, 3)$.
+
+**(b)** Since $(1, 2) = 1\,\hat{\imath} + 2\,\hat{\jmath}$:
+
+$$
+\mathbf{M}\begin{pmatrix} 1 \\ 2 \end{pmatrix} = 1\begin{pmatrix} 2 \\ 1 \end{pmatrix} + 2\begin{pmatrix} -1 \\ 3 \end{pmatrix} = \begin{pmatrix} 2 - 2 \\ 1 + 6 \end{pmatrix} = \begin{pmatrix} 0 \\ 7 \end{pmatrix}
+$$
+
+Check with the formula: $a x_1 + b x_2 = 2\cdot 1 + (-1)\cdot 2 = 0$ and $c x_1 + d x_2 = 1\cdot 1 + 3\cdot 2 = 7$.
+
+**(c)** $\det\mathbf{M} = 2\cdot 3 - (-1)\cdot 1 = 6 + 1 = 7$. Positive, so orientation is kept. Every area is multiplied by $7$: a rectangle of area $6$ becomes a shape of area $6\cdot 7 = 42$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Rotate first then stretch (or the other way round)">
+
+Let $\mathbf{R} = \begin{pmatrix} 0 & -1 \\ 1 & 0 \end{pmatrix}$ be the counter-clockwise rotation by $90^\circ$ and $\mathbf{D} = \begin{pmatrix} 3 & 0 \\ 0 & 1 \end{pmatrix}$ the stretch that triples the $x$ coordinate.
+
+**(a)** Compute $\mathbf{D}\mathbf{R}$ ($\mathbf{R}$ first, then $\mathbf{D}$) and $\mathbf{R}\mathbf{D}$ ($\mathbf{D}$ first, then $\mathbf{R}$) with the column-by-column method.
+
+**(b)** Compute the image of $(1, 2)$ under each of the two matrices, and check the result by applying the two transformations one after the other.
+
+**(c)** Compute the determinant of the two products. What do you notice?
+
+<Hint>
+
+The columns of $\mathbf{R}$ are $(0, 1)$ and $(-1, 0)$. For $\mathbf{D}\mathbf{R}$, apply $\mathbf{D}$ to each of these two columns.
+
+</Hint>
+
+<Solution>
+
+**(a)** For $\mathbf{D}\mathbf{R}$ we apply $\mathbf{D}$ to the columns of $\mathbf{R}$: $\mathbf{D}(0, 1) = (0, 1)$ and $\mathbf{D}(-1, 0) = (-3, 0)$. So
+
+$$
+\mathbf{D}\mathbf{R} = \begin{pmatrix} 0 & -3 \\ 1 & 0 \end{pmatrix}
+$$
+
+For $\mathbf{R}\mathbf{D}$ we apply $\mathbf{R}$ to the columns of $\mathbf{D}$, which are $(3, 0)$ and $(0, 1)$: $\mathbf{R}(3, 0) = (0, 3)$ and $\mathbf{R}(0, 1) = (-1, 0)$. So
+
+$$
+\mathbf{R}\mathbf{D} = \begin{pmatrix} 0 & -1 \\ 3 & 0 \end{pmatrix}
+$$
+
+**(b)** With the matrix: $\mathbf{D}\mathbf{R}(1, 2) = (0\cdot 1 - 3\cdot 2,\ 1\cdot 1 + 0\cdot 2) = (-6, 1)$ and $\mathbf{R}\mathbf{D}(1, 2) = (0\cdot 1 - 1\cdot 2,\ 3\cdot 1 + 0\cdot 2) = (-2, 3)$. Step by step: for $\mathbf{D}\mathbf{R}$, $\mathbf{R}(1, 2) = (-2, 1)$ and then $\mathbf{D}(-2, 1) = (-6, 1)$; for $\mathbf{R}\mathbf{D}$, $\mathbf{D}(1, 2) = (3, 2)$ and then $\mathbf{R}(3, 2) = (-2, 3)$. The results match, and they differ from each other: order matters.
+
+**(c)** $\det(\mathbf{D}\mathbf{R}) = 0\cdot 0 - (-3)\cdot 1 = 3$ and $\det(\mathbf{R}\mathbf{D}) = 0\cdot 0 - (-1)\cdot 3 = 3$. They are equal to each other and to $\det\mathbf{D}\cdot\det\mathbf{R} = 3\cdot 1$: the two matrices are different, but they multiply areas by the same factor.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="When the plane collapses">
+
+Let $\mathbf{M} = \begin{pmatrix} 1 & 2 \\ k & 6 \end{pmatrix}$.
+
+**(a)** For which value of $k$ is the matrix singular (that is, $\det\mathbf{M} = 0$)?
+
+**(b)** With that $k$, write $\mathbf{M}\mathbf{x}$ for $\mathbf{x} = (x_1, x_2)$ and show that all the images lie on a line. Where does $(1, 2)$ go?
+
+**(c)** Find two different points that land on the same point.
+
+<Hint>
+
+For (a) solve $1\cdot 6 - 2k = 0$. For (b) notice that the second column is a multiple of the first. For (c) try points on the axes.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\det\mathbf{M} = 1\cdot 6 - 2\cdot k = 6 - 2k$, which is $0$ for $k = 3$. Then $\mathbf{M} = \begin{pmatrix} 1 & 2 \\ 3 & 6 \end{pmatrix}$.
+
+**(b)** The columns are $(1, 3)$ and $(2, 6) = 2\,(1, 3)$, parallel. So
+
+$$
+\mathbf{M}\mathbf{x} = x_1\begin{pmatrix} 1 \\ 3 \end{pmatrix} + x_2\begin{pmatrix} 2 \\ 6 \end{pmatrix} = (x_1 + 2x_2)\begin{pmatrix} 1 \\ 3 \end{pmatrix}
+$$
+
+All the images are multiples of $(1, 3)$, that is, they lie on the line $y = 3x$. For $(1, 2)$ we have $x_1 + 2x_2 = 5$, so $\mathbf{M}(1, 2) = 5\,(1, 3) = (5, 15)$.
+
+**(c)** $\mathbf{M}(2, 0) = (2 + 0)\,(1, 3) = (2, 6)$ and $\mathbf{M}(0, 1) = (0 + 2)\,(1, 3) = (2, 6)$. Two different points, the same image: from $(2, 6)$ you cannot tell which of the two you started from, and that is why a singular matrix has no inverse.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Matrix times vector, determinant and product" starter={starter} solution={solution} tests={tests}>
+
+Implement the three functions you did by hand. `matvec(M, v)` computes $\mathbf{M}\mathbf{v}$ as a linear combination of the columns of $\mathbf{M}$. `det2(M)` computes $ad - bc$. `compose(A, B)` builds the matrix $\mathbf{A}\mathbf{B}$ by applying `matvec` to the columns of $\mathbf{B}$. The tests check the same numbers as the lesson: $\mathbf{M}(1, 2) = (0, 7)$ for $\mathbf{M} = \begin{pmatrix} 2 & -1 \\ 1 & 3 \end{pmatrix}$, and the two products $\mathbf{S}\mathbf{R}$ and $\mathbf{R}\mathbf{S}$ of the theory. Press *Run* to see the sample results and *Check* to run the tests.
+
+</CodeExercise>
+
+</ExerciseGroup>

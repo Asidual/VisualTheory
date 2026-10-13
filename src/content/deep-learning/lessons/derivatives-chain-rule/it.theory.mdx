@@ -1,0 +1,161 @@
+## Intuizione
+
+Guida un'auto e guarda il tachimetro: non ti dice dove sei, ti dice **quanto in fretta stai cambiando posizione** in questo istante. È l'idea di **derivata** (*derivative*). Sul grafico di una funzione, la derivata in un punto è la **pendenza** della curva lì: di quanto sale (o scende) $y$ per ogni unità di cui si sposta $x$.
+
+Come si misura una pendenza che cambia da punto a punto? Si prende un secondo punto della curva, a distanza $h$ dal primo, e si traccia la retta che li unisce: la **secante** (*secant line*). La sua pendenza è «quanto è cambiata $y$, diviso $h$». Poi si avvicina il secondo punto al primo. Man mano che $h$ si riduce, la secante ruota e si appoggia sulla curva, fino a diventare la **tangente** (*tangent line*): la retta che tocca la curva in quel solo punto. Se ingrandisci abbastanza la curva intorno al punto, vedi solo la tangente. Nell'anteprima in cima alla pagina muovi lo slider: la tangente scorre sulla parabola e si inclina diversamente in ogni punto. Nel laboratorio completo c'è anche la secante, con la larghezza $h$ regolabile.
+
+Perché serve a chi studia l'intelligenza artificiale? Perché *imparare* significa correggere i numeri interni di una rete, e per correggerli bisogna sapere **di quanto cambierebbe l'errore se si ritoccasse un numero**. Questa è esattamente una derivata: la pendenza dell'errore rispetto a quel numero. Una rete, però, non è una funzione sola: è una **catena** di funzioni, ognuna che prende l'uscita della precedente. Un piccolo spostamento in ingresso attraversa gli stadi uno dopo l'altro, come il movimento che passa da un ingranaggio al successivo: **ogni ingranaggio lo moltiplica per il proprio rapporto**, cioè per la sua derivata locale. La **regola della catena** (*chain rule*) dice proprio questo: la derivata dell'insieme è il prodotto delle derivate dei pezzi.
+
+Questa lezione serve a vedere la regola in azione sul caso che incontrerai ovunque: un neurone $\sigma(wx+b)$ e la domanda «quanto cambia l'uscita se ritocco il peso $w$?». Ritroverai questi strumenti nelle **funzioni di attivazione** (lezione 1.2), nella **discesa del gradiente** (lezione 2.2) e nella **backpropagation** (lezione 2.3).
+
+<Callout type="notation">
+
+- $f'(x)$ e $\dfrac{df}{dx}$ indicano la stessa cosa: la derivata di $f$ rispetto a $x$. La seconda forma (notazione di Leibniz) si legge «variazione di $f$ per variazione di $x$» ed è comoda quando le funzioni sono in catena.
+- $h$ è un piccolo spostamento di $x$; $\Delta y = f(x+h) - f(x)$ è la variazione corrispondente di $y$.
+- $u = g(x)$ è la variabile intermedia di una composizione: $y = f(u) = f(g(x))$.
+- $\sigma(z) = \dfrac{1}{1+e^{-z}}$ è la **sigmoide**. $x$ è l'input di un neurone, $w$ il suo peso, $b$ il bias. In questa lezione sono tutti numeri singoli (scalari), quindi non in grassetto: i vettori sono l'argomento della lezione 0.1.
+- Quando derivi rispetto a $w$ tieni fermi $x$ e $b$. Con più variabili si parla di derivate parziali ($\partial$), tema della lezione 0.4.
+
+</Callout>
+
+## Formalizzazione
+
+### La derivata come limite
+
+La pendenza della secante tra $x$ e $x+h$ è il rapporto incrementale; la derivata è il valore a cui tende quando $h \to 0$:
+
+$$
+f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}
+$$
+
+Un esempio con numeri. Prendiamo $f(x) = x^2$ nel punto $x = 1$, dove $f(1) = 1$. La pendenza della secante tra $1$ e $1+h$ è $\bigl((1+h)^2 - 1\bigr)/h$ e vale:
+
+- $h = 1$: $(4 - 1)/1 = 3$
+- $h = 0.5$: $(2.25 - 1)/0.5 = 2.5$
+- $h = 0.1$: $(1.21 - 1)/0.1 = 2.1$
+- $h = 0.01$: $(1.0201 - 1)/0.01 = 2.01$
+
+I valori si avvicinano a $2$, che è $f'(1)$. La tangente in $x_0$ è la retta $y = f(x_0) + f'(x_0)\,(x - x_0)$: qui $y = 1 + 2(x - 1)$. Per spostamenti piccoli la curva e la sua tangente quasi coincidono, cioè $f(x+h) \approx f(x) + f'(x)\,h$. Con $h = 0.1$ la tangente prevede $1 + 2\cdot 0.1 = 1.2$, mentre il valore vero è $1.1^2 = 1.21$.
+
+Poche regole bastano per questa lezione: la derivata di una costante è $0$; $(x^n)' = n\,x^{n-1}$; $(c\,f)' = c\,f'$ per una costante $c$; $(f+g)' = f' + g'$; $(e^{x})' = e^{x}$.
+
+### La regola della catena
+
+Se $y = f(u)$ e $u = g(x)$, cioè $y = f(g(x))$, la derivata di $y$ rispetto a $x$ è
+
+$$
+\frac{dy}{dx} = f'\bigl(g(x)\bigr)\cdot g'(x) \qquad\text{ovvero}\qquad \frac{dy}{dx} = \frac{dy}{du}\cdot\frac{du}{dx}
+$$
+
+Si legge come due ingranaggi in serie: uno spostamento $dx$ diventa $du = g'(x)\,dx$ dopo il primo, poi $dy = f'(u)\,du$ dopo il secondo. Per più funzioni in catena i fattori diventano tre, quattro, e così via: $\dfrac{dy}{dx} = \dfrac{dy}{dv}\cdot\dfrac{dv}{du}\cdot\dfrac{du}{dx}$.
+
+Esempio: $y = (3x+1)^2$ in $x = 1$. La funzione interna è $u = 3x + 1$, quella esterna $y = u^2$. In $x = 1$ si ha $u = 4$, poi $\dfrac{du}{dx} = 3$ e $\dfrac{dy}{du} = 2u = 8$. Quindi
+
+$$
+\frac{dy}{dx} = 8 \cdot 3 = 24
+$$
+
+Controllo: sviluppando, $y = 9x^2 + 6x + 1$, che ha derivata $18x + 6 = 24$ in $x = 1$.
+
+## Derivazione
+
+Qui ricaviamo i risultati che userai di più: la derivata di $x^2$ dalla definizione, quella della sigmoide, il motivo per cui la regola della catena funziona e, infine, la derivata di un neurone rispetto al suo peso.
+
+### Passo 1: la derivata di $x^2$ dal limite
+
+Sviluppiamo il numeratore del rapporto incrementale: $(x+h)^2 - x^2 = 2xh + h^2$. Dividendo per $h \neq 0$:
+
+$$
+\frac{(x+h)^2 - x^2}{h} = 2x + h
+$$
+
+Per $h \to 0$ resta $2x$, quindi $(x^2)' = 2x$. Nota che la secante ha pendenza esattamente $2x + h$: per questo, in $x = 1$, i valori trovati sopra erano $2 + h$. L'errore della secante è proporzionale a $h$.
+
+### Passo 2: la derivata della sigmoide
+
+Scriviamo $\sigma(z) = (1+e^{-z})^{-1}$: è una catena. La funzione esterna è la potenza $-1$, la cui derivata è $-(\cdot)^{-2}$. La funzione interna è $1 + e^{-z}$, la cui derivata è $-e^{-z}$: è ancora la regola della catena, perché $e^{-z}$ è $e^u$ con $u = -z$, quindi $\dfrac{d}{dz}e^{-z} = e^{u}\cdot\dfrac{du}{dz} = e^{-z}\cdot(-1)$. Moltiplicando i due fattori:
+
+$$
+\sigma'(z) = -\bigl(1+e^{-z}\bigr)^{-2}\cdot\bigl(-e^{-z}\bigr) = \frac{e^{-z}}{\bigl(1+e^{-z}\bigr)^{2}}
+$$
+
+Spezziamo la frazione in due fattori e osserviamo che $1 - \sigma(z) = \dfrac{1 + e^{-z} - 1}{1+e^{-z}} = \dfrac{e^{-z}}{1+e^{-z}}$:
+
+$$
+\sigma'(z) = \frac{1}{1+e^{-z}}\cdot\frac{e^{-z}}{1+e^{-z}} = \sigma(z)\,\bigl(1 - \sigma(z)\bigr)
+$$
+
+La derivata si calcola dal valore stesso della funzione. È massima dove $\sigma = \tfrac12$, cioè in $z = 0$, e vale $\tfrac12\cdot\tfrac12 = 0.25$. Si riduce in fretta allontanandosi: $\sigma'(2) \approx 0.105$, $\sigma'(5) \approx 0.0066$, $\sigma'(10) \approx 4.5\cdot 10^{-5}$.
+
+### Passo 3: perché la regola della catena funziona
+
+Sostituiamo a ogni funzione la sua tangente, valida per spostamenti piccoli. Uno spostamento $h$ di $x$ sposta $u = g(x)$ di $k = g(x+h) - g(x) \approx g'(x)\,h$. Quello spostamento $k$ sposta $y = f(u)$ di
+
+$$
+f(u + k) - f(u) \approx f'(u)\,k \approx f'(u)\,g'(x)\,h
+$$
+
+Dividendo per $h$ e facendo tendere $h$ a $0$, il rapporto tende a $f'(u)\,g'(x)$. Due rette messe in serie hanno come pendenza il prodotto delle pendenze: è questo il senso della regola.
+
+<Callout type="deep-dive" title="Una dimostrazione senza dividere per zero">
+
+Il ragionamento intuitivo «$\dfrac{\Delta y}{\Delta x} = \dfrac{\Delta y}{\Delta u}\cdot\dfrac{\Delta u}{\Delta x}$» ha un buco: se $\Delta u = 0$ per certi valori di $h$, la divisione non si può fare. Si evita così. Poiché $g$ è derivabile in $x$ si può scrivere $k = g(x+h) - g(x) = \bigl(g'(x) + \varepsilon_1(h)\bigr)h$, con $\varepsilon_1(h) \to 0$ per $h \to 0$. Poiché $f$ è derivabile in $u = g(x)$, per ogni $k$ vale $f(u+k) - f(u) = \bigl(f'(u) + \varepsilon_2(k)\bigr)k$, dove si pone $\varepsilon_2(0) = 0$ e $\varepsilon_2(k) \to 0$ per $k \to 0$. Mettendo insieme le due uguaglianze:
+
+$$
+\frac{f(g(x+h)) - f(g(x))}{h} = \bigl(f'(u) + \varepsilon_2(k)\bigr)\bigl(g'(x) + \varepsilon_1(h)\bigr)
+$$
+
+Per $h \to 0$ anche $k \to 0$ (perché $g$ è continua), quindi $\varepsilon_1 \to 0$ e $\varepsilon_2 \to 0$ e il limite è $f'(u)\,g'(x)$. Il caso $k = 0$ non crea problemi: in quel caso entrambi i membri della seconda uguaglianza sono nulli.
+
+</Callout>
+
+### Passo 4: derivare $\sigma(wx+b)$ rispetto a $w$
+
+Questo è il calcolo centrale del laboratorio, scenario *Difficile*. Un neurone con input $x$, peso $w$ e bias $b$ dà $y = \sigma(wx + b)$. È una catena a due stadi: $u = wx + b$ e $y = \sigma(u)$. Rispetto a $w$, con $x$ e $b$ costanti:
+
+$$
+\frac{du}{dw} = x, \qquad \frac{dy}{du} = \sigma'(u) = \sigma(u)\bigl(1-\sigma(u)\bigr)
+$$
+
+Il prodotto dei due ingranaggi dà
+
+$$
+\frac{dy}{dw} = \sigma'(wx+b)\cdot x = x\,\sigma(u)\bigl(1-\sigma(u)\bigr)
+$$
+
+Con numeri: $x = 2$, $b = -1$, $w = 1$. Allora $u = 2\cdot 1 - 1 = 1$, $\sigma(1) \approx 0.7311$ e $\sigma'(1) = 0.7311\cdot 0.2689 \approx 0.1966$. Quindi
+
+$$
+\frac{dy}{dw} = 2 \cdot 0.1966 \approx 0.3932
+$$
+
+Verifica con la secante: per $h = 0.001$, $\bigl(\sigma(2\cdot 1.001 - 1) - \sigma(1)\bigr)/0.001 \approx 0.3930$, vicino a $0.3932$. Se $w$ aumenta di $0.1$, la previsione lineare dà $\Delta y \approx 0.3932\cdot 0.1 = 0.0393$, mentre il valore vero è $\sigma(1.2) - \sigma(1) \approx 0.0375$: la differenza è dovuta al fatto che con $h$ non piccolissimo la curva si piega.
+
+Per il bias la catena è identica, ma $\dfrac{du}{db} = 1$: quindi $\dfrac{dy}{db} = \sigma'(u) \approx 0.1966$ nello stesso punto.
+
+<Callout type="mistake">
+
+**Dimenticare la derivata dell'ingranaggio interno.** Derivare $\sigma(wx+b)$ rispetto a $w$ e fermarsi a $\sigma'(wx+b)$ è l'errore più comune. Nel punto del paragrafo precedente darebbe $0.1966$, invece di $0.3932$: metà del valore corretto, perché si è saltato il fattore $x = 2$. Allo stesso modo, $\dfrac{d}{dx}(3x+1)^2$ non è $2(3x+1) = 8$ in $x=1$, ma $8\cdot 3 = 24$. Un controllo rapido: con $x = 0$ il peso non influenza l'uscita, quindi la derivata rispetto a $w$ deve essere $0$, e solo il fattore interno $x$ lo garantisce.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+**Saturazione.** Il fattore $\sigma'(u)$ si annulla quando $|u|$ cresce. Prendiamo $x = 3$, $w = 2$, $b = -1$: $u = 5$, $\sigma'(5) \approx 0.0066$ e $\dfrac{dy}{dw} = 3\cdot 0.0066 \approx 0.02$. Nonostante l'input grande, ritoccare $w$ quasi non cambia l'uscita: il neurone è **saturo**. Un passo di discesa del gradiente sposta di pochissimo quel peso, e il suo apprendimento rallenta.
+
+**Catene lunghe di derivate piccole.** In una rete profonda, il gradiente verso i primi strati è un prodotto di molti fattori, uno per strato. Ogni fattore di tipo sigmoide vale al massimo $0.25$, quindi con $10$ strati il prodotto è al massimo $0.25^{10} \approx 9.5\cdot 10^{-7}$: il segnale praticamente scompare. È il problema dei **gradienti che svaniscono**, che riprenderemo nella lezione 2.8 (con fattori maggiori di $1$ succede il contrario e il gradiente esplode).
+
+**Punti senza derivata.** Una curva con uno spigolo non ha una tangente unica. Per $|x|$ in $x = 0$ le secanti a destra hanno pendenza $+1$ e quelle a sinistra $-1$: il limite non esiste. La ReLU ha lo stesso spigolo in $0$ e nella pratica si sceglie per convenzione un valore (di solito $0$). Funziona perché è rarissimo cadere esattamente su quel punto.
+
+**Calcolare la derivata con il computer.** Si può approssimare $f'(x)$ con una secante molto stretta. Un $h$ troppo grande dà un errore sistematico (per $x^2$ in $x = 1$ la secante con $h = 0.1$ vale $2.1$). Ma anche un $h$ troppo piccolo è un guaio: in aritmetica a precisione finita $(1+h)^2 - 1$ perde le cifre significative. In Python a doppia precisione, con $h = 10^{-8}$ si ottiene $1.99999998\ldots$ (ottimo), con $h = 10^{-12}$ si ottiene $2.00018$ (già impreciso) e con $h = 10^{-16}$ si ottiene $0.0$, del tutto sbagliato. Per questo le reti usano la regola della catena in forma esatta, e non le differenze finite.
+
+Il [laboratorio completo](#lab) mette in scena questi comportamenti. **Facile** (*La parabola*) per vedere la secante diventare tangente e per provare un ingranaggio interno. **Medio** (*La sigmoide e la saturazione*) per vedere la pendenza svanire sulle code. **Difficile** (*Derivare σ(wx + b) rispetto a w*) per il calcolo del paragrafo precedente, con input e bias regolabili. Usa i pulsanti «Provalo» e poi cambia gli slider.
+
+## Riepilogo
+
+- La **derivata** $f'(x)$ è la pendenza della tangente in $x$: il limite della pendenza della secante $\dfrac{f(x+h) - f(x)}{h}$ per $h \to 0$. Per spostamenti piccoli, $f(x+h) \approx f(x) + f'(x)\,h$.
+- Regole usate: $(x^n)' = n\,x^{n-1}$, la derivata è lineare, $(e^x)' = e^x$ e $\sigma'(z) = \sigma(z)\bigl(1-\sigma(z)\bigr)$, che vale al massimo $0.25$.
+- **Regola della catena**: $\dfrac{dy}{dx} = f'\bigl(g(x)\bigr)\cdot g'(x)$. Lo spostamento attraversa gli stadi come una serie di ingranaggi e ogni stadio lo moltiplica per la propria derivata locale.
+- Per un neurone, $\dfrac{d}{dw}\,\sigma(wx+b) = \sigma'(wx+b)\cdot x$. Il fattore interno $x$ non si dimentica, e la derivata è piccola se il neurone è saturo ($|wx+b|$ grande) o se l'input è piccolo.
+- Prodotti di molte derivate piccole fanno svanire il gradiente nelle reti profonde.
+- Con più variabili questa idea si estende al **gradiente** (lezione 0.4); la discesa del gradiente (lezione 2.2) lo usa per correggere i pesi e la **backpropagation** (lezione 2.3) è la regola della catena applicata sistematicamente a tutta la rete.

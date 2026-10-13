@@ -1,0 +1,264 @@
+## Intuition
+
+Picture yourself on top of a mountain wrapped in thick fog, trying to reach the valley. You cannot see the landscape; all you can see is the ground at your feet. But you can feel which way the ground slopes down most steeply. The strategy is simple: take a step in that direction, stop, feel the slope again, and take another step. If your steps are small enough, sooner or later you reach a place where the ground is flat: the bottom of a valley.
+
+This is **gradient descent**, the algorithm through which almost every neural network learns. The "landscape" is the **loss function** $\mathcal{L}$, which measures how wrong the model is: the height at a point is the error the network makes with those particular weights. Your "coordinates" on the terrain are the network's **parameters** $\boldsymbol{\theta}$, all of its weights stacked into one vector. Learning means going downhill: finding the values of $\boldsymbol{\theta}$ that make $\mathcal{L}$ as low as possible.
+
+Two choices decide how the descent goes:
+
+- **the direction**: where the ground falls most steeply, which is exactly the information the gradient provides;
+- **the step length**: how far you trust the slope you feel. It is controlled by a single number, the **learning rate** $\eta$.
+
+Steps that are too short mean hours of walking; steps that are too long make you leap over the valley and land higher than where you started. In the preview at the top of the page, drag the $\eta$ slider and watch the ball's path: that is the whole story in miniature. The rest of the lesson explains *why* it happens and *where* the method breaks down.
+
+<Callout type="notation">
+
+- $\boldsymbol{\theta}$ is the vector of all model parameters; $\boldsymbol{\theta}_t$ is its value after $t$ steps. The subscript $t$ counts iterations, not layers (layers use a parenthesized superscript, as in $\mathbf{W}^{(l)}$).
+- $\mathcal{L}(\boldsymbol{\theta})$ is the loss. When we study an arbitrary function to minimize, for instance in the lab, we call it $f$: in a network, $f$ is the loss.
+- $\eta$ is the learning rate, a positive number.
+- $\nabla_{\boldsymbol{\theta}}\mathcal{L}$ is the gradient of the loss with respect to the parameters: a vector with one component per parameter.
+
+</Callout>
+
+## Formalization
+
+The update rule computes the new parameters by subtracting from the current ones a step proportional to the gradient of the loss:
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)
+$$
+
+The gradient collects the partial derivatives of the loss into a vector, one per parameter; the component $\partial\mathcal{L}/\partial\theta_i$ tells you how much $\mathcal{L}$ changes if only $\theta_i$ moves:
+
+$$
+\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}) = \left(\frac{\partial \mathcal{L}}{\partial \theta_1}, \frac{\partial \mathcal{L}}{\partial \theta_2}, \dots, \frac{\partial \mathcal{L}}{\partial \theta_n}\right)
+$$
+
+A worked example. Take the "bowl" from the lab's first scenario, $f(x, y) = x^2 + y^2$. The partial derivatives are $\partial f/\partial x = 2x$ and $\partial f/\partial y = 2y$, so $\nabla f(x, y) = (2x, 2y)$. Start from $(x_0, y_0) = (1.6,\ 1.2)$ with $\eta = 0.1$. The gradient there is $(3.2,\ 2.4)$, the step is $\eta\nabla f = (0.32,\ 0.24)$, and the next point is
+
+$$
+(x_1, y_1) = (1.6 - 0.32,\ 1.2 - 0.24) = (1.28,\ 0.96)
+$$
+
+Each coordinate has been multiplied by $0.8$. Repeating the computation, the point creeps toward the origin, which is the minimum.
+
+The full algorithm has four ingredients: a starting point $\boldsymbol{\theta}_0$, a learning rate $\eta$, the update rule above, and a stopping criterion. The most common criterion is to stop when the gradient is almost zero, $\|\nabla\mathcal{L}\| < \varepsilon$, or after a maximum number of steps. The lab uses $\varepsilon = 10^{-6}$ and at most 500 steps.
+
+### Why the gradient
+
+It remains to justify the choice of direction. To measure how $f$ changes when we move a little in some direction, we use the **directional derivative**. For a unit vector $\mathbf{u}$ (that is, $\|\mathbf{u}\| = 1$), the directional derivative is the dot product of the gradient with the direction, which can be written with the angle $\varphi$ between the two vectors:
+
+$$
+D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u} = \|\nabla f\|\,\|\mathbf{u}\|\cos\varphi = \|\nabla f\|\cos\varphi
+$$
+
+The length $\|\nabla f\|$ is fixed by where we stand; the only thing we get to choose is the direction, that is $\varphi$. The cosine is largest ($=1$) at $\varphi = 0$: the steepest ascent points along the gradient. It is smallest ($=-1$) at $\varphi = \pi$: the steepest descent points the opposite way, along $-\nabla f$, and the rate of descent is exactly $\|\nabla f\|$. That is why the update rule has a minus sign.
+
+<Callout type="insight">
+
+The gradient is **perpendicular to the level curves**. Along a level curve the function always has the same value, so its derivative along the curve's tangent is zero: $\nabla f\cdot\mathbf{t} = 0$ for every tangent vector $\mathbf{t}$. A vector whose dot product with the tangent is zero is perpendicular to it. In the full lab you will see the path cross the contour lines at right angles: where the lines are packed together the terrain is steep, and the step is longer.
+
+</Callout>
+
+## Derivation
+
+We answer two questions here: (1) why does a step against the gradient *reduce* the loss, and how small must it be? (2) is there a largest value of $\eta$ beyond which the algorithm stops working?
+
+### Step 1: the linear approximation
+
+The first-order Taylor expansion estimates the loss after a small displacement $\mathbf{v}$ using only the value and the gradient at the starting point:
+
+$$
+\mathcal{L}(\boldsymbol{\theta} + \mathbf{v}) \approx \mathcal{L}(\boldsymbol{\theta}) + \nabla\mathcal{L}(\boldsymbol{\theta})^{\top}\mathbf{v}
+$$
+
+### Step 2: plug in the descent step
+
+The gradient descent step is $\mathbf{v} = -\eta\,\nabla\mathcal{L}(\boldsymbol{\theta})$. To keep the algebra readable, write $\mathbf{g} = \nabla\mathcal{L}(\boldsymbol{\theta})$. Substituting, and recalling that $\mathbf{g}^{\top}\mathbf{g} = \|\mathbf{g}\|^2$:
+
+$$
+\begin{aligned}
+\mathcal{L}(\boldsymbol{\theta} - \eta\,\mathbf{g}) &\approx \mathcal{L}(\boldsymbol{\theta}) + \mathbf{g}^{\top}(-\eta\,\mathbf{g}) \\
+&= \mathcal{L}(\boldsymbol{\theta}) - \eta\,\mathbf{g}^{\top}\mathbf{g} \\
+&= \mathcal{L}(\boldsymbol{\theta}) - \eta\,\|\mathbf{g}\|^2
+\end{aligned}
+$$
+
+If $\mathbf{g}\neq\mathbf{0}$ and $\eta > 0$, the term $\eta\|\mathbf{g}\|^2$ is strictly positive: the loss drops by about $\eta\|\mathbf{g}\|^2$. The word "about" matters. The linear approximation holds only near $\boldsymbol{\theta}$, and a step that is too long leaves that neighborhood. The next step says how long a step can be.
+
+### Step 3: how long can the step be
+
+Let us add the second-order term. Let $\mathbf{H}$ be the **Hessian matrix**, the matrix of second derivatives of $\mathcal{L}$ at $\boldsymbol{\theta}$. For a quadratic function the expansion stops exactly here; for any other function it is valid as long as the higher-order terms are negligible:
+
+$$
+\mathcal{L}(\boldsymbol{\theta} + \mathbf{v}) \approx \mathcal{L}(\boldsymbol{\theta}) + \mathbf{g}^{\top}\mathbf{v} + \tfrac{1}{2}\,\mathbf{v}^{\top}\mathbf{H}\,\mathbf{v}
+$$
+
+With $\mathbf{v} = -\eta\,\mathbf{g}$, the linear term gives $-\eta\|\mathbf{g}\|^2$ as before and the quadratic term gives $\tfrac{1}{2}\eta^2\,\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g}$:
+
+$$
+\mathcal{L}(\boldsymbol{\theta} - \eta\,\mathbf{g}) \approx \mathcal{L}(\boldsymbol{\theta}) - \eta\,\|\mathbf{g}\|^2 + \tfrac{\eta^2}{2}\,\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g}
+$$
+
+The loss goes down if the sum of the last two terms is negative. Dividing by $\eta > 0$, the condition is $\tfrac{\eta}{2}\,\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g} < \|\mathbf{g}\|^2$, that is (when $\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g} > 0$)
+
+$$
+\eta < \frac{2\,\|\mathbf{g}\|^2}{\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g}}
+$$
+
+The second-order term is the one that "bites": it is positive when the terrain curves upward, and a learning rate that is too large lets it win over the descent term. If instead $\mathbf{g}^{\top}\mathbf{H}\,\mathbf{g} \le 0$ (the terrain curves downward along $\mathbf{g}$), the loss drops for any $\eta$, within the limits of the approximation.
+
+### Step 4: the model case $f(x) = \tfrac{\lambda}{2}x^2$
+
+To get an exact condition we study the one-variable parabola, which is what every smooth minimum looks like up close. The function and its derivative are
+
+$$
+f(x) = \frac{\lambda}{2}x^2, \qquad f'(x) = \lambda x, \qquad \lambda > 0
+$$
+
+where $\lambda$ is the **curvature** (the second derivative): a large $\lambda$ means a narrow, steep parabola. Plugging the derivative into the update rule and factoring out $x_t$:
+
+$$
+x_{t+1} = x_t - \eta\,\lambda x_t = (1 - \eta\lambda)\,x_t
+$$
+
+At every step $x$ is multiplied by the same number $\rho = 1 - \eta\lambda$. Applying the rule $t$ times gives the closed form
+
+$$
+x_t = (1 - \eta\lambda)^t\,x_0
+$$
+
+A power $\rho^t$ tends to zero as $t\to\infty$ if and only if $|\rho| < 1$. Solving the inequality one step at a time:
+
+$$
+|1 - \eta\lambda| < 1 \iff -1 < 1 - \eta\lambda < 1 \iff -2 < -\eta\lambda < 0 \iff 0 < \eta\lambda < 2
+$$
+
+Since $\lambda > 0$, dividing by $\lambda$ does not flip the inequalities, and we get the convergence condition:
+
+$$
+0 < \eta < \frac{2}{\lambda}
+$$
+
+The factor $\rho = 1 - \eta\lambda$ also describes *how* the method converges. Five regimes, all reproducible in the lab (the *Easy* scenario has a guided example for $\rho = 0$, that is $\eta = 0.5$, which the slider cannot set exactly):
+
+- $0 < \eta < 1/\lambda$: $\rho\in(0, 1)$. Monotone convergence: the point descends without overshooting the minimum. The smaller $\eta$ is, the closer $\rho$ is to 1 and the slower the descent.
+- $\eta = 1/\lambda$: $\rho = 0$. The minimum is reached in a single step.
+- $1/\lambda < \eta < 2/\lambda$: $\rho\in(-1, 0)$. The point overshoots the minimum at every step, but the swings shrink: it converges, zig-zagging.
+- $\eta = 2/\lambda$: $\rho = -1$. The point jumps between $+x_0$ and $-x_0$ forever: oscillation, no convergence.
+- $\eta > 2/\lambda$: $|\rho| > 1$. The amplitude grows at every step: **divergence**.
+
+The loss follows an equally simple rule: $f(x_t) = \tfrac{\lambda}{2}\rho^{2t}x_0^2$, so it is multiplied by $\rho^2$ at every step.
+
+<Callout type="mistake">
+
+**A larger learning rate does not mean faster convergence.** The speed depends on $|\rho| = |1 - \eta\lambda|$, which is smallest at $\eta = 1/\lambda$, not at the largest admissible $\eta$. On the bowl $x^2 + y^2$ (where $\lambda = 2$), $\eta = 0.5$ reaches the minimum in a single step; $\eta = 0.9$ converges at the same speed as $\eta = 0.1$ ($|\rho| = 0.8$ in both cases) but bounces from side to side; $\eta = 1$ never converges. Past half of the limit $2/\lambda$ you lose speed instead of gaining it.
+
+</Callout>
+
+### Step 5: back to the lab (the *Easy* scenario)
+
+The bowl $f(x, y) = x^2 + y^2$ can be written as $\tfrac{\lambda}{2}x^2 + \tfrac{\lambda}{2}y^2$ with $\lambda = 2$, and the two coordinates evolve independently with the same factor $\rho = 1 - 2\eta$. The stability limit is $2/\lambda = 1$. The lab's numbers then fall out:
+
+- $\eta = 0.1$: $\rho = 0.8$. The gradient has norm $2\,\|(x, y)\| = 4\cdot 0.8^k$ at step $k$, and drops below $10^{-6}$ when $0.8^k < 2.5\cdot 10^{-7}$, that is for $k > \ln(2.5\cdot 10^{-7})/\ln(0.8) \approx 68.1$: the lab converges in **69 steps**.
+- $\eta = 0.01$: $\rho = 0.98$. After 500 steps the distance from the minimum is $2\cdot 0.98^{500} \approx 8\cdot 10^{-5}$ (the starting point is at distance $2$ from the origin): it has not arrived yet, but it is still descending. This is the "too slow" outcome.
+- $\eta = 1$: $\rho = -1$. Every step sends $(x, y)$ to $(-x, -y)$: a perfect oscillation.
+- $\eta = 1.05$: $\rho = -1.1$. The distance grows by 10% per step and the loss exceeds $10^6$ after **66 steps**: divergence.
+
+### Step 6: two different curvatures (the *Medium* scenario)
+
+Now take $f(x, y) = x^2 + 10\,y^2$, with curvature $\lambda_x = 2$ along $x$ and $\lambda_y = 20$ along $y$. The gradient is $(2x,\ 20y)$ and the update splits into the two coordinates:
+
+$$
+x_{t+1} = (1 - 2\eta)\,x_t, \qquad y_{t+1} = (1 - 20\eta)\,y_t
+$$
+
+Convergence needs both conditions: $\eta < 2/2 = 1$ for $x$ and $\eta < 2/20 = 0.1$ for $y$. The stricter one wins: **the stability limit is set by the largest curvature**, $\eta < 2/\lambda_{\max}$. In the lab, $\eta = 0.1$ gives $\rho_y = -1$ and $y$ bounces between $+0.8$ and $-0.8$ while $x$ reaches zero; $\eta = 0.11$ gives $\rho_y = -1.2$ and the path blows up (33 steps) even though the $x$ direction would be perfectly stable.
+
+The speed, by contrast, is decided by the slowest component, that is by the factor with the largest absolute value, $\max(|1 - \eta\lambda_{\min}|,\ |1 - \eta\lambda_{\max}|)$. While $\eta$ is small, the smallest-curvature factor $1 - \eta\lambda_{\min}$ dominates, and it improves (approaches zero) as $\eta$ grows. But beyond $\eta = 1/\lambda_{\max}$ the largest-curvature factor changes sign and its absolute value $\eta\lambda_{\max} - 1$ starts to grow. The best compromise is where the two absolute values are equal with opposite signs: $1 - \eta\lambda_{\min} = -(1 - \eta\lambda_{\max})$. Solving,
+
+$$
+2 = \eta(\lambda_{\min} + \lambda_{\max}) \quad\Longrightarrow\quad \eta^{*} = \frac{2}{\lambda_{\min} + \lambda_{\max}}
+$$
+
+and the corresponding factor is
+
+$$
+\rho^{*} = 1 - \frac{2\lambda_{\min}}{\lambda_{\min} + \lambda_{\max}} = \frac{\lambda_{\max} - \lambda_{\min}}{\lambda_{\max} + \lambda_{\min}} = \frac{\kappa - 1}{\kappa + 1}, \qquad \kappa = \frac{\lambda_{\max}}{\lambda_{\min}}
+$$
+
+The ratio $\kappa$ is the **condition number**. For the valley $x^2 + 10y^2$, $\kappa = 10$, $\eta^* = 2/22 \approx 0.091$ and $\rho^* = 9/11 \approx 0.82$. The two values the lab suggests agree with this: with $\eta = 0.05 = 1/\lambda_y$ the $y$ coordinate drops to zero in a single step, but $x$ proceeds with $\rho_x = 0.9$ and it takes **144 steps**; with $\eta = 0.09$ we get $\rho_y = -0.8$ (a damped zig-zag) and $\rho_x = 0.82$, so **77 steps** are enough.
+
+<Callout type="deep-dive" title="Convergence for convex functions with an L-Lipschitz gradient">
+
+Here we call $f$ the function to minimize and reserve $L$ for the Lipschitz constant of the gradient, to avoid confusion with the loss $\mathcal{L}$. Assumptions: $f$ is convex and $\|\nabla f(\mathbf{a}) - \nabla f(\mathbf{b})\| \le L\,\|\mathbf{a} - \mathbf{b}\|$ for every pair of points. Let $\boldsymbol{\theta}^{*}$ be a minimizer and $f^{*} = f(\boldsymbol{\theta}^{*})$. With $\eta \le 1/L$,
+
+$$
+f(\boldsymbol{\theta}_t) - f^{*} \;\le\; \frac{\|\boldsymbol{\theta}_0 - \boldsymbol{\theta}^{*}\|^2}{2\,\eta\,t}
+$$
+
+**(a) Descent lemma.** The Lipschitz assumption implies, for all $\mathbf{a}, \mathbf{b}$:
+
+$$
+f(\mathbf{b}) \le f(\mathbf{a}) + \nabla f(\mathbf{a})^{\top}(\mathbf{b} - \mathbf{a}) + \frac{L}{2}\|\mathbf{b} - \mathbf{a}\|^2
+$$
+
+Indeed $f(\mathbf{b}) - f(\mathbf{a}) - \nabla f(\mathbf{a})^{\top}(\mathbf{b} - \mathbf{a}) = \int_0^1 \big(\nabla f(\mathbf{a} + s(\mathbf{b} - \mathbf{a})) - \nabla f(\mathbf{a})\big)^{\top}(\mathbf{b} - \mathbf{a})\,ds$, and by Cauchy–Schwarz and the Lipschitz property the integrand is at most $L s\,\|\mathbf{b} - \mathbf{a}\|^2$; integrating over $s\in[0, 1]$ gives $\tfrac{L}{2}\|\mathbf{b} - \mathbf{a}\|^2$.
+
+**(b) A step goes downhill.** Let $\mathbf{g} = \nabla f(\boldsymbol{\theta})$ and $\boldsymbol{\theta}^{+} = \boldsymbol{\theta} - \eta\,\mathbf{g}$. Applying (a) with $\mathbf{a} = \boldsymbol{\theta}$, $\mathbf{b} = \boldsymbol{\theta}^{+}$:
+
+$$
+f(\boldsymbol{\theta}^{+}) \le f(\boldsymbol{\theta}) - \eta\|\mathbf{g}\|^2 + \frac{L\eta^2}{2}\|\mathbf{g}\|^2 = f(\boldsymbol{\theta}) - \eta\Big(1 - \frac{L\eta}{2}\Big)\|\mathbf{g}\|^2 \le f(\boldsymbol{\theta}) - \frac{\eta}{2}\|\mathbf{g}\|^2
+$$
+
+the last inequality uses $L\eta \le 1$. In particular $f(\boldsymbol{\theta}_t)$ never increases.
+
+**(c) Convexity.** For a convex function, $f^{*} \ge f(\boldsymbol{\theta}) + \mathbf{g}^{\top}(\boldsymbol{\theta}^{*} - \boldsymbol{\theta})$, that is $f(\boldsymbol{\theta}) - f^{*} \le \mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*})$. Combining with (b):
+
+$$
+f(\boldsymbol{\theta}^{+}) - f^{*} \le \mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*}) - \frac{\eta}{2}\|\mathbf{g}\|^2
+$$
+
+**(d) The squared-norm identity.** Expanding $\|\boldsymbol{\theta}^{+} - \boldsymbol{\theta}^{*}\|^2 = \|\boldsymbol{\theta} - \boldsymbol{\theta}^{*} - \eta\,\mathbf{g}\|^2$ gives $\|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2 - 2\eta\,\mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*}) + \eta^2\|\mathbf{g}\|^2$. Solving for the dot product:
+
+$$
+\mathbf{g}^{\top}(\boldsymbol{\theta} - \boldsymbol{\theta}^{*}) - \frac{\eta}{2}\|\mathbf{g}\|^2 = \frac{1}{2\eta}\Big(\|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2 - \|\boldsymbol{\theta}^{+} - \boldsymbol{\theta}^{*}\|^2\Big)
+$$
+
+Substituting into (c): $f(\boldsymbol{\theta}^{+}) - f^{*} \le \tfrac{1}{2\eta}\big(\|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2 - \|\boldsymbol{\theta}^{+} - \boldsymbol{\theta}^{*}\|^2\big)$.
+
+**(e) Telescoping sum.** Writing the inequality of (d) for steps $0, \dots, t-1$ and adding, the intermediate terms cancel:
+
+$$
+\sum_{k=1}^{t}\big(f(\boldsymbol{\theta}_k) - f^{*}\big) \le \frac{1}{2\eta}\Big(\|\boldsymbol{\theta}_0 - \boldsymbol{\theta}^{*}\|^2 - \|\boldsymbol{\theta}_t - \boldsymbol{\theta}^{*}\|^2\Big) \le \frac{\|\boldsymbol{\theta}_0 - \boldsymbol{\theta}^{*}\|^2}{2\eta}
+$$
+
+By (b), $f(\boldsymbol{\theta}_k)$ is non-increasing, so the last term is the smallest in the sum: $t\,\big(f(\boldsymbol{\theta}_t) - f^{*}\big) \le \sum_{k=1}^{t}\big(f(\boldsymbol{\theta}_k) - f^{*}\big)$. Dividing by $t$ gives the claim.
+
+The result says the error decays like $1/t$ with no further assumptions. With strong convexity, as in the parabolas above, convergence is instead geometric: $\rho^t$.
+
+</Callout>
+
+## When things go wrong
+
+Gradient descent works beautifully on a bowl. Neural network landscapes are far less friendly. Here are the four classic problems.
+
+**Elongated valleys and zig-zag.** When the curvatures in different directions are very different (large $\kappa$), the level curves are stretched ellipses and the gradient does not point at the minimum: it is perpendicular to the curves, so it points almost across the valley. A small step, suited to the steep walls, is too timid to make progress along the flat floor; a large step, suited to the floor, bounces from wall to wall. The number of steps grows roughly in proportion to $\kappa$: for large $\kappa$, $\rho^{*} = \tfrac{\kappa-1}{\kappa+1} \approx 1 - \tfrac{2}{\kappa}$. You see it in the lab's *Medium* scenario, with $\kappa = 10$; in real networks $\kappa$ can be in the millions. Optimizers that remember their previous direction (lesson 2.5) and normalization layers (lesson 3.4) exist to ease this problem.
+
+**Local minima.** If the loss is not convex it can have several valleys. Gradient descent is **local**: it sees only the slope under its feet and ends up in the minimum of the valley it happens to be in. In the *Hard* scenario the function $f(x, y) = (x^2 - 1)^2 + y^2$ has two minima at $(\pm 1,\ 0)$: starting from $x = 0.1$ you reach $(1, 0)$, starting from $x = -0.1$ you reach $(-1, 0)$, and moving by $0.2$ is enough to change the destination. In practice, for very large networks, empirical evidence suggests that the local minima one lands in often have a loss close to the best one, and that the more frequent obstacles are different ones: saddles and plateaus.
+
+**Saddle points.** At a saddle point the gradient is zero, yet the point is not a minimum: the terrain rises in some directions and falls in others. In the same function, at $(0, 0)$ the second derivative along $x$ is $12x^2 - 4 = -4$ (negative: the terrain falls) and along $y$ it is $2$ (positive: it rises). If you start exactly on $x = 0$, the $x$ component of the gradient, $4x(x^2 - 1)$, is zero at every point of that line: the point slides along $y$ and stops at the saddle, where the gradient vanishes. The slightest perturbation breaks the tie: near $x = 0$ we have $x_{t+1} \approx (1 + 4\eta)\,x_t$, so any error grows at every step and the point slides away. The noise of SGD (lesson 2.4) helps precisely here.
+
+**Plateaus.** A region where the loss is nearly flat has a nearly zero gradient: the steps $\eta\|\nabla\mathcal{L}\|$ become tiny and the algorithm slows to a crawl. Worse, the criterion $\|\nabla\mathcal{L}\| < \varepsilon$ may declare "convergence" on a plateau far from the minimum. It happens, for example, when activation functions saturate (lesson 1.2), and it is the doorstep of the vanishing gradient problem (lesson 2.8).
+
+The [full lab](#lab) stages these behaviors one scenario at a time. **Easy** (*The bowl*) shows the regimes of the factor $\rho$. **Medium** (*The elongated valley*) shows the zig-zag and the condition number. **Hard** (*Two valleys and a mountain pass*) shows different minima, a saddle, and a learning rate that oscillates even though the minimum is right there. Near the minima $(\pm 1, 0)$ the curvature along $x$ is $12\cdot 1 - 4 = 8$, so the limit is $2/8 = 0.25$, and with $\eta = 0.3$ the point jumps between $x \approx 0.73$ and $x \approx 1.14$ without ever settling. Use the "Try it" buttons to replay these experiments, then move the sliders yourself.
+
+## Summary
+
+- **Gradient descent** minimizes a function by repeating $\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)$.
+- The gradient points in the direction of steepest ascent and is perpendicular to the level curves; the minus sign takes us downhill. To first order, a step $-\eta\nabla\mathcal{L}$ lowers the loss by about $\eta\|\nabla\mathcal{L}\|^2$.
+- On a parabola $\tfrac{\lambda}{2}x^2$ every step multiplies $x$ by $1 - \eta\lambda$: the method converges if and only if $0 < \eta < 2/\lambda$, and the best factor is obtained at $\eta = 1/\lambda$. Beyond $2/\lambda$ it diverges.
+- With several directions, **the stability limit is set by the largest curvature** and the speed by the smallest. The ratio $\kappa = \lambda_{\max}/\lambda_{\min}$ measures how ill-conditioned the problem is.
+- A larger learning rate is not always faster, and past the limit it does not converge at all.
+- Local minima, saddles and plateaus are why gradient descent on real networks calls for more sophisticated optimizers.
+- To apply it you need the gradients of all the weights: the **backpropagation** algorithm (lesson 2.3) computes them. Using only part of the data at each step is the subject of **SGD and mini-batches** (lesson 2.4), and making the method more robust is the job of **optimizers** (lesson 2.5).

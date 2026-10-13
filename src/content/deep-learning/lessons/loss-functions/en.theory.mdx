@@ -1,0 +1,280 @@
+## Intuition
+
+To learn, a network needs a grade. Not a verdict in words, but **a single number** that says how wrong it was: if the number goes down, the network is improving; if it goes up, it is getting worse. This number is the **loss function**, and it is the "landscape" that gradient descent (lesson 2.2) walks across. Everything a network learns, it learns in order to make the loss small: if the loss is badly chosen, the network learns the wrong thing, or learns it badly.
+
+A good loss meets four conditions:
+
+- **it is zero only when the prediction is perfect**, and it is never negative;
+- **it grows as the error grows**: being more wrong must cost more;
+- **it is differentiable**, almost everywhere, because gradient descent needs a slope;
+- **it gives a useful signal when the model is badly wrong.** If the network is far from the right answer, the slope must be steep and point the right way, not vanish.
+
+The fourth condition is the subtle one, and we will see it at work: two losses can give a wrong prediction almost the same "grade", yet one of them reacts with a push a hundred times stronger.
+
+The choice of loss depends on what kind of answer you ask of the network:
+
+- if the answer is **a number** (the price of a house, tomorrow's temperature), what matters is *how far off you are*: this is **regression**, and you use errors such as the square or the absolute value of the difference;
+- if the answer is **a class** (cat or dog, a digit from 0 to 9), what matters is *how much probability you gave to the right answer*: this is **classification**, and you use the **cross-entropy**.
+
+In the preview at the top of the page, drag the prediction $\hat y$ and watch the three curves: the loss of a single example, as a function of what the model predicts when the right answer is $y = 1$. The rest of the lesson explains why the curves have that shape and what it means for learning.
+
+<Callout type="notation">
+
+- $y$ is the **true value** (the right answer, also called the *label* or *target*) and $\hat y$ is the model's **prediction**; $\hat y = f(\mathbf{x};\boldsymbol{\theta})$ for an input $\mathbf{x}$.
+- $\ell(\hat y, y)$ is the loss of **a single example**; $\mathcal{L}(\boldsymbol{\theta})$ is the overall loss, the average of $\ell$ over all $N$ examples.
+- $z$ is the **logit**: the real number the last layer computes before turning it into a probability. $\sigma(z) = 1/(1 + e^{-z})$ is the sigmoid, and $\mathbf{z} = (z_1, \dots, z_K)$ is the vector of logits of $K$ classes.
+- $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ is the vector of probabilities and $c$ is the index of the true class; $\mathbf{y}$ is the *one-hot* label: 1 at position $c$, 0 elsewhere.
+- $\ln$ is the natural logarithm.
+
+</Callout>
+
+## Formalization
+
+The loss of a single example measures the distance between prediction and true value. The loss that gradient descent minimizes is the average over the whole training set $\{(\mathbf{x}_i, y_i)\}_{i=1}^{N}$:
+
+$$
+\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N} \ell\big(\hat y_i, y_i\big), \qquad \hat y_i = f(\mathbf{x}_i;\boldsymbol{\theta})
+$$
+
+The gradient of an average is the average of the gradients, so it is enough to know how to differentiate $\ell$ for one example. Let us look at the most common losses.
+
+### Regression: MSE and MAE
+
+The **mean squared error** (MSE) squares the error. It is the default for regression:
+
+$$
+\ell_{\text{MSE}}(\hat y, y) = (\hat y - y)^2, \qquad \frac{\partial \ell_{\text{MSE}}}{\partial \hat y} = 2(\hat y - y)
+$$
+
+The **mean absolute error** (MAE) uses the absolute value:
+
+$$
+\ell_{\text{MAE}}(\hat y, y) = |\hat y - y|, \qquad \frac{\partial \ell_{\text{MAE}}}{\partial \hat y} = \operatorname{sign}(\hat y - y)
+$$
+
+The sign is $+1$ if $\hat y > y$ and $-1$ if $\hat y < y$; at $\hat y = y$ the curve has a corner and by convention we take 0. The two losses behave in opposite ways:
+
+- the **slope of the MSE is proportional to the error**: large far from the target, fading out gently as you approach it. The MSE punishes large errors heavily, so it is sensitive to *outliers*;
+- the **slope of the MAE is always $\pm 1$**: it pushes with the same force far away and nearby. It weighs errors linearly, so it is more robust to outliers, but it never settles: close to the target it keeps pushing with a fixed step.
+
+An example with five errors $(1, 1, 1, 1, 10)$, the last one an outlier. The MSE is $(1 + 1 + 1 + 1 + 100)/5 = 20.8$ and the outlier alone produces $100/104 \approx 96\%$ of it; the MAE is $(1 + 1 + 1 + 1 + 10)/5 = 2.8$ and the outlier produces $10/14 \approx 71\%$. With the MSE a single bad data point dominates the learning. A compromise is the Huber loss: quadratic near zero, linear far away.
+
+### Binary classification: binary cross-entropy
+
+With two classes, the network computes a logit $z$ and turns it into a probability with the sigmoid: $\hat y = \sigma(z) \in (0, 1)$ reads as "the probability that the answer is $y = 1$". If the true value is $y \in \{0, 1\}$, the **binary cross-entropy** (BCE) is
+
+$$
+\ell_{\text{BCE}}(\hat y, y) = -\big[\,y\ln\hat y + (1 - y)\ln(1 - \hat y)\,\big]
+$$
+
+With $y = 1$ only $-\ln\hat y$ remains; with $y = 0$ only $-\ln(1 - \hat y)$ remains. Either way the loss is $-\ln$ of the **probability the model gave to the right answer**. For $y = 1$:
+
+$$
+\begin{array}{c|cccccc}
+\hat y & 0.99 & 0.9 & 0.5 & 0.1 & 0.01 & 0.001 \\ \hline
+\ell_{\text{BCE}} = -\ln\hat y & 0.010 & 0.105 & 0.693 & 2.303 & 4.605 & 6.908 \\
+\ell_{\text{MSE}} = (\hat y - 1)^2 & 0.0001 & 0.01 & 0.25 & 0.81 & 0.980 & 0.998
+\end{array}
+$$
+
+The MSE can never exceed 1; the BCE grows without bound as $\hat y \to 0$. Being confidently wrong costs a great deal. This is exactly what you want from a loss that must "give a useful signal when the model is badly wrong". In the lab, *Easy* scenario, it is the curve that leaves the chart.
+
+### Multi-class classification: softmax and cross-entropy
+
+With $K$ classes the last layer computes $K$ logits $\mathbf{z}$. The **softmax** turns them into positive probabilities that sum to 1:
+
+$$
+p_k = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}
+$$
+
+The **cross-entropy** (also called *categorical cross-entropy*) compares the vector $\mathbf{p}$ with the one-hot label $\mathbf{y}$ ($y_c = 1$, all others 0). Since only the term with $y_k = 1$ survives:
+
+$$
+\ell_{\text{CE}}(\mathbf{p}, \mathbf{y}) = -\sum_{k=1}^{K} y_k \ln p_k = -\ln p_c
+$$
+
+An example with logits $\mathbf{z} = (2, 1, 0)$: the exponentials are $e^2 = 7.389$, $e^1 = 2.718$, $e^0 = 1$, with sum $11.107$, so $\mathbf{p} \approx (0.665,\ 0.245,\ 0.090)$. If the true class is the first one, $\ell = -\ln 0.665 \approx 0.408$; if it is the last one, $\ell = -\ln 0.090 \approx 2.408$. With three equally likely classes, $p_c = 1/3$ and the loss is $\ln 3 \approx 1.099$: this is the **chance level**, the score of someone guessing. A network that is learning must get below this value.
+
+For $K = 2$ the softmax and the sigmoid coincide, and the two-class cross-entropy is the BCE.
+
+### Why the logarithm
+
+Three arguments converge on the same answer.
+
+1. **It is maximum likelihood.** A model that outputs probabilities assigns to the whole training set the *likelihood* $\prod_i p_{\boldsymbol{\theta}}(y_i \mid \mathbf{x}_i)$. Choosing the parameters that maximize it is a natural statistical principle. The logarithm turns the product into a sum (numerically stable and easy to differentiate) and, flipping the sign, the maximum into a minimum: out comes exactly the cross-entropy. We show it in the derivation.
+2. **It is surprise.** In information theory $-\ln p$ is the amount of information (the *surprisal*) of an event of probability $p$: a certain event ($p = 1$) is not surprising (0), a very rare one is very surprising. The loss is how surprised the model is on seeing the right answer.
+3. **It has the right gradient.** Multiplied by the derivative of the sigmoid or of the softmax, the derivative of the logarithm simplifies into a clean expression: "prediction minus target". We will see it in steps 4 and 6: it is the real reason why classification uses the BCE and not the MSE.
+
+<Callout type="insight">
+
+The gradient of the cross-entropy with respect to the logits is simply **$\mathbf{p} - \mathbf{y}$**: the prediction minus the target. The network receives a push proportional to *how wrong it was*, regardless of how saturated the sigmoid or the softmax is. The more wrong you are, the stronger the signal: exactly what you want.
+
+</Callout>
+
+## Derivation
+
+Here we derive from first principles (1) why the MSE and the cross-entropy are "natural" losses, (2) their gradients, (3) why the MSE works poorly for classification, and (4) how to compute them without numerical accidents.
+
+### Step 1: the MSE is maximum likelihood with Gaussian noise
+
+Suppose the true value is the prediction plus Gaussian noise with mean 0 and variance $\tau^2$: $y = \hat y + \varepsilon$, $\varepsilon \sim \mathcal{N}(0, \tau^2)$. The probability density of $y$ given $\mathbf{x}$ is
+
+$$
+p(y \mid \mathbf{x};\boldsymbol{\theta}) = \frac{1}{\sqrt{2\pi\tau^2}}\exp\!\Big(-\frac{(y - \hat y)^2}{2\tau^2}\Big)
+$$
+
+Take $-\ln$ (the *negative log-likelihood*, NLL). The logarithm of an exponential is its exponent:
+
+$$
+-\ln p(y \mid \mathbf{x};\boldsymbol{\theta}) = \frac{(y - \hat y)^2}{2\tau^2} + \tfrac{1}{2}\ln(2\pi\tau^2)
+$$
+
+Summing over the $N$ examples, the second term is a constant that does not depend on $\boldsymbol{\theta}$, and $1/(2\tau^2)$ is a positive factor that does not move the minimum. What remains is $\sum_i (y_i - \hat y_i)^2$, that is $N$ times the MSE. **Minimizing the MSE is the same as maximizing the likelihood under Gaussian noise.** With Laplace noise, $p \propto \exp(-|y - \hat y|/b)$, the same computation gives the MAE.
+
+### Step 2: cross-entropy is maximum likelihood for classes
+
+For a variable with two outcomes, the model says $P(y = 1 \mid \mathbf{x}) = \hat y$, hence $P(y = 0 \mid \mathbf{x}) = 1 - \hat y$. The two formulas fold into $P(y \mid \mathbf{x}) = \hat y^{\,y}(1 - \hat y)^{1 - y}$ (with $y \in \{0, 1\}$ only one of the two factors differs from 1). For $N$ independent examples the likelihood is the product, and taking $-\ln$ and dividing by $N$:
+
+$$
+-\frac{1}{N}\ln\prod_{i=1}^{N} \hat y_i^{\,y_i}(1 - \hat y_i)^{1 - y_i} = \frac{1}{N}\sum_{i=1}^{N}\Big(-y_i\ln\hat y_i - (1 - y_i)\ln(1 - \hat y_i)\Big)
+$$
+
+which is the average BCE. For $K$ classes the argument is identical with $P(y = c \mid \mathbf{x}) = p_c$, and $-\ln p_c$ is the cross-entropy. So **the classification loss is the negative log-likelihood of the model**.
+
+### Step 3: the gradient of the BCE with respect to the probability
+
+Differentiate $\ell_{\text{BCE}} = -y\ln\hat y - (1 - y)\ln(1 - \hat y)$ with respect to $\hat y$, remembering that $(\ln u)' = u'/u$ and that the derivative of $\ln(1 - \hat y)$ is $-1/(1 - \hat y)$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial\hat y} = -\frac{y}{\hat y} + \frac{1 - y}{1 - \hat y} = \frac{-y(1 - \hat y) + (1 - y)\hat y}{\hat y(1 - \hat y)} = \frac{\hat y - y}{\hat y(1 - \hat y)}
+$$
+
+For $y = 1$ this is $-1/\hat y$: at $\hat y = 0.1$ it is $-10$, at $\hat y = 0.01$ it is $-100$. The slope explodes when the model is confident and wrong, as you can see in the lab. By comparison $\partial\ell_{\text{MSE}}/\partial\hat y = 2(\hat y - y)$ is at most $2$ in magnitude: with respect to $\hat y$, the MSE slope is $2\hat y(1 - \hat y)$ times the BCE slope, so at most half of it.
+
+### Step 4: from the probability to the logit
+
+The network does not tune $\hat y$ directly: it tunes the weights that produce the logit $z$, with $\hat y = \sigma(z)$. The gradient that propagates backward (lesson 2.3) is therefore the derivative with respect to $z$. We need the derivative of the sigmoid. From $\sigma(z) = (1 + e^{-z})^{-1}$:
+
+$$
+\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}}\cdot\frac{e^{-z}}{1 + e^{-z}} = \sigma(z)\big(1 - \sigma(z)\big)
+$$
+
+where in the last step we used $1 - \sigma(z) = \frac{1 + e^{-z} - 1}{1 + e^{-z}} = \frac{e^{-z}}{1 + e^{-z}}$. The product $\sigma(1 - \sigma)$ is at most $1/4$ (at $z = 0$) and tends to 0 as $|z|$ grows: this is **saturation**, seen in lesson 1.2.
+
+By the chain rule $\dfrac{\partial\ell}{\partial z} = \dfrac{\partial\ell}{\partial\hat y}\cdot\sigma'(z)$. With the BCE the denominator from step 3 cancels against $\sigma'(z)$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = \frac{\hat y - y}{\hat y(1 - \hat y)}\cdot\hat y(1 - \hat y) = \hat y - y
+$$
+
+With the MSE it does not, and the saturation factor remains:
+
+$$
+\frac{\partial\ell_{\text{MSE}}}{\partial z} = 2(\hat y - y)\cdot\hat y(1 - \hat y)
+$$
+
+### Step 5: why the MSE works poorly for classification
+
+Let us plug in numbers. The true value is $y = 1$ and the neuron is confident and wrong, with $z = -6$: $\hat y = \sigma(-6) \approx 0.00247$, hence $\hat y(1 - \hat y) \approx 0.00247$.
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = 0.00247 - 1 \approx -0.9975, \qquad \frac{\partial\ell_{\text{MSE}}}{\partial z} = 2(0.00247 - 1)(0.00247) \approx -0.0049
+$$
+
+The BCE gives the strongest push possible (about $-1$); the MSE a push about **200 times smaller**, even though its loss is $0.995$, almost the maximum. The neuron has made the worst possible mistake and gradient descent barely notices: learning stalls exactly where it is needed most. Try it in the *Medium* scenario of the lab, with the "Try it" button for $z = -6$. It is the same phenomenon as vanishing gradients (lesson 2.8), with one important difference: here it is a defect of the *loss*, and you avoid it by choosing the right one.
+
+<Callout type="mistake">
+
+**Using the MSE (or the wrong loss) for classification.** With a sigmoid output and the MSE, a badly wrong network learns extremely slowly because the derivative of the sigmoid zeroes the gradient (step 5). With the BCE the factor $\sigma'$ cancels and the signal stays strong. A second frequent mistake is **applying the softmax twice**: framework loss functions (for example PyTorch's `CrossEntropyLoss`) expect *logits* and compute the softmax internally. If you pass already-normalized probabilities, the gradient becomes weak and training stalls without raising any error.
+
+</Callout>
+
+### Step 6: softmax and cross-entropy, the gradient
+
+First the derivative of the softmax. Let $S = \sum_i e^{z_i}$ and $p_k = e^{z_k}/S$. The derivative of $e^{z_k}$ with respect to $z_j$ is $\delta_{kj}\,e^{z_k}$ (where $\delta_{kj}$ is 1 if $k = j$ and 0 otherwise) and that of $S$ is $e^{z_j}$. With the quotient rule:
+
+$$
+\frac{\partial p_k}{\partial z_j} = \frac{\delta_{kj}\,e^{z_k}\,S - e^{z_k}\,e^{z_j}}{S^2} = p_k(\delta_{kj} - p_j)
+$$
+
+Now $\ell = -\sum_k y_k\ln p_k$, and $\partial\ln p_k/\partial z_j = \frac{1}{p_k}\,\partial p_k/\partial z_j = \delta_{kj} - p_j$. Therefore
+
+$$
+\frac{\partial\ell}{\partial z_j} = -\sum_{k} y_k(\delta_{kj} - p_j) = -y_j + p_j\sum_k y_k = p_j - y_j
+$$
+
+because $\sum_k y_k = 1$ (it is a distribution). The gradient is thus $\mathbf{p} - \mathbf{y}$, and **the sum of its components is 0**: $\sum_j p_j - \sum_j y_j = 1 - 1 = 0$. The push is a transfer of mass: the component of the true class is negative (raise that logit), the others are positive (lower those logits), in a balanced way. You can see it in the *Hard* scenario, in the bar chart on the right.
+
+For $K = 2$ you recover step 4: $\partial\ell/\partial z = \hat y - y$.
+
+### Step 7: computing without overflow
+
+Computing $e^{z}$ with $z = 1000$ gives `inf`, and $\infty/\infty$ gives `nan`. The remedy is the **max trick** (the *log-sum-exp trick*). Let $m = \max_i z_i$. Dividing numerator and denominator by $e^m$ leaves the softmax unchanged:
+
+$$
+p_k = \frac{e^{z_k}}{\sum_j e^{z_j}} = \frac{e^{z_k - m}}{\sum_j e^{z_j - m}}
+$$
+
+and now all the exponents are $\le 0$, so nothing overflows. For the loss it is not a good idea to compute $\mathbf{p}$ first and then $\ln p_c$ (when $p_c$ is tiny you get $\ln 0 = -\infty$): better to write $\ell = -\ln p_c = -z_c + \ln\sum_j e^{z_j}$ and use
+
+$$
+\ln\sum_j e^{z_j} = m + \ln\sum_j e^{z_j - m}
+$$
+
+With $\mathbf{z} = (1000, 0, 0)$: $m = 1000$, $\ln\sum_j e^{z_j} = 1000 + \ln(1 + 2e^{-1000}) \approx 1000$, so $\ell = 0$ if $c = 1$ and $\ell = 1000$ if $c = 2$: correct, finite values. This is what you will do in the coding exercise. The same applies to the BCE written on the logit. Since $\ln\sigma(z) = -\ln(1 + e^{-z})$ and $\ln(1 - \sigma(z)) = -\ln(1 + e^{z})$:
+
+$$
+\ell_{\text{BCE}} = y\ln(1 + e^{-z}) + (1 - y)\ln(1 + e^{z}) = \ln(1 + e^{z}) - y\,z
+$$
+
+where we used $\ln(1 + e^{-z}) = \ln(1 + e^{z}) - z$. The function $\ln(1 + e^{z})$ is called *softplus* and is computed stably as $\max(z, 0) + \ln(1 + e^{-|z|})$. This is what the "with logits" versions of the losses do in the frameworks.
+
+<Callout type="deep-dive" title="Cross-entropy, KL divergence and why the truth is the minimum">
+
+Let $\mathbf{q}$ be the true distribution (in the one-hot case, the label) and $\mathbf{p}$ the model's. The **entropy** of $\mathbf{q}$ is $H(\mathbf{q}) = -\sum_k q_k\ln q_k$, the cross-entropy is $H(\mathbf{q}, \mathbf{p}) = -\sum_k q_k\ln p_k$, and the **Kullback-Leibler divergence** (KL divergence) is $D_{\mathrm{KL}}(\mathbf{q}\,\|\,\mathbf{p}) = \sum_k q_k\ln\frac{q_k}{p_k}$ (with the convention $0\ln 0 = 0$). Expanding the logarithm of the quotient:
+
+$$
+H(\mathbf{q}, \mathbf{p}) = H(\mathbf{q}) + D_{\mathrm{KL}}(\mathbf{q}\,\|\,\mathbf{p})
+$$
+
+**The KL is never negative** (Gibbs' inequality). Proof: for every $x > 0$ we have $\ln x \le x - 1$ (the tangent to $\ln x$ at $x = 1$ lies above the curve). Summing only over the indices with $q_k > 0$:
+
+$$
+-D_{\mathrm{KL}}(\mathbf{q}\,\|\,\mathbf{p}) = \sum_{k:\,q_k > 0} q_k\ln\frac{p_k}{q_k} \le \sum_{k:\,q_k > 0} q_k\Big(\frac{p_k}{q_k} - 1\Big) = \sum_{k:\,q_k > 0} p_k - 1 \le 0
+$$
+
+Equality holds if and only if $\mathbf{p} = \mathbf{q}$ (on the indices with $q_k > 0$ we need $\ln x = x - 1$, that is $x = 1$). Consequences:
+
+- Since $H(\mathbf{q})$ does not depend on the model, **minimizing the cross-entropy is the same as minimizing the KL**: the model is pushed to reproduce the true distribution. With one-hot labels $H(\mathbf{q}) = 0$ and the cross-entropy *is* the KL, with minimum 0 reached only for $\mathbf{p} = \mathbf{q}$ (one-hot), which requires infinite logits: this is why, on separable data, the weights keep growing and people use regularization or *label smoothing*.
+- The BCE is a **proper scoring rule**: if $y$ equals 1 with probability $q$, the expected loss of a prediction $\hat y$ is $-q\ln\hat y - (1 - q)\ln(1 - \hat y)$, whose derivative $-q/\hat y + (1 - q)/(1 - \hat y)$ vanishes at $\hat y = q$. The best model, on average, is the one that states the true probability: cross-entropy rewards **calibration**.
+
+</Callout>
+
+## Choosing a loss
+
+The choice depends on the shape of the output and on the nature of the error. In practice:
+
+- **A real number, "ordinary" errors:** MSE (linear output, no final activation function).
+- **A real number, with outliers:** MAE or the Huber loss.
+- **Two classes (or a yes/no question):** BCE with a sigmoid output, written on the logit.
+- **One class out of $K$ mutually exclusive ones:** cross-entropy with softmax, written on the logits.
+- **Several labels at once (an image can contain a cat *and* a dog):** one BCE per label, each with its own sigmoid.
+
+Some practical rules:
+
+- **Pass the logits to the loss, not the probabilities**, and let it compute the softmax and the logarithm in a stable way.
+- **Imbalanced classes.** If 99% of the examples belong to class 0, a model that always answers 0 already has an excellent average. You can weight the loss by class: errors on the rare class count more.
+- **The value of the loss depends on the problem.** A loss of $0.4$ can be excellent or terrible: compare it with the chance level ($\ln K$ for $K$ classes) and with a baseline.
+- **The loss is not the metric.** You minimize a differentiable loss (cross-entropy) but you judge with a metric you care about (accuracy, F1). The two are related, not identical.
+
+The [full lab](#lab) shows all of this, one scenario at a time. **Easy** (*One prediction, three losses*) compares MSE, MAE and BCE on a single example. **Medium** (*The classifier*) compares the gradients of MSE and BCE with respect to the logit and shows learning getting stuck. **Hard** (*Three classes*) shows the softmax, the loss and the gradient $\mathbf{p} - \mathbf{y}$. Use "Try it" and then move the sliders.
+
+## Summary
+
+- A **loss function** turns the error into a number to minimize: $\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_i \ell(\hat y_i, y_i)$. It must be 0 only for the perfect prediction, grow with the error and be differentiable.
+- For **regression**: MSE $(\hat y - y)^2$ (gradient $2(\hat y - y)$, sensitive to outliers) or MAE $|\hat y - y|$ (gradient $\pm 1$, robust but never settling).
+- For **classification**: BCE $-[y\ln\hat y + (1 - y)\ln(1 - \hat y)]$ with the sigmoid, cross-entropy $-\ln p_c$ with the softmax. The loss is $-\ln$ of the probability given to the right answer, and being confidently wrong has no cap on its cost.
+- The logarithm is not arbitrary: cross-entropy is the model's **negative log-likelihood** (and so is the MSE under Gaussian noise). Minimizing it is the same as minimizing the KL divergence from the true distribution.
+- With respect to the logits, the gradient of the cross-entropy is **prediction minus target**, $\hat y - y$ or $\mathbf{p} - \mathbf{y}$, and it does not suffer from saturation; the MSE on a sigmoid does, through a factor $\hat y(1 - \hat y) \le 1/4$.
+- In practice: pass the logits to the loss, use the max trick for numerical stability, compare the loss with the chance level $\ln K$.
+- Now that we have the number to minimize, **gradient descent** (lesson 2.2) says how to move the parameters, and **backpropagation** (lesson 2.3) how to compute the gradient of a whole network.

@@ -1,0 +1,180 @@
+/* Perceptron lab. Colors come from the global tokens only; classes also differ by shape (circle vs square). */
+
+.pc-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--bg);
+  touch-action: manipulation;
+}
+
+.pc-pickable {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pc-bg {
+  fill: var(--surface);
+}
+
+.pc-frame {
+  fill: none;
+  stroke: var(--border);
+}
+
+.pc-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.pc-tick,
+.pc-axis-label {
+  fill: var(--muted);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.pc-axis-label {
+  font-size: 12px;
+}
+
+.pc-region {
+  fill: var(--accent);
+  fill-opacity: 0.12;
+}
+
+.pc-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.pc-trail {
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.35;
+  stroke-width: 1.25;
+}
+
+.pc-arrow line {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.pc-arrow path {
+  fill: var(--text);
+}
+
+.pc-point-1 .pc-mark {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.pc-point-0 .pc-mark {
+  fill: var(--path);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.pc-wrong {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 2.25;
+  stroke-dasharray: 4 3;
+}
+
+.pc-last {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.pc-train {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pc-equation {
+  margin: 0;
+  overflow-x: auto;
+}
+
+.lk-swatch.pc-swatch-circle,
+.lk-swatch.pc-swatch-square,
+.lk-swatch.pc-swatch-ring,
+.lk-swatch.pc-swatch-line,
+.lk-swatch.pc-swatch-arrow,
+.lk-swatch.pc-swatch-trail,
+.lk-swatch.pc-swatch-region {
+  flex: none;
+  display: inline-block;
+  width: 1.25rem;
+  height: 1rem;
+}
+
+.lk-swatch.pc-swatch-circle {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline: 0.1875rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.lk-swatch.pc-swatch-square {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  margin-inline: 0.2rem;
+  background: var(--path);
+}
+
+.lk-swatch.pc-swatch-ring {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-inline: 0.15rem;
+  border: 2px dashed var(--bad);
+  border-radius: 50%;
+}
+
+.lk-swatch.pc-swatch-ring.pc-solid {
+  border: 1.5px solid var(--text);
+}
+
+.lk-swatch.pc-swatch-line {
+  height: 0.1875rem;
+  border-radius: 999px;
+  background: var(--text);
+}
+
+.lk-swatch.pc-swatch-arrow {
+  height: 0.125rem;
+  background: var(--text);
+  position: relative;
+}
+
+.lk-swatch.pc-swatch-arrow::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -4px;
+  border-left: 7px solid var(--text);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+.lk-swatch.pc-swatch-trail {
+  height: 0.125rem;
+  background: var(--muted);
+  opacity: 0.5;
+}
+
+.lk-swatch.pc-swatch-region {
+  background: var(--accent);
+  opacity: 0.25;
+}

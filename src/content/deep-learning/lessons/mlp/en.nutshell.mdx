@@ -1,0 +1,7 @@
+This lesson shows how a real neural network is built: by putting neurons in a row, one **layer** after another. Each layer takes the numbers from the layer before, mixes them with its own weights, applies the bend of the activation function and passes the result to the next layer. The full name is **multilayer network** (or multilayer perceptron). Everything is written with tables of numbers called matrices, and their sizes already tell you how many weights the network has and how data flows from input to output. The more layers there are, the more subtle the things the network can learn.
+
+<Example title="the two-level jury">
+
+A cooking contest gives two scores to each dish: taste and looks. Three judges look at both scores, but each weighs them in their own way: one cares about taste, one about looks, one about both. Then a head judge listens to the three opinions and decides. Each judge has 2 weights, so 6 in all, plus 3 weights for the head judge: 9 weights in total. The judges are the hidden layer, the head judge is the output layer. A multilayer network works like this: each level reads the results of the level before it.
+
+</Example>

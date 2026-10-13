@@ -1,0 +1,7 @@
+This lesson explains how a language model **picks the next word**. At each step the model does not write a word: it gives a probability to every possible word. After "The capital of France is", "Paris" gets almost all of it and "banana" almost nothing. Then something has to be chosen, and how you choose changes the text a lot. This choice is called **sampling**, and the **temperature** is the knob that decides how daring to be: low, the model plays it safe; high, it takes more risks.
+
+<Example title="the loaded die">
+
+You roll a loaded die with four faces: the first comes up 6 times out of 10, the others less often. If you always pick the most likely face, the result is predictable and repetitive. If you roll the die as it is, you get variety. Make it even more lopsided and the first face comes up almost every time; make it more balanced and the odd faces show up too. In the model it is the same: the faces are the words, the weights are their probabilities, and temperature tilts or evens out the die before the roll.
+
+</Example>

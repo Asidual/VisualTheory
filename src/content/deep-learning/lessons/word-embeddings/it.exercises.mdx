@@ -1,0 +1,290 @@
+import cosineStarter from './code/cosine.starter.py?raw';
+import cosineSolution from './code/cosine.solution.py?raw';
+import cosineTests from './code/cosine.tests.py?raw';
+import analogyStarter from './code/analogy.starter.py?raw';
+import analogySolution from './code/analogy.solution.py?raw';
+import analogyTests from './code/analogy.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Due parole diverse, «gatto» e «cane», sono rappresentate da vettori one-hot $\mathbf{e}_i$ ed $\mathbf{e}_j$ con $i \neq j$. Quanto vale il loro coseno e che cosa implica?"
+  options={[
+    {
+      text: "$0$: sono ortogonali, quindi la rappresentazione non dice che «gatto» e «cane» si somigliano più di «gatto» e «tasse».",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{e}_i\\cdot\\mathbf{e}_j = 0$ per $i \\neq j$, perché i due vettori hanno l'unico $1$ in posizioni diverse. Qualunque coppia di parole diverse è ugualmente lontana: è il limite che gli embedding densi superano."
+    },
+    {
+      text: "$1$: tutti i vettori one-hot puntano nella stessa direzione.",
+      explanation: "No: ciascuno punta lungo un asse diverso. Il coseno vale $1$ solo tra un vettore e se stesso (o un suo multiplo positivo)."
+    },
+    {
+      text: "$-1$: due parole diverse sono sempre opposte.",
+      explanation: "No: il coseno è negativo solo se il prodotto scalare è negativo, ma tra due one-hot è $0$, perché tutte le componenti sono non negative e non si sovrappongono."
+    },
+    {
+      text: "Dipende da quanto sono frequenti le due parole nel corpus.",
+      explanation: "No: una one-hot è solo un'etichetta numerata e non usa alcuna informazione sul corpus. Sono gli embedding appresi a dipendere dai testi."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali operazioni cambiano il coseno tra due vettori $\mathbf{u}$ e $\mathbf{v}$? Seleziona tutte le risposte corrette."
+  options={[
+    {
+      text: "Ruotare $\\mathbf{u}$ di $30^{\\circ}$ nel piano generato da $\\mathbf{u}$ e $\\mathbf{v}$.",
+      correct: true,
+      explanation: "Corretto: il coseno dipende dall'angolo tra i vettori, e una rotazione lo modifica."
+    },
+    {
+      text: "Sostituire $\\mathbf{v}$ con $-\\mathbf{v}$.",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{u}\\cdot(-\\mathbf{v}) = -\\mathbf{u}\\cdot\\mathbf{v}$ e le norme non cambiano, quindi il coseno cambia segno."
+    },
+    {
+      text: "Moltiplicare $\\mathbf{u}$ per $5$.",
+      explanation: "No: sia il numeratore sia $\\|\\mathbf{u}\\|$ si moltiplicano per $5$ e il rapporto resta lo stesso. Il coseno ignora le lunghezze."
+    },
+    {
+      text: "Dimezzare sia $\\mathbf{u}$ sia $\\mathbf{v}$.",
+      explanation: "No: il numeratore si divide per $4$ e il prodotto delle norme anche, quindi il rapporto è invariato."
+    },
+    {
+      text: "Sostituire $\\mathbf{u}$ e $\\mathbf{v}$ con $\\hat{\\mathbf{u}}=\\mathbf{u}/\\|\\mathbf{u}\\|$ e $\\hat{\\mathbf{v}}=\\mathbf{v}/\\|\\mathbf{v}\\|$.",
+      explanation: "No: normalizzare cambia solo le lunghezze (le porta a $1$), e il coseno dipende solo dalle direzioni. Anzi, $\\cos\\varphi = \\hat{\\mathbf{u}}\\cdot\\hat{\\mathbf{v}}$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In un embedding reale calcoli $\mathbf{v}_{\text{re}}-\mathbf{v}_{\text{uomo}}+\mathbf{v}_{\text{donna}}$ e cerchi la parola più vicina tra tutte, senza escludere nulla: spesso il risultato è «re» stesso e non «regina». Perché succede e che cosa si fa di solito?"
+  options={[
+    {
+      text: "Il punto $\\mathbf{q}$ resta vicino a $\\mathbf{v}_{\\text{re}}$ perché la differenza «donna − uomo» è piccola rispetto alle distanze tra parole; per questo nelle valutazioni si escludono dai candidati le parole di partenza.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{q}$ è $\\mathbf{v}_{\\text{re}}$ spostato di un piccolo vettore, e «re» può restare il vicino più vicino. Escludere $a$, $b$, $c$ dai candidati è la prassi standard (nel laboratorio, il caso $\\lambda = 0$ senza esclusione lo mostra)."
+    },
+    {
+      text: "L'embedding è sbagliato e va riaddestrato da capo.",
+      explanation: "No: anche un buon embedding mostra questo comportamento, perché le relazioni sono solo approssimativamente costanti. Non c'è un errore da correggere nell'addestramento."
+    },
+    {
+      text: "Il coseno non si può usare con le differenze tra vettori: bisogna usare la distanza euclidea.",
+      explanation: "No: per vettori normalizzati coseno e distanza euclidea producono la stessa classifica, perché $\\|\\hat{\\mathbf{u}}-\\hat{\\mathbf{v}}\\|^2 = 2 - 2\\cos\\varphi$. Cambiare metrica non risolve il problema."
+    },
+    {
+      text: "Perché $\\mathbf{v}_{\\text{re}}-\\mathbf{v}_{\\text{uomo}}+\\mathbf{v}_{\\text{donna}} = \\mathbf{v}_{\\text{re}}$ per definizione.",
+      explanation: "No: l'uguaglianza varrebbe solo se $\\mathbf{v}_{\\text{donna}} = \\mathbf{v}_{\\text{uomo}}$, cioè se le due parole fossero indistinguibili. Qui $\\mathbf{q}$ è diverso da $\\mathbf{v}_{\\text{re}}$, solo non abbastanza da superare di molto la distanza dal re."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Qual è il compito di previsione con cui lo skip-gram addestra gli embedding?"
+  options={[
+    {
+      text: "Data la parola centrale, prevedere le parole che compaiono nella sua finestra di contesto.",
+      correct: true,
+      explanation: "Giusto: per ogni coppia (centro, contesto) la rete assegna una probabilità, con una softmax, alla parola di contesto vera, e la loss è la cross-entropy. Alla fine si tiene la tabella dei vettori."
+    },
+    {
+      text: "Data la frase intera, prevederne il sentimento (positivo o negativo).",
+      explanation: "No: è un compito supervisionato di classificazione, che può usare gli embedding come ingresso, ma non è il compito che li addestra."
+    },
+    {
+      text: "Data la parola in italiano, prevederne la traduzione in inglese.",
+      explanation: "No: lo skip-gram non ha bisogno di testi paralleli né di etichette. Usa soltanto il testo grezzo e le parole vicine."
+    },
+    {
+      text: "Dato il contesto, prevedere la parola centrale.",
+      explanation: "È il compito inverso, chiamato CBOW (continuous bag of words). È una variante di word2vec, ma non lo skip-gram."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Nello spazio giocattolo del laboratorio «mela/Apple» ha come vicini sia cibo sia tecnologia. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "Il vettore si impara dalla media dei contesti in cui la parola compare, quindi finisce a metà strada tra i due significati.",
+      correct: true,
+      explanation: "Corretto: un embedding statico ha un solo vettore per parola, e quel vettore riassume tutti gli usi: il frutto e l'azienda vengono mediati."
+    },
+    {
+      text: "Un embedding contestuale (come quelli che si ottengono con la self-attention, lezione 7.1) assegna a ogni occorrenza un vettore diverso e può distinguere i due sensi.",
+      correct: true,
+      explanation: "Corretto: il vettore dipende dalla frase in cui la parola compare, quindi «mela» in «ho mangiato una mela» e in «ho comprato un computer Apple» ha vettori diversi."
+    },
+    {
+      text: "Basta aumentare la dimensione $d$ perché un embedding statico assegni a «mela» un vettore per ogni senso.",
+      explanation: "No: la matrice di embedding ha comunque una sola riga per parola. Più dimensioni permettono di descrivere meglio quel vettore, non di avere più vettori."
+    },
+    {
+      text: "È un errore di programmazione del laboratorio: i vicini di una parola dovrebbero stare tutti nello stesso gruppo.",
+      explanation: "No: la mescolanza è proprio ciò che accade negli embedding reali con le parole ambigue, e qui è stata costruita apposta per mostrarlo."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Coseno a mano">
+
+Siano $\mathbf{u}=(3,4)$, $\mathbf{v}=(4,3)$ e $\mathbf{w}=(-6,-8)$.
+
+**(a)** Calcola $\cos\varphi$ tra $\mathbf{u}$ e $\mathbf{v}$ e l'angolo $\varphi$ in gradi.
+
+**(b)** Calcola il coseno tra $\mathbf{u}$ e $\mathbf{w}$. Che cosa dice sulla loro posizione?
+
+**(c)** Normalizza $\mathbf{u}$ e $\mathbf{v}$ e verifica che $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2 = 2 - 2\cos\varphi$.
+
+**(d)** In tre dimensioni, calcola il coseno tra $\mathbf{a}=(1,2,2)$ e $\mathbf{b}=(2,0,1)$.
+
+<Hint>
+
+Usa $\cos\varphi = \dfrac{\mathbf{u}\cdot\mathbf{v}}{\|\mathbf{u}\|\,\|\mathbf{v}\|}$. Per (b), osserva che $\mathbf{w}$ è un multiplo di $\mathbf{u}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Prodotto scalare: $\mathbf{u}\cdot\mathbf{v} = 3\cdot 4 + 4\cdot 3 = 24$. Norme: $\|\mathbf{u}\| = \sqrt{9+16} = 5$ e $\|\mathbf{v}\| = \sqrt{16+9} = 5$. Quindi
+
+$$
+\cos\varphi = \frac{24}{5\cdot 5} = 0.96,\qquad \varphi = \arccos(0.96) \approx 16.26^{\circ}
+$$
+
+**(b)** $\mathbf{u}\cdot\mathbf{w} = 3\cdot(-6) + 4\cdot(-8) = -18 - 32 = -50$ e $\|\mathbf{w}\| = \sqrt{36+64} = 10$, quindi $\cos = \dfrac{-50}{5\cdot 10} = -1$. Infatti $\mathbf{w} = -2\,\mathbf{u}$: i due vettori sono paralleli e con verso opposto ($\varphi = 180^{\circ}$). La lunghezza di $\mathbf{w}$ è il doppio, ma il coseno non la vede.
+
+**(c)** $\hat{\mathbf{u}} = \mathbf{u}/5 = (0.6,\ 0.8)$ e $\hat{\mathbf{v}} = \mathbf{v}/5 = (0.8,\ 0.6)$. La differenza è $\hat{\mathbf{u}}-\hat{\mathbf{v}} = (-0.2,\ 0.2)$, con norma al quadrato $0.04 + 0.04 = 0.08$. Dall'altro lato, $2 - 2\cdot 0.96 = 2 - 1.92 = 0.08$. I due numeri coincidono, come previsto da $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2 = \|\hat{\mathbf{u}}\|^2 + \|\hat{\mathbf{v}}\|^2 - 2\hat{\mathbf{u}}\cdot\hat{\mathbf{v}} = 2 - 2\cos\varphi$.
+
+**(d)** $\mathbf{a}\cdot\mathbf{b} = 1\cdot 2 + 2\cdot 0 + 2\cdot 1 = 4$, $\|\mathbf{a}\| = \sqrt{1+4+4} = 3$, $\|\mathbf{b}\| = \sqrt{4+0+1} = \sqrt{5}$. Quindi
+
+$$
+\cos\varphi = \frac{4}{3\sqrt{5}} \approx \frac{4}{6.708} \approx 0.596,\qquad \varphi \approx 53.4^{\circ}
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un'analogia a mano">
+
+In un piccolo spazio a due dimensioni le parole hanno i vettori: uomo $=(2,1)$, donna $=(2,3)$, re $=(5,2)$, regina $=(5.2,\ 3.8)$, principe $=(4.5,\ 1.5)$, mela $=(-1,\ 3)$.
+
+**(a)** Calcola $\mathbf{q}=\mathbf{v}_{\text{re}}-\mathbf{v}_{\text{uomo}}+\mathbf{v}_{\text{donna}}$.
+
+**(b)** Calcola il coseno tra $\mathbf{q}$ e le tre parole candidate regina, principe e mela (le tre di partenza sono escluse). Qual è la risposta?
+
+**(c)** Calcola anche la distanza euclidea tra $\mathbf{q}$ e le stesse tre parole: la classifica cambia?
+
+**(d)** Ripeti il calcolo del vettore cercato con $\lambda = 0.5$, cioè $\mathbf{q}'=\mathbf{v}_{\text{re}}+0.5\,(\mathbf{v}_{\text{donna}}-\mathbf{v}_{\text{uomo}})$, includendo ora «re» tra i candidati. Chi vince, tra regina e re?
+
+<Hint>
+
+Per (d) ricorda che $\mathbf{q}' = \mathbf{v}_a + \lambda(\mathbf{v}_c - \mathbf{v}_b)$: calcola prima la differenza $\mathbf{v}_{\text{donna}} - \mathbf{v}_{\text{uomo}}$, che compare in tutti e due i casi.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{q} = (5,2) - (2,1) + (2,3) = (5,\ 4)$. Equivale a sommare a «re» la differenza donna $-$ uomo, che è $(0,\ 2)$.
+
+**(b)** Si ha $\|\mathbf{q}\| = \sqrt{25+16} = \sqrt{41} \approx 6.403$.
+
+- Regina: $\mathbf{q}\cdot\mathbf{v}_{\text{regina}} = 5\cdot 5.2 + 4\cdot 3.8 = 26 + 15.2 = 41.2$, $\|\mathbf{v}_{\text{regina}}\| = \sqrt{27.04 + 14.44} = \sqrt{41.48} \approx 6.440$, quindi $\cos \approx \dfrac{41.2}{6.403\cdot 6.440} \approx 0.999$.
+- Principe: $\mathbf{q}\cdot\mathbf{v}_{\text{principe}} = 22.5 + 6 = 28.5$, $\|\mathbf{v}_{\text{principe}}\| = \sqrt{22.5} \approx 4.743$, quindi $\cos \approx \dfrac{28.5}{6.403\cdot 4.743} \approx 0.938$.
+- Mela: $\mathbf{q}\cdot\mathbf{v}_{\text{mela}} = -5 + 12 = 7$, $\|\mathbf{v}_{\text{mela}}\| = \sqrt{10} \approx 3.162$, quindi $\cos \approx \dfrac{7}{6.403\cdot 3.162} \approx 0.346$.
+
+La risposta è **regina**, con coseno $0.999$.
+
+**(c)** Le differenze $\mathbf{q}-\mathbf{v}$ sono $(-0.2,\ 0.2)$ per regina, $(0.5,\ 2.5)$ per principe e $(6,\ 1)$ per mela, quindi le distanze valgono $\sqrt{0.08} \approx 0.283$, $\sqrt{6.5} \approx 2.55$ e $\sqrt{37} \approx 6.08$. La classifica è la stessa: regina, principe, mela. Qui le due metriche concordano, ma con vettori di lunghezze molto diverse possono dare ordini diversi. Per vettori normalizzati concordano sempre, perché $\|\hat{\mathbf{u}}-\hat{\mathbf{v}}\|^2 = 2-2\cos\varphi$.
+
+**(d)** La differenza è $\mathbf{v}_{\text{donna}} - \mathbf{v}_{\text{uomo}} = (0,\ 2)$, quindi $\mathbf{q}' = (5,2) + 0.5\cdot(0,2) = (5,\ 3)$ e $\|\mathbf{q}'\| = \sqrt{34} \approx 5.831$.
+
+- Regina: $\mathbf{q}'\cdot\mathbf{v}_{\text{regina}} = 26 + 11.4 = 37.4$, quindi $\cos \approx \dfrac{37.4}{5.831\cdot 6.440} \approx 0.996$.
+- Re: $\mathbf{q}'\cdot\mathbf{v}_{\text{re}} = 25 + 6 = 31$ e $\|\mathbf{v}_{\text{re}}\| = \sqrt{29} \approx 5.385$, quindi $\cos \approx \dfrac{31}{5.831\cdot 5.385} \approx 0.987$.
+
+Vince ancora **regina** ($0.996 > 0.987$), ma il margine è molto più piccolo: più $\lambda$ si avvicina a $0$, più «re» (la parola di partenza) si avvicina al punto cercato, e alla fine lo supera. È il motivo per cui le parole di partenza si escludono dai candidati.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un passo di skip-gram">
+
+Il vocabolario ha $3$ parole, con vettori di contesto $\mathbf{u}_1=(1,0)$, $\mathbf{u}_2=(0,1)$, $\mathbf{u}_3=(-1,-1)$. La parola centrale $w$ ha il vettore $\mathbf{v}_w=(1,0)$ e la parola di contesto osservata è la numero $2$ (cioè $x=2$).
+
+**(a)** Calcola i punteggi $s_y=\mathbf{u}_y^{\top}\mathbf{v}_w$, le probabilità della softmax $P(y\mid w)$ e la loss $\ell=-\log P(2\mid w)$.
+
+**(b)** Calcola il vettore medio previsto $\bar{\mathbf{u}}_w=\sum_yP(y\mid w)\,\mathbf{u}_y$ e il gradiente $\nabla_{\mathbf{v}_w}\ell=-\mathbf{u}_2+\bar{\mathbf{u}}_w$.
+
+**(c)** Esegui un passo con $\eta=0.5$ e ricalcola $P(2\mid w)$ e la loss: sono migliorate?
+
+<Hint>
+
+Per la softmax calcola prima $e^{s_y}$ per le tre parole e dividi per la loro somma. Il passo è $\mathbf{v}_w \leftarrow \mathbf{v}_w - \eta\,\nabla_{\mathbf{v}_w}\ell$.
+
+</Hint>
+
+<Solution>
+
+**(a)** I punteggi sono $s_1 = 1$, $s_2 = 0$, $s_3 = -1$. Gli esponenziali: $e^{1} \approx 2.718$, $e^{0} = 1$, $e^{-1} \approx 0.368$, con somma $Z \approx 4.086$. Le probabilità sono
+
+$$
+P(1\mid w) \approx 0.665,\qquad P(2\mid w) \approx 0.245,\qquad P(3\mid w) \approx 0.090
+$$
+
+(la somma fa $1$). La loss è $\ell = -\log 0.245 \approx 1.408$. Il modello dà alla parola giusta solo il $24.5\%$.
+
+**(b)** Il vettore medio previsto è
+
+$$
+\bar{\mathbf{u}}_w = 0.665\,(1,0) + 0.245\,(0,1) + 0.090\,(-1,-1) = (0.665 - 0.090,\ 0.245 - 0.090) \approx (0.575,\ 0.155)
+$$
+
+e il gradiente è $\nabla_{\mathbf{v}_w}\ell = -(0,1) + (0.575,\ 0.155) = (0.575,\ -0.845)$.
+
+**(c)** Il passo è $\mathbf{v}_w' = \mathbf{v}_w - 0.5\,\nabla_{\mathbf{v}_w}\ell = (1,0) - (0.288,\ -0.423) = (0.712,\ 0.423)$. Con il nuovo vettore i punteggi diventano $s_1 = 0.712$, $s_2 = 0.423$, $s_3 = -1.135$, gli esponenziali $2.039$, $1.526$, $0.321$ (somma $3.886$), quindi
+
+$$
+P(2\mid w) \approx \frac{1.526}{3.886} \approx 0.393,\qquad \ell' = -\log 0.393 \approx 0.935
+$$
+
+La probabilità della parola giusta è salita da $0.245$ a $0.393$ e la loss è scesa da $1.408$ a $0.935$. Geometricamente, il vettore $\mathbf{v}_w$ si è spostato verso $\mathbf{u}_2 = (0,1)$ (la sua seconda componente è passata da $0$ a $0.423$) e si è allontanato da $\mathbf{u}_1$, la parola che il modello sopravvalutava.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Similarità coseno" starter={cosineStarter} solution={cosineSolution} tests={cosineTests}>
+
+Scrivi la funzione `cosine_similarity(u, v)`: restituisce il coseno dell'angolo tra due vettori, cioè il loro prodotto scalare diviso per il prodotto delle norme. Se uno dei due è il vettore nullo, l'angolo non è definito: restituisci `0.0` invece di dividere per zero.
+
+Nel codice hai già convertito gli ingressi in array NumPy. Ti servono `np.dot` e `np.linalg.norm`. Premi *Esegui* per vedere i due esempi di prova ($0.96$ e $0$) e *Verifica* per lanciare i test.
+
+Poi sperimenta: calcola il coseno tra `[1, 0]` e `[1, 1]`, tra `[1, 0]` e `[1000, 0]`, e tra `[1, 1]` e `[-1, -1]`. Che cosa osservi sulle lunghezze?
+
+</CodeExercise>
+
+<CodeExercise title="Analogie con i vettori" starter={analogyStarter} solution={analogySolution} tests={analogyTests}>
+
+Completa la funzione `analogy(a, b, c, words, vectors, lam=1.0)`. Riceve una lista di parole, un array NumPy con un vettore per riga nello stesso ordine, e restituisce la **parola** (una stringa) il cui vettore ha il coseno più alto con $\mathbf{q}=\mathbf{v}_a-\lambda\,\mathbf{v}_b+\lambda\,\mathbf{v}_c$, **escluse** le tre parole di partenza.
+
+Ci sono due `TODO`: costruire il vettore `q` e saltare le parole di partenza nel ciclo. La funzione `cosine_similarity` è già scritta. Premi *Esegui* per provare «re − uomo + donna», poi *Verifica*.
+
+Poi sperimenta: cosa succede se togli l'esclusione? E con `lam=0.0`? Prova a costruire un tuo piccolo vocabolario con due coppie paese–capitale e usa `analogy` per trovare la capitale di un terzo paese.
+
+</CodeExercise>
+
+</ExerciseGroup>

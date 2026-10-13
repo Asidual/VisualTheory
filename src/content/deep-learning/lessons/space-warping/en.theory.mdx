@@ -1,0 +1,143 @@
+## Intuition
+
+Imagine your data drawn on a sheet of elastic rubber: orange points on one side, blue points on the other, but so mixed up that no straight cut separates them. You cannot move the points one by one. But you can **deform the whole sheet**: stretch it, rotate it, fold it, without tearing it. If you deform it the right way, the orange points end up on one side and the blue ones on the other, and now a straight cut, a line, separates them. Then, going back to the original sheet, that straight cut has become a curve.
+
+This is the geometric reading of a neural network. The last neuron of a classification network is a perceptron (lesson 1.1): all it can do is draw a line. All the layers before it have a different and much more interesting job: to **transform the space** of the data until the problem becomes linear. Training is the search for the right deformation.
+
+Every layer does two distinct things, and the lab shows them one at a time:
+
+- the **linear** part, $\mathbf{W}\mathbf{h} + \mathbf{b}$, rotates, stretches, shears and shifts the plane, but treats it as a rigid sheet: straight lines stay straight and parallel lines stay parallel;
+- the **non-linear** part, the tanh, applied to every coordinate, squeezes everything into a square and, combined with the preceding rotation, **folds** the lines. It is the only moment in which the sheet really bends.
+
+In the preview at the top of the page move the "stage" from 0 to 2: at first you see the four XOR groups, impossible to separate with a line; at the end, the plane has been folded and just two groups lie on the two sides of a line (the dark line). In the full lab you can also rewind the training with the epoch player, and switch off the tanh to see the network collapse into a single linear map. The training data are precomputed in NumPy: a small network learning three problems of increasing difficulty, two groups, XOR and two spirals.
+
+<Callout type="notation">
+
+- The hidden layers in this lesson have **2 neurons**, so each representation $\mathbf{h}^{(l)} \in \mathbb{R}^2$ is a point of the plane and can be drawn. The starting point is $\mathbf{h}^{(0)} = \mathbf{x}$.
+- One **step** of the network is $\mathbf{h}^{(l)} = \tanh\bigl(\mathbf{W}^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}\bigr)$, split into two **stages**: stage $2l-1$ is the linear part $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}$, stage $2l$ is the tanh $\mathbf{h}^{(l)} = \tanh(\mathbf{z}^{(l)})$. Stage $0$ is the input. With $H$ hidden layers there are $2H$ stages after the input.
+- The last layer computes the logit $z = \mathbf{w}^\top\mathbf{h}^{(H)} + c$ and the probability of class 1 is $p = \sigma(z)$ (sigmoid, lesson 1.2); the predicted class is 1 if $z > 0$.
+- $\mathcal{L}$ is the binary cross-entropy loss; $\boldsymbol{\theta}$ the set of all weights and biases. "Training" means changing $\boldsymbol{\theta}$, hence changing the deformation.
+
+</Callout>
+
+## Formalization
+
+### A linear transformation of the plane
+
+A $2\times 2$ matrix $\mathbf{A}$ transforms every point $\mathbf{x}$ of the plane into the point $\mathbf{A}\mathbf{x}$. The quickest way to read it is to look at where the two basis vectors $\mathbf{e}_1 = (1, 0)$ and $\mathbf{e}_2 = (0, 1)$ go: the **columns** of $\mathbf{A}$ are their images, and everything else follows by linearity, because $\mathbf{A}(x_1\mathbf{e}_1 + x_2\mathbf{e}_2) = x_1\mathbf{A}\mathbf{e}_1 + x_2\mathbf{A}\mathbf{e}_2$. For example
+
+$$
+\mathbf{A} = \begin{pmatrix} 2 & 0 \\ 1 & 1 \end{pmatrix}: \qquad \mathbf{e}_1 \mapsto (2, 1), \quad \mathbf{e}_2 \mapsto (0, 1)
+$$
+
+The unit square becomes a parallelogram with vertices $(0,0)$, $(2,1)$, $(0,1)$, $(2,2)$, whose area is $|\det\mathbf{A}| = 2$ times the original one. With a rotation the area does not change ($\det = 1$), with a stretch it grows or shrinks, and a matrix with $\det = 0$ squashes the plane onto a line, losing information. **Adding a bias** $\mathbf{b}$ shifts everything without deforming: $\mathbf{x}\mapsto\mathbf{A}\mathbf{x} + \mathbf{b}$ is an **affine** transformation.
+
+Affine transformations have an essential property, proved in the Derivation: **they map lines to lines, parallels to parallels, and preserve midpoints**. The grid of the plane, after a linear stage, is still a grid (of parallelograms).
+
+### Non-linearity folds
+
+The tanh acts on each coordinate separately: $(u, v)\mapsto(\tanh u, \tanh v)$. It pushes every point inside the square $(-1, 1)^2$ and squeezes it the more, the farther it is from the origin. A subtle and important fact: a **horizontal or vertical** line, or the diagonal $v = u$, is mapped again to a line (the diagonal goes to $(\tanh t, \tanh t)$, the diagonal again), but a line with any other slope, such as $v = 2u$, gets **curved**: the points $t = 0, 1, 2$ of the line go to $(0, 0)$, $(0.762, 0.964)$, $(0.964, 0.999)$, and these three points are not aligned (the slope goes from $1.27$ to $0.17$). This is why each tanh benefits from a linear step in front of it: the matrix $\mathbf{W}$ rotates and tilts the lines of the plane, and right after, the tanh folds them.
+
+### The network as a composition of deformations
+
+A network with $H$ hidden layers of two neurons is the chain
+
+$$
+\mathbf{x} \;\xrightarrow{\ \mathbf{W}^{(1)},\,\mathbf{b}^{(1)}\ }\; \mathbf{z}^{(1)} \;\xrightarrow{\ \tanh\ }\; \mathbf{h}^{(1)} \;\xrightarrow{\ \mathbf{W}^{(2)},\,\mathbf{b}^{(2)}\ }\; \mathbf{z}^{(2)} \;\xrightarrow{\ \tanh\ }\; \cdots \;\xrightarrow{\ \tanh\ }\; \mathbf{h}^{(H)} \;\xrightarrow{\ \mathbf{w}^\top\mathbf{h}+c\ }\; z
+$$
+
+The last arrow is an affine function of $\mathbf{h}^{(H)}$, so the **decision boundary** $z = 0$ is, in the space $\mathbf{h}^{(H)}$, a **line** $w_1h_1 + w_2h_2 + c = 0$. In the starting space it is the set of the $\mathbf{x}$ that land on that line, i.e. its **preimage**, typically a curve. The lab draws this curve on the input and carries it stage by stage: at the last stage you see it become a line again.
+
+### Linear separability
+
+Two sets of points are **linearly separable** if there is a line with the points of the first on one side and those of the second on the other. Saying that a network "solves" a classification problem means that its hidden layers transform the data into a linearly separable configuration. We measure how separable they are with a simple quantity: the **best line**, i.e. the highest accuracy that *any* line can reach on the training points at a given stage. The lab shows it in the values and in the status: on the original XOR data it is 75.5%, after the tanh of the first layer 100%.
+
+### Training in the lab
+
+The three scenarios are three precomputed trainings done with NumPy (fixed seed, gradient descent with Adam, binary cross-entropy loss, 80% of the points for training and 20% for validation): two separable groups with a 2-2-1 network, XOR with a 2-2-1 network and two spirals with a 2-2-2-2-1 network (three hidden layers of two neurons). For each one the file contains the weights of 67-80 epochs chosen between epoch 0 and the last, denser at the beginning, where the picture changes fastest. The browser recomputes the forward pass with these weights and draws the grid: the epoch player shows the deformation as it *emerges* during training.
+
+<Callout type="mistake">
+
+**Believing that the network "moves the points" or that the deformation is the learning.** The data never change: the deformation is the result of the forward pass with the *current* weights, recomputed for every input. Learning changes the weights $\boldsymbol{\theta}$ (the matrices and the biases) and therefore, as a consequence, the deformation: this is why the grid changes as you scroll through the epochs, while at a fixed epoch the stage only shows the same network seen at different depths. And one more thing: linear layers *alone* do not deform in any useful way. Without the tanh the grid remains a grid at every stage (try it with the "No tanh" checkbox) and the network cannot do better than a line.
+
+</Callout>
+
+## Derivation
+
+We prove what linear transformations preserve, why for this reason non-linearity is indispensable, how the tanh folds, and we build by hand a 2-2-1 network that solves XOR with checkable numbers.
+
+### Step 1: an affine transformation maps lines to lines
+
+A line in the plane is the set $\{\mathbf{p} + t\,\mathbf{d} : t\in\mathbb{R}\}$ for a point $\mathbf{p}$ and a direction $\mathbf{d}\ne\mathbf{0}$. Apply the affine transformation $T(\mathbf{x}) = \mathbf{A}\mathbf{x} + \mathbf{b}$ to a point of the line:
+
+$$
+T(\mathbf{p} + t\,\mathbf{d}) = \mathbf{A}\mathbf{p} + t\,\mathbf{A}\mathbf{d} + \mathbf{b} = \underbrace{T(\mathbf{p})}_{\text{point}} + t\,\underbrace{\mathbf{A}\mathbf{d}}_{\text{direction}}
+$$
+
+It is still a line, with point $T(\mathbf{p})$ and direction $\mathbf{A}\mathbf{d}$ (non-zero if $\mathbf{A}$ is invertible). Two parallel lines have the same direction $\mathbf{d}$ and therefore the images have the same direction $\mathbf{A}\mathbf{d}$: they stay parallel. The midpoint of two points $\mathbf{p}, \mathbf{q}$ has image $T\bigl(\tfrac{\mathbf{p}+\mathbf{q}}{2}\bigr) = \tfrac{T(\mathbf{p}) + T(\mathbf{q})}{2}$: midpoints are preserved. The lab's test checks numerically that at the linear stage the grid lines stay straight.
+
+### Step 2: an invertible affine transformation preserves linear separability
+
+Suppose the line $\{\mathbf{x} : \mathbf{u}\cdot\mathbf{x} + c = 0\}$ separates two sets $S_0$ and $S_1$: $\mathbf{u}\cdot\mathbf{x} + c < 0$ on $S_0$ and $> 0$ on $S_1$. Let $T(\mathbf{x}) = \mathbf{A}\mathbf{x} + \mathbf{b}$ with $\mathbf{A}$ invertible, and $\mathbf{y} = T(\mathbf{x})$, i.e. $\mathbf{x} = \mathbf{A}^{-1}(\mathbf{y} - \mathbf{b})$. Substituting,
+
+$$
+\mathbf{u}\cdot\mathbf{x} + c = \mathbf{u}^\top\mathbf{A}^{-1}(\mathbf{y} - \mathbf{b}) + c = \underbrace{\bigl(\mathbf{A}^{-\top}\mathbf{u}\bigr)}_{\mathbf{u}'}\cdot\mathbf{y} + \underbrace{\bigl(c - \mathbf{u}^\top\mathbf{A}^{-1}\mathbf{b}\bigr)}_{c'}
+$$
+
+This is an affine function of $\mathbf{y}$, with the same sign as before at every point: the line $\mathbf{u}'\cdot\mathbf{y} + c' = 0$ separates $T(S_0)$ from $T(S_1)$. The converse also holds (apply $T^{-1}$, itself affine). **So an invertible linear stage never changes separability**: what was inseparable stays inseparable. This is exactly what the lab shows: the "best line" does not change from stage 0 to stage 1.
+
+### Step 3: without non-linearity, depth is useless
+
+A composition of affine transformations is affine (lesson 1.2, Step 6): $\mathbf{W}^{(2)}\bigl(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}\bigr) + \mathbf{b}^{(2)} = \mathbf{W}'\mathbf{x} + \mathbf{b}'$. A network without tanh therefore computes an affine logit $z = \mathbf{u}\cdot\mathbf{x} + c$ and its boundary is a line already in the input space: its accuracy cannot exceed the best line on the data, 75.5% for XOR in the lab, however the weights are chosen. This is the meaning of the lab's "No tanh" test: same weights, but the accuracy drops (51% in the medium scenario) and stays below the ceiling of any line.
+
+### Step 4: how the tanh folds a line
+
+Consider the line $v = m\,u$ through the origin and apply the tanh to each coordinate: the image is the curve $t\mapsto(\tanh t,\ \tanh(m t))$. For $m = 1$ the two components are equal, so the image lies on the line $v=u$. For $m = 2$ the slope of the curve is
+
+$$
+\frac{dv}{du} = \frac{2\,\mathrm{sech}^2(2t)}{\mathrm{sech}^2 t}
+$$
+
+which equals $2$ at $t = 0$ but tends to $0$ for large $t$, because $\mathrm{sech}^2(2t)$ decays much faster than $\mathrm{sech}^2 t$: the curve starts with slope 2 and flattens toward $v = 1$. A changing slope is a curve, not a line. In general a line $v = m u$ with $|m|\ne 0, 1$ gets curved, because the two coordinates saturate at different speeds. This is why the order "linear then tanh" matters: the linear part **orients** the plane, and the tanh folds the lines that are not aligned with the axes.
+
+### Step 5: XOR with two tanh neurons, by hand
+
+Take the four centres of the XOR groups in the lab, $(0.6, -0.6)$ and $(-0.6, 0.6)$ of class 1, $(0.6, 0.6)$ and $(-0.6, -0.6)$ of class 0, and the network
+
+$$
+\mathbf{W}^{(1)} = \begin{pmatrix} 2 & -2 \\ -2 & 2 \end{pmatrix},\quad \mathbf{b}^{(1)} = \begin{pmatrix} -1.2 \\ -1.2 \end{pmatrix},\quad z = h_1 + h_2 + 1
+$$
+
+The two pre-activations are $z_1 = 2(x - y) - 1.2$ and $z_2 = -2(x - y) - 1.2$: they depend only on the difference $x - y$. Let us compute the four points:
+
+- $(0.6, -0.6)$: $x - y = 1.2$, so $z_1 = 1.2$ and $z_2 = -3.6$; after the tanh $\mathbf{h} = (0.834,\ -0.998)$ and the logit is $0.834 - 0.998 + 1 = 0.835 > 0$: class 1. ✓
+- $(-0.6, 0.6)$: $x - y = -1.2$, so $\mathbf{h} = (-0.998,\ 0.834)$ and the logit is again $0.835 > 0$: class 1. ✓
+- $(0.6, 0.6)$ and $(-0.6, -0.6)$: $x - y = 0$, so $z_1 = z_2 = -1.2$ and $\mathbf{h} = (-0.834,\ -0.834)$ for **both**; the logit is $-1.668 + 1 = -0.667 < 0$: class 0. ✓
+
+That is the deformation: the linear part computes the difference $x - y$ (the direction "from one corner to the other"), and the tanh turns it into two "switches" $h_1, h_2$. The two class-0 centres, far apart in the original plane, are **folded onto the same point** $(-0.834, -0.834)$, while those of class 1 end up in two points near the corners $(1, -1)$ and $(-1, 1)$. The line $h_1 + h_2 = -1$ separates them. As a check: with the matrix above and no tanh the accuracy is at most $3/4$ (Step 3). The lab's tests check these numbers.
+
+<Callout type="insight">
+
+**Network = deformation + perceptron.** All the work of the hidden layers is to make the problem easy enough to be solved with what the perceptron of lesson 1.1 can do, a line. The curved boundary you see in the starting space is just the final line seen through the deformation. And the measure of how easy the problem has become is the "best line" at every stage, which in the lab rises from 82.5% to almost 99% already at the first layer of the spirals.
+
+</Callout>
+
+<Callout type="deep-dive" title="Deformations without tearing: why extra dimensions are needed (Olah)">
+
+If $\mathbf{W}^{(l)}$ is square and invertible, every step $\mathbf{h}\mapsto\tanh(\mathbf{W}\mathbf{h} + \mathbf{b})$ is a smooth, invertible function from the plane onto an open square (the tanh is a bijection from $\mathbb{R}$ onto $(-1,1)$, the linear part is one by assumption): it is a **homeomorphism** onto its image, i.e. a continuous deformation that can neither tear nor glue points. So a network with layers of width two cannot change the *topology* of the data: a cloud of points entirely surrounded by a ring of another class, for instance, stays surrounded. For such sets you need layers wider than the input, which "lift" the points into a space with more dimensions where separation becomes possible (like lifting the disc out of the plane so that it can be cut). Two spirals, instead, are topologically simple (they can be unrolled by a continuous deformation of the plane), and indeed three hidden layers of two neurons are enough. With very large weights the tanh saturates and the function becomes numerically almost non-invertible: different points are squeezed to nearby values close to $\pm 1$, and in practice the network can "glue" regions together. To go deeper: Olah's article among the references.
+
+</Callout>
+
+## And in real networks?
+
+The labs use layers of two neurons because the plane can be drawn, but real networks work the same way in hundreds or thousands of dimensions. Three things change. First: wide hidden layers (wider than the input) allow the data to be "lifted" into a bigger space, where linear separability is much easier to obtain (in the geometry of points in $\mathbb{R}^d$ the probability that a set of points is linearly separable grows with the dimension $d$). Second: the tanh is replaced by activations such as the ReLU, which does not squeeze but **folds space in two half-spaces**, and the plane gets "creased" along the hyperplanes $\mathbf{w}\cdot\mathbf{h} + b = 0$. Third: nobody writes the weights by hand as in Step 5, but gradient descent finds them (lesson 2.2) with gradients computed by backpropagation (lesson 2.3), and the deformation you see in the lab is exactly the result of that process.
+
+## Summary
+
+- Every layer of a network is a transformation of the data space: the **linear** part $\mathbf{W}\mathbf{h} + \mathbf{b}$ (rotates, stretches, shears, shifts) and the **non-linear** part (the tanh, which squeezes into $(-1,1)^2$ and folds the lines not aligned with the axes).
+- Affine transformations map lines to lines, preserve parallelism and midpoints, and **if invertible preserve linear separability**: linear layers never make separable what was not, and without the tanh the network does no better than the best line.
+- The last neuron is a perceptron: in the last space the decision boundary is a line; in the starting space it is a curve, its preimage.
+- "Solving" a classification problem = transforming the data until they are linearly separable. The "best line" at every stage measures progress: XOR goes from 75.5% to 100% with a single tanh layer; the spirals, from 82.5% to almost 99% with the first.
+- Learning changes the weights and therefore the deformation (the epoch player); the data never change.
+- With layers of two neurons and invertible matrices the deformation is continuous and cannot change the topology of the data: for more entangled sets you need wider layers, as in real networks.
+- Next: how to look for the right weights (module 2, starting from loss functions and gradient descent), and how to build any function from pieces of ReLU (lesson 1.5).

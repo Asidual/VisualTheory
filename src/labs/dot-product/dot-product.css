@@ -1,0 +1,228 @@
+/*
+ * Dot-product lab. Colors come from the global tokens only. The two arrows also differ by shape
+ * (round ring and solid head for a, square ring for b) and the projection by thickness, not by hue alone.
+ */
+
+.lab-dot-product-plot {
+  display: block;
+  width: 100%;
+  max-width: 34rem;
+  height: auto;
+  margin-inline: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--bg);
+  touch-action: manipulation;
+}
+
+.lab-dot-product-pickable {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.lab-dot-product-bg {
+  fill: var(--surface);
+}
+
+.lab-dot-product-frame {
+  fill: none;
+  stroke: var(--border);
+}
+
+.lab-dot-product-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.lab-dot-product-axis {
+  stroke: var(--muted);
+  stroke-opacity: 0.7;
+  stroke-width: 1.25;
+}
+
+.lab-dot-product-tick {
+  fill: var(--muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+}
+
+.lab-dot-product-extend {
+  fill: none;
+  stroke: var(--start);
+  stroke-opacity: 0.45;
+  stroke-width: 1.25;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+.lab-dot-product-proj {
+  fill: none;
+  stroke: var(--good);
+  stroke-width: 7;
+  stroke-opacity: 0.85;
+  stroke-linecap: butt;
+}
+
+.lab-dot-product-perp {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+}
+
+.lab-dot-product-arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.25;
+}
+
+.lab-dot-product-a line {
+  stroke: var(--start);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.lab-dot-product-a path,
+.lab-dot-product-ring-a {
+  fill: var(--start);
+}
+
+.lab-dot-product-b line {
+  stroke: var(--path);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.lab-dot-product-b path {
+  fill: var(--path);
+}
+
+.lab-dot-product-ring-a,
+.lab-dot-product-ring-b {
+  fill-opacity: 0.15;
+  stroke-width: 2.5;
+}
+
+.lab-dot-product-ring-a {
+  stroke: var(--start);
+}
+
+.lab-dot-product-ring-b {
+  fill: var(--path);
+  fill-opacity: 0.15;
+  stroke: var(--path);
+}
+
+.lab-dot-product-name {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.lab-dot-product-name-a {
+  fill: var(--start);
+}
+
+.lab-dot-product-name-b {
+  fill: var(--path);
+}
+
+.lab-dot-product-angle-text {
+  fill: var(--accent);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* ---- Status badge ---------------------------------------------------------------------------- */
+
+.lab-dot-product-badge {
+  border-inline-start-color: var(--muted);
+}
+
+.lab-dot-product-badge[data-relation='parallel'],
+.lab-dot-product-badge[data-relation='acute'] {
+  border-inline-start-color: var(--good);
+}
+
+.lab-dot-product-badge[data-relation='orthogonal'] {
+  border-inline-start-color: var(--warn);
+  border-inline-start-style: dashed;
+}
+
+.lab-dot-product-badge[data-relation='obtuse'],
+.lab-dot-product-badge[data-relation='opposite'] {
+  border-inline-start-color: var(--path);
+  border-inline-start-style: dotted;
+}
+
+/* ---- Legend swatches ------------------------------------------------------------------------- */
+
+.lk-swatch.lab-dot-product-sw-a,
+.lk-swatch.lab-dot-product-sw-b {
+  /* A short shaft ending in the same ring as the tip on the chart: circle for a, square for b. */
+  position: relative;
+  width: 1.5rem;
+  height: 0.875rem;
+  background: linear-gradient(currentColor, currentColor) left center / 0.875rem 0.1875rem no-repeat;
+}
+
+.lk-swatch.lab-dot-product-sw-a {
+  color: var(--start);
+}
+
+.lk-swatch.lab-dot-product-sw-b {
+  color: var(--path);
+}
+
+.lk-swatch.lab-dot-product-sw-a::after,
+.lk-swatch.lab-dot-product-sw-b::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 0.875rem;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+}
+
+.lk-swatch.lab-dot-product-sw-a::after {
+  border-radius: 50%;
+}
+
+.lk-swatch.lab-dot-product-sw-b::after {
+  border-radius: 2px;
+}
+
+.lab-dot-product-sw-proj {
+  height: 0.4375rem;
+  color: var(--good);
+}
+
+.lab-dot-product-sw-perp {
+  height: 0.125rem;
+  color: var(--muted);
+  background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px);
+}
+
+.lk-swatch.lab-dot-product-sw-arc {
+  /* A curved stroke, like the arc on the chart, so it is not another straight blue line next to a. */
+  width: 1.25rem;
+  height: 0.875rem;
+  box-sizing: border-box;
+  border: 2.5px solid transparent;
+  border-block-start-color: currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+}

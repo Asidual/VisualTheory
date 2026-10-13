@@ -1,0 +1,299 @@
+## Intuition
+
+A grayscale photograph is a grid of numbers: each **pixel** is 0 for black, 1 for white and something in between for grays. A 16 × 16 image is 256 numbers. To recognize an edge, an eye or a digit, a network has to look at *pieces* of the image, not at all 256 numbers at once. Two observations tell us how to do it well:
+
+- **Locality.** An edge is a matter of a few neighboring pixels: dark here, bright there. To detect it you do not need to know what is on the other side of the image.
+- **The same detector, everywhere.** A vertical edge looks the same at the top left and at the bottom right. There is no point in learning a different detector for every position.
+
+The solution is a **kernel** (also called a *filter*): a small grid of weights, here 3 × 3. We lay it on a 3 × 3 piece of the image, multiply each pixel by the weight sitting on top of it and add the nine products. The result is a single number, large when the piece of image *resembles* the pattern of the weights. Then we slide the kernel one pixel over and repeat, until the whole image is covered. The numbers we get, placed at the matching positions, form a new image: the **feature map**.
+
+The kernel is the same at every position: its 9 weights are used thousands of times. This **weight sharing** is the heart of the idea. A neuron of an MLP (lesson 1.3) wired to a 224 × 224 color image would have one weight for each of the 150,528 input values; a 3 × 3 kernel has 9, and it can still slide over the whole image.
+
+In the preview at the top of the page, pick a kernel and watch the orange window build the map one pixel at a time. The rest of the lesson answers four questions: what formula does it compute? Why is it better than a dense layer? Why do "Sobel" kernels find edges and "blur" kernels erase noise? And how can a network *learn* the weights of a kernel?
+
+<Callout type="notation">
+
+- $\mathbf{X}\in\mathbb{R}^{H\times W}$ is the input image (a matrix with $H$ rows and $W$ columns); the pixel in row $i$ and column $j$ is the scalar $X_{ij}$. Indices start at 0.
+- $\mathbf{K}\in\mathbb{R}^{k\times k}$ is the kernel, with weights $K_{uv}$. In the lab $k = 3$.
+- $\mathbf{Y}$ is the output feature map, with entries $Y_{ij}$; $b$ is a scalar bias.
+- $\mathbf{p}_{ij}$ is the $k\times k$ **patch** (piece of image) starting at pixel $(i, j)$, written as a vector of $k^2$ components; $\mathbf{k}$ is the kernel written as a vector in the same order.
+- $\star$ denotes cross-correlation (what deep learning libraries call "convolution"), $*$ true convolution, and $\odot$ the element-wise product (Hadamard product).
+- Here subscripts are pixel positions. As elsewhere on the site, the layers of a network are indexed with a parenthesized superscript: $\mathbf{W}^{(l)}$.
+
+</Callout>
+
+## Formalization
+
+The operation we just described is written with a double sum. For every window position $(i, j)$, multiply the kernel by the patch starting at $(i, j)$, add up the products, and add a bias:
+
+$$
+Y_{ij} = b + \sum_{u=0}^{k-1}\sum_{v=0}^{k-1} K_{uv}\,X_{i+u,\;j+v}, \qquad 0\le i\le H-k,\quad 0\le j\le W-k
+$$
+
+The top-left corner of the window can sit in $H-k+1$ rows and $W-k+1$ columns without leaving the image, so the map is smaller than the input:
+
+$$
+\mathbf{Y}\in\mathbb{R}^{(H-k+1)\times(W-k+1)}
+$$
+
+With $H=W=16$ and $k=3$ you get a $14\times 14$ map, exactly the one in the lab. At the border there are not enough pixels to center the window; how to work around that (*padding*) and how to skip positions (*stride*) is the topic of lesson 4.2.
+
+The double sum is something we already know. Write the patch and the kernel as vectors of $k^2$ components, in the same order, and each entry of the map is a **dot product** (lesson 0.2) plus the bias:
+
+$$
+Y_{ij} = \mathbf{k}^{\top}\mathbf{p}_{ij} + b
+$$
+
+Remember the geometric meaning of the dot product? It measures how much two vectors point in the same direction. So $Y_{ij}$ is large and positive when the patch has the same "shape" as the kernel, close to zero when the two are uncorrelated, and negative when the patch resembles the kernel with its signs inverted.
+
+### A worked example
+
+Take a $4\times 4$ image and the Sobel $x$ kernel (one of the lab presets), with $b = 0$:
+
+$$
+\mathbf{X}=\begin{bmatrix}1&2&0&1\\0&1&3&1\\2&1&0&2\\1&0&1&3\end{bmatrix},\qquad
+\mathbf{K}=\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}
+$$
+
+The map is $2\times 2$ because $4-3+1=2$. For $Y_{00}$ the patch is the top-left corner of $\mathbf{X}$. Multiply the two blocks element by element and add the nine results:
+
+$$
+\begin{bmatrix}1&2&0\\0&1&3\\2&1&0\end{bmatrix}\odot\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}=\begin{bmatrix}-1&0&0\\0&0&6\\-2&0&0\end{bmatrix}
+\quad\Longrightarrow\quad Y_{00}=-1+6-2=3
+$$
+
+Moving the window one column over gives $Y_{01}=0$; one row down, $Y_{10}=-1$; bottom right, $Y_{11}=5$. Therefore
+
+$$
+\mathbf{Y}=\begin{bmatrix}3&0\\-1&5\end{bmatrix}
+$$
+
+In the lab you can see the same three blocks (pixels, weights, products) for every window position: the "Step by step" panel shows exactly this calculation.
+
+### Cross-correlation or convolution?
+
+Mathematical **convolution** reads the kernel "backwards":
+
+$$
+(\mathbf{X} * \mathbf{K})_{ij} = \sum_{u,v} K_{uv}\,X_{i-u,\;j-v}
+$$
+
+The minus sign in the indices makes the kernel run the opposite way: it is like rotating it by $180^{\circ}$ and then using the previous formula. Writing $\mathrm{rot}_{180}(\mathbf{K})$ for the rotated kernel, and up to a shift of the indices,
+
+$$
+\mathbf{X} * \mathbf{K} = \mathbf{X} \star \mathrm{rot}_{180}(\mathbf{K})
+$$
+
+The formula without the flip is called **cross-correlation** (symbol $\star$), and it is what PyTorch, TensorFlow and this lesson implement, even though they call it "convolution". This is not a mistake: the weights of a CNN are *learned*. If the network finds the kernel $\mathbf{K}$ using cross-correlation, with true convolution it would find $\mathrm{rot}_{180}(\mathbf{K})$ and the map would be identical. For symmetric kernels (blur, Laplacian) there is no difference at all; for Sobel the flip changes the sign. The "true convolution" checkbox in the lab lets you check it.
+
+<Callout type="mistake">
+
+**"Convolution" in libraries means cross-correlation.** If you copy an asymmetric kernel by hand from a signal-processing book and use it in `torch.nn.Conv2d`, you get the flipped map: bright-to-dark edges become dark-to-bright and the map changes sign. For an antisymmetric kernel such as Sobel, rotating by $180^{\circ}$ is the same as changing the sign of every weight. In the *Hard* scenario of the lab you can see it: the same kernel, with the flip turned on, produces the map with the opposite sign, and the error against the target equals 4 times the mean energy of the target map.
+
+</Callout>
+
+### A catalog of kernels
+
+Here are the lab's preset kernels. Look at them with this question in mind: *which neighboring pixels get added, and with which sign?*
+
+$$
+\underbrace{\tfrac19\begin{bmatrix}1&1&1\\1&1&1\\1&1&1\end{bmatrix}}_{\text{box blur}}\qquad
+\underbrace{\tfrac1{16}\begin{bmatrix}1&2&1\\2&4&2\\1&2&1\end{bmatrix}}_{\text{Gaussian}}\qquad
+\underbrace{\begin{bmatrix}0&-1&0\\-1&5&-1\\0&-1&0\end{bmatrix}}_{\text{sharpen}}
+$$
+
+$$
+\underbrace{\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}}_{\text{Sobel }x}\qquad
+\underbrace{\begin{bmatrix}-1&-2&-1\\0&0&0\\1&2&1\end{bmatrix}}_{\text{Sobel }y}\qquad
+\underbrace{\begin{bmatrix}0&-1&0\\-1&4&-1\\0&-1&0\end{bmatrix}}_{\text{Laplacian}}
+$$
+
+- **Identity**: a single weight 1 in the center. Each output copies the center pixel.
+- **Box blur** and **Gaussian**: non-negative weights that sum to 1. Each output is a weighted average of the neighbors: the image gets blurred. The Gaussian gives more weight to the center.
+- **Sobel $x$** and **Sobel $y$**: weights that sum to 0, antisymmetric. They respond to changes in brightness along the horizontal direction (vertical edges) and along the vertical direction (horizontal edges).
+- **Laplacian**: weights that sum to 0, symmetric. It responds to changes in every direction.
+- **Sharpen**: the identity plus the Laplacian. It keeps the image and adds its edges on top.
+
+The derivation explains why these weight patterns do exactly what they claim.
+
+## Derivation
+
+We build the theory in six steps: the cost of a dense layer (1), convolution as a constrained linear layer (2), translation equivariance (3), why edge kernels work (4), the effect of blurring and sharpening on noise (5), and how a kernel is learned (6).
+
+### Step 1: why a dense layer is not enough
+
+An MLP applied to an image flattens it into a vector $\mathbf{x}\in\mathbb{R}^{n}$ with $n = HW$ and computes each output with a weight vector of length $n$. To produce the $m=(H-k+1)(W-k+1)$ outputs of a map you need $m$ different vectors, that is, an $m\times n$ weight matrix with $mn$ entries. A convolution produces the same $m$ outputs with $k^2$ weights. With numbers:
+
+- $16\times 16$ image, $3\times 3$ kernel: $n=256$, $m=196$, dense layer $196\cdot 256=50{,}176$ weights, convolution $9$;
+- $28\times 28$ image (an MNIST digit): $n=784$, $m=676$, dense layer $676\cdot 784=529{,}984$ weights, convolution $9$: more than 58 thousand times fewer.
+
+The ratio grows like $HW\cdot m/k^2$, that is, with the fourth power of the image side. But the advantage is not only about memory. A dense layer would have to learn "vertical edge" once per position, seeing examples of edges at each one; the kernel learns it once and for all. It is an **assumption** about the world (the same rules hold at every point of the image) that reduces both parameters and the data required. In machine learning this is called an *inductive bias*.
+
+### Step 2: convolution is a constrained linear layer
+
+Write the input as a vector $\mathbf{x}=\mathrm{vec}(\mathbf{X})$ and the output as $\mathbf{y}=\mathrm{vec}(\mathbf{Y})$. Every $Y_{ij}$ is a weighted sum of pixels of $\mathbf{X}$, so $\mathbf{y}$ is obtained from $\mathbf{x}$ with a matrix $\mathbf{M}(\mathbf{K})$ (plus the bias): convolution is a special case of a dense layer. Let us see the matrix in one dimension, with $n=5$ inputs, kernel $(k_0,k_1,k_2)$ and $m=3$ outputs $y_i = k_0x_i + k_1x_{i+1} + k_2x_{i+2}$:
+
+$$
+\begin{bmatrix}y_0\\y_1\\y_2\end{bmatrix}=
+\begin{bmatrix}k_0&k_1&k_2&0&0\\0&k_0&k_1&k_2&0\\0&0&k_0&k_1&k_2\end{bmatrix}
+\begin{bmatrix}x_0\\x_1\\x_2\\x_3\\x_4\end{bmatrix}
+$$
+
+Compared with a generic matrix, this one has two constraints: it is **sparse** (each row has only $k$ nonzero entries, because the window only looks at neighbors: locality) and it has **shared weights** (each row is the previous one shifted by one column: the same $k$ numbers, position after position). A matrix like this is called a Toeplitz matrix. In two dimensions the structure is the same, made of blocks.
+
+Two important facts follow. First: $\mathbf{Y}$ is **linear** in the input, that is, $\mathbf{K}\star(\alpha\mathbf{X}_1+\beta\mathbf{X}_2)=\alpha\,\mathbf{K}\star\mathbf{X}_1+\beta\,\mathbf{K}\star\mathbf{X}_2$ (and it is linear in the kernel too, for a fixed input: $(\mathbf{K}_1+\mathbf{K}_2)\star\mathbf{X}=\mathbf{K}_1\star\mathbf{X}+\mathbf{K}_2\star\mathbf{X}$; sharpen as "identity plus Laplacian" is an application of this property). Second: convolution on its own contains no nonlinearity, which comes from the activation applied after the filter (lesson 1.2); without it, stacking two convolutions would just give another convolution.
+
+### Step 3: translation equivariance
+
+Let $\mathcal{T}_{s,t}$ be the operator that shifts an image by $s$ rows down and $t$ columns to the right: $(\mathcal{T}_{s,t}\mathbf{X})_{ij}=X_{i-s,\,j-t}$. We show that shifting the input shifts the output in the same way:
+
+$$
+\mathbf{K}\star(\mathcal{T}_{s,t}\mathbf{X})=\mathcal{T}_{s,t}(\mathbf{K}\star\mathbf{X})
+$$
+
+(wherever the indices fall inside the image). The proof is a change of indices. From the definitions of $\star$ and $\mathcal{T}_{s,t}$:
+
+$$
+\begin{aligned}
+\big(\mathbf{K}\star\mathcal{T}_{s,t}\mathbf{X}\big)_{ij}
+&=\sum_{u,v}K_{uv}\,(\mathcal{T}_{s,t}\mathbf{X})_{i+u,\;j+v}\\
+&=\sum_{u,v}K_{uv}\,X_{i+u-s,\;j+v-t}\\
+&=Y_{i-s,\;j-t}\;=\;(\mathcal{T}_{s,t}\mathbf{Y})_{ij}
+\end{aligned}
+$$
+
+where in the last step we recognized the definition of $Y$ evaluated at position $(i-s,\ j-t)$. The meaning is very concrete: if the object moves, its detection moves with it, and the same kernel finds it anywhere. This property is called **translation equivariance**.
+
+<Callout type="mistake">
+
+**Equivariance is not invariance.** After a convolution, moving the cat in the image *changes* the map: it moves it. To get an answer that does not depend on position (for example "is there a cat: yes/no") you need later operations, such as pooling or the final layer (lesson 4.3). Besides, equivariance only holds for translations: rotating or enlarging an object does not, in general, produce a rotated or enlarged map.
+
+</Callout>
+
+### Step 4: why edge kernels work
+
+Start with one dimension. For a smoothly varying signal $x$, the Taylor expansion around $j$ gives
+
+$$
+x(j+1)=x(j)+x'(j)+\tfrac12x''(j)+\dots,\qquad x(j-1)=x(j)-x'(j)+\tfrac12x''(j)-\dots
+$$
+
+Subtracting the second equality from the first cancels $x(j)$ and the $x''$ term, leaving twice the derivative plus negligible higher-order terms:
+
+$$
+x(j+1)-x(j-1)\approx 2\,x'(j)
+$$
+
+The kernel $(-1,\,0,\,1)$ applied with cross-correlation computes exactly this finite difference: $Y_j = -X_j + 0\cdot X_{j+1} + X_{j+2}$, which estimates the derivative at the central point $j+1$. The result is positive where brightness *rises* to the right, negative where it falls, zero where it is constant: a vertical-edge detector.
+
+A single noisy pixel moves a difference of only two samples a lot. To make it more robust, compute the same derivative on three adjacent rows and take a weighted average with weights $(1,\,2,\,1)$, which give more importance to the central row. The result is the Sobel kernel as a product of two vectors:
+
+$$
+\underbrace{\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix}}_{\text{Sobel }x}
+=\underbrace{\begin{bmatrix}1\\2\\1\end{bmatrix}}_{\mathbf{s}\ \text{(smooths vertically)}}
+\underbrace{\begin{bmatrix}-1&0&1\end{bmatrix}}_{\mathbf{d}^{\top}\ \text{(differentiates horizontally)}}
+$$
+
+A kernel of this form, $\mathbf{K}=\mathbf{s}\,\mathbf{d}^{\top}$, is called **separable**. The practical advantage is that the double sum factorizes:
+
+$$
+\sum_{u,v}s_u d_v\,X_{i+u,\,j+v}=\sum_{u}s_u\Big(\sum_{v}d_v\,X_{i+u,\,j+v}\Big)
+$$
+
+that is, first apply the $1\times 3$ filter $\mathbf{d}^{\top}$ to every row and then the $3\times 1$ filter $\mathbf{s}$ to every column: $2k=6$ multiplications per pixel instead of $k^2=9$. The Gaussian kernel is separable as well: $\tfrac1{16}(1,2,1)^{\top}(1,2,1)$. Sobel $y$ is obtained by swapping the roles, that is, by transposing the kernel.
+
+A second property is decisive. The Sobel weights sum to zero: $\sum_{u,v}K_{uv}=0$. If every pixel of a patch has the same value $c$, the output is
+
+$$
+Y_{ij}=\sum_{u,v}K_{uv}\,c=c\sum_{u,v}K_{uv}=0
+$$
+
+A kernel whose weights sum to zero **does not respond to uniform regions**, whatever their brightness: it leaves a trace only where something varies. This is why, on the lab's square, Sobel is black inside, black outside and lit only along the sides. An edge going from dark to bright towards the right gives a positive value; from bright to dark it gives the same value with the opposite sign. Combining the two maps $Y^{x}$ and $Y^{y}$ gives the edge strength $\sqrt{(Y^{x})^2+(Y^{y})^2}$ and its direction $\operatorname{atan2}(Y^{y},Y^{x})$.
+
+The Laplacian is the second-order analogue: adding the two Taylor expansions gives $x(j+1)-2x(j)+x(j-1)\approx x''(j)$, and in two dimensions the sum of the two second derivatives. The lab's kernel is the Laplacian with its sign changed, because that way sharpening can be written as identity plus Laplacian:
+
+$$
+\begin{bmatrix}0&-1&0\\-1&5&-1\\0&-1&0\end{bmatrix}=\begin{bmatrix}0&0&0\\0&1&0\\0&0&0\end{bmatrix}+\begin{bmatrix}0&-1&0\\-1&4&-1\\0&-1&0\end{bmatrix}
+$$
+
+<Callout type="insight">
+
+**A kernel is a template to compare with the image.** The Cauchy–Schwarz inequality gives $|\mathbf{k}^{\top}\mathbf{p}_{ij}|\le\|\mathbf{k}\|\,\|\mathbf{p}_{ij}\|$, with equality if and only if the patch is a multiple of the kernel. For a given brightness of the patch, the response is largest when the patch has exactly the pattern of the weights. Dividing by the two norms gives the cosine of the angle between patch and kernel, a similarity score between $-1$ and $1$. This is why a trained CNN has kernels that look like the pieces of image it needs to recognize: edges, corners, color blobs.
+
+</Callout>
+
+### Step 5: blur, sharpen and noise
+
+Suppose every pixel is the "true" value plus noise, $X_{ij}=S_{ij}+N_{ij}$, with independent noises $N_{ij}$ of mean 0 and variance $\sigma^2$. Again by linearity, the noise part of the output is $\sum_{u,v}K_{uv}N_{i+u,\,j+v}$. The variance of a sum of independent variables is the sum of the variances, and $\mathrm{Var}(aN)=a^2\sigma^2$, hence
+
+$$
+\mathrm{Var}\Big(\sum_{u,v}K_{uv}N_{i+u,\,j+v}\Big)=\sum_{u,v}K_{uv}^2\,\sigma^2=\|\mathbf{K}\|^2\sigma^2
+\qquad\Longrightarrow\qquad
+\text{standard deviation}\times\|\mathbf{K}\|
+$$
+
+The standard deviation of the noise is multiplied by the Euclidean norm of the kernel $\|\mathbf{K}\|=\sqrt{\sum K_{uv}^2}$. Let us compute it for the presets:
+
+| Kernel | $\sum K_{uv}^2$ | $\lVert\mathbf{K}\rVert$ | Effect on noise |
+|---|---|---|---|
+| Identity | $1$ | $1$ | unchanged |
+| Box blur | $9\cdot\tfrac{1}{81}=\tfrac19$ | $\tfrac13\approx 0.33$ | divided by 3 |
+| Gaussian | $\tfrac{1+4+1+4+16+4+1+4+1}{256}=\tfrac{36}{256}$ | $0.375$ | divided by $\approx 2.7$ |
+| Sharpen | $1+1+1+1+25=29$ | $\sqrt{29}\approx 5.39$ | **multiplied by $\approx 5.4$** |
+
+Blur kernels have non-negative weights that sum to 1: it is an average, and the average of many independent values has a smaller variance. The price is that the same average also smears real edges. The sharpen kernel does the opposite: large weights of opposite sign, a large norm, and noise (which is also a "local difference") is amplified as much as detail. In the *Medium* scenario of the lab, on a sample of a few background pixels, the measured standard deviation goes from about 0.11 to about 0.04 with the box and to about 0.62 with sharpen: it does not exactly match the theoretical factors (small sample, image values rounded to tenths), but the order of magnitude is the predicted one.
+
+### Step 6: how a kernel is learned
+
+So far the kernel was given. In a CNN the nine weights (and the bias) are **parameters** $\boldsymbol{\theta}$, to be found with gradient descent (lesson 2.2) by minimizing the loss $\mathcal{L}$. So we need the gradient of $\mathcal{L}$ with respect to $K_{uv}$. Let $G_{ij}=\partial\mathcal{L}/\partial Y_{ij}$ be the gradient arriving from the following layers (backpropagation, lesson 2.3, provides it). The weight $K_{uv}$ appears in *all* outputs $Y_{ij}$, each with coefficient $\partial Y_{ij}/\partial K_{uv}=X_{i+u,\,j+v}$. The chain rule adds up the contributions of all positions:
+
+$$
+\frac{\partial\mathcal{L}}{\partial K_{uv}}=\sum_{i,j}\frac{\partial\mathcal{L}}{\partial Y_{ij}}\,\frac{\partial Y_{ij}}{\partial K_{uv}}=\sum_{i,j}G_{ij}\,X_{i+u,\;j+v}
+\qquad\text{and}\qquad
+\frac{\partial\mathcal{L}}{\partial b}=\sum_{i,j}G_{ij}
+$$
+
+The first result is again a cross-correlation: $\nabla_{\mathbf{K}}\mathcal{L}=\mathbf{X}\star\mathbf{G}$, the correlation of the image with the map of gradients, and it has size $k\times k$ like the kernel (indeed $H-(H-k+1)+1=k$). Because of weight sharing, the gradient of each weight is a **sum over all positions**: every position "votes" on how to change the kernel. The update is the usual gradient descent rule:
+
+$$
+K_{uv}\leftarrow K_{uv}-\eta\,\frac{\partial\mathcal{L}}{\partial K_{uv}}
+$$
+
+The *Hard* scenario of the lab is a miniature version of this problem: the loss is the mean squared error (MSE) between your map and the hidden one, and the nine weights are the parameters to find. A network does it on its own, with the gradient, for millions of weights.
+
+<Callout type="deep-dive" title="The gradient with respect to the input: true convolution in backpropagation">
+
+To propagate the gradient to the previous layers we need $\partial\mathcal{L}/\partial X_{pq}$. The pixel $X_{pq}$ appears in the output $Y_{ij}$ only if there exist indices $u,v\in\{0,\dots,k-1\}$ with $i+u=p$ and $j+v=q$, that is, $i=p-u$ and $j=q-v$, and in that case with coefficient $K_{uv}$. The chain rule therefore gives
+
+$$
+\frac{\partial\mathcal{L}}{\partial X_{pq}}=\sum_{u,v}\frac{\partial\mathcal{L}}{\partial Y_{p-u,\;q-v}}\,K_{uv}=\sum_{u,v}K_{uv}\,G_{p-u,\;q-v}
+$$
+
+where $G_{ij}=0$ outside the map. Compare with the definition of convolution: this is exactly $(\mathbf{G}*\mathbf{K})_{pq}$, with the minus sign in the indices. The gradient with respect to the input is thus a **true convolution** of the gradient map with the kernel (with zeros around $\mathbf{G}$), or equivalently a cross-correlation with the kernel rotated by $180^{\circ}$. So, in training, the forward pass uses cross-correlation and the backward pass uses convolution: the word "convolution" is justified, although in the opposite direction from what one expects.
+
+A checkable fact: in the 1D Toeplitz example, $\partial\mathcal{L}/\partial\mathbf{x}=\mathbf{M}^{\top}\mathbf{g}$. The transpose of that matrix has, in every row, the weights in reverse order $(k_2,k_1,k_0)$: for example $\partial\mathcal{L}/\partial x_2=k_2g_0+k_1g_1+k_0g_2$. It is the flipped kernel.
+
+</Callout>
+
+## From convolution to convolutional networks
+
+A single kernel detects a single feature. A **convolutional layer** uses many in parallel: with $C$ input channels (for example $C=3$ for an RGB image) and $C'$ filters, each filter has one $k\times k$ kernel per channel, and map $c'$ is
+
+$$
+Y^{(c')}_{ij}=b^{(c')}+\sum_{c=1}^{C}\sum_{u,v}K^{(c')}_{c,u,v}\,X^{(c)}_{i+u,\;j+v}
+$$
+
+The number of parameters is $C'(Ck^2+1)$, independent of the image size $H$ and $W$: with $C=3$, $C'=16$, $k=3$ that is $16\cdot(27+1)=448$ weights, which can work on a photo of any resolution. The $C'$ maps become the channels of the next layer, after an activation (lesson 1.2). Stacking layers, the first ones detect edges, the next ones combinations of edges (corners, textures), then parts and objects: the area of the image that influences an output (the *receptive field*) grows with depth.
+
+In the lab, the three scenarios follow the lesson. *Easy*: a square and the Sobel kernels, to see how the sum of the weights decides what they detect. *Medium*: a noisy image, to measure the effect of blur and sharpening (step 5). *Hard*: a hidden kernel to find, which is the learning problem (step 6) and also tests cross-correlation against convolution. How to handle borders and the output size comes in **Padding, stride and receptive field** (lesson 4.2), and how to shrink maps and build a complete CNN in **Pooling and the complete CNN architecture** (lesson 4.3).
+
+## Summary
+
+- A **convolution** (in libraries, a cross-correlation) slides a $k\times k$ kernel over the image: $Y_{ij}=b+\sum_{u,v}K_{uv}X_{i+u,\,j+v}$. Each output is the **dot product** between the kernel and the patch under the window, and it is large when the patch resembles the kernel.
+- Without padding the map has size $(H-k+1)\times(W-k+1)$.
+- Convolution is a linear layer with two constraints: **locality** (only $k^2$ inputs per output) and **shared weights**. For a $28\times 28$ image you need 9 weights instead of 529,984; it is also **translation-equivariant**, but not invariant.
+- True convolution flips the kernel by $180^{\circ}$; for learned weights this makes no difference, and neither does it for symmetric kernels.
+- A kernel whose weights **sum to zero** does not respond to uniform regions (edge detectors: Sobel is a discrete derivative plus an average); one with **non-negative weights summing to 1** is an average (blur).
+- With independent noise, the output standard deviation is $\|\mathbf{K}\|$ times the input one: blurring reduces it (box: $1/3$), sharpening amplifies it ($\sqrt{29}\approx 5.4$).
+- The gradient of the loss with respect to $K_{uv}$ is the sum over all positions $\sum_{i,j}G_{ij}X_{i+u,\,j+v}$: this is how a network learns its kernels with gradient descent (lessons 2.2 and 2.3).
+- Next: **padding, stride and receptive field** (lesson 4.2) and **pooling and complete CNNs** (lesson 4.3).

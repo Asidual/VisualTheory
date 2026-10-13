@@ -1,0 +1,285 @@
+import starter from './code/attn.starter.py?raw';
+import solution from './code/attn.solution.py?raw';
+import tests from './code/attn.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In self-attention every token produces a query, a key and a value. What is the role of each?"
+  options={[
+    {
+      text: "The query says what the token is looking for, the key is what other tokens' queries are compared with, and the value is the information that is averaged and carried into the output.",
+      correct: true,
+      explanation: "Right: query and key produce the scores $\\mathbf{q}_i^{\\top}\\mathbf{k}_j$ (hence the weights, after the softmax); the values are what actually gets mixed: $\\mathbf{o}_i = \\sum_j \\alpha_{ij}\\mathbf{v}_j$."
+    },
+    {
+      text: "The key is the vector that gets averaged into the output; the value is only used to compute the weights.",
+      explanation: "No, it is the other way round: keys only enter the computation of the scores, while the output is the average of the values."
+    },
+    {
+      text: "They are three names for the same vector $\\mathbf{x}_i$: no projections, no parameters to learn.",
+      explanation: "No: they are computed with three different matrices $\\mathbf{W}_Q, \\mathbf{W}_K, \\mathbf{W}_V$, which are the parameters being learned. Three projections make attention asymmetric and free up different roles."
+    },
+    {
+      text: "The value decides whom to attend to; query and key carry the content.",
+      explanation: "No: the attention (the weights) depends on query and key. The value takes no part in computing the weights."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A sequence has $n = 6$ tokens; $d_k = 64$ and $d_v = 32$ are used. What are the shapes of the weight matrix $\mathbf{A}$ and the output $\mathbf{O}$?"
+  options={[
+    {
+      text: "$\\mathbf{A}$ is $6\\times 6$ and $\\mathbf{O}$ is $6\\times 32$.",
+      correct: true,
+      explanation: "Right: $\\mathbf{Q}\\mathbf{K}^{\\top}$ is $(6\\times 64)(64\\times 6) = 6\\times 6$, and $\\mathbf{A}\\mathbf{V}$ is $(6\\times 6)(6\\times 32) = 6\\times 32$."
+    },
+    {
+      text: "$\\mathbf{A}$ is $6\\times 64$ and $\\mathbf{O}$ is $6\\times 64$.",
+      explanation: "No: $d_k$ disappears in the product $\\mathbf{Q}\\mathbf{K}^{\\top}$ (it is the dimension being summed over), and the output has $d_v$ columns, not $d_k$."
+    },
+    {
+      text: "$\\mathbf{A}$ is $64\\times 64$ and $\\mathbf{O}$ is $6\\times 64$.",
+      explanation: "No: $\\mathbf{A}$ has one row and one column per token, so $n\\times n$; $64\\times 64$ would be $\\mathbf{K}^{\\top}\\mathbf{K}$."
+    },
+    {
+      text: "$\\mathbf{A}$ is $6\\times 6$ and $\\mathbf{O}$ is $6\\times 6$.",
+      explanation: "$\\mathbf{A}$ yes, but $\\mathbf{O}=\\mathbf{A}\\mathbf{V}$ has as many columns as $\\mathbf{V}$, that is $d_v = 32$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Let $\mathbf{A} = \operatorname{softmax}(\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k})$ be the matrix of attention weights. Which statements are always true?"
+  options={[
+    {
+      text: "Every entry of $\\mathbf{A}$ is strictly positive.",
+      correct: true,
+      explanation: "Correct: the softmax uses the exponential, which is positive for any real argument."
+    },
+    {
+      text: "Every row of $\\mathbf{A}$ sums to 1.",
+      correct: true,
+      explanation: "Correct: the softmax is applied to each row and is normalized, so $\\sum_j \\alpha_{ij} = 1$."
+    },
+    {
+      text: "The output $\\mathbf{o}_i$ is a convex combination of the values $\\mathbf{v}_j$.",
+      correct: true,
+      explanation: "Correct: the weights are non-negative and sum to 1, so $\\mathbf{o}_i$ lies in the convex hull of the values."
+    },
+    {
+      text: "Every column of $\\mathbf{A}$ sums to 1.",
+      explanation: "False in general: normalization is per row (per query). A very popular key can receive a total attention larger than 1."
+    },
+    {
+      text: "$\\mathbf{A}$ is always symmetric, that is $\\alpha_{ij} = \\alpha_{ji}$.",
+      explanation: "False: query and key are different projections and the rows are normalized separately. In the lab \"cat\" gives 65% to \"drinks\" but \"drinks\" gives 45% to \"cat\"."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why are the scores $\mathbf{q}^{\top}\mathbf{k}$ divided by $\sqrt{d_k}$?"
+  options={[
+    {
+      text: "Because, with independent components of mean 0 and variance 1, the dot product has variance $d_k$: dividing by $\\sqrt{d_k}$ brings the variance back to 1 whatever $d_k$ is, and the softmax does not saturate.",
+      correct: true,
+      explanation: "Right: $\\operatorname{Var}(\\mathbf{q}^{\\top}\\mathbf{k}) = d_k$, so the standard deviation is $\\sqrt{d_k}$. Without the division, for large $d_k$ the softmax becomes almost one-hot and its gradient almost zero."
+    },
+    {
+      text: "To make the weights of each row sum to 1.",
+      explanation: "No: the softmax already guarantees the sum of 1. The division controls the *scale* of the scores."
+    },
+    {
+      text: "To reduce the computational cost, which is $n^2 d_k$.",
+      explanation: "No: dividing by a constant does not change the number of operations significantly (the cost stays $O(n^2 d_k)$)."
+    },
+    {
+      text: "To avoid a division by zero in the softmax.",
+      explanation: "No: the denominator of the softmax is a sum of exponentials, always positive."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="The input tokens of a self-attention layer are shuffled (no positional encoding). Which statements are true?"
+  options={[
+    {
+      text: "The outputs are the same vectors as before, shuffled in the same way.",
+      correct: true,
+      explanation: "Correct: the layer is permutation-equivariant, $\\mathbf{O}' = \\mathbf{P}\\mathbf{O}$ (proved in the \"Limits and caveats\" section)."
+    },
+    {
+      text: "On its own the layer cannot tell \"the cat drinks the milk\" from \"milk the drinks cat the\".",
+      correct: true,
+      explanation: "Correct: it sees a set of vectors, not an ordered sequence. That is why a positional encoding is added (lesson 7.3)."
+    },
+    {
+      text: "The attention weights stay the same, row by row, in the same order as before.",
+      explanation: "No: the matrix changes as $\\mathbf{A}' = \\mathbf{P}\\mathbf{A}\\mathbf{P}^{\\top}$, that is, rows *and* columns are permuted."
+    },
+    {
+      text: "The output changes because each token now has different neighbours.",
+      explanation: "No: attention does not use proximity. Every token still looks at all the others with the same scores."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Attention on 3 tokens with d = 2">
+
+Three tokens have $d_k = d_v = 2$ and, for simplicity, equal queries and keys:
+
+$$
+\mathbf{Q} = \mathbf{K} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \end{pmatrix}, \qquad \mathbf{V} = \begin{pmatrix} 1 & 0 \\ 0 & 2 \\ 2 & 2 \end{pmatrix}
+$$
+
+**(a)** Compute the scores $s_{1j}$ of the *first* token (first without, then with the division by $\sqrt{d_k}$).
+
+**(b)** Apply the softmax and find the weights $\alpha_{11}, \alpha_{12}, \alpha_{13}$. Check that they sum to 1.
+
+**(c)** Compute the output $\mathbf{o}_1$.
+
+<Hint>
+
+Row $i$ of $\mathbf{Q}\mathbf{K}^{\top}$ contains the dot products between $\mathbf{q}_i$ and all the keys. Use $\sqrt{2}\approx 1.4142$, $e^{0.7071}\approx 2.0281$ and $e^{0}=1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The query of the first token is $\mathbf{q}_1 = (1, 0)$. The dot products with the three keys $(1,0), (0,1), (1,1)$ are
+
+$$
+\mathbf{q}_1^{\top}\mathbf{k}_1 = 1\cdot 1 + 0\cdot 0 = 1,\qquad \mathbf{q}_1^{\top}\mathbf{k}_2 = 1\cdot 0 + 0\cdot 1 = 0,\qquad \mathbf{q}_1^{\top}\mathbf{k}_3 = 1\cdot 1 + 0\cdot 1 = 1
+$$
+
+Without the division the scores are $(1, 0, 1)$. With $d_k = 2$ we divide by $\sqrt{2}$:
+
+$$
+\mathbf{s}_1 = \left(\tfrac{1}{\sqrt{2}},\ 0,\ \tfrac{1}{\sqrt{2}}\right) \approx (0.7071,\ 0,\ 0.7071)
+$$
+
+**(b)** Exponentials: $e^{0.7071} \approx 2.0281$, $e^{0} = 1$, $e^{0.7071} \approx 2.0281$. The sum is $Z = 2.0281 + 1 + 2.0281 = 5.0562$. The weights are
+
+$$
+\alpha_{11} = \frac{2.0281}{5.0562} \approx 0.4011,\qquad \alpha_{12} = \frac{1}{5.0562} \approx 0.1978,\qquad \alpha_{13} \approx 0.4011
+$$
+
+Sum: $0.4011 + 0.1978 + 0.4011 = 1.0000$ ✓. The first and third tokens weigh the same because they have the same dot product with the query (1).
+
+**(c)** The output is the average of the values weighted by the $\alpha_{1j}$:
+
+$$
+\mathbf{o}_1 = 0.4011\,(1, 0) + 0.1978\,(0, 2) + 0.4011\,(2, 2)
+$$
+
+Component by component: first $0.4011\cdot 1 + 0.1978\cdot 0 + 0.4011\cdot 2 = 1.2033$; second $0.4011\cdot 0 + 0.1978\cdot 2 + 0.4011\cdot 2 = 0.3956 + 0.8022 = 1.1978$. So $\mathbf{o}_1 \approx (1.203,\ 1.198)$.
+
+Check: every component must lie between the minimum and the maximum of the values (first component between 0 and 2, second between 0 and 2): ✓. Had you not divided by $\sqrt{2}$ the weights would have been $(0.4223, 0.1554, 0.4223)$, more concentrated on the two aligned keys.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The variance of a dot product">
+
+Let $q_1,\dots,q_d$ and $k_1,\dots,k_d$ be random variables, all independent, with mean $0$ and variance $1$, and let $s = \sum_{t=1}^{d} q_t k_t$.
+
+**(a)** Show that $E[q_tk_t] = 0$ and $\operatorname{Var}(q_tk_t) = 1$.
+
+**(b)** Derive $\operatorname{Var}(s)$ and the standard deviation of $s$.
+
+**(c)** What is the standard deviation of $s$ for $d = 16$ and for $d = 256$? And that of $s/\sqrt{d}$?
+
+**(d)** What would you get by dividing by $d$ instead of $\sqrt{d}$?
+
+<Hint>
+
+For independent variables $X, Y$: $E[XY] = E[X]E[Y]$. The variance of a sum of independent variables is the sum of the variances. For a constant $c$: $\operatorname{Var}(X/c) = \operatorname{Var}(X)/c^2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $q_t$ and $k_t$ are independent, so $E[q_tk_t] = E[q_t]\,E[k_t] = 0\cdot 0 = 0$. Since the mean is zero, the variance is the expected value of the square; $q_t^2$ and $k_t^2$ are also independent, hence
+
+$$
+\operatorname{Var}(q_tk_t) = E[q_t^2k_t^2] = E[q_t^2]\,E[k_t^2] = 1\cdot 1 = 1
+$$
+
+where $E[q_t^2] = \operatorname{Var}(q_t) + E[q_t]^2 = 1 + 0 = 1$, and the same for $k_t$.
+
+**(b)** The terms $q_1k_1, \dots, q_dk_d$ are independent of each other (they involve different variables), so the variance of the sum is the sum of the variances:
+
+$$
+\operatorname{Var}(s) = \sum_{t=1}^{d}\operatorname{Var}(q_tk_t) = d,\qquad \operatorname{std}(s) = \sqrt{d}
+$$
+
+**(c)** For $d = 16$: $\operatorname{std}(s) = 4$. For $d = 256$: $\operatorname{std}(s) = 16$. Dividing by $\sqrt{d}$ gives $\operatorname{Var}(s/\sqrt{d}) = d/d = 1$, so the standard deviation is $1$ in both cases.
+
+**(d)** Dividing by $d$ gives $\operatorname{Var}(s/d) = d/d^2 = 1/d$, so the standard deviation is $1/\sqrt{d}$: $0.25$ for $d = 16$ and $0.0625$ for $d = 256$. The scores would all be extremely close to zero, the softmax would give almost equal weights and attention would be almost uniform (no selection). Only the square root keeps the variance constant.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="When the softmax saturates">
+
+Two tokens have scores $s_1$ and $s_2$; set $\Delta = s_1 - s_2$.
+
+**(a)** Show that $\alpha_1 = \sigma(\Delta) = 1/(1 + e^{-\Delta})$.
+
+**(b)** Compute $\alpha_1$ and the sensitivity $\alpha_1(1-\alpha_1)$ for $\Delta = 0$, $\Delta = 2$ and $\Delta = 10$.
+
+**(c)** Without the division by $\sqrt{d_k}$, with $d_k = 64$ and independent scores of standard deviation $\sqrt{d_k}$, what is the standard deviation of $\Delta$? And with the division? What follows for the gradient?
+
+<Hint>
+
+Divide numerator and denominator of $\alpha_1$ by $e^{s_1}$. For (c), the variance of the difference of two independent variables is the sum of the variances.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\alpha_1 = \dfrac{e^{s_1}}{e^{s_1} + e^{s_2}}$. Dividing numerator and denominator by $e^{s_1}$:
+
+$$
+\alpha_1 = \frac{1}{1 + e^{s_2 - s_1}} = \frac{1}{1 + e^{-\Delta}} = \sigma(\Delta)
+$$
+
+**(b)**
+
+- $\Delta = 0$: $\alpha_1 = 1/(1+1) = 0.5$ and $\alpha_1(1-\alpha_1) = 0.25$ (the maximum).
+- $\Delta = 2$: $e^{-2} \approx 0.1353$, $\alpha_1 = 1/1.1353 \approx 0.8808$, sensitivity $0.8808\cdot 0.1192 \approx 0.105$.
+- $\Delta = 10$: $e^{-10} \approx 4.54\cdot 10^{-5}$, $\alpha_1 \approx 0.99995$, sensitivity $\approx 4.5\cdot 10^{-5}$.
+
+Going from $\Delta = 0$ to $\Delta = 10$ the sensitivity shrinks by a factor of more than 5000.
+
+**(c)** Without the division, $\operatorname{Var}(\Delta) = \operatorname{Var}(s_1) + \operatorname{Var}(s_2) = 64 + 64 = 128$, so $\operatorname{std}(\Delta) = \sqrt{128} \approx 11.3$: a typical value of $|\Delta|$ is of the order of 11, where the sensitivity is $\approx e^{-11.3} \approx 1.2\cdot 10^{-5}$. With the division each score has variance 1, so $\operatorname{Var}(\Delta) = 2$ and $\operatorname{std}(\Delta) \approx 1.41$, where the sensitivity is of the order of $0.2$. Without the division, the gradient of the loss flowing through the softmax is multiplied by a factor of the order of $10^{-5}$ (vanishing gradient): the parameters $\mathbf{W}_Q$ and $\mathbf{W}_K$ hardly get updated.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement scaled attention" starter={starter} solution={solution} tests={tests}>
+
+Write the function `attention(Q, K, V)`. It receives three NumPy arrays: `Q` of shape `(n, d_k)`, `K` of shape `(m, d_k)` and `V` of shape `(m, d_v)`. It must return the pair `(output, weights)`, where `weights` has shape `(n, m)` and `output` has shape `(n, d_v)`.
+
+Two steps are missing from the skeleton: dividing the scores $\mathbf{Q}\mathbf{K}^{\top}$ by $\sqrt{d_k}$ and applying the softmax to **each row**. To keep `np.exp` from overflowing on large scores, first subtract each row's maximum: the softmax does not change (shift invariance). Press *Run* to see the weights of the lesson's 3-token example and *Check* for the tests.
+
+Then experiment: increase `d_k` with random vectors (`np.random.default_rng(0).normal(size=(5, 64))`) and compare the largest entry of each row of `weights` with and without the division by $\sqrt{d_k}$. Do you recognize the saturation of the lab's *Hard* scenario?
+
+</CodeExercise>
+
+</ExerciseGroup>

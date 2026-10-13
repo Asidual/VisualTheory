@@ -1,0 +1,56 @@
+---
+import { t, type Lang } from '../../i18n';
+import type { Video } from '../../content/schemas';
+
+type Props = { lang: Lang; video: Video };
+
+const { lang, video } = Astro.props;
+const thumbnail = `https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`;
+---
+
+<article class="video-card">
+  <div class="video-frame">
+    <button
+      type="button"
+      class="video-facade"
+      data-testid="video-embed"
+      data-video-id={video.youtubeId}
+      data-video-start={video.start}
+      data-video-title={video.title}
+      aria-label={t(lang, 'refs.play', { title: video.title })}
+    >
+      <img src={thumbnail} alt="" width="480" height="360" loading="lazy" decoding="async" />
+      <span class="video-play" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+      </span>
+    </button>
+  </div>
+  <div class="video-meta">
+    <h3>{video.title}</h3>
+    <p class="video-byline">
+      <span>{video.channel}</span>
+      <span class="badge" lang={video.lang}>{video.lang.toUpperCase()}</span>
+    </p>
+    <p class="video-why"><strong>{t(lang, 'refs.why')}:</strong> {video.why[lang]}</p>
+  </div>
+</article>
+
+<script>
+  // Facade: the iframe (and the third-party request) only exists after an explicit click.
+  document.addEventListener('click', (event) => {
+    const facade = (event.target as Element | null)?.closest<HTMLButtonElement>('button[data-video-id]');
+    if (!facade) return;
+    const { videoId, videoStart, videoTitle } = facade.dataset;
+    if (!videoId) return;
+
+    const params = new URLSearchParams({ start: String(Number(videoStart) || 0), autoplay: '1' });
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?${params}`;
+    iframe.title = videoTitle ?? '';
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    iframe.allowFullscreen = true;
+    iframe.setAttribute('data-testid', 'video-iframe');
+    facade.replaceWith(iframe);
+    iframe.focus();
+  });
+</script>

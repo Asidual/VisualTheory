@@ -1,0 +1,200 @@
+## Intuizione
+
+Nella lezione precedente il percettrone chiudeva il calcolo con un gradino: la somma pesata $z$ diventava 0 oppure 1, senza vie di mezzo. Quel gradino ha due difetti. Il primo: non porta alcuna informazione per imparare. Se sposto un peso di pochissimo la risposta resta identica (derivata nulla) oppure salta di colpo (derivata infinita): il gradiente non sa dire in che direzione muoversi. Il secondo: una pila di neuroni *lineari* non è più potente di uno solo, come vedremo tra poco.
+
+La soluzione è sostituire il gradino con una **funzione di attivazione** (*activation function*) $\sigma$: una curva liscia che prende la somma pesata $z$ e la trasforma in un'uscita $a = \sigma(z)$, l'**attivazione** del neurone. Pensala come un regolatore di luminosità al posto di un interruttore: invece di "acceso/spento" c'è una gradazione continua, e proprio perché è continua si può derivare.
+
+L'attivazione ha due compiti, ed è utile tenerli separati:
+
+- **dare non linearità**: senza di essa tutta la rete sarebbe una sola trasformazione lineare, qualunque sia la profondità. La non linearità è ciò che permette alle reti di rappresentare funzioni complicate (lezioni 1.3 e 1.4);
+- **governare il flusso del gradiente**: la derivata $\sigma'(z)$ compare come fattore in ogni passo di apprendimento. Dove $\sigma'$ è vicina a zero il neurone è **saturo** (*saturated*): sposta poco l'uscita e lascia passare quasi nessun gradiente.
+
+Nell'anteprima in cima alla pagina muovi il cursore $x$ sulla sigmoide: la retta tangente mostra la pendenza e la fascia colorata la zona in cui la curva è quasi piatta. Il resto della lezione confronta le sei funzioni più usate (sigmoide, tanh, ReLU, Leaky ReLU, GELU e softmax) e spiega perché la storia delle reti profonde è in buona parte una storia di scelta di attivazioni.
+
+<Callout type="notation">
+
+- $z = \mathbf{w}\cdot\mathbf{x} + b$ è la preattivazione (*pre-activation*) e $a = \sigma(z)$ l'attivazione. Per uno strato $l$: $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}$ e $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$, con $\sigma$ applicata componente per componente.
+- $\sigma(\cdot)$ indica un'attivazione generica. Per la sigmoide logistica si usa lo stesso simbolo $\sigma$ (come nel resto del sito), quindi quando serve distinguerla scriviamo i nomi espliciti: $\tanh$, $\mathrm{ReLU}$, $\mathrm{GELU}$.
+- $\sigma'(z)$ è la derivata di $\sigma$ rispetto al suo argomento. $\mathbf{p} = \mathrm{softmax}(\mathbf{z})$ è il vettore delle probabilità: qui $\mathbf{z}$ è un vettore di punteggi detti **logit**.
+- $\Phi$ e $\varphi$ indicano la funzione di ripartizione e la densità della normale standard.
+
+</Callout>
+
+## Formalizzazione
+
+### Cinque attivazioni scalari
+
+Un'attivazione scalare agisce su un numero alla volta. Ecco le cinque più importanti, ciascuna con il suo intervallo di valori e la sua derivata:
+
+$$
+\begin{aligned}
+\text{sigmoide:}\quad & \sigma(z) = \frac{1}{1 + e^{-z}}, & \sigma(z) \in (0, 1), & \quad \sigma'(z) = \sigma(z)\bigl(1 - \sigma(z)\bigr) \\[4pt]
+\text{tanh:}\quad & \tanh(z) = \frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}, & \tanh(z) \in (-1, 1), & \quad \tanh'(z) = 1 - \tanh^2(z) \\[4pt]
+\text{ReLU:}\quad & \mathrm{ReLU}(z) = \max(0, z), & [0, \infty), & \quad \mathrm{ReLU}'(z) = \begin{cases} 1 & z > 0 \\ 0 & z < 0 \end{cases} \\[4pt]
+\text{Leaky ReLU:}\quad & \max(\alpha z, z), \ \alpha = 0.01, & (-\infty, \infty), & \quad \begin{cases} 1 & z > 0 \\ \alpha & z < 0 \end{cases} \\[4pt]
+\text{GELU:}\quad & \mathrm{GELU}(z) = z\,\Phi(z), & [-0.17, \infty), & \quad \Phi(z) + z\,\varphi(z)
+\end{aligned}
+$$
+
+In $z = 0$ la ReLU non è derivabile (ha uno spigolo): per convenzione i framework usano 0 per la ReLU e $\alpha$ per la Leaky ReLU, e non causa problemi perché cadere esattamente su $z=0$ è un evento di probabilità nulla.
+
+Qualche numero per orientarsi, tutti riproducibili nel laboratorio: $\sigma(0) = 0.5$, $\sigma'(0) = 0.25$; $\tanh(0) = 0$, $\tanh'(0) = 1$; per $z = -3$ la ReLU vale $0$, la Leaky ReLU $-0.03$ e la GELU circa $-0.004$.
+
+### Saturazione e flusso del gradiente
+
+Durante l'apprendimento il gradiente della loss si propaga all'indietro con la regola della catena (lezione 2.3). Passando per un neurone, il gradiente rispetto alla preattivazione è quello rispetto all'attivazione moltiplicato per la derivata dell'attivazione:
+
+$$
+\frac{\partial \mathcal{L}}{\partial z} = \frac{\partial \mathcal{L}}{\partial a}\cdot\sigma'(z)
+$$
+
+Quindi $\sigma'(z)$ funziona come una **valvola** sul gradiente: se è vicina a zero il segnale si spegne, se è vicina a 1 passa quasi intatto. Diciamo che un'attivazione è **satura** nella regione in cui $|\sigma'(z)|$ è molto più piccola del suo valore massimo. Nel laboratorio usiamo la soglia del 10% del massimo (per la sigmoide, $|\sigma'| < 0.025$; per la tanh, $|\tanh'| < 0.1$), evidenziata dalla fascia colorata. La sigmoide è satura per $|z| \gtrsim 3.64$ e la tanh per $|z| \gtrsim 1.82$; la ReLU è satura (anzi, "morta") per $z \le 0$ e non lo è mai per $z > 0$.
+
+Una conseguenza decisiva riguarda le reti profonde. Se $L$ strati consecutivi hanno la stessa preattivazione $z$, il gradiente viene moltiplicato per $\sigma'(z)^L$. Per la sigmoide, che ha $\sigma' \le 1/4$, il fattore è al più $0.25^L$: già per $L = 10$ vale $9.5\cdot 10^{-7}$, come mostra il primo scenario del laboratorio. È il problema dei **gradienti che svaniscono** (*vanishing gradients*), che riprenderemo nella lezione 2.8.
+
+### La softmax
+
+Le attivazioni viste finora agiscono su un numero. Per classificare in $K$ categorie serve invece una funzione che trasformi un vettore di punteggi $\mathbf{z} = (z_1, \dots, z_K)$, i **logit**, in una distribuzione di probabilità. È la **softmax**:
+
+$$
+p_i = \mathrm{softmax}(\mathbf{z})_i = \frac{e^{z_i}}{\sum_{j=1}^{K} e^{z_j}}, \qquad i = 1, \dots, K
+$$
+
+Le uscite sono tutte positive e sommano a 1. L'esponenziale rende positivo ogni punteggio e amplifica le differenze, la divisione per la somma le normalizza. Un esempio: $\mathbf{z} = (2, 1, 0)$ dà $e^2, e^1, e^0 = 7.389,\ 2.718,\ 1$, somma $11.107$, quindi $\mathbf{p} = (0.665,\ 0.245,\ 0.090)$. Aggiungendo una **temperatura** $T > 0$, $p_i \propto e^{z_i/T}$: per $T$ piccola la distribuzione si concentra sul logit più grande, per $T$ grande tende all'uniforme. Con $\mathbf{z}=(2,1,0)$ e $T=0.25$ si ottiene $p_1 = 0.982$.
+
+A differenza delle altre, la softmax non è "componente per componente": ogni uscita dipende da *tutti* i logit. Si usa quasi sempre nell'ultimo strato di un classificatore (lezione 2.1), e con la temperatura nel campionamento dei modelli di linguaggio (lezione 7.5).
+
+<Callout type="mistake">
+
+**Trattare la softmax come una normale attivazione componente per componente, e usare la sigmoide negli strati nascosti "perché è la funzione classica".** Sulla softmax: la derivata di $p_i$ rispetto a $z_j$ non è zero per $j \ne i$ (si dimostra sotto: $\partial p_i/\partial z_j = p_i(\delta_{ij} - p_j)$), quindi alzare un logit abbassa tutte le altre probabilità. Sulla sigmoide: va benissimo come uscita di una classificazione a due classi, perché restituisce una probabilità, ma negli strati nascosti di una rete profonda satura facilmente e ha derivata al più $1/4$. Per gli strati nascosti si usa di norma ReLU o una sua variante; per l'uscita si sceglie in base al problema (vedi la sezione "Come scegliere").
+
+</Callout>
+
+## Derivazione
+
+Qui dimostriamo le derivate che abbiamo usato, il limite $1/4$ della sigmoide, le proprietà della softmax e perché senza attivazioni la profondità non serve.
+
+### Passo 1: la derivata della sigmoide
+
+Scriviamo $\sigma(z) = (1 + e^{-z})^{-1}$ e deriviamo con la regola della catena, dove la derivata esterna è $-(\cdot)^{-2}$ e quella interna è $-e^{-z}$:
+
+$$
+\sigma'(z) = -(1 + e^{-z})^{-2}\cdot(-e^{-z}) = \frac{e^{-z}}{(1 + e^{-z})^2}
+$$
+
+Ora fattorizziamo: $\dfrac{e^{-z}}{(1 + e^{-z})^2} = \dfrac{1}{1 + e^{-z}}\cdot\dfrac{e^{-z}}{1 + e^{-z}}$. Il primo fattore è $\sigma(z)$. Il secondo è $1 - \sigma(z)$, perché $1 - \dfrac{1}{1 + e^{-z}} = \dfrac{e^{-z}}{1 + e^{-z}}$. Quindi
+
+$$
+\sigma'(z) = \sigma(z)\bigl(1 - \sigma(z)\bigr)
+$$
+
+Un risultato comodo: la derivata si calcola dal valore della funzione, senza rivalutare l'esponenziale. È simmetrica ($\sigma(-z) = 1 - \sigma(z)$ implica $\sigma'(-z) = \sigma'(z)$) e raggiunge il massimo dove $\sigma = 1/2$, cioè in $z=0$.
+
+### Passo 2: il massimo vale 1/4
+
+Posto $s = \sigma(z) \in (0, 1)$ si ha $\sigma' = s(1 - s) = \tfrac{1}{4} - \bigl(s - \tfrac{1}{2}\bigr)^2 \le \tfrac{1}{4}$, con uguaglianza solo per $s = \tfrac{1}{2}$, cioè $z = 0$. Questo vale per ogni punto: **la sigmoide non può mai trasmettere più di un quarto del gradiente che riceve.** Per vedere cosa significa in una rete a più strati, consideriamo la regola della catena da uno strato al precedente, in forma vettoriale:
+
+$$
+\frac{\partial \mathcal{L}}{\partial \mathbf{z}^{(l)}} = \Bigl(\mathbf{W}^{(l+1)\top}\,\frac{\partial \mathcal{L}}{\partial \mathbf{z}^{(l+1)}}\Bigr) \odot \sigma'\bigl(\mathbf{z}^{(l)}\bigr)
+$$
+
+dove $\odot$ è il prodotto componente per componente. Poiché ogni componente di $\sigma'$ è al più $1/4$, la norma del gradiente soddisfa $\bigl\|\partial\mathcal{L}/\partial\mathbf{z}^{(l)}\bigr\| \le \tfrac{1}{4}\,\bigl\|\mathbf{W}^{(l+1)}\bigr\|\,\bigl\|\partial\mathcal{L}/\partial\mathbf{z}^{(l+1)}\bigr\|$, dove $\|\mathbf{W}\|$ è la norma spettrale (il massimo allungamento che $\mathbf{W}$ produce su un vettore). Percorrendo $L$ strati, il fattore è al più $(\|\mathbf{W}\|/4)^L$. A meno che i pesi non siano grandi (norma superiore a 4, il che porta le sigmoidi in saturazione), il gradiente decade **esponenzialmente** con la profondità.
+
+### Passo 3: tanh come sigmoide riscalata
+
+Partiamo da $\sigma(2z) = \dfrac{1}{1 + e^{-2z}}$ e calcoliamo $2\sigma(2z) - 1$, portando tutto su un denominatore comune e moltiplicando numeratore e denominatore per $e^{z}$:
+
+$$
+2\sigma(2z) - 1 = \frac{2 - (1 + e^{-2z})}{1 + e^{-2z}} = \frac{1 - e^{-2z}}{1 + e^{-2z}} = \frac{e^{z} - e^{-z}}{e^{z} + e^{-z}} = \tanh(z)
+$$
+
+Quindi $\tanh(z) = 2\sigma(2z) - 1$: è la sigmoide stirata di un fattore 2 in verticale e compressa di 2 in orizzontale, spostata in modo da essere centrata sullo zero. Derivando, $\tanh'(z) = 2\cdot 2\sigma'(2z) = 4\sigma(2z)\bigl(1 - \sigma(2z)\bigr)$. Poiché $\sigma(2z) = \tfrac{1 + \tanh z}{2}$ e $1 - \sigma(2z) = \tfrac{1 - \tanh z}{2}$:
+
+$$
+\tanh'(z) = 4\cdot\frac{1 + \tanh z}{2}\cdot\frac{1 - \tanh z}{2} = 1 - \tanh^2(z)
+$$
+
+La pendenza in zero è 1, quattro volte quella della sigmoide: per questo la tanh è preferita nei casi in cui si voglia una sigmoide. Il prezzo è che satura prima, perché il suo fianco è più stretto.
+
+### Passo 4: la softmax
+
+*Proprietà 1: invarianza per traslazione.* Sommando una costante $c$ a ogni logit il fattore $e^{c}$ si raccoglie e si semplifica:
+
+$$
+\frac{e^{z_i + c}}{\sum_j e^{z_j + c}} = \frac{e^{c}\,e^{z_i}}{e^{c}\sum_j e^{z_j}} = p_i
+$$
+
+La softmax dipende solo dalle *differenze* tra i logit. Lo si sfrutta in pratica: si sottrae $c = \max_j z_j$ prima di calcolare gli esponenziali, così il termine più grande vale $e^0 = 1$ e non si ha overflow anche per logit enormi. Nel laboratorio, $(2,1,0)$ e $(4,3,2)$ danno le stesse probabilità.
+
+*Proprietà 2: con due classi è una sigmoide.* Per $K = 2$, dividendo numeratore e denominatore per $e^{z_1}$:
+
+$$
+p_1 = \frac{e^{z_1}}{e^{z_1} + e^{z_2}} = \frac{1}{1 + e^{-(z_1 - z_2)}} = \sigma(z_1 - z_2)
+$$
+
+*Proprietà 3: la derivata.* Sia $S = \sum_j e^{z_j}$, quindi $p_i = e^{z_i}/S$ e $\partial S/\partial z_j = e^{z_j}$. Per la regola del quoziente, distinguiamo due casi. Se $j = i$:
+
+$$
+\frac{\partial p_i}{\partial z_i} = \frac{e^{z_i}S - e^{z_i}e^{z_i}}{S^2} = \frac{e^{z_i}}{S}\Bigl(1 - \frac{e^{z_i}}{S}\Bigr) = p_i(1 - p_i)
+$$
+
+Se $j \ne i$ il numeratore non dipende da $z_j$:
+
+$$
+\frac{\partial p_i}{\partial z_j} = \frac{0\cdot S - e^{z_i}e^{z_j}}{S^2} = -p_i\,p_j
+$$
+
+I due casi si scrivono insieme con il delta di Kronecker $\delta_{ij}$ (che vale 1 se $i = j$ e 0 altrimenti): $\dfrac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j)$. La somma di ogni riga della matrice jacobiana è $p_i\bigl(1 - \sum_j p_j\bigr) = 0$, coerentemente con il fatto che $\sum_i p_i = 1$ non può cambiare. Nel caso $K=2$ si ritrova $p_1' = p_1(1-p_1)$, la derivata della sigmoide rispetto alla differenza dei logit.
+
+### Passo 5: la GELU
+
+La **GELU** (*Gaussian Error Linear Unit*) è $\mathrm{GELU}(z) = z\,\Phi(z)$, dove $\Phi(z) = P(Z \le z)$ per $Z \sim \mathcal{N}(0, 1)$. Si può leggere come "il valore $z$, moltiplicato per la probabilità che un rumore gaussiano sia più piccolo di $z$": un interruttore morbido che lascia passare $z$ quasi per intero quando è grande e quasi niente quando è molto negativo. Con la regola del prodotto e $\Phi'(z) = \varphi(z)$, dove $\varphi(z) = \tfrac{1}{\sqrt{2\pi}}e^{-z^2/2}$ è la densità normale:
+
+$$
+\mathrm{GELU}'(z) = \Phi(z) + z\,\varphi(z)
+$$
+
+Per $z \to +\infty$, $\Phi \to 1$ e $z\varphi(z) \to 0$, quindi la derivata tende a 1 (come la ReLU); per $z \to -\infty$ entrambi i termini tendono a 0. Per $z = -3$ si ha $\Phi = 0.00135$ e $z\varphi = -0.0133$, quindi la derivata vale circa $-0.012$: leggermente negativa. È il motivo per cui la GELU non è monotona: ha un piccolo avvallamento (il minimo vale circa $-0.17$, in $z \approx -0.75$).
+
+### Passo 6: senza non linearità la profondità non serve
+
+Prendiamo due strati con attivazione *identità* (cioè nessuna): $\mathbf{a}^{(1)} = \mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}$ e $\mathbf{y} = \mathbf{W}^{(2)}\mathbf{a}^{(1)} + \mathbf{b}^{(2)}$. Sostituendo,
+
+$$
+\mathbf{y} = \mathbf{W}^{(2)}\bigl(\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}^{(1)}\bigr) + \mathbf{b}^{(2)} = \underbrace{\mathbf{W}^{(2)}\mathbf{W}^{(1)}}_{\mathbf{W}'}\,\mathbf{x} + \underbrace{\mathbf{W}^{(2)}\mathbf{b}^{(1)} + \mathbf{b}^{(2)}}_{\mathbf{b}'}
+$$
+
+che è ancora una trasformazione lineare (affine) di $\mathbf{x}$. Per induzione, qualunque numero di strati lineari equivale a uno solo. Per questo serve $\sigma$ non lineare tra uno strato e l'altro: è lei che impedisce il collasso, e la lezione 1.4 mostra come lo fa visivamente.
+
+<Callout type="insight">
+
+La derivata dell'attivazione è una **valvola** sul gradiente, e la sua forma dice quasi tutto della trainabilità: la sigmoide ha valvola massima $1/4$ e si chiude ai lati; la tanh si apre fino a 1 ma si chiude presto; la ReLU è aperta al 100% a destra e chiusa a sinistra; la Leaky ReLU e la GELU lasciano un filo aperto anche a sinistra. Nel laboratorio, la striscia sotto il grafico della derivata mostra proprio dove la valvola è quasi chiusa.
+
+</Callout>
+
+<Callout type="deep-dive" title="Perché la ReLU può 'morire' e come la Leaky ReLU lo evita">
+
+Consideriamo un neurone ReLU $a = \max(0, \mathbf{w}\cdot\mathbf{x} + b)$. Se per *tutti* gli esempi del dataset la preattivazione è negativa, allora $a = 0$ e $\partial a/\partial z = 0$ per ogni esempio, quindi il gradiente rispetto a $\mathbf{w}$ e $b$ è esattamente zero: nessun aggiornamento li può cambiare, e il neurone resta spento per sempre. Succede, per esempio, se un learning rate troppo grande spinge $b$ molto in negativo con un solo passo. Con la Leaky ReLU, per $z<0$ la derivata è $\alpha=0.01$ invece di 0, quindi il gradiente non è mai identicamente nullo e il neurone può recuperare, lentamente. Compromessi simili: ELU, SELU, GELU, SiLU/Swish. Quest'ultima, $z\,\sigma(z)$, è molto simile alla GELU, perché $\Phi(z) \approx \sigma(1.702\,z)$: i modelli di linguaggio moderni usano varianti con porta (SwiGLU, lezione 7.4).
+
+</Callout>
+
+## Come scegliere
+
+Non esiste una funzione migliore in assoluto, ma una prassi consolidata:
+
+- **Strati nascosti:** ReLU come scelta di partenza (veloce, non satura a destra, ottima con inizializzazioni adatte: lezione 2.7); Leaky ReLU se si osservano neuroni morti; GELU o SiLU nei transformer (lezione 7.4). La tanh e la sigmoide restano nei *gate* delle reti ricorrenti LSTM e GRU (lezione 5.2), dove il valore tra 0 e 1 fa da porta.
+- **Uscita per la regressione:** nessuna attivazione (identità), così la rete può produrre qualsiasi numero reale.
+- **Uscita per la classificazione a due classi:** sigmoide, che dà la probabilità della classe positiva.
+- **Uscita per la classificazione a $K$ classi:** softmax, che dà una distribuzione sulle $K$ classi.
+
+Il laboratorio completo ti permette di allenare l'occhio: nello scenario *Facile* osservi la valvola della sigmoide e il prodotto dei fattori su $L$ strati, in *Medio* confronti sigmoide, tanh e ReLU nei punti in cui saturano, in *Difficile* vedi le varianti della ReLU e la softmax con i suoi logit e la sua temperatura.
+
+## Riepilogo
+
+- L'attivazione $a = \sigma(z)$ sostituisce il gradino del percettrone con una curva liscia e derivabile, e rende possibile l'apprendimento con il gradiente.
+- Senza attivazioni non lineari, qualunque pila di strati equivale a un solo strato lineare ($\mathbf{W}^{(2)}\mathbf{W}^{(1)}\mathbf{x} + \mathbf{b}'$).
+- Sigmoide: $\sigma' = \sigma(1 - \sigma) \le 1/4$. Tanh: $\tanh = 2\sigma(2z) - 1$, $\tanh' = 1 - \tanh^2 \le 1$, centrata sullo zero. ReLU: $\max(0, z)$, derivata 1 o 0. Leaky ReLU e GELU lasciano passare un po' di gradiente anche per $z<0$.
+- $\sigma'(z)$ è una valvola sul gradiente: dove è quasi zero il neurone è **saturo**. Con $L$ strati sigmoidi il gradiente è ridotto di un fattore al più $(\|\mathbf{W}\|/4)^L$: gradienti che svaniscono.
+- La **softmax** $p_i = e^{z_i}/\sum_j e^{z_j}$ trasforma logit in probabilità; è invariante per traslazione dei logit, con $K=2$ coincide con $\sigma(z_1 - z_2)$, ha jacobiano $p_i(\delta_{ij} - p_j)$ e la temperatura regola quanto è "appuntita".
+- Nella pratica: ReLU (o varianti) negli strati nascosti, sigmoide o softmax in uscita per classificare, nessuna attivazione in uscita per la regressione.
+- Avanti: reti con più strati (lezione 1.3), come le attivazioni deformano lo spazio (lezione 1.4), come usare le derivate per imparare (lezione 2.3).

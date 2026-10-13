@@ -1,0 +1,306 @@
+import starter from './code/loss.starter.py?raw';
+import solution from './code/loss.solution.py?raw';
+import tests from './code/loss.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Il valore vero è $y = 1$. Il modello A predice $\hat y = 0.9$, il modello B predice $\hat y = 0.1$. Quale affermazione sulla entropia incrociata binaria (BCE) è corretta?"
+  options={[
+    {
+      text: "La BCE di B vale circa $2.303$, quasi 22 volte quella di A (circa $0.105$).",
+      correct: true,
+      explanation: "Giusto: per $y = 1$ la BCE è $-\\ln\\hat y$. Per A è $-\\ln 0.9 \\approx 0.105$, per B è $-\\ln 0.1 \\approx 2.303$, e $2.303/0.105 \\approx 22$. B ha dato solo il $10\\%$ di probabilità alla risposta giusta."
+    },
+    {
+      text: "Le due perdite sono uguali, perché $\\hat y$ dista $0.1$ da 1 nel modello A e $0.1$ da 0 nel modello B.",
+      explanation: "No: la distanza che conta è quella dalla risposta giusta, $y = 1$. B ne dista $0.9$, non $0.1$. La perdita non è simmetrica rispetto a $\\hat y = 0.5$ se $y$ è fissato."
+    },
+    {
+      text: "La BCE di A è maggiore, perché $0.9$ è una probabilità più alta.",
+      explanation: "No: una probabilità alta assegnata alla risposta giusta dà una perdita bassa. Il logaritmo $-\\ln 0.9$ è piccolo, mentre $-\\ln 0.1$ è grande."
+    },
+    {
+      text: "La BCE di B vale $0.9$, cioè $|\\hat y - y|$.",
+      explanation: "No: $|\\hat y - y|$ è la MAE, non la BCE. La BCE usa il logaritmo e per $\\hat y = 0.1$ vale $2.303$, molto più dell'errore assoluto."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un neurone con uscita sigmoidale ha $y = 1$ ma, con logit $z = -6$, predice $\hat y \approx 0.0025$: è sicuro e sbaglia. Perché addestrarlo con la MSE è molto più lento che con la BCE?"
+  options={[
+    {
+      text: "Perché $\\partial\\ell_{\\text{MSE}}/\\partial z$ contiene il fattore $\\sigma'(z) = \\hat y(1 - \\hat y) \\approx 0.0025$, che spegne il gradiente; per la BCE questo fattore si cancella e il gradiente è $\\hat y - y \\approx -1$.",
+      correct: true,
+      explanation: "Giusto: $\\partial\\ell_{\\text{MSE}}/\\partial z = 2(\\hat y - y)\\,\\hat y(1 - \\hat y) \\approx -0.0049$ contro $\\partial\\ell_{\\text{BCE}}/\\partial z = \\hat y - y \\approx -0.9975$: circa 200 volte meno. La sigmoide è satura e la MSE non lo compensa."
+    },
+    {
+      text: "Perché la MSE in quel punto vale 0, quindi il modello pensa di aver già finito.",
+      explanation: "No: la MSE vale $(0.0025 - 1)^2 \\approx 0.995$, quasi il massimo. La perdita è alta, ma il suo gradiente rispetto a $z$ è minuscolo: è questo il problema."
+    },
+    {
+      text: "Perché la MSE non è derivabile quando $\\hat y$ è vicino a 0.",
+      explanation: "No: la MSE è un polinomio in $\\hat y$ ed è derivabile ovunque. Il problema non è la derivabilità, ma l'ampiezza del gradiente."
+    },
+    {
+      text: "Perché la BCE usa un learning rate più grande della MSE.",
+      explanation: "No: il learning rate è un iperparametro dell'ottimizzatore, indipendente dalla perdita. A parità di $\\eta$ la BCE dà un gradiente più forte."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Confronta MSE e MAE su un singolo esempio con errore $e = \hat y - y$. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "La MSE dà più peso agli errori grandi: un outlier ha un'influenza quadratica sulla perdita.",
+      correct: true,
+      explanation: "Corretto: nell'esempio $(1, 1, 1, 1, 10)$ l'errore 10 produce il $96\\%$ della somma dei quadrati, ma solo il $71\\%$ della somma dei valori assoluti."
+    },
+    {
+      text: "Il gradiente della MAE ha modulo 1 per qualunque errore diverso da zero.",
+      correct: true,
+      explanation: "Corretto: $\\partial\\ell_{\\text{MAE}}/\\partial\\hat y = \\operatorname{sign}(\\hat y - y) = \\pm 1$. Per questo la MAE spinge con la stessa forza anche a un passo dal bersaglio e non si assesta."
+    },
+    {
+      text: "Con rumore gaussiano sui dati, minimizzare la MSE equivale a massimizzare la verosimiglianza.",
+      correct: true,
+      explanation: "Corretto: la log-verosimiglianza negativa gaussiana è $(y - \\hat y)^2/(2\\tau^2)$ più una costante (derivazione, passo 1)."
+    },
+    {
+      text: "La MAE è derivabile in ogni punto.",
+      explanation: "No: in $\\hat y = y$ la curva $|\\hat y - y|$ ha uno spigolo, e la derivata non esiste. Nella pratica si usa un sottogradiente (per esempio 0)."
+    },
+    {
+      text: "Se tutti gli errori sono minori di 1 in valore assoluto, la MSE è maggiore della MAE.",
+      explanation: "No: elevando al quadrato un numero con modulo minore di 1 si ottiene un numero più piccolo ($0.5^2 = 0.25 < 0.5$). Per errori minori di 1 la MSE è minore della MAE; per errori maggiori di 1 vale il contrario."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Per la softmax con entropia incrociata, i logit sono $\mathbf{z}$, le probabilità $\mathbf{p}$ e l'etichetta one-hot $\mathbf{y}$. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "Il gradiente della perdita rispetto ai logit è $\\mathbf{p} - \\mathbf{y}$.",
+      correct: true,
+      explanation: "Corretto: $\\partial\\ell/\\partial z_j = p_j - y_j$ (derivazione, passo 6). È la predizione meno il bersaglio."
+    },
+    {
+      text: "Le componenti del gradiente sommano sempre a zero.",
+      correct: true,
+      explanation: "Corretto: $\\sum_j (p_j - y_j) = 1 - 1 = 0$. La spinta alza il logit della classe vera e abbassa gli altri in modo bilanciato."
+    },
+    {
+      text: "Sommando la stessa costante a tutti i logit la perdita non cambia.",
+      correct: true,
+      explanation: "Corretto: $e^{z_k + a}/\\sum_j e^{z_j + a} = e^{z_k}/\\sum_j e^{z_j}$, perché il fattore $e^a$ si semplifica. È anche il motivo per cui si sottrae il massimo."
+    },
+    {
+      text: "Con tre classi equiprobabili la perdita vale $1/3$.",
+      explanation: "No: vale $-\\ln(1/3) = \\ln 3 \\approx 1.099$. Il valore $1/3$ è la probabilità, non la perdita."
+    },
+    {
+      text: "Se il logit della classe vera è il più grande, la perdita è esattamente 0.",
+      explanation: "No: la perdita è 0 solo se $p_c = 1$, e con logit finiti $p_c < 1$. Si avvicina a 0 quando il logit della classe vera supera molto gli altri, senza mai raggiungerlo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un'immagine può contenere contemporaneamente un gatto, un cane, entrambi o nessuno dei due. Quale uscita e quale perdita sono appropriate?"
+  options={[
+    {
+      text: "Due uscite sigmoidali indipendenti (una per etichetta), con una BCE per ciascuna.",
+      correct: true,
+      explanation: "Giusto: le etichette non si escludono a vicenda, quindi ogni uscita è una domanda sì/no indipendente (classificazione multi-etichetta)."
+    },
+    {
+      text: "Una softmax a due classi con entropia incrociata.",
+      explanation: "No: la softmax forza le probabilità a sommare a 1, quindi assume che sia vera una sola classe. Qui la risposta «entrambi» o «nessuno» sarebbe impossibile da rappresentare."
+    },
+    {
+      text: "Un'uscita lineare con MSE sul valore 0, 1 o 2 (numero di animali).",
+      explanation: "No: tratterebbe il problema come regressione su una scala ordinata, e non distinguerebbe «solo gatto» da «solo cane», che valgono entrambi 1."
+    },
+    {
+      text: "Una softmax a tre classi: gatto, cane, nessuno.",
+      explanation: "No: il caso «entrambi» non ha una classe e verrebbe forzato su una delle altre."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Entropia incrociata a mano">
+
+Il valore vero è $y = 1$.
+
+**(a)** Calcola la BCE per le predizioni $\hat y = 0.9$ e $\hat y = 0.1$. Quante volte è più grande la seconda?
+
+**(b)** Ora il valore vero è $y = 0$. Calcola la BCE per $\hat y = 0.1$ e $\hat y = 0.9$. Cosa osservi rispetto ad (a)?
+
+**(c)** Un lotto di quattro esempi ha $(\hat y, y) = (0.9, 1),\ (0.2, 0),\ (0.6, 1),\ (0.7, 0)$. Calcola la BCE media e la MSE media. Quale esempio pesa di più su ciascuna?
+
+<Hint>
+
+Per $y = 1$ la BCE è $-\ln\hat y$; per $y = 0$ è $-\ln(1 - \hat y)$: in entrambi i casi è $-\ln$ della probabilità assegnata alla risposta giusta. Usa $\ln 0.9 \approx -0.1054$, $\ln 0.8 \approx -0.2231$, $\ln 0.6 \approx -0.5108$, $\ln 0.3 \approx -1.2040$, $\ln 0.1 \approx -2.3026$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per $y = 1$ la BCE è $-\ln\hat y$:
+
+$$
+\ell(0.9) = -\ln 0.9 \approx 0.105, \qquad \ell(0.1) = -\ln 0.1 \approx 2.303
+$$
+
+Il rapporto è $2.303/0.105 \approx 21.9$: la seconda predizione costa circa 22 volte di più, perché ha dato solo il $10\%$ di probabilità alla risposta giusta.
+
+**(b)** Per $y = 0$ la BCE è $-\ln(1 - \hat y)$, quindi la probabilità assegnata alla risposta giusta ($y = 0$) è $1 - \hat y$:
+
+$$
+\ell(0.1) = -\ln 0.9 \approx 0.105, \qquad \ell(0.9) = -\ln 0.1 \approx 2.303
+$$
+
+Gli stessi numeri di (a), con i ruoli scambiati: la BCE è simmetrica rispetto allo scambio $(\hat y, y) \leftrightarrow (1 - \hat y, 1 - y)$. Dipende solo da quanta probabilità hai dato alla risposta giusta.
+
+**(c)** Esempio per esempio, la probabilità assegnata alla risposta giusta è $0.9,\ 0.8,\ 0.6,\ 0.3$ (nel secondo e nel quarto caso $y = 0$, quindi $1 - \hat y$). Le BCE sono
+
+$$
+-\ln 0.9 = 0.1054,\quad -\ln 0.8 = 0.2231,\quad -\ln 0.6 = 0.5108,\quad -\ln 0.3 = 1.2040
+$$
+
+con somma $2.0433$ e media $2.0433/4 \approx 0.511$. Le MSE sono $(0.9 - 1)^2 = 0.01$, $(0.2 - 0)^2 = 0.04$, $(0.6 - 1)^2 = 0.16$, $(0.7 - 0)^2 = 0.49$, con somma $0.70$ e media $0.70/4 = 0.175$.
+
+L'ultimo esempio (il modello ha dato $0.7$ alla classe sbagliata) pesa di più su entrambe: $1.204/2.043 \approx 59\%$ della somma delle BCE e $0.49/0.70 = 70\%$ di quella delle MSE. Le medie hanno scale diverse: la BCE media va confrontata con il livello del caso $\ln 2 \approx 0.693$ (qui è sotto, quindi il lotto è meglio di una moneta lanciata), la MSE media con $0.25$ (la MSE di chi risponde sempre $0.5$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Softmax e gradiente">
+
+Una rete a tre classi produce i logit $\mathbf{z} = (2, 1, 0)$.
+
+**(a)** Calcola le probabilità $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$.
+
+**(b)** Calcola la perdita di entropia incrociata se la classe vera è la prima, la seconda o la terza.
+
+**(c)** Se la classe vera è la prima, scrivi il gradiente $\nabla_{\mathbf{z}}\ell$ e verifica che la somma delle componenti è zero. In che direzione si sposterebbero i tre logit con un passo di discesa del gradiente?
+
+**(d)** Cosa cambia se i logit sono $(12, 11, 10)$?
+
+<Hint>
+
+Usa $e^2 \approx 7.389$ e $e^1 \approx 2.718$. Il gradiente è $\mathbf{p} - \mathbf{y}$, con $\mathbf{y}$ l'etichetta one-hot.
+
+</Hint>
+
+<Solution>
+
+**(a)** I tre esponenziali sono $7.389,\ 2.718,\ 1$ con somma $S = 11.107$. Dividendo:
+
+$$
+\mathbf{p} = \Big(\frac{7.389}{11.107},\ \frac{2.718}{11.107},\ \frac{1}{11.107}\Big) \approx (0.665,\ 0.245,\ 0.090)
+$$
+
+La somma è $0.665 + 0.245 + 0.090 = 1$.
+
+**(b)** La perdita è $-\ln p_c$:
+
+$$
+-\ln 0.665 \approx 0.408,\qquad -\ln 0.245 \approx 1.408,\qquad -\ln 0.090 \approx 2.408
+$$
+
+Il modello è più "sorpreso" quando la classe vera è quella a cui ha dato meno probabilità. Il livello del caso sarebbe $\ln 3 \approx 1.099$: solo se la classe vera è la prima il modello è meglio del caso.
+
+**(c)** Con $\mathbf{y} = (1, 0, 0)$:
+
+$$
+\nabla_{\mathbf{z}}\ell = \mathbf{p} - \mathbf{y} \approx (0.665 - 1,\ 0.245,\ 0.090) = (-0.335,\ 0.245,\ 0.090)
+$$
+
+La somma è $-0.335 + 0.245 + 0.090 = 0$. Un passo di discesa sposta $\mathbf{z}$ di $-\eta\,\nabla_{\mathbf{z}}\ell$: il primo logit **aumenta** (componente negativa), il secondo e il terzo **diminuiscono**. Il secondo, che ha la probabilità sbagliata più alta, scende di più.
+
+**(d)** Niente. Sommando la costante $10$ a tutti i logit, numeratore e denominatore della softmax si moltiplicano per $e^{10}$ e si semplificano: $\mathbf{p}$, la perdita e il gradiente sono identici. È la ragione per cui, nel calcolo numerico, si sottrae il massimo dei logit prima di esponenziare.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il gradiente rispetto al logit">
+
+Sia $\hat y = \sigma(z)$ con $\sigma(z) = 1/(1 + e^{-z})$.
+
+**(a)** Dimostra che $\sigma'(z) = \sigma(z)\big(1 - \sigma(z)\big)$.
+
+**(b)** Ricava $\partial\ell_{\text{BCE}}/\partial z = \hat y - y$ a partire da $\partial\ell_{\text{BCE}}/\partial\hat y = (\hat y - y)/(\hat y(1 - \hat y))$.
+
+**(c)** Il valore vero è $y = 0$ e il neurone è sicuro e sbaglia, con $z = 5$ ($\hat y \approx 0.9933$). Calcola i gradienti rispetto a $z$ di BCE e MSE e il loro rapporto.
+
+<Hint>
+
+Per (a) riscrivi $\sigma(z) = (1 + e^{-z})^{-1}$ e deriva come una potenza. Per (c) ricorda che con la MSE $\partial\ell/\partial z = 2(\hat y - y)\,\hat y(1 - \hat y)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Derivando $(1 + e^{-z})^{-1}$ come funzione composta:
+
+$$
+\sigma'(z) = -(1 + e^{-z})^{-2}\cdot(-e^{-z}) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}}\cdot\frac{e^{-z}}{1 + e^{-z}}
+$$
+
+Il primo fattore è $\sigma(z)$. Per il secondo, $1 - \sigma(z) = \dfrac{1 + e^{-z} - 1}{1 + e^{-z}} = \dfrac{e^{-z}}{1 + e^{-z}}$. Quindi $\sigma'(z) = \sigma(z)\big(1 - \sigma(z)\big)$.
+
+**(b)** Per la regola della catena $\dfrac{\partial\ell}{\partial z} = \dfrac{\partial\ell}{\partial\hat y}\cdot\dfrac{d\hat y}{dz}$ e $d\hat y/dz = \sigma'(z) = \hat y(1 - \hat y)$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = \frac{\hat y - y}{\hat y(1 - \hat y)}\cdot\hat y(1 - \hat y) = \hat y - y
+$$
+
+Il fattore $\hat y(1 - \hat y)$ si semplifica.
+
+**(c)** Con $z = 5$: $\hat y = \sigma(5) \approx 0.99331$, $1 - \hat y \approx 0.00669$, $\hat y(1 - \hat y) \approx 0.006648$. Con $y = 0$:
+
+$$
+\frac{\partial\ell_{\text{BCE}}}{\partial z} = \hat y - y \approx 0.9933
+$$
+
+$$
+\frac{\partial\ell_{\text{MSE}}}{\partial z} = 2(0.99331 - 0)(0.006648) \approx 0.0132
+$$
+
+Il rapporto è $0.0132/0.9933 \approx 0.0133$, cioè $2\hat y(1 - \hat y)$: la MSE spinge circa 75 volte meno, benché la sua perdita ($\hat y^2 \approx 0.987$) sia quasi massima. È il caso simmetrico di quello visto nella lezione ($y = 1$, $z = -6$).
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Softmax ed entropia incrociata stabili" starter={starter} solution={solution} tests={tests}>
+
+Implementa in NumPy tre funzioni, tutte per un solo esempio.
+
+- `softmax(z)` restituisce l'array di probabilità $p_k = e^{z_k}/\sum_j e^{z_j}$. Sottrai prima il massimo di `z`, così non va in overflow.
+- `cross_entropy(z, c)` restituisce la perdita $-\ln p_c$ per la classe vera `c` (indice che parte da 0). Non calcolare $\ln$ della softmax: scrivila come $\ln\sum_j e^{z_j} - z_c$ e usa $\ln\sum_j e^{z_j} = m + \ln\sum_j e^{z_j - m}$ con $m = \max_j z_j$. Così funziona anche con logit come `[1000, 0, 0]`.
+- `cross_entropy_grad(z, c)` restituisce il gradiente rispetto ai logit, cioè $\mathbf{p} - \mathbf{y}$.
+
+Il codice stampa i valori per `z = [2, 1, 0]` e classe vera 0: devi ottenere $\mathbf{p} \approx (0.665,\ 0.245,\ 0.090)$, perdita $0.408$ e gradiente $(-0.335,\ 0.245,\ 0.090)$. Premi *Esegui* per vedere i risultati e *Verifica* per lanciare i test.
+
+Poi sperimenta: prova `z = [5, 5, 5]` e controlla che la perdita sia $\ln 3 \approx 1.099$ qualunque sia la classe.
+
+</CodeExercise>
+
+</ExerciseGroup>

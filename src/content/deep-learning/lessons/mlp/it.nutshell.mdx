@@ -1,0 +1,7 @@
+Questa lezione mostra come si costruisce una vera rete neurale: mettendo i neuroni in fila, uno **strato** dopo l'altro. Ogni strato prende i numeri dello strato prima, li mescola con i suoi pesi, applica la piega della funzione di attivazione e passa il risultato allo strato dopo. Il nome completo è **rete multistrato** (*multilayer perceptron*). Tutto si scrive con tabelle di numeri chiamate matrici, e le loro dimensioni ti dicono già quanti pesi ha la rete e come i dati scorrono dall'ingresso all'uscita. Più strati ci sono, più la rete può imparare cose sottili.
+
+<Example title="la giuria a due livelli">
+
+Un concorso di cucina dà due voti a ogni piatto: gusto e aspetto. Tre giurati guardano entrambi i voti, ma ognuno li pesa a modo suo: uno bada al gusto, uno all'aspetto, uno a tutti e due. Poi un capo giuria ascolta i tre pareri e decide. Ogni giurato ha 2 pesi, quindi 6 in tutto, più 3 pesi del capo: 9 pesi in totale. I giurati sono lo strato nascosto, il capo è lo strato di uscita. Una rete multistrato funziona così: ogni livello legge i risultati del livello precedente.
+
+</Example>
