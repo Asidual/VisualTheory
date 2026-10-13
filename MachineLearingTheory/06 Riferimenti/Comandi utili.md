@@ -52,3 +52,12 @@ $env:BASE_PATH="/visual-theory"; $env:SITE_URL="https://<utente>.github.io"; npx
 ```
 
 Collegamenti: [[Lezioni apprese]] · [[Test e qualità]]
+
+## Git (repository [Asidual/VisualTheory](https://github.com/Asidual/VisualTheory))
+```
+git status
+git add -A
+git commit -m "Lezioni 2.4–2.8"
+git push
+```
+Branch `main`, remoto `origin`. I fine riga sono forzati a LF da `.gitattributes`.

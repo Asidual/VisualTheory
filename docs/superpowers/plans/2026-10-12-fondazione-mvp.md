@@ -26,7 +26,7 @@
 - Math notation (spec §9.2): scalars $x$, vectors $\mathbf{x}$, matrices $\mathbf{W}$, parameters $\boldsymbol{\theta}$, loss $\mathcal{L}$, learning rate $\eta$, gradient $\nabla_{\boldsymbol{\theta}}\mathcal{L}$, layer $\mathbf{W}^{(l)}$.
 - Accessibility: every control usable from the keyboard, with a label; `prefers-reduced-motion` → no autoplay (show the final state); AA contrast in both themes; `role="img"` + `aria-label` on charts.
 - Color: only CSS tokens from §3.9 (never hard-coded colors in components, except viridis scales for heat maps).
-- **No git:** the folder is not a repository and the user will create it later. Do not run `git init` or commits. Every "Checkpoint" = tests green.
+- **No git (at the time of this plan):** the folder was not a repository; the user created it later (2026-10-13, github.com/Asidual/VisualTheory). Every "Checkpoint" = tests green.
 - Commands: unit tests `npx vitest run <path>`; types `npx astro check`; build `npx astro build`; e2e `npx playwright test`; Python `.venv/Scripts/python` (Windows).
 - **Running in parallel with other agents in the same folder:** during Phases 1a and 2a do NOT run `astro build`, `astro check`, `astro dev` or Playwright (they write to `.astro/` and `dist/` and would conflict). Only `npx vitest run <your files>`. In Phase 1b only WS-D runs builds. The full build is done by the integration agent.
 

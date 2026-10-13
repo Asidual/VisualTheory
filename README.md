@@ -166,4 +166,4 @@ di errore e i pulsanti restano utilizzabili.
   (importato dal lab, niente fetch) e una copia scaricabile `public/data/word-embeddings/embeddings.json`.
 - Il kit non ha ancora heat map, istogrammi o grafici con bande: ogni lab ne ha di propri nella sua cartella, con
   stili locali (`*.css` o `styles.ts`) che usano solo i token globali.
-- Questa cartella non è ancora un repository git.
+- Repository: https://github.com/Asidual/VisualTheory (branch `main`). `.gitattributes` forza i fine riga LF.

@@ -53,6 +53,7 @@ tags: [progetto, cronologia]
 - Creata la skill di progetto **`scrivi-lezione`** per automatizzare la scrittura delle lezioni → [[Metodo di sviluppo con agenti]]
 - **Modulo 0 pubblicato** con la skill (workflow di 13 agenti, circa 53 minuti): [[0.1 Vettori e matrici come trasformazioni]], [[0.2 Prodotto scalare e similarità]], [[0.3 Derivate e regola della catena]], [[0.4 Gradiente e derivate parziali]], [[0.5 Probabilità e informazione]]. 15 segnalazioni dei revisori, tutte corrette → [[Revisioni e correzioni]]
 - Verifica finale: tipi 0 errori, 1766 unitari, 41 pagine, 624 end-to-end, 19/19 esercizi in Pyodide.
+- Repository collegato a GitHub ([Asidual/VisualTheory](https://github.com/Asidual/VisualTheory)): `git init`, `.gitattributes` (LF), primo commit `b16c5f2` e push su `main`.
 - Test end-to-end: porta configurabile con `E2E_PORT` (un `astro dev` aperto sulla 4321 veniva riusato dai test).
 
 Collegamenti: [[Stato attuale]] · [[Roadmap]]

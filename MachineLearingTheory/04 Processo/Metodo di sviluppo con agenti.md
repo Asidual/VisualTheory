@@ -24,7 +24,7 @@ graph TD
 ```
 
 ## Perché funziona senza git
-La cartella non è un repository git, quindi gli agenti non potevano lavorare su copie isolate (worktree). Soluzione:
+Fino al 13/10 la cartella non era un repository git, quindi gli agenti non potevano lavorare su copie isolate (worktree). Soluzione:
 - **file assegnati in modo esclusivo**: ogni agente può creare o modificare solo i propri file (tabella nel piano, §2);
 - **interfacce fissate prima**: chiavi i18n complete, schemi, firme delle funzioni, props dei componenti, `data-testid`, contratto dei laboratori (piano, §3);
 - **build e Playwright riservati a un solo agente per fase**: scrivono in `.astro/` e `dist/` e andrebbero in conflitto. Gli altri usano solo `vitest` sui propri file;

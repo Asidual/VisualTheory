@@ -25,9 +25,9 @@ Punti aperti emersi dalle integrazioni, dalle revisioni e dalla mia verifica fin
 - [ ] A 320 px di larghezza, `sampling` e `loss-functions` scorrono orizzontalmente di qualche pixel (a 360 px e oltre va bene).
 - [ ] Linee guida di stile scritte per i laboratori futuri (colori dei dati, densità delle etichette), ricavate dai 12 attuali.
 
-## Quando si attiverà git
-- [ ] `git init` (lo fa l'utente) e primo commit. `.gitignore` esclude già `node_modules`, `dist`, `.astro`, `.venv`, i report dei test e `__pycache__`.
-- [ ] Versionare i **JSON precalcolati** in `public/data/`.
+## Git e pubblicazione
+- [x] Repository collegato a GitHub (13/10): `Asidual/VisualTheory`, branch `main`, primo commit con tutto il progetto. `.gitattributes` forza LF; `.gitignore` esclude anche log, `.env*`, `workspace.json` di Obsidian e `.claude/settings.local.json`.
+- [x] **JSON precalcolati** in `public/data/` versionati.
 - [ ] Valutare una CI (GitHub Actions) che lanci `npm run verify` e i test `@slow`.
 
 Collegamenti: [[Roadmap]] · [[Lab kit e contratto dei laboratori]] · [[Stato attuale]]

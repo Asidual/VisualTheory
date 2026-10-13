@@ -19,7 +19,7 @@ Registro delle scelte prese, con il motivo. Le decisioni D1–D7 vengono dalle d
 | — | Lingue | **Italiano e inglese**, contenuti equivalenti |
 | — | Indirizzi | **Slug in inglese, uguali** nelle due lingue (`/it/deep-learning/gradient-descent/`) |
 | — | Area per le novità | **"Frontiera"** (`frontier`), approvata |
-| — | Git | Il repository **lo crea l'utente** più avanti: niente `git init` né commit |
+| — | Git | Il repository l'ha creato l'utente: collegato il 13/10 a [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main`. Commit e push solo su richiesta |
 | — | Apertura di ogni lezione (13/10) | Prima di qualsiasi introduzione, un blocco **In breve**: spiegazione molto semplice + un esempio quotidiano → [[Template della lezione]] |
 | — | Automazione (13/10) | Skill di progetto **`scrivi-lezione`** (`.claude/skills/scrivi-lezione/`) per scrivere le lezioni con la pipeline completa → [[Metodo di sviluppo con agenti]] |
 | — | Metodo di sviluppo | **Agenti Sonnet in parallelo**, uno per capitolo o area di lavoro, poi **controllo** indipendente |

@@ -9,7 +9,7 @@ Pipeline completa per pubblicare lezioni nuove (IT + EN) rispettando tutte le re
 Il riferimento di stile, tono e profondità è sempre la lezione pilota **`gradient-descent`** (2.2).
 
 ## Regole fisse (non negoziabili)
-- **Niente git**: la cartella non è un repository. Mai `git init`, `git add`, commit.
+- **Git**: repository collegato a `https://github.com/Asidual/VisualTheory` (branch `main`). Gli agenti non usano mai git. Tu fai commit e push **solo se l'utente lo chiede**; a fine lotto proponi un commit (messaggio in italiano che elenca le lezioni pubblicate).
 - Rispondere all'utente **in italiano**. I contenuti sono sempre in **italiano e inglese**.
 - Ogni lezione ha sempre: **In breve** (spiegazione semplice + esempio), anteprima interattiva, teoria, esercizi (quiz, carta e penna, codice eseguibile), referenze (video YouTube verificati + letture), laboratorio completo con 3 scenari.
 - Sviluppo **parallelo con agenti Sonnet**, uno per lezione (o per capitolo), con **file disgiunti**; poi integrazione e **controllo indipendente**.

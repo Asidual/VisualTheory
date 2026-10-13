@@ -19,7 +19,7 @@ aggiornato: 2026-10-13
 | Skill `scrivi-lezione` | ✅ `.claude/skills/scrivi-lezione/` |
 | Ricerca nel sito (Pagefind) | ⏳ non ancora fatta |
 | Deploy pubblico | ⏳ non ancora (solo locale) |
-| Repository git | ⏳ lo crea l'utente |
+| Repository git | ✅ [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main` (primo commit `b16c5f2`) |
 
 ## Verifiche (ultima esecuzione: 13 ottobre 2026, dopo il Modulo 0)
 | Verifica | Risultato |

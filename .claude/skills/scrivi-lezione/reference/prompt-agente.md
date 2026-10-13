@@ -33,7 +33,7 @@ Do NOT edit shared files (registry, LabMount, lab kit, i18n, styles, layouts, ot
 shared (a new kit component, a CSS class, an i18n key), implement it inside your lab folder or list it in your report.
 
 ## Hard rules
-- No git commands. Do NOT run `astro build`, `astro check`, `astro dev` or Playwright — other agents work in the same folder.
+- No git commands (the orchestrator handles commits). Do NOT run `astro build`, `astro check`, `astro dev` or Playwright — other agents work in the same folder.
 - Write all content in both languages with equivalent substance. Italian: "tu", English term in italics in parentheses at
   first occurrence of a technical term. Use the project notation.
 - The nutshell (`it/en.nutshell.mdx`) comes before everything: very simple explanation + ONE everyday `<Example>`, no `$`.
