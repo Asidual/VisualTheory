@@ -11,3 +11,9 @@ Thumbs.db
 .env*
 .claude/settings.local.json
 MachineLearingTheory/.obsidian/workspace*.json
+# design-sync (Claude Design): staged scripts, generated bundle, machine state
+.ds-sync/
+ds-bundle/
+.design-sync/.cache/
+.design-sync/learnings/
+.design-sync/node_modules

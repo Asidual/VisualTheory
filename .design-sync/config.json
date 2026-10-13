@@ -1,0 +1,14 @@
+{
+  "projectId": "d47bff44-3790-49c9-b3e4-feab08a91392",
+  "shape": "package",
+  "pkg": "visual-theory-ui",
+  "globalName": "VisualTheory",
+  "buildCmd": "node .design-sync/build-pkg.mjs",
+  "entry": ".design-sync/.cache/pkg/index.js",
+  "srcDir": "../../../src",
+  "cssEntry": "styles.css",
+  "componentSrcMap": {
+    "Quiz": "../../../src/components/exercises/QuizIsland.tsx"
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}

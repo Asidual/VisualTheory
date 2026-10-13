@@ -1,7 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "node_modules", ".venv"],
+  "exclude": ["dist", "node_modules", ".venv", ".ds-sync", "ds-bundle", ".design-sync", "MachineLearingTheory"],
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "react",
