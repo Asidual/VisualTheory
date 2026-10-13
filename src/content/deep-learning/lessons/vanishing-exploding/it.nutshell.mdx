@@ -1,0 +1,7 @@
+Una rete profonda impara facendo risalire l'errore dall'uscita fino ai primi strati, e a ogni strato attraversato il segnale viene moltiplicato per un numero. Se quel numero è minore di 1, il segnale si spegne strada facendo: sono i **gradienti che svaniscono** (*vanishing gradients*), e i primi strati non ricevono quasi nulla da cui imparare. Se è maggiore di 1, il segnale si ingrandisce a ogni passaggio: sono i **gradienti che esplodono** (*exploding gradients*), e un solo aggiornamento può rovinare la rete. Più strati ci sono, più la moltiplicazione si accumula.
+
+<Example title="il telefono senza fili">
+
+Venti persone sono in fila e giocano al telefono senza fili, ma il messaggio parte dall'ultima e deve risalire fino alla prima. Se ognuna lo ripete a mezza voce, dimezzando il volume, già dopo dieci passaggi si sente circa mille volte meno: la prima persona non capisce che cosa deve correggere. Se invece ognuna lo urla un po' più forte della precedente, la prima riceve un frastuono. Il gioco funziona solo se il volume resta più o meno lo stesso. Nella rete, il messaggio è l'errore, ogni persona è uno strato e il volume è il numero per cui il segnale viene moltiplicato.
+
+</Example>

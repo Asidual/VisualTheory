@@ -1,0 +1,7 @@
+Una rete neurale impara correggendo i propri numeri interni in base agli errori che commette sugli esempi di addestramento. Con milioni di esempi, controllarli tutti prima di ogni correzione è lentissimo. L'idea della **discesa del gradiente stocastica** (*stochastic gradient descent*, SGD) è più furba: guardare solo un piccolo gruppo di esempi scelti a caso, un **mini-batch**, e correggere subito. La stima è un po' disturbata, ma in media punta nella direzione giusta, e nello stesso tempo si può correggere molte più volte. Quando la rete ha visto tutti gli esempi una volta, è passata un'**epoca**.
+
+<Example title="la maestra e i compiti">
+
+Una maestra ha 1.000 compiti in classe e vuole capire quali argomenti spiegare meglio. Potrebbe correggerli tutti e poi cambiare la lezione: un solo aggiustamento, dopo moltissimo lavoro. Preferisce correggerne 10 alla volta e ritoccare la lezione dopo ogni mucchietto. Ogni mucchietto dà un quadro imperfetto, magari capitano proprio i dieci più bravi, ma in media dice la verità. Così la lezione migliora cento volte invece di una. Quando ha corretto tutti i compiti una volta, è passata un'epoca. Il mucchietto è il mini-batch della rete: più è piccolo, più il quadro è disturbato ma più spesso si corregge.
+
+</Example>

@@ -1,0 +1,261 @@
+## Intuizione
+
+Nella lezione 3.1 abbiamo visto che un modello troppo flessibile **sovra-adatta** (*overfits*): per passare per ogni punto, rumore compreso, la curva deve piegarsi in modo violento, e per farlo i suoi coefficienti diventano enormi e di segno alterno. Un modello più semplice ha pesi più piccoli e si comporta in modo più regolare. La **regolarizzazione** (*regularization*) trasforma questa osservazione in una regola di addestramento: non togliamo flessibilità al modello, ma **facciamo pagare** i pesi grandi.
+
+Concretamente si somma alla loss un termine, la **penalità** (*penalty*), che cresce con la dimensione dei pesi, moltiplicato per un numero $\lambda \ge 0$, la **forza** della regolarizzazione. Ora il modello minimizza «errore sui dati più tassa sui pesi», e un peso resta grande solo se riduce l'errore più di quanto costa. Il valore di $\lambda$ è un iperparametro, come il grado del polinomio in 3.1: troppo basso e la penalità non si sente, troppo alto e il modello non riesce più a imparare nulla.
+
+Tutto dipende da *come* si calcola la tassa, e le due scelte classiche si comportano in modo diverso:
+
+- **L2** (o *ridge*, o *weight decay*): la tassa è il **quadrato** del peso. Un peso grande costa tantissimo, uno piccolo quasi niente: il modello riduce un po' tutti i pesi, soprattutto i più grandi, ma non ha mai un buon motivo per portarne uno esattamente a zero.
+- **L1** (o *lasso*): la tassa è il **valore assoluto** del peso, cioè $\lambda$ per ogni unità, che il peso sia grande o piccolo. Per un peso che aiuta poco, il risparmio di errore per unità non supera $\lambda$, e conviene azzerarlo del tutto: così il modello usa solo alcune feature (**sparsità**, *sparsity*).
+
+Nell'anteprima in cima alla pagina muovi $\lambda$ e guarda il pallino: è il peso migliore per la penalità scelta, e con L1 finisce su un asse, dove uno dei due pesi vale esattamente zero. Il resto della lezione spiega perché succede, prima con un disegno, poi con i conti.
+
+<Callout type="notation">
+
+- $\boldsymbol{\theta} = (\theta_1, \dots, \theta_p)$ sono i $p$ pesi del modello; $N$ è il numero di esempi di addestramento.
+- $\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{2N}\sum_{i=1}^{N}(\hat y_i - y_i)^2$ è l'errore quadratico medio della lezione 2.1 moltiplicato per $\tfrac12$: ha lo stesso minimo e derivate più pulite. Nel resto della lezione le feature sono centrate e con varianza 1, e $y$ è centrato, quindi non serve un'intercetta.
+- $\Omega(\boldsymbol{\theta})$ è la **penalità** e $\lambda \ge 0$ la sua forza; $\mathcal{J}(\boldsymbol{\theta}) = \mathcal{L}(\boldsymbol{\theta}) + \lambda\,\Omega(\boldsymbol{\theta})$ è la loss regolarizzata.
+- $\|\boldsymbol{\theta}\|_1 = \sum_j |\theta_j|$ e $\|\boldsymbol{\theta}\|_2^2 = \sum_j \theta_j^2$ sono le due norme che useremo.
+- Nella lezione 2.5 il coefficiente del decadimento dei pesi si chiama $\lambda_{\mathrm{wd}}$, perché lì $\lambda$ era già la curvatura di una parabola; qui la curvatura non compare, e $\lambda$ è sempre la forza della penalità.
+
+</Callout>
+
+## Formalizzazione
+
+La loss regolarizzata è la loss di sempre più la penalità, pesata con $\lambda$:
+
+$$
+\mathcal{J}(\boldsymbol{\theta}) = \mathcal{L}(\boldsymbol{\theta}) + \lambda\,\Omega(\boldsymbol{\theta})
+$$
+
+Le tre penalità del laboratorio sono:
+
+$$
+\Omega_{\mathrm{L2}}(\boldsymbol{\theta}) = \tfrac12\|\boldsymbol{\theta}\|_2^2 = \tfrac12\sum_{j}\theta_j^2, \qquad
+\Omega_{\mathrm{L1}}(\boldsymbol{\theta}) = \|\boldsymbol{\theta}\|_1 = \sum_{j}|\theta_j|, \qquad
+\Omega_{\mathrm{EN}}(\boldsymbol{\theta}) = \alpha\,\|\boldsymbol{\theta}\|_1 + (1-\alpha)\,\tfrac12\|\boldsymbol{\theta}\|_2^2
+$$
+
+La terza è la **rete elastica** (*elastic net*), un miscuglio con un parametro $\alpha\in[0, 1]$: per $\alpha = 1$ è L1, per $\alpha = 0$ è L2. Il $\tfrac12$ davanti alla norma L2 serve solo a rendere pulito il gradiente. Con $\lambda = 0$ si ritrova la loss originale; per $\lambda\to\infty$ l'unica scelta sensata è $\boldsymbol{\theta} = \mathbf{0}$, un modello che predice sempre la media dei dati.
+
+### Il gradiente con il termine L2 e il weight decay
+
+Il gradiente di $\tfrac{\lambda}{2}\sum_j\theta_j^2$ rispetto a $\theta_j$ è $\lambda\theta_j$, quindi
+
+$$
+\nabla\mathcal{J}(\boldsymbol{\theta}) = \nabla\mathcal{L}(\boldsymbol{\theta}) + \lambda\,\boldsymbol{\theta}
+$$
+
+Inserendolo nella regola della discesa del gradiente (lezione 2.2) e raccogliendo $\boldsymbol{\theta}_t$ si ottiene la forma che dà il nome al **decadimento dei pesi** (*weight decay*):
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\big(\nabla\mathcal{L}(\boldsymbol{\theta}_t) + \lambda\boldsymbol{\theta}_t\big) = (1 - \eta\lambda)\,\boldsymbol{\theta}_t - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_t)
+$$
+
+A ogni passo i pesi vengono prima **moltiplicati per** $1 - \eta\lambda$, un numero un po' minore di 1, e poi spostati lungo il gradiente della loss.
+
+Un esempio numerico con un solo peso. Il modello è $\hat y = \theta x$ e i dati sono $N = 2$ esempi, $x = (1, 2)$ e $y = (2, 3)$. Allora $\mathcal{L}(\theta) = \tfrac14\big[(\theta - 2)^2 + (2\theta - 3)^2\big]$ e $\mathcal{L}'(\theta) = \tfrac12\big[1\cdot(\theta - 2) + 2\,(2\theta - 3)\big] = 2.5\,\theta - 4$. Partiamo da $\theta_0 = 1$ con $\eta = 0.1$ e $\lambda = 0.5$. Il gradiente della loss è $2.5 - 4 = -1.5$, quindi
+
+$$
+\theta_1 = (1 - 0.1\cdot 0.5)\cdot 1 - 0.1\cdot(-1.5) = 0.95 + 0.15 = 1.10
+$$
+
+Senza penalità si sarebbe arrivati a $1.15$. Al passo successivo $\mathcal{L}'(1.1) = 2.75 - 4 = -1.25$ e $\theta_2 = 0.95\cdot 1.1 + 0.125 = 1.17$. I pesi si fermano dove $\mathcal{L}'(\theta) + \lambda\theta = 0$, cioè $2.5\,\theta - 4 + 0.5\,\theta = 0$ e $\theta^{*} = 4/3 \approx 1.33$, invece di $\theta = 1.6$, il minimo della sola loss: la penalità tira il peso verso zero.
+
+<Callout type="mistake">
+
+**La penalità non è scala-invariante.** La tassa si calcola sui numeri $\theta_j$, e il valore di un peso dipende dall'unità di misura della feature: se misuri una lunghezza in millimetri invece che in metri, il peso corrispondente diventa mille volte più piccolo e la penalità lo tassa quasi per niente. Per questo, prima di usare L1 o L2 su un modello lineare, si **standardizzano** le feature (media 0, varianza 1), come fanno i dati di questo laboratorio. Per lo stesso motivo il termine di intercetta (*bias*) di solito non si penalizza: dovrebbe poter assumere il valore che serve alle uscite.
+
+</Callout>
+
+### L1: una spinta costante
+
+Il valore assoluto non è derivabile in zero, ma per $\theta_j\neq 0$ la sua derivata è $\operatorname{sign}(\theta_j)$, quindi un passo contro il gradiente della penalità $\lambda\,\|\boldsymbol{\theta}\|_1$ sottrae $\eta\lambda$ al valore assoluto di ogni peso, qualunque sia la sua grandezza. Confrontiamo i due decadimenti puri (loss piatta) con $\theta_0 = 1.1$, $\eta = 0.1$, $\lambda = 0.5$, cioè $\eta\lambda = 0.05$:
+
+- **L2:** $\theta_t = 1.1\cdot 0.95^{\,t}$. Il peso si riduce di una percentuale fissa del 5% a ogni passo: dopo 22 passi vale ancora $0.36$ e non arriva mai a zero.
+- **L1:** $\theta_t = 1.1 - 0.05\,t$. Il peso perde una quantità fissa a ogni passo e dopo $1.1/0.05 = 22$ passi è esattamente zero.
+
+Questa è la differenza che il resto della lezione spiega: **L2 toglie una proporzione, L1 toglie una quantità.**
+
+### Una forma chiusa nel caso più semplice
+
+Se le feature sono non correlate e standardizzate, ogni peso si può calcolare da solo a partire dal suo valore senza penalità $\hat\theta_j$ (la soluzione dei minimi quadrati). Nella Derivazione dimostriamo che
+
+$$
+\theta_j^{\mathrm{ridge}} = \frac{\hat\theta_j}{1 + \lambda}, \qquad
+\theta_j^{\mathrm{lasso}} = S(\hat\theta_j, \lambda) = \operatorname{sign}(\hat\theta_j)\,\max\big(|\hat\theta_j| - \lambda,\ 0\big)
+$$
+
+dove $S$ si chiama **soglia morbida** (*soft-thresholding*). Con i pesi senza penalità del primo scenario del laboratorio, $\hat\theta_1 = 1.95$ e $\hat\theta_2 = 1.10$:
+
+$$
+\begin{array}{c|cc|cc}
+\lambda & \theta_1^{\mathrm{ridge}} & \theta_2^{\mathrm{ridge}} & \theta_1^{\mathrm{lasso}} & \theta_2^{\mathrm{lasso}} \\ \hline
+0.5 & 1.30 & 0.73 & 1.45 & 0.60 \\
+1 & 0.975 & 0.55 & 0.95 & 0.10 \\
+2 & 0.65 & 0.37 & 0 & 0
+\end{array}
+$$
+
+La ridge riduce entrambi i pesi del medesimo fattore; il lasso toglie la stessa quantità $\lambda$ a entrambi, quindi il peso piccolo finisce a zero per primo, e per $\lambda \ge 1.95$ tutti i pesi sono zero. Nel laboratorio, a $\lambda = 1$, i valori sono $(0.98,\ 0.55)$ per L2 e $(0.96,\ 0.11)$ per L1, appena diversi perché le due feature hanno una correlazione campionaria di $0.01$ invece di zero.
+
+### La vista geometrica
+
+Un modo equivalente di descrivere la regolarizzazione è come **vincolo**: invece di tassare i pesi, si impone che stiano in una regione. Si minimizza $\mathcal{L}(\boldsymbol{\theta})$ restando dentro $\Omega(\boldsymbol{\theta}) \le t$. Con due pesi la regione è un cerchio centrato nell'origine per L2 e un **rombo** (*diamond*) con gli spigoli sugli assi per L1; le curve di livello di $\mathcal{L}$ sono ellissi attorno al minimo senza penalità. La soluzione è il punto della regione che si trova sulla curva di livello più bassa: dove l'ellisse tocca il bordo.
+
+Il cerchio non ha punti speciali: il contatto avviene in un punto qualunque e, in generale, entrambe le coordinate sono diverse da zero. Il rombo ha invece **spigoli sugli assi**, e un'ellisse che si allarga a partire dal suo centro (il minimo senza penalità, che sta fuori dalla regione) ha buone probabilità di toccarlo proprio in uno spigolo, dove una coordinata è zero. In molte dimensioni la differenza cresce: la palla L1 ha spigoli e facce di ogni dimensione, e il contatto avviene facilmente su una di quelle in cui molte coordinate sono nulle. Nel laboratorio la regione è disegnata con la dimensione giusta (il bordo scuro), la curva di livello che la tocca è tratteggiata e il punto di contatto è il pallino.
+
+## Derivazione
+
+Qui rispondiamo a sei domande, e poi guardiamo le reti neurali: (1) perché penalità e vincolo descrivono la stessa soluzione? (2) cosa fa il weight decay alla dinamica della discesa del gradiente? (3) qual è la soluzione esatta della ridge e perché divide il peso tra feature gemelle? (4) perché L1 dà zeri esatti, e come si calcola? (5) che cosa dice la geometria in termini di derivate? (6) come si legge tutto ciò in chiave probabilistica?
+
+### Passo 1: dalla penalità al vincolo
+
+Sia $\boldsymbol{\theta}^{*}$ un punto che minimizza $\mathcal{J} = \mathcal{L} + \lambda\Omega$ con $\lambda\ge 0$, e sia $t = \Omega(\boldsymbol{\theta}^{*})$. Prendiamo un qualunque altro $\boldsymbol{\theta}$ con $\Omega(\boldsymbol{\theta}) \le t$. Poiché $\boldsymbol{\theta}^{*}$ minimizza $\mathcal{J}$, vale $\mathcal{L}(\boldsymbol{\theta}) + \lambda\Omega(\boldsymbol{\theta}) \ge \mathcal{L}(\boldsymbol{\theta}^{*}) + \lambda\Omega(\boldsymbol{\theta}^{*})$, cioè
+
+$$
+\mathcal{L}(\boldsymbol{\theta}) \ge \mathcal{L}(\boldsymbol{\theta}^{*}) + \lambda\big(\Omega(\boldsymbol{\theta}^{*}) - \Omega(\boldsymbol{\theta})\big) \ge \mathcal{L}(\boldsymbol{\theta}^{*})
+$$
+
+L'ultima disuguaglianza usa $\lambda\ge 0$ e $\Omega(\boldsymbol{\theta}^{*}) = t \ge \Omega(\boldsymbol{\theta})$. Quindi $\boldsymbol{\theta}^{*}$ è anche il minimo di $\mathcal{L}$ nella regione $\{\Omega\le t\}$. Al crescere di $\lambda$ la regione che il laboratorio disegna si restringe; il bordo è sempre quello che passa per la soluzione.
+
+### Passo 2: il weight decay e il condizionamento
+
+Prendiamo una loss quadratica con curvatura $\mu$ lungo una direzione, come le parabole della lezione 2.2 (in una loss quadratica ogni direzione degli autovettori dell'hessiana si comporta così), e scriviamo la direzione come $\theta$ con minimo in $\theta = \hat\theta$: $\mathcal{L}'(\theta) = \mu(\theta - \hat\theta)$. La regola con penalità diventa
+
+$$
+\theta_{t+1} = (1 - \eta\lambda)\,\theta_t - \eta\mu(\theta_t - \hat\theta) = \big(1 - \eta(\mu + \lambda)\big)\,\theta_t + \eta\mu\hat\theta
+$$
+
+È la stessa ricorrenza della discesa del gradiente con la curvatura aumentata di $\lambda$. Il punto fisso si trova ponendo $\theta_{t+1} = \theta_t = \theta^{*}$ e risolvendo:
+
+$$
+\theta^{*} = \frac{\mu}{\mu + \lambda}\,\hat\theta
+$$
+
+cioè il minimo senza penalità moltiplicato per $\mu/(\mu+\lambda) < 1$: sta più vicino a zero. Per la lezione 2.2 la ricorrenza converge se e solo se $\big|1 - \eta(\mu+\lambda)\big| < 1$, cioè $\eta < 2/(\mu_{\max} + \lambda)$. C'è anche un effetto collaterale utile: il numero di condizionamento $\kappa = \mu_{\max}/\mu_{\min}$ diventa $(\mu_{\max}+\lambda)/(\mu_{\min}+\lambda)$, sempre più vicino a 1. Nel caso delle feature gemelle del laboratorio le curvature sono $1.957$ e $0.043$ (calcolate nel Passo 3): $\kappa = 45$ senza penalità, $\kappa = (1.957 + 0.5)/(0.043 + 0.5) = 4.5$ con $\lambda = 0.5$. La penalità rende la valle meno allungata.
+
+### Passo 3: la ridge in forma chiusa
+
+Scriviamo la loss con le matrici. Sia $\mathbf{X}\in\mathbb{R}^{N\times p}$ la matrice delle feature (una riga per esempio) e $\mathbf{y}$ il vettore delle risposte. Allora
+
+$$
+\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{2N}\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2 = \tfrac12\,\boldsymbol{\theta}^{\top}\mathbf{C}\,\boldsymbol{\theta} - \mathbf{b}^{\top}\boldsymbol{\theta} + \text{costante}, \qquad \mathbf{C} = \tfrac1N\mathbf{X}^{\top}\mathbf{X},\quad \mathbf{b} = \tfrac1N\mathbf{X}^{\top}\mathbf{y}
+$$
+
+Con feature standardizzate $\mathbf{C}$ è la matrice di correlazione, con uni sulla diagonale. Il gradiente è $\nabla\mathcal{L} = \mathbf{C}\boldsymbol{\theta} - \mathbf{b}$. Senza penalità, ponendolo a zero, $\hat{\boldsymbol{\theta}} = \mathbf{C}^{-1}\mathbf{b}$: se due feature sono quasi uguali $\mathbf{C}$ è quasi singolare e $\hat{\boldsymbol{\theta}}$ è instabile. Con la penalità L2 il gradiente di $\mathcal{J}$ è $\mathbf{C}\boldsymbol{\theta} - \mathbf{b} + \lambda\boldsymbol{\theta}$, che si annulla in
+
+$$
+\boldsymbol{\theta}^{\mathrm{ridge}} = (\mathbf{C} + \lambda\mathbf{I})^{-1}\,\mathbf{b}
+$$
+
+La matrice $\mathbf{C} + \lambda\mathbf{I}$ è invertibile per ogni $\lambda > 0$: gli autovalori $\mu_k$ di $\mathbf{C}$ sono $\ge 0$ e quelli di $\mathbf{C}+\lambda\mathbf{I}$ valgono $\mu_k + \lambda \ge \lambda > 0$. Poiché $\mathbf{b} = \mathbf{C}\hat{\boldsymbol{\theta}}$, si ha $\boldsymbol{\theta}^{\mathrm{ridge}} = (\mathbf{C}+\lambda\mathbf{I})^{-1}\mathbf{C}\,\hat{\boldsymbol{\theta}}$. Scriviamo $\hat{\boldsymbol{\theta}}$ nella base degli autovettori di $\mathbf{C}$: poiché $\mathbf{C}$ e $\mathbf{C} + \lambda\mathbf{I}$ hanno gli stessi autovettori, la componente di $\hat{\boldsymbol{\theta}}$ lungo l'autovettore di autovalore $\mu_k$ viene moltiplicata per
+
+$$
+\frac{\mu_k}{\mu_k + \lambda}
+$$
+
+Le direzioni con autovalore piccolo sono quelle che i dati determinano male, e vengono quasi azzerate; quelle con autovalore grande sono ben determinate e restano quasi intatte.
+
+**Esempio: le feature gemelle del laboratorio** (scenario *Difficile*). Con correlazione $r = 0.957$ gli autovalori di $\mathbf{C}$ sono $1 + r = 1.957$, per l'autovettore $(1, 1)/\sqrt{2}$ («la somma dei due pesi»), e $1 - r = 0.043$, per $(1, -1)/\sqrt{2}$ («la differenza»). I pesi senza penalità sono $\hat{\boldsymbol{\theta}} = (-0.193,\ 2.185)$ (la verità è $(1, 1)$: il rumore ha spostato molto peso da una gemella all'altra). Le loro componenti sono $(\hat\theta_1 + \hat\theta_2)/\sqrt{2} = 1.408$ e $(\hat\theta_1 - \hat\theta_2)/\sqrt{2} = -1.681$. Con $\lambda = 0.5$ i fattori sono $1.957/2.457 = 0.796$ e $0.043/0.543 = 0.080$, quindi le componenti diventano $1.122$ e $-0.134$ e i pesi
+
+$$
+\theta_1 = \frac{1.122 - 0.134}{\sqrt{2}} = 0.698, \qquad \theta_2 = \frac{1.122 + 0.134}{\sqrt{2}} = 0.888
+$$
+
+La ridge ha conservato quasi tutta la «somma» e cancellato quasi tutta la «differenza»: il peso è diviso tra le due gemelle, ed è molto più vicino alla verità $(1, 1)$ di prima. Sono i valori che compaiono nel laboratorio con L2 e $\lambda = 0.5$.
+
+Per feature non correlate $\mathbf{C} = \mathbf{I}$ tutti gli autovalori valgono 1 e la formula si riduce a $\theta_j = \hat\theta_j/(1+\lambda)$, quella usata nella tabella.
+
+<Callout type="insight">
+
+**Tre modi di leggere la stessa cosa.** La penalità $\lambda\,\Omega$ (una tassa sui pesi), il vincolo $\Omega \le t$ (una regione permessa) e il prior bayesiano del Passo 6 (una convinzione su quanto grandi siano i pesi) sono lo stesso oggetto visto da tre parti. Passare dall'uno all'altro serve a capire un risultato che in una vista è oscuro e nell'altra è ovvio: gli zeri esatti sono ovvi nella vista geometrica, il significato di $\lambda$ è ovvio in quella bayesiana, la dinamica è ovvia in quella della penalità.
+
+</Callout>
+
+### Passo 4: perché L1 dà zeri esatti
+
+Consideriamo un solo peso con la loss quadratica più semplice, $\tfrac12(\theta - c)^2$, dove $c$ è il valore che la loss preferirebbe, più la penalità $\lambda|\theta|$:
+
+$$
+g(\theta) = \tfrac12(\theta - c)^2 + \lambda|\theta|
+$$
+
+Il valore assoluto ha uno spigolo in zero. Un punto minimo di una funzione convessa con uno spigolo si caratterizza con il **sottogradiente** (*subgradient*): l'insieme $\partial|\theta|$ delle pendenze delle rette che stanno sotto la funzione, cioè $\{\operatorname{sign}(\theta)\}$ per $\theta\neq 0$ e l'intero intervallo $[-1, 1]$ per $\theta = 0$. La condizione di minimo è $0\in\theta - c + \lambda\,\partial|\theta|$, e si risolve in tre casi:
+
+- se $\theta > 0$: $\theta - c + \lambda = 0$, cioè $\theta = c - \lambda$, ammissibile solo se $c > \lambda$;
+- se $\theta < 0$: $\theta - c - \lambda = 0$, cioè $\theta = c + \lambda$, ammissibile solo se $c < -\lambda$;
+- se $\theta = 0$: serve $0\in -c + \lambda[-1, 1]$, cioè $|c|\le\lambda$.
+
+I tre casi sono mutuamente esclusivi e coprono tutti i valori di $c$, quindi la soluzione è unica:
+
+$$
+\theta^{*} = S(c, \lambda) = \operatorname{sign}(c)\,\max\big(|c| - \lambda,\ 0\big)
+$$
+
+Il terzo caso è la chiave: **tutti i valori di $c$ nell'intervallo $[-\lambda, \lambda]$ danno esattamente $\theta^{*} = 0$**. Con la ridge, invece, la condizione è $\theta - c + \lambda\theta = 0$, che dà $\theta^{*} = c/(1+\lambda)$, zero solo se $c = 0$. La differenza è nella pendenza della penalità in zero: per L2 è $\lambda\theta\to 0$, e qualsiasi pendenza della loss, per quanto piccola, spinge via da zero; per L1 è $\lambda\neq 0$, e una pendenza minore di $\lambda$ non basta a muovere il peso. Quando $c$ è la soluzione senza penalità, abbiamo ritrovato la formula della tabella.
+
+Con più pesi correlati il problema non si separa, ma si può risolvere un peso alla volta, tenendo fermi gli altri. Il gradiente della loss rispetto a $\theta_j$ è $\mathbf{C}_{j\cdot}\boldsymbol{\theta} - b_j = \theta_j + \sum_{k\neq j} C_{jk}\theta_k - b_j$ (perché $C_{jj} = 1$), e la condizione precedente vale con
+
+$$
+c_j = b_j - \sum_{k\neq j} C_{jk}\,\theta_k, \qquad \theta_j \leftarrow S(c_j, \lambda)
+$$
+
+Ripetere l'aggiornamento per $j = 1, \dots, p$ e poi ricominciare è la **discesa a coordinate** (*coordinate descent*), che il laboratorio usa per il lasso (per la ridge usa la forma chiusa del Passo 3). Ci si può fermare quando nessun peso cambia più. Con $\boldsymbol{\theta} = \mathbf{0}$ vale $c_j = b_j$, quindi tutti i pesi restano zero se e solo se $\lambda \ge \max_j|b_j|$: questo è il $\lambda$ massimo, oltre il quale il lasso è il modello vuoto.
+
+**Esempio: le gemelle, di nuovo.** Nel laboratorio *Difficile* si ha $C_{12} = 0.957$, $b_1 = 1.897$ e $b_2 = 2.000$, quindi $\lambda_{\max} = 2.0$. Con L1 e $\lambda = 0.5$ la soluzione è $\boldsymbol{\theta} = (0,\ 1.50)$, e si verifica a mano. Per $\theta_2$: $c_2 = b_2 - C_{21}\theta_1 = 2.000 - 0 = 2.000$ e $S(2.000, 0.5) = 1.50$. Per $\theta_1$: $c_1 = b_1 - C_{12}\theta_2 = 1.897 - 0.957\cdot 1.50 = 0.462$, e $|0.462| \le 0.5$, quindi $\theta_1 = S(0.462, 0.5) = 0$ resta zero. Nessun peso vuole cambiare: è la soluzione. Il lasso tiene la seconda gemella perché ha un $b$ appena più grande, e butta l'altra.
+
+<Callout type="mistake">
+
+**Il lasso non «scopre» la feature vera.** Quando due feature sono quasi uguali, il lasso ne tiene una e azzera l'altra, ma *quale* delle due dipende da differenze minime nei dati, per esempio dal rumore: con un altro campione potrebbe tenere l'altra. L'azzeramento di un peso non significa che quella feature sia inutile. Per questo, davanti a feature correlate, spesso si preferisce la ridge, che divide il peso, o la rete elastica (si vede nell'approfondimento qui sotto).
+
+</Callout>
+
+### Passo 5: la geometria in termini di derivate
+
+Il contatto in uno spigolo del rombo si traduce nelle condizioni del Passo 4. Nell'esempio, in $\boldsymbol{\theta} = (0,\ 1.50)$ il gradiente della loss è $\nabla\mathcal{L} = \mathbf{C}\boldsymbol{\theta} - \mathbf{b} = (0.957\cdot 1.5 - 1.897,\ 1.5 - 2.000) = (-0.462,\ -0.500)$. La seconda componente vale $-\lambda\operatorname{sign}(\theta_2) = -0.5$: lungo l'asse $\theta_2$ il minimo è un vero minimo, con la spinta della penalità che bilancia quella della loss. La prima componente ha modulo $0.462 \le \lambda = 0.5$: la loss vorrebbe far crescere $\theta_1$, ma con meno forza della penalità, e il punto resta sullo spigolo. In generale **un peso è zero se, in quel punto, il modulo della derivata parziale della loss rispetto a lui non supera $\lambda$**. Più $\lambda$ è grande, più pesi soddisfano la condizione: il rombo si restringe e il minimizzatore scende lungo gli assi, un peso dopo l'altro, fino all'origine.
+
+### Passo 6: la lettura probabilistica
+
+Supponiamo che i dati siano $y_i = \boldsymbol{\theta}^{\top}\mathbf{x}_i + \varepsilon_i$ con rumore gaussiano di varianza $\sigma^2$, come nella lezione 2.1. Aggiungiamo un'idea sui pesi prima di vedere i dati, un **prior** (*prior distribution*). La stima più probabile dopo aver visto i dati (**MAP**, *maximum a posteriori*) minimizza il logaritmo cambiato di segno della probabilità a posteriori: verosimiglianza più prior. La verosimiglianza gaussiana contribuisce con $\tfrac{1}{2\sigma^2}\sum_i(y_i - \hat y_i)^2 = \tfrac{N}{\sigma^2}\mathcal{L}(\boldsymbol{\theta})$.
+
+- **Prior gaussiano** $\theta_j\sim\mathcal{N}(0, \tau^2)$: contribuisce con $\tfrac{1}{2\tau^2}\sum_j\theta_j^2$. Moltiplicando tutto per $\sigma^2/N$ si ottiene $\mathcal{L}(\boldsymbol{\theta}) + \tfrac{\sigma^2}{2N\tau^2}\|\boldsymbol{\theta}\|_2^2$, cioè la ridge con $\lambda = \dfrac{\sigma^2}{N\tau^2}$.
+- **Prior di Laplace** $p(\theta_j)\propto e^{-|\theta_j|/b}$: contribuisce con $\tfrac{1}{b}\sum_j|\theta_j|$, e moltiplicando per $\sigma^2/N$ si ottiene il lasso con $\lambda = \dfrac{\sigma^2}{N\,b}$.
+
+Il prior di Laplace ha un picco aguzzo in zero e code più pesanti di quello gaussiano: dice «quasi tutti i pesi sono nulli, ma ogni tanto uno è grande», che è proprio l'idea della sparsità. Si legge anche che $\lambda$ **diminuisce al crescere di $N$**: con più dati la verosimiglianza pesa di più del prior, e la penalità conta meno.
+
+### Passo 7: nelle reti neurali
+
+Per una rete, $\boldsymbol{\theta}$ contiene i pesi di tutti gli strati e il gradiente della loss arriva dalla backpropagation (lezione 2.3). Il termine $\lambda\boldsymbol{\theta}$ si aggiunge senza altre modifiche, e il passo di weight decay del Passo 2 vale ugualmente. La penalità L2 su una rete di solito si applica ai pesi delle matrici, non ai bias né ai parametri di normalizzazione. Il valore di $\lambda$ si sceglie con un insieme di validazione, come il grado del polinomio in 3.1. Con un ottimizzatore adattivo come Adam, aggiungere $\lambda\boldsymbol{\theta}$ al gradiente *non* equivale più al weight decay, perché il termine attraversa la normalizzazione: per questo si usa **AdamW**, che applica il decadimento fuori da essa (lezione 2.5). L1 è meno usata per le reti profonde, dove la sparsità si ottiene con altre tecniche.
+
+<Callout type="deep-dive" title="La rete elastica e le feature correlate">
+
+La penalità della rete elastica è $\lambda\big[\alpha\|\boldsymbol{\theta}\|_1 + (1-\alpha)\tfrac12\|\boldsymbol{\theta}\|_2^2\big]$. Il passo di discesa a coordinate cambia di poco: invece di $\theta_j \leftarrow S(c_j, \lambda)$ si ha
+
+$$
+\theta_j \leftarrow \frac{S(c_j,\ \lambda\alpha)}{1 + \lambda(1 - \alpha)}
+$$
+
+(la soglia scende a $\lambda\alpha$ e il risultato viene ridotto come nella ridge, dividendo per $1 + \lambda(1-\alpha)$). La parte L2 rende la funzione *strettamente convessa* anche con feature quasi uguali, e questo le impedisce di «scegliere» una gemella: con due feature identiche, la penalità $\theta_1^2 + \theta_2^2$ ha minimo per $\theta_1 = \theta_2$ a parità di somma, quindi il peso viene diviso. La parte L1 mantiene la capacità di azzerare feature davvero inutili. Nello scenario *Difficile* del laboratorio, la rete elastica con $\alpha = 0.5$ e $\lambda = 0.5$ dà $\boldsymbol{\theta} = (0.59,\ 0.95)$: né zero, né il $(0.70,\ 0.89)$ della ridge, né il $(0,\ 1.50)$ del lasso, e nel modello a otto feature azzera le due feature senza effetto.
+
+</Callout>
+
+## Nel laboratorio
+
+Il laboratorio usa due modelli lineari con dati sintetici dallo stesso seme a ogni apertura: uno con due pesi, per il disegno geometrico, e uno con otto feature, per i percorsi dei coefficienti. Il cursore $\lambda$ è sempre in scala logaritmica, da $0.001$ a $10$, e la linea verticale tratteggiata del grafico piccolo segna dov'è.
+
+**Facile** (*Il cerchio che stringe*): feature non correlate, le curve di livello sono quasi cerchi e il minimo senza penalità è $(1.95,\ 1.10)$. Con L2 e $\lambda = 2$ ogni peso si riduce a circa un terzo: $(0.65,\ 0.37)$, che è $1/(1+\lambda)$ dei valori di partenza. Con L1 e $\lambda = 1$ ciascun peso perde circa $1$: $(0.96,\ 0.11)$, e il peso piccolo è quasi sparito.
+
+**Medio** (*L'angolo del rombo*): un peso grande e uno piccolo. Con L1 e $\lambda = 0.8$ il minimizzatore sta su uno spigolo del rombo, $(1.56,\ 0)$, mentre con L2 allo stesso $\lambda$ si ha $(1.25,\ 0.45)$: il peso piccolo si riduce ma non si annulla. Nel modello a otto feature, a $\lambda = 0.8$ il lasso ha già spento 5 coefficienti su 8 (i quattro inutili e il più debole dei veri), mentre la ridge ha tutti i coefficienti diversi da zero. A $\lambda = 4$ il rombo è un punto e ogni peso è zero.
+
+**Difficile** (*Due feature gemelle*): correlazione $0.957$, un'ellisse lunghissima. Il minimo senza penalità $(-0.19,\ 2.19)$ è instabile (la verità è $(1, 1)$). Con L1 e $\lambda = 0.5$ si ottiene $(0,\ 1.50)$; con L2, $(0.70,\ 0.89)$; con la rete elastica, $(0.59,\ 0.95)$. Nel grafico piccolo le coppie di gemelle hanno lo stesso colore: per la ridge le due curve di ogni coppia restano vicine, per il lasso si separano e di solito una delle due va a zero prima dell'altra.
+
+## Riepilogo
+
+- La **regolarizzazione** minimizza $\mathcal{J} = \mathcal{L} + \lambda\,\Omega$: si paga un prezzo per i pesi grandi, con forza $\lambda$ (un iperparametro scelto con la validazione).
+- **L2 (ridge, weight decay):** $\Omega = \tfrac12\|\boldsymbol{\theta}\|_2^2$. Il gradiente è $\nabla\mathcal{L} + \lambda\boldsymbol{\theta}$ e il passo diventa $\boldsymbol{\theta}_{t+1} = (1 - \eta\lambda)\boldsymbol{\theta}_t - \eta\nabla\mathcal{L}$. Riduce tutti i pesi di una proporzione, non li azzera mai, e divide il peso tra feature correlate. In forma chiusa $\boldsymbol{\theta} = (\mathbf{C} + \lambda\mathbf{I})^{-1}\mathbf{b}$, sempre ben definita per $\lambda > 0$.
+- **L1 (lasso):** $\Omega = \|\boldsymbol{\theta}\|_1$. Toglie una quantità fissa, con la soglia morbida $S(c, \lambda)$, e porta a zero esatto tutti i pesi la cui derivata della loss non supera $\lambda$: soluzioni sparse. Con feature correlate ne tiene una a caso.
+- **Geometria:** la penalità equivale a un vincolo. Il cerchio L2 non ha punti speciali, il rombo L1 ha gli spigoli sugli assi, e lì un peso è zero.
+- **Lettura bayesiana:** L2 è un prior gaussiano e L1 un prior di Laplace, con $\lambda = \sigma^2/(N\tau^2)$ e $\lambda = \sigma^2/(N b)$.
+- Si standardizzano le feature, non si penalizza il bias, e con Adam si usa **AdamW** (lezione 2.5). Se $\lambda$ è troppo alto si ottiene sottoadattamento; il rimedio complementare, il dropout, è nella lezione 3.3.

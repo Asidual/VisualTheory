@@ -1,0 +1,267 @@
+import starter from './code/init.starter.py?raw';
+import solution from './code/init.solution.py?raw';
+import tests from './code/init.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="All the weights of a multilayer network (no biases) start at the same constant value $c \neq 0$. What happens during training with gradient descent?"
+  options={[
+    {
+      text: "The neurons of each layer always receive the same gradient and stay identical: the layer is worth a single neuron.",
+      correct: true,
+      explanation: "Right: neurons with the same incoming and outgoing weights compute the same value and have the same error $\\delta$, so the step $-\\eta\\nabla\\mathcal{L}$ changes them by the same amount, at every step. The equality never breaks."
+    },
+    {
+      text: "They still learn different functions, because they receive different examples.",
+      explanation: "No: all the neurons of the layer see the same examples. The only thing that tells them apart is their weight vector, and here it is identical for all."
+    },
+    {
+      text: "All the gradients are zero and the network does not move.",
+      explanation: "That only happens with $c = 0$ (and no biases). With $c \\neq 0$ the gradients are in general nonzero: the network moves, but stays symmetric."
+    },
+    {
+      text: "The network converges faster, because it has fewer free parameters.",
+      explanation: "No: the parameters are the same, but moving all together they amount to few. The network becomes less expressive (a layer of 100 neurons is worth just one), not faster."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A ReLU layer has $n_{\text{in}} = 512$ inputs per neuron. Which weight variance does the He initialization prescribe?"
+  options={[
+    {
+      text: "$1/512 \\approx 0.00195$",
+      explanation: "That is the LeCun rule (and Xavier for a square layer). For ReLU it is half of what is needed: the signal would lose half of its second moment at every layer."
+    },
+    {
+      text: "$2/512 \\approx 0.0039$, that is $\\sigma_w = 0.0625$",
+      correct: true,
+      explanation: "Right: He imposes $\\tfrac12 n_{\\text{in}}\\sigma_w^2 = 1$, so $\\sigma_w^2 = 2/n_{\\text{in}} = 2/512 = 0.00390625$ and $\\sigma_w = \\sqrt{0.00390625} = 0.0625$."
+    },
+    {
+      text: "$0.01$, a fixed value suitable for every layer",
+      explanation: "No: the right scale depends on the number of inputs. With 512 inputs the variance $0.01$ would give a per-layer factor $\\tfrac12\\cdot 512\\cdot 0.01 = 2.56$ on the second moment, and the signal would explode."
+    },
+    {
+      text: "$4/512 \\approx 0.0078$",
+      explanation: "That is twice what is needed: the per-layer factor would be $\\tfrac12\\cdot 512\\cdot\\tfrac{4}{512} = 2$ and the signal would grow by a factor $\\sqrt{2}$ at every layer."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A network with layers of 100 units and $\tanh$ activation has $\mathcal{N}(0, 0.01^2)$ weights. By roughly how much does the standard deviation of the signal change from one layer to the next?"
+  options={[
+    {
+      text: "It is multiplied by about $0.1$.",
+      correct: true,
+      explanation: "Right: $\\sigma_w^2 = 10^{-4}$, so the factor on the variance is $\\kappa = 100\\cdot 10^{-4} = 0.01$ and that on the standard deviation is $\\sqrt{0.01} = 0.1$. After eight layers you reach about $10^{-8}$."
+    },
+    {
+      text: "It is multiplied by about $0.01$.",
+      explanation: "That is the factor on the **variance**, not on the standard deviation. The standard deviation is the square root: $\\sqrt{0.01} = 0.1$."
+    },
+    {
+      text: "It stays about the same, because $\\tanh$ is nearly linear around zero.",
+      explanation: "That $\\tanh$ is nearly linear around zero explains why the linear formula holds, not that the factor is $1$: here $n_{\\text{in}}\\sigma_w^2 = 0.01$, very far from $1$."
+    },
+    {
+      text: "It is multiplied by about $10$.",
+      explanation: "That would be the factor with $\\mathcal{N}(0, 1)$ weights ($\\sqrt{100\\cdot 1} = 10$), where however $\\tanh$ saturates. With $\\mathcal{N}(0, 0.01^2)$ the weights are a hundred times smaller."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A ten-layer network with ReLU activation has Xavier weights and square layers. What happens to the second moment $q$ of the activations from one layer to the next?"
+  options={[
+    {
+      text: "It halves at every layer: after ten layers it is about $1/1024$ of the input one.",
+      correct: true,
+      explanation: "Right: $q^{(l)} = \\tfrac12\\,n_{\\text{in}}\\sigma_w^2\\,q^{(l-1)} = \\tfrac12\\,q^{(l-1)}$ because with Xavier $n_{\\text{in}}\\sigma_w^2 = 1$. After ten layers $2^{-10} = 1/1024$, that is $1/32$ on the square root."
+    },
+    {
+      text: "It stays constant: Xavier is designed to preserve the signal.",
+      explanation: "Xavier preserves the signal for linear activations or $\\tanh$ near zero. ReLU zeroes half of the values and halves the second moment: you need twice the variance (He)."
+    },
+    {
+      text: "It doubles at every layer, because ReLU only lets positive values through.",
+      explanation: "No: zeroing the negative values takes power away from the signal, it does not add any. By symmetry it removes exactly half."
+    },
+    {
+      text: "It depends only on the number of layers, not on the weights.",
+      explanation: "No: the per-layer factor depends on $n_{\\text{in}}\\sigma_w^2$, that is on the scale of the weights. The depth only acts as an exponent."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about initialization are correct? Select all that apply."
+  options={[
+    {
+      text: "For the same $n_{\\text{in}}$, the He variance is twice the LeCun one.",
+      correct: true,
+      explanation: "Correct: $2/n_{\\text{in}}$ versus $1/n_{\\text{in}}$. The $2$ compensates for ReLU zeroing half of the values."
+    },
+    {
+      text: "For a layer of 100 units, $\\mathcal{N}(0, 0.01^2)$ weights multiplied by $10$ coincide with the Xavier ones.",
+      correct: true,
+      explanation: "Correct: the standard deviation becomes $0.1 = \\sqrt{2/(100+100)}$. What matters is the scale of the weights, not the name of the initialization."
+    },
+    {
+      text: "Even with He, about half of the outputs of a ReLU layer are exactly zero.",
+      correct: true,
+      explanation: "Correct: if the pre-activation is symmetric around zero, the negative half is zeroed. He does not change this share, it keeps the size of the positive part."
+    },
+    {
+      text: "With He, the network trains well whatever the depth, the learning rate and the data.",
+      explanation: "No: the initialization controls the signal at the start of training. The rest (learning rate, optimizer, normalization, data) matters anyway."
+    },
+    {
+      text: "Xavier is designed for ReLU and He for $\\tanh$.",
+      explanation: "It is the other way round: Xavier assumes activations that are nearly linear around zero (like $\\tanh$), He accounts for ReLU zeroing."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Deriving the He variance">
+
+A ReLU layer has $n$ inputs $a_1, \dots, a_n$ with second moment $\mathbb{E}[a_k^2] = q$. The weights $W_1, \dots, W_n$ are independent of each other and of the inputs, with $\mathbb{E}[W_k] = 0$ and $\mathrm{Var}(W_k) = \sigma_w^2$. The pre-activation is $z = \sum_{k=1}^{n} W_k a_k$.
+
+**(a)** Show that $\mathbb{E}[z] = 0$ and that $\mathrm{Var}(z) = n\,\sigma_w^2\,q$.
+
+**(b)** Suppose $z$ has a distribution symmetric around $0$ and let $a' = \max(0, z)$ be the output of the layer. Show that $\mathbb{E}[a'^2] = \tfrac12\,\mathrm{Var}(z)$.
+
+**(c)** Require that the next layer receives inputs with the same second moment $q$ and derive $\sigma_w^2$.
+
+**(d)** Compute $\sigma_w^2$ and $\sigma_w$ for $n = 512$.
+
+<Hint>
+
+For (a) the mean of each product is zero because $W_k$ has mean zero and is independent of $a_k$; products with different indices are uncorrelated for the same reason. For (b) write $\mathbb{E}[z^2]$ as an integral over the whole line and use the symmetry to split it into two equal halves.
+
+</Hint>
+
+<Solution>
+
+**(a)** By independence of $W_k$ and $a_k$, $\mathbb{E}[W_k a_k] = \mathbb{E}[W_k]\,\mathbb{E}[a_k] = 0$, so by linearity $\mathbb{E}[z] = 0$. For $j \neq k$ the products are uncorrelated: $\mathbb{E}[W_j a_j W_k a_k] = \mathbb{E}[W_j]\,\mathbb{E}[W_k]\,\mathbb{E}[a_j a_k] = 0$. The variance of a sum of uncorrelated terms is the sum of the variances, and each term has mean zero, so its variance is its second moment:
+
+$$
+\mathrm{Var}(z) = \sum_{k=1}^{n}\mathbb{E}\bigl[W_k^2\,a_k^2\bigr] = \sum_{k=1}^{n}\mathbb{E}[W_k^2]\,\mathbb{E}[a_k^2] = n\,\sigma_w^2\,q
+$$
+
+where $\mathbb{E}[W_k^2] = \mathrm{Var}(W_k) + \mathbb{E}[W_k]^2 = \sigma_w^2$.
+
+**(b)** Let $p$ be the density of $z$, symmetric: $p(-t) = p(t)$. Then, since $\mathbb{E}[z] = 0$, $\mathbb{E}[z^2] = \mathrm{Var}(z)$ and
+
+$$
+\mathbb{E}[z^2] = \int_{-\infty}^{\infty} t^2\,p(t)\,dt = 2\int_{0}^{\infty} t^2\,p(t)\,dt
+$$
+
+because the integrand is even. The output is $a' = z$ for $z > 0$ and $a' = 0$ otherwise, so
+
+$$
+\mathbb{E}[a'^2] = \int_{0}^{\infty} t^2\,p(t)\,dt = \frac{1}{2}\,\mathbb{E}[z^2] = \frac{1}{2}\,\mathrm{Var}(z)
+$$
+
+**(c)** Putting (a) and (b) together, the second moment of the output is
+
+$$
+\mathbb{E}[a'^2] = \frac{1}{2}\,n\,\sigma_w^2\,q
+$$
+
+We want $\mathbb{E}[a'^2] = q$, that is $\tfrac12 n\sigma_w^2 = 1$:
+
+$$
+\sigma_w^2 = \frac{2}{n}
+$$
+
+**(d)** For $n = 512$: $\sigma_w^2 = 2/512 = 1/256 = 0.00390625$ and $\sigma_w = \sqrt{0.00390625} = 0.0625$. With the LeCun/Xavier weights ($\sigma_w^2 = 1/512$) the second moment would halve at every layer.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Symmetry in numbers">
+
+A network has input $\mathbf{x} = (1,\ 2)$, two hidden neurons $h_j = \tanh(\mathbf{w}_j\cdot\mathbf{x})$ for $j = 1, 2$ and an output $\hat{y} = v_1 h_1 + v_2 h_2$. All the weights start equal: $\mathbf{w}_1 = \mathbf{w}_2 = (0.5,\ 0.5)$ and $v_1 = v_2 = 1$. The target is $y = 1$ and the loss is $\mathcal{L} = \tfrac12(\hat{y} - y)^2$.
+
+**(a)** Compute $h_1$, $h_2$, $\hat{y}$ and $\mathcal{L}$.
+
+**(b)** Compute $\partial\mathcal{L}/\partial v_j$ and the gradient $\partial\mathcal{L}/\partial\mathbf{w}_j$ for $j = 1, 2$. Are they equal?
+
+**(c)** Take one gradient descent step with $\eta = 0.1$. Are the two neurons still equal? What is the new loss?
+
+<Hint>
+
+With $e = \hat{y} - y$: $\partial\mathcal{L}/\partial v_j = e\,h_j$ and $\partial\mathcal{L}/\partial\mathbf{w}_j = e\,v_j\,(1 - h_j^2)\,\mathbf{x}$, because the derivative of $\tanh$ is $1 - \tanh^2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The weighted sum is $z_j = 0.5\cdot 1 + 0.5\cdot 2 = 1.5$ for both, so $h_1 = h_2 = \tanh(1.5) \approx 0.9051$. The output is $\hat{y} = 1\cdot 0.9051 + 1\cdot 0.9051 \approx 1.8103$, the error $e = \hat{y} - y \approx 0.8103$ and the loss $\mathcal{L} = \tfrac12\,0.8103^2 \approx 0.3283$.
+
+**(b)** For the output weights: $\partial\mathcal{L}/\partial v_j = e\,h_j \approx 0.8103\cdot 0.9051 \approx 0.7334$, the same for $j = 1, 2$. For the incoming weights we need $1 - h_j^2 = 1 - 0.9051^2 \approx 0.1807$, so the error factor of the neuron is $\delta_j = e\,v_j\,(1 - h_j^2) \approx 0.8103\cdot 1\cdot 0.1807 \approx 0.1464$ and
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{w}_j} = \delta_j\,\mathbf{x} \approx 0.1464\cdot(1,\ 2) = (0.1464,\ 0.2929) \quad\text{for } j = 1, 2
+$$
+
+The gradients of the two neurons are **identical**: they depend on $j$ only through $h_j$ and $v_j$, which are equal.
+
+**(c)** With $\eta = 0.1$: $\mathbf{w}_j \leftarrow (0.5,\ 0.5) - 0.1\cdot(0.1464,\ 0.2929) \approx (0.4854,\ 0.4707)$ for both, and $v_j \leftarrow 1 - 0.1\cdot 0.7334 \approx 0.9267$ for both. The neurons are **still equal**, because they received the same update. The new weighted sum is $z = 0.4854 + 2\cdot 0.4707 \approx 1.4268$, so $h = \tanh(1.4268) \approx 0.8910$, $\hat{y} = 2\cdot 0.9267\cdot 0.8910 \approx 1.6513$ and the loss drops to $\mathcal{L} = \tfrac12(0.6513)^2 \approx 0.2121$. The loss goes down, but the two neurons remain copies of each other: the same holds at every following step.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The scales for a 784 → 256 layer">
+
+A layer maps $n_{\text{in}} = 784$ values to $n_{\text{out}} = 256$.
+
+**(a)** Compute the variance and standard deviation of the weights according to LeCun, Xavier and He.
+
+**(b)** Compute the bound $a$ of the uniform distribution $\mathcal{U}(-a, a)$ that has the Xavier variance.
+
+**(c)** A linear network has 784 inputs for every layer and $\mathcal{N}(0, 0.01^2)$ weights. By what factor is the standard deviation of the signal multiplied at every layer? After how many layers does it fall below $5\cdot 10^{-5}$, starting from standard deviation $1$?
+
+<Hint>
+
+The factor on the variance is $n_{\text{in}}\sigma_w^2$; that on the standard deviation is its square root. For (b) remember that $\mathcal{U}(-a, a)$ has variance $a^2/3$.
+
+</Hint>
+
+<Solution>
+
+**(a)** LeCun: $\sigma_w^2 = 1/784 \approx 0.001276$, $\sigma_w = 1/28 \approx 0.0357$. Xavier: $\sigma_w^2 = 2/(784 + 256) = 2/1040 \approx 0.001923$, $\sigma_w \approx 0.0439$. He: $\sigma_w^2 = 2/784 \approx 0.002551$, $\sigma_w \approx 0.0505$ (that is $\sqrt{2}$ times LeCun).
+
+**(b)** Impose $a^2/3 = 2/1040$, which gives $a^2 = 6/1040$ and $a = \sqrt{6/1040} \approx 0.0760$.
+
+**(c)** The factor on the variance is $\kappa = n_{\text{in}}\sigma_w^2 = 784\cdot 10^{-4} = 0.0784$, so on the standard deviation it is $\sqrt{0.0784} = 0.28$. After $l$ layers the standard deviation is $0.28^l$. We need $0.28^l < 5\cdot 10^{-5}$: $0.28^7 \approx 1.35\cdot 10^{-4}$ is still above, $0.28^8 \approx 3.78\cdot 10^{-5}$ is below. With logarithms: $l > \ln(5\cdot 10^{-5})/\ln(0.28) \approx (-9.90)/(-1.273) \approx 7.8$, so $l = 8$ layers.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Initialization scales" starter={starter} solution={solution} tests={tests}>
+
+Write the function `weight_std(method, n_in, n_out)`: it returns the **standard deviation** $\sigma_w$ of the weights of a layer that maps `n_in` values to `n_out` values, for the three methods `"lecun"` (variance $1/n_{\text{in}}$), `"xavier"` (variance $2/(n_{\text{in}} + n_{\text{out}})$) and `"he"` (variance $2/n_{\text{in}}$). The formulas give the variance: remember the square root.
+
+The rest of the program is already written: `init_weights` generates the $\mathcal{N}(0, \sigma_w^2)$ weight matrix and `relu_rms_per_layer` passes a random input through 20 ReLU layers of 256 units, printing the square root of the second moment of the activations. Press *Run*, then *Check*.
+
+Then experiment: compare `"xavier"` and `"he"` layer by layer and check by eye that with Xavier the second moment of the signal halves at every layer (at the twentieth layer the root is about $2^{-10} \approx 0.001$), while with He it stays around $1$.
+
+</CodeExercise>
+
+</ExerciseGroup>

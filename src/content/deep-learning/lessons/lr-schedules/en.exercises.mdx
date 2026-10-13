@@ -1,0 +1,239 @@
+import starter from './code/sched.starter.py?raw';
+import solution from './code/sched.solution.py?raw';
+import tests from './code/sched.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="You train with mini-batches and a constant learning rate $\eta$. What happens to the loss when the parameters get close to the minimum?"
+  options={[
+    {
+      text: "It falls to zero, because at the minimum the average gradient is zero.",
+      explanation: "No: the average gradient is zero, but every step uses a mini-batch estimate, which carries a nonzero noise $\\boldsymbol{\\varepsilon}_t$. The step $-\\eta\\,\\mathbf{g}_t$ keeps moving the parameters even at the minimum."
+    },
+    {
+      text: "It stops on a noise floor proportional to $\\eta$: the parameters keep hopping around the minimum.",
+      correct: true,
+      explanation: "Right: for a parabola the floor is $\\eta\\sigma^2/(2(2-\\eta a))$, about $\\eta\\sigma^2/4$ when $\\eta a$ is small. Halving $\\eta$ roughly halves the floor."
+    },
+    {
+      text: "It diverges, because the noise accumulates at every step.",
+      explanation: "No: as long as $0 < \\eta a < 2$ the variance of the parameters converges to a finite value, $V_\\infty = \\eta\\sigma^2/(a(2-\\eta a))$. The noise does not pile up forever, because the factor $(1-\\eta a)^2$ damps it at every step."
+    },
+    {
+      text: "The floor does not depend on $\\eta$, only on the dataset size $N$.",
+      explanation: "No: it depends on $\\eta$ (it is proportional to it) and on the noise strength, which shrinks with the batch size $B$, not with $N$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A cosine schedule has $\eta_{\max} = 0.2$ and $\eta_{\min} = 0.02$, with no warmup. What is $\eta$ exactly halfway through, that is at $s = T'/2$?"
+  options={[
+    {
+      text: "$0.10$, that is half of $\\eta_{\\max}$.",
+      explanation: "No: halfway the cosine equals $\\cos(\\pi/2) = 0$, so $\\eta$ is halfway between maximum and minimum, not half of the maximum: $0.02 + 0.09\\cdot(1 + 0) = 0.11$."
+    },
+    {
+      text: "$0.11$, that is $(\\eta_{\\max} + \\eta_{\\min})/2$.",
+      correct: true,
+      explanation: "Right: $\\eta = \\eta_{\\min} + \\tfrac12(\\eta_{\\max}-\\eta_{\\min})(1+\\cos(\\pi/2)) = 0.02 + 0.09\\cdot 1 = 0.11$."
+    },
+    {
+      text: "$0.174$, that is about $0.2\\cdot 0.87$.",
+      explanation: "No: $0.1736$ is the value a quarter of the way through ($s = T'/4$, where $\\cos(\\pi/4) = 0.7071$): $0.02 + 0.09\\cdot 1.7071 = 0.1736$."
+    },
+    {
+      text: "$0.02$, that is $\\eta_{\\min}$.",
+      explanation: "No: $\\eta_{\\min}$ is reached only at the end, at $s = T'$, where $\\cos\\pi = -1$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about warmup are correct? Select all that apply."
+  options={[
+    {
+      text: "It starts from a small $\\eta$ and raises it (here linearly) up to $\\eta_{\\max}$.",
+      correct: true,
+      explanation: "Correct: $\\eta_t = \\eta_{\\max}(t+1)/W$ for $t < W$."
+    },
+    {
+      text: "It protects the first steps, when the curvature is high or the noise and the optimizer's estimates are unreliable and a large step can throw the parameters far away.",
+      correct: true,
+      explanation: "Correct: a step is stable only if $\\eta < 2/\\lambda$, and if $\\lambda$ is large at the start the limit is low. In the lab, Hard scenario, $\\eta_{\\max} = 1$ is more than five times the initial limit $2/10.9$."
+    },
+    {
+      text: "It lowers the noise floor of the loss at the end of training.",
+      explanation: "No: the floor depends on the $\\eta$ of the last steps. With warmup and then a constant $\\eta$ the floor stays high; you need decay."
+    },
+    {
+      text: "It lets you use any $\\eta_{\\max}$ without training diverging.",
+      explanation: "No: if the peak is too high, noise can still push a parameter into the steep region and make the loss diverge (in the lab, $\\eta_{\\max} = 2$ with $W = 20$)."
+    }
+  ]}
+/>
+
+<Quiz
+  question="With a step decay that halves $\eta$ every 3 steps, the loss stops after a few dozen steps at a value that is still high and does not go down any more. What is the most likely explanation?"
+  options={[
+    {
+      text: "The gradient noise has increased.",
+      explanation: "No: the noise has the same strength, but it is multiplied by an ever smaller $\\eta$, so its effect shrinks."
+    },
+    {
+      text: "The area under the schedule, $\\sum_t\\eta_t$, is too small: $\\eta$ became tiny before the parameters had travelled far enough.",
+      correct: true,
+      explanation: "Right: with $\\eta_0 = 1$ the total area is $3\\,(1 + \\tfrac12 + \\tfrac14 + \\cdots) = 6$. The deterministic part of the loss is only multiplied by $e^{-2a\\cdot 6}$: with $a = 0.1$ that is $0.30$, so almost a third of the initial loss remains."
+    },
+    {
+      text: "The noise floor is too high, because $\\eta$ is too large.",
+      explanation: "No: it is the opposite. The floor is proportional to $\\eta$, which here is tiny, so the floor is tiny. What is missing is the distance travelled."
+    },
+    {
+      text: "Step decay does not work with mini-batches.",
+      explanation: "No: the same decay with a longer interval (for instance 40 steps) works very well in the lab. The problem is the interval being too short."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Draw a cosine with warmup">
+
+A schedule has $\eta_{\max} = 0.2$, $\eta_{\min} = 0.02$, a warmup of $W = 5$ steps and $T = 25$ steps in total. After the warmup it uses the cosine
+
+$$
+\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi s}{T'}\right), \qquad s = t - W,\quad T' = T - W
+$$
+
+**(a)** What are $W$ and $T'$? Compute $\eta_0$, $\eta_2$ and $\eta_4$ with the linear rule $\eta_t = \eta_{\max}(t+1)/W$.
+
+**(b)** Compute $\eta_5$, $\eta_{10}$, $\eta_{15}$, $\eta_{20}$ and $\eta_{24}$ with the cosine formula.
+
+**(c)** Plot the points you found with $t$ on the horizontal axis and $\eta_t$ on the vertical axis. Where is the curve steepest?
+
+<Hint>
+
+The cosine equals $1$ for $s = 0$, $\cos(\pi/4) = 0.7071$, $\cos(\pi/2) = 0$, $\cos(3\pi/4) = -0.7071$. Make sure to use $s = t - 5$ and $T' = 20$, not $t$ and $T$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The warmup lasts $W = 5$ steps and the rest $T' = 25 - 5 = 20$. During the warmup:
+
+$$
+\eta_0 = 0.2\cdot\tfrac15 = 0.04, \qquad \eta_2 = 0.2\cdot\tfrac35 = 0.12, \qquad \eta_4 = 0.2\cdot\tfrac55 = 0.2
+$$
+
+**(b)** Here $\tfrac12(\eta_{\max} - \eta_{\min}) = 0.09$. For $t = 5$ we have $s = 0$ and $\cos 0 = 1$, so $\eta_5 = 0.02 + 0.09\cdot 2 = 0.2$. For $t = 10$, $s = 5$ and $\cos(5\pi/20) = \cos(\pi/4) = 0.7071$:
+
+$$
+\eta_{10} = 0.02 + 0.09\,(1 + 0.7071) = 0.02 + 0.1536 = 0.1736
+$$
+
+For $t = 15$, $s = 10$ and $\cos(\pi/2) = 0$: $\eta_{15} = 0.02 + 0.09 = 0.11$. For $t = 20$, $s = 15$ and $\cos(3\pi/4) = -0.7071$:
+
+$$
+\eta_{20} = 0.02 + 0.09\,(1 - 0.7071) = 0.02 + 0.0264 = 0.0464
+$$
+
+For $t = 24$, $s = 19$ and $\cos(19\pi/20) = -0.9877$: $\eta_{24} = 0.02 + 0.09\cdot 0.0123 = 0.0211$, just above $\eta_{\min}$ (the value $0.02$ would be at $s = 20$, that is $t = 25$, one step past the end).
+
+**(c)** The points are $(0, 0.04)$, $(2, 0.12)$, $(4, 0.2)$, $(5, 0.2)$, $(10, 0.174)$, $(15, 0.11)$, $(20, 0.046)$, $(24, 0.021)$. The curve rises in a straight line up to $t = 4$, has a flat stretch at the top ($\eta_4 = \eta_5 = 0.2$), then falls slowly, steepest around $t = 15$ (average slope about $-0.0127$ per step between $t = 10$ and $t = 20$) and flattens again toward $\eta_{\min}$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="How high is the noise floor?">
+
+A parabolic loss has curvature $a = 0.2$ and the gradient has noise with standard deviation $\sigma = 1$. For a constant $\eta$ the mean loss settles at $\eta\sigma^2/\bigl(2(2 - \eta a)\bigr)$.
+
+**(a)** Compute the floor for $\eta = 0.5$ and for $\eta = 0.1$. How many times lower is the second?
+
+**(b)** What is the largest $\eta$ for which the formula makes sense? What happens for $\eta a \ge 2$?
+
+**(c)** After switching from $\eta = 0.5$ to $\eta = 0.1$, the variance of the parameters approaches the new floor with a time constant of about $1/(2\eta a)$. How many steps is that (roughly) at $\eta = 0.1$?
+
+<Hint>
+
+Plug the numbers into the formula, paying attention to the denominator $2(2 - \eta a)$. For (b) the denominator must stay positive; for (c) compute $1/(2\eta a)$ with $\eta = 0.1$ and $a = 0.2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** For $\eta = 0.5$: $\eta a = 0.1$, so
+
+$$
+\frac{0.5\cdot 1}{2\,(2 - 0.1)} = \frac{0.5}{3.8} = 0.1316
+$$
+
+For $\eta = 0.1$: $\eta a = 0.02$ and
+
+$$
+\frac{0.1}{2\,(2 - 0.02)} = \frac{0.1}{3.96} = 0.02525
+$$
+
+The ratio is $0.1316/0.02525 = 5.21$: the second floor is about five times lower, slightly more than the ratio $5$ between the two values of $\eta$ (the difference comes from the term $2 - \eta a$ in the denominator).
+
+**(b)** The denominator $2\,(2 - \eta a)$ is positive only for $\eta a < 2$, that is $\eta < 2/a = 10$: this is the stability limit of the gradient descent lesson. For $\eta a \ge 2$ the factor $(1 - \eta a)^2$ is at least $1$, the variance does not settle and the loss has no floor: it diverges.
+
+**(c)** With $\eta = 0.1$ and $a = 0.2$ the time constant is $1/(2\cdot 0.1\cdot 0.2) = 1/0.04 = 25$ steps. So approaching the new floor takes a few dozen steps: 10 steps after the switch about two thirds of the gap still remain ($e^{-10/25} = 0.67$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The area under the schedule">
+
+With $a = 0.2$, $\theta_0 = 5$ and $\mathcal{L}(\theta) = \tfrac{a}{2}\theta^2$, the deterministic part of the loss after the steps is approximately $\mathcal{L}(\theta_0)\,e^{-2a\sum_t\eta_t}$. Schedule A has 30 steps: $\eta = 0.5$ for the first 10, $0.25$ for the next 10, $0.125$ for the last 10. Schedule B is constant, $\eta = 0.125$, for 30 steps.
+
+**(a)** What is $\mathcal{L}(\theta_0)$?
+
+**(b)** Compute the area $\sum_t\eta_t$ of both schedules.
+
+**(c)** Compute the deterministic part of the loss at the end for A and for B. Is the final noise floor different?
+
+<Hint>
+
+The area of a constant stretch is $\eta\times$ number of steps. For (c) compute the exponent $2a\sum_t\eta_t$ first. The noise floor depends only on the $\eta$ of the last stretch.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathcal{L}(\theta_0) = \tfrac{0.2}{2}\cdot 5^2 = 0.1\cdot 25 = 2.5$.
+
+**(b)** For A: $10\cdot 0.5 + 10\cdot 0.25 + 10\cdot 0.125 = 5 + 2.5 + 1.25 = 8.75$. For B: $30\cdot 0.125 = 3.75$.
+
+**(c)** For A the exponent is $2\cdot 0.2\cdot 8.75 = 3.5$, so the deterministic part is $2.5\,e^{-3.5} = 2.5\cdot 0.0302 = 0.0755$. For B the exponent is $2\cdot 0.2\cdot 3.75 = 1.5$ and the part is $2.5\,e^{-1.5} = 2.5\cdot 0.2231 = 0.558$. A has covered much more distance: its remaining part is about $7$ times smaller. The final noise floor is the same, because the last $\eta$ is $0.125$ for both (with $\sigma = 1$ it equals $0.125/(2\cdot 1.975) = 0.0316$). At the same final floor, starting with a large $\eta$ and decaying gets you farther.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement the cosine with warmup" starter={starter} solution={solution} tests={tests}>
+
+Write the function `cosine_warmup(total, eta_max, eta_min, warmup)`. It must return the NumPy array $[\eta_0, \dots, \eta_{T-1}]$ of a schedule with a linear warmup of `warmup` steps, $\eta_t = \eta_{\max}(t+1)/W$, and then a cosine,
+
+$$
+\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi s}{T'}\right), \qquad s = t - W,\quad T' = T - W
+$$
+
+The warmup branch is already written: you have to complete the cosine branch in place of `eta_max`. Press *Run* to see a few test values (those of the lesson, with $\eta_{\max} = 0.1$, $W = 4$, $T = 24$) and *Check* to run the tests.
+
+Then experiment: compute the area `etas.sum()` for different `warmup` values, and try `eta_min=0.01`. How does the total area under the schedule change? Remember that the distance travelled depends on $\sum_t\eta_t$.
+
+</CodeExercise>
+
+</ExerciseGroup>

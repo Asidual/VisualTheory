@@ -6,7 +6,7 @@ aggiornato: 2026-10-13
 # Mappa del curriculum: Deep Learning & Neural Networks
 
 > [!summary] Avanzamento
-> **17 / 52 lezioni pubblicate**: le 12 lezioni MVP e il Modulo 0 (13/10). Restano 22 lezioni della seconda ondata e 13 avanzate.
+> **27 / 52 lezioni pubblicate**: le 12 lezioni MVP, i Moduli 0, 1 e 2 completi e il Modulo 3 fino alla 3.5 (13/10). Restano 12 lezioni della seconda ondata e 13 avanzate.
 > La fonte di verità è `src/content/deep-learning/modules.yaml`; la 9.5 *Deep Reinforcement Learning* è stata spostata nell'area [[Aree future|Reinforcement Learning]].
 
 Legenda: ★ MVP (prima ondata) · ● seconda ondata · ○ avanzato / futuro
@@ -39,7 +39,7 @@ Dal singolo neurone fino a come un LLM genera testo.
 | 1.2 | [[1.2 Funzioni di attivazione]] <br/><small>`activation-functions` · Activation functions</small> | ★ MVP | ✅ pubblicata |
 | 1.3 | [[1.3 Reti multistrato (MLP)]] <br/><small>`mlp` · Multilayer networks (MLP)</small> | ★ MVP | ✅ pubblicata |
 | 1.4 | [[1.4 Le reti deformano lo spazio]] <br/><small>`space-warping` · Networks warp space</small> | ★ MVP | ✅ pubblicata |
-| 1.5 | Approssimazione universale <br/><small>`universal-approximation` · Universal approximation</small> | ● 2ª ondata | ⏳ da fare |
+| 1.5 | [[1.5 Approssimazione universale]] <br/><small>`universal-approximation` · Universal approximation</small> | ● 2ª ondata | ✅ pubblicata |
 
 ## Modulo 2 · Come impara una rete
 *How a network learns*
@@ -49,11 +49,11 @@ Dal singolo neurone fino a come un LLM genera testo.
 | 2.1 | [[2.1 Funzioni di perdita]] <br/><small>`loss-functions` · Loss functions</small> | ★ MVP | ✅ pubblicata |
 | 2.2 | [[2.2 Discesa del gradiente]] <br/><small>`gradient-descent` · Gradient descent</small> | ★ MVP | ✅ pubblicata |
 | 2.3 | [[2.3 Backpropagation]] <br/><small>`backpropagation` · Backpropagation</small> | ★ MVP | ✅ pubblicata |
-| 2.4 | SGD, mini-batch ed epoche <br/><small>`sgd-minibatch` · SGD, mini-batches and epochs</small> | ● 2ª ondata | ⏳ da fare |
-| 2.5 | Ottimizzatori <br/><small>`optimizers` · Optimizers</small> | ● 2ª ondata | ⏳ da fare |
-| 2.6 | Learning rate schedule <br/><small>`lr-schedules` · Learning rate schedules</small> | ● 2ª ondata | ⏳ da fare |
-| 2.7 | Inizializzazione dei pesi <br/><small>`weight-init` · Weight initialization</small> | ● 2ª ondata | ⏳ da fare |
-| 2.8 | Gradienti che svaniscono o esplodono <br/><small>`vanishing-exploding` · Vanishing and exploding gradients</small> | ● 2ª ondata | ⏳ da fare |
+| 2.4 | [[2.4 SGD, mini-batch ed epoche]] <br/><small>`sgd-minibatch` · SGD, mini-batches and epochs</small> | ● 2ª ondata | ✅ pubblicata |
+| 2.5 | [[2.5 Ottimizzatori]] <br/><small>`optimizers` · Optimizers</small> | ● 2ª ondata | ✅ pubblicata |
+| 2.6 | [[2.6 Learning rate schedule]] <br/><small>`lr-schedules` · Learning rate schedules</small> | ● 2ª ondata | ✅ pubblicata |
+| 2.7 | [[2.7 Inizializzazione dei pesi]] <br/><small>`weight-init` · Weight initialization</small> | ● 2ª ondata | ✅ pubblicata |
+| 2.8 | [[2.8 Gradienti che svaniscono o esplodono]] <br/><small>`vanishing-exploding` · Vanishing and exploding gradients</small> | ● 2ª ondata | ✅ pubblicata |
 
 ## Modulo 3 · Generalizzazione e regolarizzazione
 *Generalization and regularization*
@@ -61,10 +61,10 @@ Dal singolo neurone fino a come un LLM genera testo.
 | Codice | Lezione | Ondata | Stato |
 |---|---|---|---|
 | 3.1 | [[3.1 Overfitting e underfitting]] <br/><small>`overfitting` · Overfitting and underfitting</small> | ★ MVP | ✅ pubblicata |
-| 3.2 | Regolarizzazione L1/L2 <br/><small>`l1-l2-regularization` · L1/L2 regularization</small> | ● 2ª ondata | ⏳ da fare |
-| 3.3 | Dropout <br/><small>`dropout` · Dropout</small> | ● 2ª ondata | ⏳ da fare |
-| 3.4 | Normalizzazione <br/><small>`normalization` · Normalization</small> | ● 2ª ondata | ⏳ da fare |
-| 3.5 | Connessioni residue <br/><small>`residual-connections` · Residual connections</small> | ● 2ª ondata | ⏳ da fare |
+| 3.2 | [[3.2 Regolarizzazione L1L2]] <br/><small>`l1-l2-regularization` · L1/L2 regularization</small> | ● 2ª ondata | ✅ pubblicata |
+| 3.3 | [[3.3 Dropout]] <br/><small>`dropout` · Dropout</small> | ● 2ª ondata | ✅ pubblicata |
+| 3.4 | [[3.4 Normalizzazione]] <br/><small>`normalization` · Normalization</small> | ● 2ª ondata | ✅ pubblicata |
+| 3.5 | [[3.5 Connessioni residue]] <br/><small>`residual-connections` · Residual connections</small> | ● 2ª ondata | ✅ pubblicata |
 | 3.6 | Data augmentation ed early stopping <br/><small>`augmentation-early-stopping` · Data augmentation and early stopping</small> | ○ avanzato | ⏳ da fare |
 
 ## Modulo 4 · Reti convoluzionali (CNN)

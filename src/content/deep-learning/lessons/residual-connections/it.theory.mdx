@@ -1,0 +1,175 @@
+## Intuizione
+
+Una rete più profonda dovrebbe essere almeno brava quanto una meno profonda: basterebbe che gli strati in più non facessero niente, cioè calcolassero la funzione identità. Nella pratica non succede. He e colleghi (2015) osservarono, su CIFAR-10, che una rete «semplice» (*plain*) di 56 strati aveva un errore sull'insieme di addestramento *più alto* di una di 20, e il fenomeno si chiama **problema del degrado** (*degradation problem*). Non è overfitting, che farebbe scendere l'errore di addestramento e salire quello di validazione (lezione 3.1): qui è l'ottimizzazione a non riuscire a trovare nemmeno la soluzione che esiste. Per uno strato normale imparare «non fare niente» è sorprendentemente difficile: servirebbe una matrice $\mathbf{W}$ che restituisce l'ingresso inalterato, passando in mezzo a una non linearità.
+
+L'idea dei **blocchi residui** (*residual blocks*) è cambiare ciò che lo strato deve imparare. Invece di chiedere al blocco di calcolare direttamente la funzione desiderata $H(\mathbf{x})$, gli si chiede di calcolare il **residuo** $F(\mathbf{x}) = H(\mathbf{x}) - \mathbf{x}$, cioè la differenza da ciò che c'è già, e l'uscita è
+
+$$
+\mathbf{y} = \mathbf{x} + F(\mathbf{x})
+$$
+
+La somma con $\mathbf{x}$ è la **scorciatoia** (*skip connection* o *shortcut*). Questo piccolo cambio ha due effetti, ed è bene tenerli separati:
+
+- **Nel passaggio in avanti**: se serve l'identità, basta $F(\mathbf{x}) = \mathbf{0}$, per esempio con pesi piccoli o nulli. Aggiungere un blocco non può peggiorare la rete in partenza: nel peggiore dei casi non cambia nulla.
+- **Nel passaggio all'indietro**: la derivata di $\mathbf{x} + F(\mathbf{x})$ è $1 + F'(\mathbf{x})$ e non $F'(\mathbf{x})$. Il fattore «$1 +$» è una strada diretta per il gradiente, e spezza il prodotto di tanti fattori piccoli che nella lezione 2.8 faceva svanire il segnale.
+
+Nell'anteprima in cima alla pagina muovi la profondità: la linea tratteggiata è la rete semplice, la continua è la stessa rete con le scorciatoie. Con 20 strati a sigmoide la prima perde dodici ordini di grandezza di gradiente, la seconda no. Il resto della lezione spiega *perché*, e dove questo vantaggio finisce.
+
+<Callout type="notation">
+
+- $L$ è il numero di strati; $\mathbf{W}^{(l)}$ i pesi dello strato $l$, con $l = 1$ vicino all'ingresso e $l = L$ all'uscita. $\mathbf{z}^{(l)}$ sono le pre-attivazioni, $\varphi$ l'attivazione, $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ l'errore dello strato e $\mathbf{g}^{(l)} = \partial\mathcal{L}/\partial\mathbf{W}^{(l)}$ il suo gradiente: come nelle lezioni 2.3 e 2.8.
+- $F$ è il **ramo** (*branch*) di un blocco, $\mathbf{x}$ il suo ingresso e $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$ la sua uscita. Nel laboratorio $F(\mathbf{z}) = \beta\,\mathbf{W}\varphi(\mathbf{z})$, dove $\beta$ è la **scala del ramo** (nelle ResNet originali $\beta = 1$).
+- $\mathbf{I}$ è la matrice identità, $\mathbf{D}^{(l)} = \operatorname{diag}\big(\varphi'(\mathbf{z}^{(l)})\big)$ come nella lezione 2.8, e $r = \|\mathbf{g}^{(1)}\|/\|\mathbf{g}^{(L)}\|$ il rapporto tra il gradiente del primo e dell'ultimo strato; $r_{\delta} = \|\boldsymbol{\delta}^{(1)}\|/\|\boldsymbol{\delta}^{(L)}\|$ è lo stesso rapporto per l'errore $\boldsymbol{\delta}$.
+- Nel laboratorio il primo strato (l'ingresso) e l'ultimo (la testa) sono strati normali: i blocchi residui sono gli strati $2, \dots, L-1$, quindi $L - 2$ blocchi.
+
+</Callout>
+
+## Formalizzazione
+
+### Il blocco residuo
+
+Un blocco prende un vettore $\mathbf{x}$ e restituisce $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$. Perché la somma abbia senso, $F(\mathbf{x})$ deve avere la stessa dimensione di $\mathbf{x}$; quando un blocco cambia dimensione si usa una proiezione sulla scorciatoia, $\mathbf{y} = \mathbf{W}_s\mathbf{x} + F(\mathbf{x})$, ma nella maggior parte dei blocchi la scorciatoia è l'identità pura, senza parametri.
+
+Nel laboratorio il blocco dello strato $l$ è
+
+$$
+\mathbf{z}^{(l)} = \mathbf{z}^{(l-1)} + \beta\,\mathbf{W}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)
+$$
+
+mentre la rete semplice, con gli stessi pesi, calcola $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)$. L'unica differenza è il termine $\mathbf{z}^{(l-1)}$ sommato.
+
+### Una catena di una variabile
+
+Il caso più semplice è un neurone per strato. Un blocco calcola $y = x + f(x)$ e la sua derivata è
+
+$$
+\frac{dy}{dx} = 1 + f'(x)
+$$
+
+Per una pila di $B$ blocchi $x_b = x_{b-1} + f_b(x_{b-1})$, la regola della catena moltiplica le derivate:
+
+$$
+\frac{dx_B}{dx_0} = \prod_{b=1}^{B}\big(1 + f_b'\big) \qquad \text{contro} \qquad \prod_{b=1}^{B} f_b' \ \text{ per una pila senza scorciatoie}
+$$
+
+dove $f_b'$ è la derivata di $f_b$ nel punto $x_{b-1}$. Un esempio con quattro blocchi e $f_1' = 0.5$, $f_2' = -0.2$, $f_3' = 0.3$, $f_4' = 0.1$. Senza scorciatoie il prodotto è $0.5\cdot(-0.2)\cdot 0.3\cdot 0.1 = -0.003$. Con le scorciatoie è $1.5\cdot 0.8\cdot 1.3\cdot 1.1 = 1.716$. Con fattori piccoli la differenza è enorme: dieci blocchi con $f' = 0.1$ danno $0.1^{10} = 10^{-10}$ senza scorciatoie e $1.1^{10} \approx 2.59$ con.
+
+<Callout type="mistake">
+
+**Pensare che la scorciatoia garantisca sempre un gradiente di ordine 1.** Il fattore «$1 +$» aiuta solo se $f'$ non è vicino a $-1$: con $f' = -0.5$ ripetuto per dieci blocchi il prodotto residuo è $(1 - 0.5)^{10} \approx 9.8\cdot 10^{-4}$, esattamente come $(-0.5)^{10}$ senza scorciatoie. E se $f'$ è positivo e grande, il prodotto $\prod(1 + f')$ *cresce*: con $f' = 1$ per cinquanta blocchi vale $2^{50} \approx 1.1\cdot 10^{15}$. La scorciatoia toglie la spinta sistematica verso lo zero, non protegge dall'esplosione: per questo esiste la scala $\beta$.
+
+</Callout>
+
+### Con i vettori: la ricorrenza dell'errore
+
+Nella rete a più neuroni per strato la derivata del blocco diventa la matrice jacobiana $\mathbf{I} + \beta\,\mathbf{W}^{(l)}\mathbf{D}^{(l-1)}$, e la ricorrenza della backpropagation (lezione 2.3) diventa, per $l = 2, \dots, L-1$,
+
+$$
+\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \beta\,\mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}
+$$
+
+invece di quella della rete semplice $\boldsymbol{\delta}^{(l-1)} = \mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}$. Il primo termine, $\boldsymbol{\delta}^{(l)}$, passa attraverso la scorciatoia senza essere moltiplicato per nulla. Il gradiente dei pesi di un blocco è $\mathbf{g}^{(l)} = \beta\,\boldsymbol{\delta}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)^{\top}$ (per un esempio; per un lotto si sommano i contributi): è $\beta$ volte quello della rete semplice, a parità di $\boldsymbol{\delta}^{(l)}$.
+
+### Il flusso residuo
+
+Se si srotolano tutti i blocchi, la rete diventa una somma. Chiamando $\mathbf{x}_b$ l'uscita del blocco $b$ e $F_b$ il suo ramo,
+
+$$
+\mathbf{x}_B = \mathbf{x}_0 + \sum_{b=1}^{B} F_b(\mathbf{x}_{b-1})
+$$
+
+Un vettore, il **flusso residuo** (*residual stream*), attraversa tutta la rete, e ogni blocco ne *legge* il contenuto attuale e vi *scrive* un contributo da sommare. Questa lettura è quella che si usa nei Transformer: ogni blocco di attenzione e ogni MLP aggiungono il proprio contributo allo stesso flusso (lezione 7.4). È anche il motivo per cui si può fare un esperimento come «togli un blocco e guarda cosa cambia»: gli altri blocchi vedono un flusso quasi uguale.
+
+### Blocchi pre-attivazione
+
+Nelle ResNet originali l'uscita passava per un'attivazione dopo la somma: $\mathbf{y} = \varphi\big(\mathbf{x} + F(\mathbf{x})\big)$. Il lavoro successivo (He et al., 2016) ha mostrato che conviene mettere le attivazioni (e le normalizzazioni, lezione 3.4) *dentro* il ramo, $\mathbf{y} = \mathbf{x} + F\big(\varphi(\mathbf{x})\big)$: così sulla scorciatoia non c'è più nessuna funzione e la derivata lungo di essa è esattamente $\mathbf{I}$, senza il fattore $\varphi'$. È la forma usata dal laboratorio e, con la normalizzazione prima di ogni ramo, da molti Transformer moderni.
+
+## Derivazione
+
+Qui mostriamo (1) che il gradiente di un blocco contiene sempre un termine diretto dall'uscita, (2) che cosa succede in una dimensione con fattori positivi e perché la scala $\beta$ conta, (3) come cresce la norma dell'errore in una rete larga con pesi casuali, e (4) perché una rete residua può partire da pesi nulli.
+
+### Passo 1: srotolare la rete in avanti
+
+Nel laboratorio, con $\mathbf{z}^{(l)} = \mathbf{z}^{(l-1)} + \beta\mathbf{W}^{(l)}\varphi(\mathbf{z}^{(l-1)})$ per $l = 2, \dots, L-1$, sommando le $L-2$ uguaglianze i termini intermedi si cancellano:
+
+$$
+\mathbf{z}^{(L-1)} = \mathbf{z}^{(1)} + \sum_{l=2}^{L-1}\beta\,\mathbf{W}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)
+$$
+
+Lo strato di ingresso $\mathbf{z}^{(1)} = \mathbf{W}^{(1)}\mathbf{x}$ arriva alla fine inalterato, più la somma dei contributi dei rami.
+
+### Passo 2: il gradiente contiene sempre un termine diretto
+
+Poniamo $\mathbf{u}^{(l)} = \beta\,\mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}$, il contributo del ramo del blocco $l$. La ricorrenza della formalizzazione dice $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \mathbf{u}^{(l)}$ per $l = 2, \dots, L-1$. Sommando da $l = m+1$ a $L-1$ i termini intermedi si cancellano (somma telescopica) e per ogni $m = 1, \dots, L-1$
+
+$$
+\boldsymbol{\delta}^{(m)} = \boldsymbol{\delta}^{(L-1)} + \sum_{l=m+1}^{L-1}\mathbf{u}^{(l)}
+$$
+
+L'errore di *qualunque* strato contiene per intero $\boldsymbol{\delta}^{(L-1)}$, quello che arriva dall'uscita, più dei termini di correzione che vengono dai rami. Nella rete semplice non c'è niente di simile: $\boldsymbol{\delta}^{(m)}$ è un prodotto di $L - m$ matrici $\mathbf{D}\mathbf{W}^{\top}$ applicato a $\boldsymbol{\delta}^{(L)}$ e non c'è nessun addendo che sopravviva senza essere moltiplicato.
+
+<Callout type="insight">
+
+Il termine diretto spiega perché nel laboratorio, con la sigmoide e $L = 20$, la rete con le scorciatoie ha $r \approx 0.20$ mentre quella semplice ha $r \approx 1.4\cdot 10^{-12}$. Non è $r \approx 1$ perché l'ultimo strato, la testa, non è un blocco: il passo all'indietro dalla testa moltiplica l'errore per circa $0.16$ (nella rete semplice, per $0.25$), ed è l'*unico* fattore piccolo rimasto; i $18$ blocchi insieme lo moltiplicano per $1.30$, quindi $0.16\cdot 1.30 \approx 0.21 = r_{\delta}$. Con $L = 50$ la rete semplice scende a $r \approx 5\cdot 10^{-32}$ e quella con le scorciatoie a $r \approx 0.25$: i $48$ blocchi valgono $2.04$ e la testa $0.12$. Aggiungere blocchi non aggiunge fattori piccoli.
+
+</Callout>
+
+### Passo 3: il caso a una variabile
+
+Se tutte le derivate $f_b'$ sono $\geq 0$, il prodotto $\prod(1 + f_b')$ si sviluppa in una somma di termini tutti non negativi: il primo è $1$, poi $\sum f_b'$, poi i prodotti a coppie e così via. Quindi
+
+$$
+1 + \sum_{b=1}^{B} f_b' \;\leq\; \prod_{b=1}^{B}\big(1 + f_b'\big) \;\leq\; e^{\sum_b f_b'}
+$$
+
+dove la disuguaglianza di destra segue da $1 + t \leq e^t$ per ogni $t$, applicata a ogni fattore. Il prodotto non scende mai sotto $1$, e cresce al più come l'esponenziale della *somma* delle derivate: è da questa somma che dipende l'esplosione. Se il ramo è scalato di $\beta$ e la derivata del ramo non scalato è al più $1$, ogni $f_b' \leq \beta$ e la somma è al più $\beta B$. Scegliere $\beta = 1/B$ tiene il limite superiore sotto $e$: per $B = 50$ e $f_b' = 1/50$, $(1 + 1/50)^{50} \approx 2.69 \leq e \approx 2.72$, contro $2^{50} \approx 1.1\cdot 10^{15}$ per $f_b' = 1$.
+
+### Passo 4: il caso vettoriale, in media
+
+Con matrici, partiamo dalla ricorrenza $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \mathbf{u}^{(l)}$ e calcoliamo il quadrato della norma:
+
+$$
+\|\boldsymbol{\delta}^{(l-1)}\|^2 = \|\boldsymbol{\delta}^{(l)}\|^2 + 2\,\boldsymbol{\delta}^{(l)\top}\mathbf{u}^{(l)} + \|\mathbf{u}^{(l)}\|^2
+$$
+
+Il termine misto è $2\beta\,\boldsymbol{\delta}^{(l)\top}\mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}$, una funzione *lineare* di $\mathbf{W}^{(l)}$. I pesi hanno media zero e, in prima approssimazione, $\boldsymbol{\delta}^{(l)}$ e $\mathbf{D}^{(l-1)}$ sono indipendenti da $\mathbf{W}^{(l)}$ ($\mathbf{D}^{(l-1)}$ dipende dagli strati prima di $l$; $\boldsymbol{\delta}^{(l)}$ da quelli dopo, e da $\mathbf{W}^{(l)}$ solo attraverso l'errore all'uscita), quindi il valore atteso del termine misto è circa zero. Per il terzo termine vale l'approssimazione della lezione 2.8: $\mathbb{E}\|\beta\mathbf{D}\mathbf{W}^{\top}\boldsymbol{\delta}\|^2 \approx \beta^2\rho^2\|\boldsymbol{\delta}\|^2$, con $\rho = c\sqrt{\kappa m}$ il fattore per strato della rete semplice. Quindi
+
+$$
+\mathbb{E}\,\|\boldsymbol{\delta}^{(l-1)}\|^2 \approx \big(1 + \beta^2\rho^2\big)\,\|\boldsymbol{\delta}^{(l)}\|^2 \qquad\Longrightarrow\qquad \text{fattore per blocco} \approx \sqrt{1 + \beta^2\rho^2}
+$$
+
+Il fattore per blocco è sempre $\geq 1$ (in media e a meno delle approssimazioni): **la norma attesa dell'errore non può diminuire attraversando un blocco**. Se $\rho$ è piccolo, come per la sigmoide, il fattore è vicino a $1$ e l'errore resta praticamente intatto; se $\rho$ è vicino a $1$ e $\beta = 1$ il fattore è $\approx\sqrt{2}$ per blocco e l'errore *esplode* in modo esponenziale. Nel laboratorio, con la sigmoide e $L = 20$, i $18$ blocchi moltiplicano l'errore per $1.30$ in tutto, circa $1.015$ a blocco, e nessun blocco lo riduce di più del 2%; la testa lo moltiplica per $0.16$. Il laboratorio calcola anche una stima del fattore medio per strato (testa compresa) usando il valore $m$ misurato sulla rete stessa, e la confronta con la misura: con la tanh, $L = 14$ e $\beta = 0.3$ la stima vale $0.982$ e la misura $0.982$; con $\beta = 1$ la stima è $1.051$ e la misura $1.037$.
+
+Con la ReLU e la scala di He la stima dice «circa $\sqrt{2}$ per blocco, quindi crescita esponenziale». Il laboratorio, con $L = 20$ e $\beta = 1$, misura circa $1.6$ per blocco, $r_{\delta} \approx 7\cdot 10^{3}$ (l'errore al primo strato è settemila volte quello dell'ultimo) e una norma totale di $4.5\cdot 10^{8}$, contro $2\cdot 10^{2}$ della rete semplice. La stima dà l'andamento ma non il valore: le approssimazioni di indipendenza non reggono del tutto con la ReLU. Abbassando $\beta$ a $0.3$ la norma totale scende a $4\cdot 10^{2}$.
+
+<Callout type="deep-dive" title="Quanti cammini ha un blocco di blocchi">
+
+Sviluppando il prodotto della catena a una variabile si ottiene una somma sui **sottoinsiemi** di blocchi: ogni sottoinsieme $S$ contribuisce con $\prod_{b \in S} f_b'$. Con quattro blocchi i sottoinsiemi sono $2^4 = 16$, e per l'esempio della formalizzazione la loro somma vale $1.716$, uguale a $1.5\cdot 0.8\cdot 1.3\cdot 1.1$. Interpretando ogni sottoinsieme come un **cammino** che attraversa i rami di $S$ e salta gli altri, una rete con $B$ blocchi contiene $2^B$ cammini di lunghezza diversa, la maggior parte «mezzi lunghi». Veit e colleghi (2016) sostengono che una ResNet si comporta come un insieme di reti poco profonde, e che i cammini lunghissimi contribuiscono poco al gradiente: è coerente con il fatto che togliere un singolo blocco da una ResNet addestrata peggiora poco il risultato.
+
+</Callout>
+
+### Passo 5: l'inizializzazione a zero
+
+Supponi di azzerare tutti i pesi dei blocchi, $\mathbf{W}^{(l)} = \mathbf{0}$ per $l = 2, \dots, L-1$. Nella rete residua ogni blocco è l'identità, $\mathbf{z}^{(l)} = \mathbf{z}^{(l-1)}$, e dalla ricorrenza $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)}$ per ogni $l$: l'errore arriva intatto in fondo. Il gradiente di ciascun blocco è $\mathbf{g}^{(l)} = \beta\,\boldsymbol{\delta}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)^{\top}$, diverso da zero in generale, quindi **ogni blocco comincia a imparare subito**. Nella rete semplice con tutti i pesi nulli, invece, $\boldsymbol{\delta}^{(l-1)} = \mathbf{D}\mathbf{0}^{\top}\boldsymbol{\delta}^{(l)} = \mathbf{0}$: l'errore si azzera al primo passo indietro e non impara nulla negli strati prima dell'ultimo. È il motivo per cui nelle reti residue profonde è comune azzerare (o ridurre molto) l'ultimo strato di ogni ramo, per esempio il parametro $\gamma$ dell'ultima normalizzazione (Goyal et al., 2017): la rete parte come un'identità e i blocchi si «accendono» man mano che servono. La scala $\beta$ del laboratorio ha un effetto simile.
+
+## Quando le cose vanno storte
+
+**Un ramo troppo forte fa esplodere il segnale.** Come visto nel passo 4, con la ReLU e $\beta = 1$ il gradiente non svanisce ma esplode. Nel laboratorio, scenario *Medio*, premi «Passa alla ReLU»: la barra di stato segnala la divergenza. Le reti residue profonde reali tengono il ramo sotto controllo con una normalizzazione (lezione 3.4) dentro il ramo, con una scala $\beta$ piccola o con il trucco dei pesi iniziali nulli del passo 5.
+
+**La scorciatoia non è magia.** Serve un $F$ non troppo vicino a $-\mathbf{I}$ (vedi l'errore classico sopra). Un'architettura residua può ancora andare in overfitting (lezione 3.1) e ancora richiedere un buon learning rate (lezione 2.6). E la rete semplice profonda non è sempre «rotta»: nello scenario *Facile* e, con la tanh, anche a $L = 14$, le norme dei gradienti per strato sono simili nelle due reti.
+
+**Le norme dei gradienti non raccontano tutta la storia.** Il paesaggio della loss racconta di più. Lo scenario *Difficile* usa la tanh con $L = 14$ e addestra la rete semplice e quella con le scorciatoie sugli stessi dati e dagli stessi pesi iniziali; poi calcola una sezione piana della loss attorno al punto raggiunto, nello stile di Li e colleghi (2018). Due direzioni casuali nello spazio dei pesi, normalizzate riga per riga in modo che abbiano la stessa norma dei pesi addestrati, definiscono il piano; si calcola $\mathcal{L}$ muovendosi di $a$ e $b$ volte quelle direzioni, con $a, b \in [-0.5, 0.5]$. Nella rete semplice solo il $21\%$ della sezione ha $\mathcal{L} \leq 0.3$ e la loss mediana è $1.98$: una valle stretta. Con le scorciatoie e $\beta = 0.3$ la quota sale al $70\%$ e la mediana scende a $0.19$; con $\beta = 1$ i valori sono $51\%$ e $0.30$. Le scorciatoie allargano la valle, ma un ramo troppo forte la restringe di nuovo. È una sola sezione scelta a caso, su dati giocattolo, e non una dimostrazione: Li e colleghi la usano su reti molto più grandi (ad esempio ResNet con 56 strati, con e senza scorciatoie) e con altre accortezze, e riportano che senza scorciatoie le reti profonde hanno paesaggi caotici.
+
+**Il caso estremo è nello scenario *Medio*.** La rete semplice a $20$ strati con la sigmoide, con la stessa procedura di addestramento (Adam, 1500 passi), non esce dal plateau $\mathcal{L} = \ln 2 \approx 0.693$ (l'uscita costante di chi tira a indovinare tra due classi): la sezione è piatta. Con le scorciatoie la stessa rete arriva a $\mathcal{L} \approx 4\cdot 10^{-4}$.
+
+Il [laboratorio completo](#lab) ha tre scenari. **Facile** (*Rete poco profonda*): tre strati con la tanh, le due reti sono quasi uguali; prova la sigmoide e la profondità $2$ (nessun blocco). **Medio** (*Sigmoide profonda*): $20$ strati, il gradiente della rete semplice svanisce e quello della rete con le scorciatoie no; prova la ReLU e abbassa $\beta$, poi apri il paesaggio della loss. **Difficile** (*Paesaggi della loss*): le norme dei gradienti sono simili, i paesaggi no; confronta $\beta = 0.3$ e $\beta = 1$.
+
+## Riepilogo
+
+- Un **blocco residuo** calcola $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$: impara una correzione e non una funzione intera. Se serve l'identità basta $F = \mathbf{0}$, quindi aggiungere blocchi non peggiora la rete in partenza.
+- La derivata di un blocco è $1 + F'(\mathbf{x})$ (in forma matriciale $\mathbf{I} + \partial F/\partial\mathbf{x}$). Il gradiente di una pila diventa $\prod(1 + f_b')$ e non $\prod f_b'$: con dieci fattori da $0.1$, $2.59$ contro $10^{-10}$.
+- La ricorrenza dell'errore diventa $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \beta\mathbf{D}\mathbf{W}^{\top}\boldsymbol{\delta}^{(l)}$ e, per telescopia, $\boldsymbol{\delta}^{(m)} = \boldsymbol{\delta}^{(L-1)} + \sum_{l>m}\mathbf{u}^{(l)}$: l'errore dell'uscita raggiunge ogni strato per intero.
+- In media la norma dell'errore si moltiplica per $\sqrt{1 + \beta^2\rho^2} \geq 1$ a ogni blocco: il gradiente non svanisce, ma può **esplodere** se il ramo è forte ($\beta$ grande, $\rho \approx 1$); da qui la scala $\beta$, la normalizzazione e l'inizializzazione a zero.
+- Il flusso residuo $\mathbf{x}_B = \mathbf{x}_0 + \sum_b F_b(\mathbf{x}_{b-1})$ è la lettura usata nei Transformer (lezione 7.4). I blocchi pre-attivazione tengono la scorciatoia libera da funzioni.
+- Le scorciatoie rendono anche il paesaggio della loss più largo e regolare attorno al punto addestrato (nel laboratorio, su dati giocattolo), ma non sono una garanzia: dipende dalla forza del ramo.
+- Questa lezione completa il cerchio con la 2.8 (il problema), la 2.7 (la scala dei pesi) e la 3.4 (la normalizzazione, che tiene sotto controllo il ramo).

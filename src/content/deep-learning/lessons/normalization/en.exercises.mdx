@@ -1,0 +1,325 @@
+import starter from './code/norm.starter.py?raw';
+import solution from './code/norm.solution.py?raw';
+import tests from './code/norm.tests.py?raw';
+import runningStarter from './code/running.starter.py?raw';
+import runningSolution from './code/running.solution.py?raw';
+import runningTests from './code/running.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A batch of $B$ examples with $d$ features is a $B\times d$ matrix (one example per row). Which values share the same mean and variance in BatchNorm?"
+  options={[
+    {
+      text: "All $d$ values of a row, that is the features of a single example.",
+      explanation: "No: that is the group of LayerNorm and RMSNorm. BatchNorm does not look inside an example, it looks at how one feature varies across the examples."
+    },
+    {
+      text: "The $B$ values of a column, that is one feature across all the examples of the batch.",
+      correct: true,
+      explanation: "Right: every feature $j$ has its own mean $\\mu_j$ and its own variance $\\sigma_j^2$, computed over the $B$ examples. This is why BatchNorm needs a batch and, at inference, stored averages."
+    },
+    {
+      text: "All $B\\cdot d$ values of the matrix, with a single mean and a single variance.",
+      explanation: "No: one mean for the whole matrix would not bring the features to the same scale. If one column has values from $1$ to $5$ and another from $10$ to $30$, with a single mean the scales would still be very different."
+    },
+    {
+      text: "No group: every value is normalized on its own.",
+      explanation: "No: a single value has zero variance. Normalization only makes sense over a group of values."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about LayerNorm are correct? Select all that apply."
+  options={[
+    {
+      text: "The output of an example does not depend on the other examples of the batch.",
+      correct: true,
+      explanation: "Correct: the mean and variance are computed over the example's own row, so the other examples do not enter the computation."
+    },
+    {
+      text: "It behaves the same in training and at inference.",
+      correct: true,
+      explanation: "Correct: there are no batch statistics to replace with stored averages, so the two modes make no difference."
+    },
+    {
+      text: "It also works with a batch of a single example.",
+      correct: true,
+      explanation: "Correct: the group is made of the example's $d$ features, and $d$ does not depend on $B$."
+    },
+    {
+      text: "It keeps running means and variances updated with the coefficient $\\alpha$.",
+      explanation: "No: running means are for BatchNorm, which has no batch at inference. LayerNorm does not need them."
+    },
+    {
+      text: "It normalizes every feature over the whole batch.",
+      explanation: "No: that is the group of BatchNorm. LayerNorm normalizes every row."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A BatchNorm in training mode receives a batch of a single example ($B = 1$), with $\gamma = 1$ and $\beta = 0.5$. What does it return, for each feature?"
+  options={[
+    {
+      text: "The same value as the input, because with a single value there is nothing to normalize.",
+      explanation: "No: the formula is applied anyway. With a single value the mean equals the value itself, so $x-\\mu = 0$ and the input disappears."
+    },
+    {
+      text: "$0.5$: the variance is $0$, so $\\hat{x} = 0$ and $y = \\gamma\\cdot 0 + \\beta = \\beta$.",
+      correct: true,
+      explanation: "Right: $\\hat{x} = (x-\\mu)/\\sqrt{0+\\varepsilon} = 0$. The output is $\\beta$ whatever the input, and the network cannot learn anything from that batch."
+    },
+    {
+      text: "It is undefined: the formula divides by zero.",
+      explanation: "No: under the root there is $\\sigma^2+\\varepsilon$ with $\\varepsilon > 0$, so the denominator is not zero. (Some libraries explicitly refuse a batch with a single value per channel, but that is a check, not a division by zero.)"
+    },
+    {
+      text: "$1.5$ or $-0.5$, that is $\\beta\\pm\\gamma$.",
+      explanation: "No: $\\beta\\pm\\gamma$ is the result with $B = 2$, when the two values end up on either side of the mean. With a single value there is a single point, on the mean."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What distinguishes RMSNorm from LayerNorm?"
+  options={[
+    {
+      text: "RMSNorm does not subtract the row mean, so in general the output does not have mean $0$.",
+      correct: true,
+      explanation: "Right: it divides $x$ by $\\sqrt{\\sigma^2+\\mu^2+\\varepsilon}$ without removing $\\mu$. For $[2, 4, 6, 8]$ the output has mean $0.913$; it coincides with LayerNorm only if $\\mu = 0$."
+    },
+    {
+      text: "RMSNorm computes the statistics over the batch instead of the row.",
+      explanation: "No: like LayerNorm, RMSNorm uses the row of a single example. The batch plays no part."
+    },
+    {
+      text: "RMSNorm uses running means at inference.",
+      explanation: "No: it has no statistics to store. Training and inference are identical."
+    },
+    {
+      text: "RMSNorm has the shift $\\beta$ but not the scale $\\gamma$.",
+      explanation: "No, it is the other way round: RMSNorm has the scale $\\gamma$ and no $\\beta$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why does BatchNorm use running means and variances at inference instead of the batch statistics?"
+  options={[
+    {
+      text: "Because the output of an example must not depend on the other examples that happen to be in the batch, and it must work with a single example.",
+      correct: true,
+      explanation: "Right: with batch statistics the same example would give different outputs depending on its neighbors, and with $B = 1$ it would return $\\beta$. The running means are fixed numbers, so the output is deterministic."
+    },
+    {
+      text: "Because batch statistics are always wrong.",
+      explanation: "No: in training they are the right choice and part of the method. They are noisy, not wrong, and it is precisely the noise that makes more stable estimates necessary for use."
+    },
+    {
+      text: "Because at inference the parameters $\\gamma$ and $\\beta$ are no longer needed.",
+      explanation: "No: $\\gamma$ and $\\beta$ stay in use, they are learned parameters. At inference only the source of the mean and variance changes."
+    },
+    {
+      text: "Because the running means are faster to compute than the batch statistics.",
+      explanation: "It is a useful side effect (fixed averages can also be folded into the previous layer), but it is not the reason: the reason is the dependence on the other examples."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Which statement about why BatchNorm helps training is the most accurate?"
+  options={[
+    {
+      text: "The original explanation (internal covariate shift) is debated: later work points to a smoother loss landscape, but there is no single agreed explanation.",
+      correct: true,
+      explanation: "Right: Santurkar and colleagues (2018) show that the effect does not require a reduction of the shift and that BatchNorm makes the loss and its gradients smoother. The observed effects (higher learning rates, less dependence on the initialization) are solid instead."
+    },
+    {
+      text: "It is proven that BatchNorm eliminates the internal covariate shift, and this is the only cause of the benefit.",
+      explanation: "No: it is the explanation of the original paper, but later experiments do not confirm it as the only or main cause."
+    },
+    {
+      text: "It helps only because it adds the parameters $\\gamma$ and $\\beta$ to the network.",
+      explanation: "No: two parameters per feature do not explain the effect. They are a scale and a shift: what stabilizes the signals is the standardization that comes before them."
+    },
+    {
+      text: "It helps only because it brings the mean to zero.",
+      explanation: "No: subtracting the mean alone is not enough, and RMSNorm, which does not subtract it, works just as well in large models. Dividing by the standard deviation matters a lot too."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Normalizing a batch of 4 values by hand">
+
+A feature takes the values $2$, $4$, $6$ and $8$ in the four examples of a batch ($B = 4$). Apply BatchNorm; you can neglect $\varepsilon$.
+
+**(a)** Compute the mean and the variance (with the factor $1/B$).
+
+**(b)** Compute the four normalized values $\hat{x}_i$ and check that their mean is $0$ and that the sum of their squares is $B$.
+
+**(c)** With $\gamma = 2$ and $\beta = 1$ compute the four outputs $y_i$. What are their mean and variance?
+
+**(d)** Redo (b) using the variance with the factor $1/(B-1)$. What changes?
+
+<Hint>
+
+For (a): $\mu$ is the sum divided by $4$; then subtract $\mu$ from every value, square and take the mean. For (b) the values $x_i-\mu$ are $-3$, $-1$, $1$ and $3$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The mean is $\mu = (2+4+6+8)/4 = 5$. The deviations are $-3$, $-1$, $1$ and $3$, and the variance is
+
+$$
+\sigma^2 = \frac{(-3)^2+(-1)^2+1^2+3^2}{4} = \frac{9+1+1+9}{4} = 5
+$$
+
+**(b)** The standard deviation is $\sigma = \sqrt{5} \approx 2.236$. Dividing the deviations by $\sigma$:
+
+$$
+\hat{x}_i = \frac{x_i-5}{2.236}: \quad -1.342,\ -0.447,\ 0.447,\ 1.342
+$$
+
+For instance $-3/2.236 = -1.342$ and $-1/2.236 = -0.447$. The mean is $0$ because the values come in opposite pairs. The squares are $1.8$, $0.2$, $0.2$ and $1.8$, and their sum is $4 = B$: the variance of the $\hat{x}_i$ is $4/4 = 1$ (with $\varepsilon = 10^{-5}$ it is $0.999998$).
+
+**(c)** $y_i = 2\hat{x}_i + 1$ gives $-1.683$, $0.106$, $1.894$ and $3.683$. Their sum is $4$, so the mean is $1 = \beta$; the variance is $\gamma^2\cdot 1 = 4$, that is standard deviation $\gamma = 2$.
+
+**(d)** The variance with $1/(B-1)$ is $20/3 \approx 6.667$ and $\sigma \approx 2.582$. The normalized values become $-1.162$, $-0.387$, $0.387$ and $1.162$. The mean is still $0$, but the sum of squares is $(9+1+1+9)/6.667 = 3$, so the variance (with the factor $1/B$) is $3/4 = 0.75$, not $1$. This is why BatchNorm uses the factor $1/B$ in the forward pass: it is the one that gives the normalized values a variance of exactly $1$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="RMSNorm of the same vector">
+
+Consider the vector $[2, 4, 6, 8]$ again, but now as the four features of a single example ($d = 4$). Neglect $\varepsilon$.
+
+**(a)** Compute the mean of the squares and its root, the value $\mathrm{rms}$.
+
+**(b)** Compute the output of RMSNorm with $\gamma = 1$.
+
+**(c)** What is the mean of the output? And the root of its mean square?
+
+**(d)** Compare with the output of LayerNorm on the same vector. Check the identity $\mathrm{rms}^2 = \sigma^2 + \mu^2$.
+
+**(e)** Find a vector for which RMSNorm and LayerNorm coincide.
+
+<Hint>
+
+LayerNorm on the same vector is the computation of the previous exercise: only the meaning of the axis changes (here the group is the row). For (e) think about when RMSNorm does not leave anything that LayerNorm would remove.
+
+</Hint>
+
+<Solution>
+
+**(a)** The mean of the squares is $(4+16+36+64)/4 = 120/4 = 30$, so $\mathrm{rms} = \sqrt{30} \approx 5.477$.
+
+**(b)** Dividing every value by $5.477$:
+
+$$
+y_i = \frac{x_i}{5.477}: \quad 0.365,\ 0.730,\ 1.095,\ 1.461
+$$
+
+**(c)** The mean of the output is $(0.365+0.730+1.095+1.461)/4 \approx 0.913$, which is not zero: RMSNorm does not remove the mean. The mean of the squares of the output is $30/30 = 1$, so the root is $1$. The standard deviation is $\sqrt{1-0.913^2} \approx 0.408$.
+
+**(d)** LayerNorm gives the same values as the previous exercise, $-1.342$, $-0.447$, $0.447$ and $1.342$, with mean $0$ and standard deviation $1$. The identity: $\sigma^2 = 5$ and $\mu^2 = 25$, so $\sigma^2+\mu^2 = 30 = \mathrm{rms}^2$. RMSNorm divides by $\sqrt{30}$, LayerNorm by $\sqrt{5}$: the former is larger because it includes the offset $\mu$.
+
+**(e)** They coincide when $\mu = 0$, because then LayerNorm subtracts nothing and $\sigma^2 = \mathrm{rms}^2$. For instance $[-3, -1, 1, 3]$ has mean $0$ and variance $5$: both normalizations give $-1.342$, $-0.447$, $0.447$ and $1.342$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The running averages">
+
+A BatchNorm updates its running mean with $\hat{\mu}_t = (1-\alpha)\hat{\mu}_{t-1} + \alpha\,\mu_{\mathcal{B}_t}$, with $\alpha = 0.1$ and $\hat{\mu}_0 = 0$. Suppose every mini-batch has a mean of exactly $10$ for a certain feature.
+
+**(a)** Compute $\hat{\mu}_1$, $\hat{\mu}_2$ and $\hat{\mu}_3$.
+
+**(b)** Derive a formula for $\hat{\mu}_t$ as a function of $t$.
+
+**(c)** After how many mini-batches does the running mean reach at least $9$, that is $90\%$ of the true value?
+
+<Hint>
+
+Each step leaves the old value with weight $0.9$. For (b) look at the distance from the true value, $10-\hat{\mu}_t$: how does it change at every step?
+
+</Hint>
+
+<Solution>
+
+**(a)** $\hat{\mu}_1 = 0.9\cdot 0 + 0.1\cdot 10 = 1$. $\hat{\mu}_2 = 0.9\cdot 1 + 1 = 1.9$. $\hat{\mu}_3 = 0.9\cdot 1.9 + 1 = 2.71$.
+
+**(b)** The distance from the true value $d_t = 10-\hat{\mu}_t$ transforms like this: $d_t = 10 - 0.9\hat{\mu}_{t-1} - 1 = 0.9\,(10-\hat{\mu}_{t-1}) = 0.9\,d_{t-1}$. Hence $d_t = 0.9^t\,d_0 = 10\cdot 0.9^t$ and
+
+$$
+\hat{\mu}_t = 10\,(1-0.9^t)
+$$
+
+Check: for $t = 3$, $10\,(1-0.729) = 2.71$.
+
+**(c)** We need $10\,(1-0.9^t) \ge 9$, that is $0.9^t \le 0.1$. Taking logarithms (since $\ln 0.9 < 0$ the inequality flips): $t \ge \ln 0.1/\ln 0.9 = 2.303/0.1054 \approx 21.85$. The first integer is $t = 22$. Check: $0.9^{21} \approx 0.109$ gives $8.91$ (still below $9$) and $0.9^{22} \approx 0.0985$ gives $9.015$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="A batch of only two examples">
+
+A batch has $B = 2$ examples and the feature is $a = 3$ in the first and $b = 7$ in the second. Use $\gamma = 2$, $\beta = 1$ and neglect $\varepsilon$.
+
+**(a)** Compute the mean, the variance, the normalized values and the outputs.
+
+**(b)** Repeat with $a = 0$ and $b = 100$.
+
+**(c)** What do the two results tell you? And what happens with $B = 1$ and $x = 3$?
+
+<Hint>
+
+With two values the mean sits halfway and the deviations are opposites of each other.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mu = (3+7)/2 = 5$, the deviations are $-2$ and $+2$ and $\sigma^2 = (4+4)/2 = 4$, $\sigma = 2$. The normalized values are $\hat{x} = -2/2 = -1$ and $+2/2 = +1$. The outputs are $y = 2\cdot(-1)+1 = -1$ and $y = 2\cdot 1+1 = 3$.
+
+**(b)** $\mu = 50$, the deviations are $-50$ and $+50$, $\sigma^2 = 2500$, $\sigma = 50$, so again $\hat{x} = \mp 1$ and the outputs are still $-1$ and $3$.
+
+**(c)** The outputs are the same for two very different pairs (apart by $4$ or by $100$): with $B = 2$ BatchNorm keeps only which value is larger and loses the distance between the two. In general the outputs are $\beta-\gamma$ and $\beta+\gamma$. With $B = 1$ and $x = 3$ we have $\mu = 3$, $\sigma^2 = 0$, $\hat{x} = 0$ and $y = \beta = 1$: nothing of the input is left.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="One function, two normalizations" starter={starter} solution={solution} tests={tests}>
+
+Write the function `normalize(x, axis, gamma, beta, eps)`. It receives a matrix `x` of shape $(B, d)$ with one example per row and returns the matrix normalized along the given **axis**: the mean and variance are computed along that axis (variance with the factor $1/n$, the one `x.var()` gives without `ddof`), then $\hat{x} = (x-\mu)/\sqrt{\sigma^2+\varepsilon}$ and finally $y = \gamma\hat{x}+\beta$.
+
+With `axis=0` you get BatchNorm (one column at a time), with `axis=1` LayerNorm (one row at a time): the whole difference is here. Use `keepdims=True` so that subtracting and dividing work without shape errors, and do not modify `x` (no `x -= mean`). Press *Run* to see $[2, 4, 6, 8]$ normalized and *Check* for the tests.
+
+Then experiment: normalize the matrix with rows $[1, 10]$, $[3, 20]$ and $[5, 30]$ along both axes and find the results of the Formalization again.
+
+</CodeExercise>
+
+<CodeExercise title="The running statistics" starter={runningStarter} solution={runningSolution} tests={runningTests}>
+
+Write the function `update_running(run_mean, run_var, x, alpha)`. It receives the running means and variances (vectors of $d$ values) and a mini-batch `x` of shape $(B, d)$ with $B \ge 2$, and returns the pair `(new_mean, new_variance)` according to $\hat{\mu}_t = (1-\alpha)\hat{\mu}_{t-1} + \alpha\,\mu_{\mathcal{B}_t}$, and the same for the variance.
+
+The lines that compute the batch mean and variance are already written: the variance uses `ddof=1`, that is the factor $1/(B-1)$, as PyTorch does for the running statistics. You have to write the two lines that combine old and new. Watch out for two things: the weight of the new batch is $\alpha$ (not $1-\alpha$), and the function **must not modify** the arrays it receives (no `*=` or `+=` on `run_mean` and `run_var`). Then experiment: repeat the update on one batch and watch the estimates approach the batch values; try $\alpha = 0.5$ and $\alpha = 0.01$.
+
+</CodeExercise>
+
+</ExerciseGroup>

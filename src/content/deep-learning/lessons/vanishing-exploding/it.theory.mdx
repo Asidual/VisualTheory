@@ -1,0 +1,192 @@
+## Intuizione
+
+La backpropagation (lezione 2.3) calcola il gradiente di ogni strato con una ricorrenza: per passare dall'errore di uno strato a quello dello strato precedente si fa **una moltiplicazione**. In una rete con $L$ strati le moltiplicazioni sono $L - 1$, e il gradiente che arriva ai primi strati è il prodotto di tutti i fattori incontrati lungo la strada.
+
+Un prodotto di molti fattori è molto sensibile al loro valore, come gli interessi composti. Un capitale che ogni anno perde il 10% ($\times 0.9$) dopo 20 anni vale il 12% di quello iniziale ($0.9^{20} \approx 0.12$), dopo 50 anni lo 0.5%. Uno che guadagna il 10% ($\times 1.1$) vale 6.7 volte tanto dopo 20 anni e 117 volte tanto dopo 50. Basta un fattore appena diverso da 1 e la profondità fa il resto: **ogni strato in più è una moltiplicazione in più**. Con la sigmoide, come vedremo, il fattore tipico non è 0.9 ma circa 0.25, e dopo 20 strati il prodotto è dell'ordine di $10^{-12}$.
+
+Le conseguenze sono opposte:
+
+- **Gradienti che svaniscono** (*vanishing gradients*): il fattore è minore di 1 e il segnale d'errore si spegne risalendo la rete. Gli ultimi strati imparano, i primi no: i loro pesi si muovono di quantità trascurabili e la loss si ferma su un valore alto senza che nessun errore venga segnalato.
+- **Gradienti che esplodono** (*exploding gradients*): il fattore è maggiore di 1 e il gradiente cresce risalendo la rete. Un passo $\eta\,\mathbf{g}$ con $\mathbf{g}$ enorme scaraventa i pesi lontano, la loss salta e spesso diventa `NaN`.
+
+Nell'anteprima in cima alla pagina muovi la profondità di una rete a sigmoidi: ogni barra è la norma del gradiente di uno strato, su scala logaritmica, e vedi le barre dei primi strati scendere di molti ordini di grandezza (18 ordini di grandezza con 30 strati). Come scegliere la scala iniziale dei pesi per tenere il fattore vicino a 1 è il tema dell'inizializzazione (lezione 2.7); qui vediamo che cosa accade quando non ci si riesce, perché la sigmoide peggiora le cose, e come si domano le esplosioni.
+
+<Callout type="notation">
+
+- $L$ è il numero di strati (la **profondità**, *depth*); $\mathbf{W}^{(l)}$ i pesi dello strato $l$, con $l = 1$ lo strato vicino all'ingresso e $l = L$ quello vicino all'uscita. I bias sono posti a zero e omessi, come nel laboratorio.
+- $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)}$ sono le pre-attivazioni, $\mathbf{a}^{(l)} = \varphi(\mathbf{z}^{(l)})$ le attivazioni ($\varphi$ è sigmoide, tanh o ReLU; l'ultimo strato è lineare) e $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ è l'**errore** dello strato $l$ (lezione 2.3).
+- $\mathbf{g}^{(l)} = \partial\mathcal{L}/\partial\mathbf{W}^{(l)}$ è il gradiente dello strato $l$ e $\mathbf{g} = \nabla_{\boldsymbol{\theta}}\mathcal{L}$ il gradiente completo, con tutti gli strati messi in un unico vettore. $\|\cdot\|$ è la norma euclidea (per una matrice, la norma di Frobenius: la radice della somma dei quadrati degli elementi).
+- $r = \|\mathbf{g}^{(1)}\|/\|\mathbf{g}^{(L)}\|$ è il rapporto tra il gradiente del primo e dell'ultimo strato: $r \ll 1$ vuol dire che svanisce, $r \gg 1$ che esplode.
+- $\rho$ è il **fattore per strato**: di quanto si moltiplica, in media, la norma dell'errore a ogni strato attraversato all'indietro.
+- $c$ è il moltiplicatore della scala dei pesi rispetto a Xavier o He; $\tau$ è la soglia del clipping.
+
+</Callout>
+
+## Formalizzazione
+
+### Il prodotto lungo la catena
+
+La ricorrenza della backpropagation, per $l = L-1, \dots, 1$, è
+
+$$
+\boldsymbol{\delta}^{(l)} = \Big(\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}\Big)\odot\varphi'\big(\mathbf{z}^{(l)}\big) = \mathbf{D}^{(l)}\,\mathbf{W}^{(l+1)\top}\,\boldsymbol{\delta}^{(l+1)}, \qquad \mathbf{D}^{(l)} = \operatorname{diag}\big(\varphi'(\mathbf{z}^{(l)})\big)
+$$
+
+dove la matrice diagonale $\mathbf{D}^{(l)}$ rende il prodotto elemento per elemento un prodotto di matrici. Applicandola più volte si ottiene l'errore del primo strato in funzione di quello dell'ultimo:
+
+$$
+\boldsymbol{\delta}^{(1)} = \mathbf{D}^{(1)}\mathbf{W}^{(2)\top}\;\mathbf{D}^{(2)}\mathbf{W}^{(3)\top}\;\cdots\;\mathbf{D}^{(L-1)}\mathbf{W}^{(L)\top}\;\boldsymbol{\delta}^{(L)}
+$$
+
+e il gradiente dei pesi di ogni strato è $\mathbf{g}^{(l)} = \boldsymbol{\delta}^{(l)}\mathbf{a}^{(l-1)\top}$ (per un solo esempio; per un lotto si sommano i contributi). Le $L-1$ coppie $\mathbf{D}\mathbf{W}^{\top}$ sono i fattori del prodotto.
+
+Il caso più semplice è un neurone per strato: le matrici diventano numeri, $w^{(l)}$ è il peso che collega lo strato $l-1$ al $l$, e
+
+$$
+\delta^{(1)} = \Big[\prod_{k=1}^{L-1}\varphi'\big(z^{(k)}\big)\,w^{(k+1)}\Big]\,\delta^{(L)}
+$$
+
+Esempio numerico. Quattro strati con sigmoide, $z^{(k)} = 0$ ovunque (dove $\sigma'(0) = 0.25$, il massimo) e pesi $w^{(2)} = 2$, $w^{(3)} = -3$, $w^{(4)} = 4$. I tre fattori sono $0.25\cdot 2 = 0.5$, $0.25\cdot(-3) = -0.75$ e $0.25\cdot 4 = 1$, quindi $\delta^{(1)} = 0.5\cdot(-0.75)\cdot 1\cdot\delta^{(4)} = -0.375\,\delta^{(4)}$. Con pesi tutti uguali a 1 ogni fattore vale $0.25$: dieci strati danno $0.25^9 \approx 3.8\cdot 10^{-6}$, venti strati $0.25^{19} \approx 3.6\cdot 10^{-12}$. È l'ordine di grandezza che trovi nello scenario *Medio* del laboratorio ($r \approx 1.4\cdot 10^{-12}$).
+
+### Un fattore per strato
+
+In una rete larga, con $n$ neuroni per strato e pesi casuali, non conviene seguire le singole matrici: si segue la **norma** dell'errore. Nella derivazione mostriamo che, in media, un passo all'indietro la moltiplica per
+
+$$
+\rho = c\,\sqrt{\kappa\,m}, \qquad m = \text{media di } \varphi'(z)^2 \text{ sui neuroni dello strato}
+$$
+
+dove $\kappa = 1$ per la scala di Xavier ($\operatorname{Var}(W_{ij}) = 1/n$) e $\kappa = 2$ per quella di He ($2/n$), e $c$ moltiplica la deviazione standard dei pesi rispetto a quella scala. Quindi
+
+$$
+\|\boldsymbol{\delta}^{(1)}\| \approx \rho^{\,L-1}\,\|\boldsymbol{\delta}^{(L)}\|
+$$
+
+Se $\rho < 1$ il segnale svanisce in modo esponenziale con la profondità, se $\rho > 1$ esplode, se $\rho \approx 1$ si conserva. Il laboratorio calcola sia la stima $\hat\rho$ sia il valore misurato $\rho = (\|\boldsymbol{\delta}^{(1)}\|/\|\boldsymbol{\delta}^{(L)}\|)^{1/(L-1)}$.
+
+I tre casi che usiamo:
+
+- **sigmoide.** $\sigma'(z) \le 1/4$, quindi $m \le 1/16$ e $\rho \le c/4$. Con $c = 1$ il fattore è al massimo $1/4$ per strato: dopo $L$ strati il segnale è al più $4^{-(L-1)}$ volte quello di partenza. Nel laboratorio $\hat\rho = 0.235$ a 20 strati.
+- **tanh.** $\varphi'(z) = 1 - \tanh^2 z \le 1$, quindi $\rho \le c$; vicino a $z = 0$ la derivata vale quasi 1, per $|z|$ grande quasi 0. Con $c = 1$ il laboratorio dà $\hat\rho = 0.91$ a 20 strati.
+- **ReLU.** $\varphi'$ vale 1 per $z > 0$ e 0 per $z < 0$: se le pre-attivazioni sono simmetriche attorno a zero, metà dei neuroni è attiva e $m = 1/2$. Con la scala He ($\kappa = 2$) si ha $\rho = c\sqrt{2\cdot\tfrac12} = c$: con $c = 1$ il fattore è esattamente 1. È il motivo per cui He ha un 2 al numeratore (lezione 2.7).
+
+<Callout type="mistake">
+
+**Pensare che dei pesi più grandi bastino a compensare la sigmoide.** Per portare il fattore a 1 servirebbe $c \cdot 0.25 \ge 1$, cioè $c \ge 4$. Ma pesi più grandi producono pre-attivazioni $z$ più lontane da 0, dove $\sigma'$ è molto più piccola di $1/4$: $\sigma'(4) \approx 0.018$. Nel laboratorio, a 20 strati con la sigmoide e $c = 4$, il fattore stimato è $\hat\rho = 0.63$ e il rapporto resta $r \approx 5\cdot 10^{-5}$: pesi quattro volte più grandi guadagnano appena circa sette ordini di grandezza su dodici, e il problema resta.
+
+</Callout>
+
+### Il clipping del gradiente
+
+Quando il gradiente esplode, un rimedio diretto è limitarne la norma. Il **gradient clipping** per norma globale (*global norm clipping*) sceglie una soglia $\tau > 0$ e sostituisce $\mathbf{g}$ con
+
+$$
+\mathbf{g} \;\leftarrow\; \mathbf{g}\cdot\min\!\Big(1,\ \frac{\tau}{\|\mathbf{g}\|}\Big)
+$$
+
+Se $\|\mathbf{g}\| \le \tau$ non cambia nulla; altrimenti $\mathbf{g}$ viene accorciato esattamente fino a norma $\tau$, mantenendo la **stessa direzione**. Il passo di discesa del gradiente (lezione 2.2) $\eta\,\mathbf{g}$ ha quindi lunghezza al più $\eta\tau$, qualunque sia l'esplosione. Esempio: due strati con $\|\mathbf{g}^{(1)}\| = 300$ e $\|\mathbf{g}^{(2)}\| = 400$ hanno norma totale $\sqrt{300^2 + 400^2} = 500$; con $\tau = 5$ il fattore è $5/500 = 0.01$ e i due gradienti diventano 3 e 4, di norma totale 5. Nello scenario *Difficile* del laboratorio la norma totale $2.1\cdot 10^4$ viene riportata a $\tau = 10$ con un fattore $4.8\cdot 10^{-4}$.
+
+## Derivazione
+
+Qui ricaviamo (1) la formula $\rho = c\sqrt{\kappa m}$, (2) che cosa significa per i gradienti dei pesi che compaiono nelle barre del laboratorio, e (3) le proprietà del clipping.
+
+### Passo 1: srotolare la ricorrenza
+
+È già nella formalizzazione: dalla ricorrenza $\boldsymbol{\delta}^{(l)} = \mathbf{D}^{(l)}\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}$ si ottiene, per induzione su $l$, il prodotto di $L-1$ coppie $\mathbf{D}\mathbf{W}^{\top}$ applicato a $\boldsymbol{\delta}^{(L)}$. Prendendo le norme e ricordando che $\|\mathbf{A}\mathbf{x}\| \le \|\mathbf{A}\|_2\|\mathbf{x}\|$, con $\|\mathbf{A}\|_2$ la norma spettrale (il massimo allungamento che $\mathbf{A}$ può dare a un vettore), si ha il limite rigoroso
+
+$$
+\|\boldsymbol{\delta}^{(1)}\| \le \prod_{k=1}^{L-1}\|\mathbf{D}^{(k)}\|_2\,\|\mathbf{W}^{(k+1)}\|_2\;\|\boldsymbol{\delta}^{(L)}\|
+$$
+
+Per la sigmoide $\|\mathbf{D}^{(k)}\|_2 = \max_i \sigma'(z_i^{(k)}) \le 1/4$. Se anche $\|\mathbf{W}^{(k+1)}\|_2 \le 1$ per ogni $k$, il prodotto è al più $4^{-(L-1)}$. Il limite però può essere pessimistico, perché un caso peggiore non è un caso tipico: per capire che cosa accade con pesi casuali serve il passo successivo.
+
+### Passo 2: l'effetto di $\mathbf{W}^{\top}$ su un vettore
+
+Sia $\mathbf{W}$ una matrice $n\times n$ con elementi indipendenti, media 0 e varianza $\sigma_w^2$, e $\mathbf{v}$ un vettore fisso. La componente $j$ di $\mathbf{W}^{\top}\mathbf{v}$ è $\sum_i W_{ij}v_i$: una somma di variabili indipendenti a media zero, la cui varianza è la somma delle varianze,
+
+$$
+\mathbb{E}\Big[\Big(\sum_{i=1}^{n} W_{ij}v_i\Big)^2\Big] = \sum_{i=1}^{n} v_i^2\,\sigma_w^2 = \sigma_w^2\,\|\mathbf{v}\|^2
+$$
+
+Le componenti sono $n$ (una per $j$), quindi sommando i loro quadrati
+
+$$
+\mathbb{E}\,\|\mathbf{W}^{\top}\mathbf{v}\|^2 = n\,\sigma_w^2\,\|\mathbf{v}\|^2
+$$
+
+Con la varianza dei pesi $\sigma_w^2 = \kappa c^2/n$ ($\kappa = 1$ Xavier, $\kappa = 2$ He, moltiplicata per $c^2$) il fattore $n$ si semplifica: $\mathbb{E}\|\mathbf{W}^{\top}\mathbf{v}\|^2 = \kappa c^2\,\|\mathbf{v}\|^2$. Il prodotto con $\mathbf{W}^{\top}$ moltiplica in media il quadrato della norma per $\kappa c^2$, indipendentemente da $n$: è per questo che la scala dei pesi si definisce con $1/n$.
+
+### Passo 3: l'effetto di $\mathbf{D}$
+
+Sia $\mathbf{u} = \mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}$. Allora
+
+$$
+\|\mathbf{D}^{(l)}\mathbf{u}\|^2 = \sum_{i=1}^{n}\varphi'\big(z_i^{(l)}\big)^2\,u_i^2
+$$
+
+Le pre-attivazioni $z^{(l)}$ dipendono dai pesi degli strati $\le l$ e dall'ingresso, mentre $\mathbf{u}$ dipende soprattutto dai pesi degli strati $> l$: in prima approssimazione ($\varphi'(z_i)$ e $u_i$ indipendenti) il valore atteso della somma è la media dei $\varphi'(z_i)^2$ per la somma dei $u_i^2$:
+
+$$
+\mathbb{E}\,\|\mathbf{D}^{(l)}\mathbf{u}\|^2 \approx m\,\|\mathbf{u}\|^2, \qquad m = \frac1n\sum_{i=1}^{n}\varphi'\big(z_i^{(l)}\big)^2
+$$
+
+È un'approssimazione, non un'identità: spiega l'ordine di grandezza e l'andamento, ma il valore reale fluttua.
+
+### Passo 4: il fattore per strato e i tre casi
+
+Unendo i passi 2 e 3,
+
+$$
+\mathbb{E}\,\|\boldsymbol{\delta}^{(l)}\|^2 \approx \kappa c^2 m\,\|\boldsymbol{\delta}^{(l+1)}\|^2 \quad\Longrightarrow\quad \|\boldsymbol{\delta}^{(l)}\| \approx \rho\,\|\boldsymbol{\delta}^{(l+1)}\|, \quad \rho = c\sqrt{\kappa m}
+$$
+
+e ripetendo $L - 1$ volte $\|\boldsymbol{\delta}^{(1)}\| \approx \rho^{L-1}\|\boldsymbol{\delta}^{(L)}\|$. Conti per le attivazioni:
+
+- **sigmoide**, $\kappa = 1$: da $\sigma' \le 1/4$ segue $m \le 1/16$ e $\rho \le c/4$. Con $c = 1$ e $L = 20$: $\rho^{19} \le 0.25^{19} \approx 3.6\cdot 10^{-12}$. Il laboratorio misura $\hat\rho = 0.235$ e $0.235^{19} \approx 1.1\cdot 10^{-12}$, contro un rapporto misurato di $1.4\cdot 10^{-12}$.
+- **ReLU**, $\kappa = 2$: se $z$ è simmetrica attorno a 0, $\varphi'^2$ vale 1 per metà dei neuroni e 0 per l'altra metà, quindi $m = 1/2$ e $\rho = c\sqrt{2\cdot\tfrac12} = c$. Con $c = 1$ il segnale si conserva; con $c = 2$ ogni strato lo raddoppia.
+- **tanh**, $\kappa = 1$: $m$ dipende da quanto le $z$ sono grandi. Con $c = 3$ e $L = 25$ il laboratorio stima $\hat\rho = 1.346$: $\hat\rho^{24} \approx 1.3\cdot 10^3$, e il rapporto misurato dell'errore è 861, dello stesso ordine di grandezza. I pesi sono così grandi che il fattore supera 1 nonostante la saturazione.
+
+### Passo 5: dall'errore $\boldsymbol{\delta}$ al gradiente dei pesi
+
+Per un esempio, $\mathbf{g}^{(l)} = \boldsymbol{\delta}^{(l)}\mathbf{a}^{(l-1)\top}$ è un prodotto esterno e la sua norma di Frobenius è il prodotto delle norme: $\|\mathbf{g}^{(l)}\| = \|\boldsymbol{\delta}^{(l)}\|\,\|\mathbf{a}^{(l-1)}\|$ (per un lotto è una somma di $B$ termini di questo tipo, e vale ancora come ordine di grandezza). Se le attivazioni hanno una norma limitata, come per la sigmoide (in $(0,1)$) e la tanh (in $(-1,1)$), $\|\mathbf{a}^{(l-1)}\|$ è praticamente costante lungo la rete, e le barre di $\|\mathbf{g}^{(l)}\|$ seguono quelle di $\|\boldsymbol{\delta}^{(l)}\|$ a meno di un fattore costante. Nel laboratorio, per la sigmoide a 20 strati, $r = 1.40\cdot 10^{-12}$ e $r_\delta = 1.42\cdot 10^{-12}$.
+
+<Callout type="deep-dive" title="Perché con la ReLU le barre dei pesi possono sembrare piatte">
+
+La ReLU non è limitata: se $\rho = c > 1$, le attivazioni in avanti crescono di un fattore $\approx c$ a ogni strato, quindi $\|\mathbf{a}^{(l-1)}\| \approx c^{\,l-1}\|\mathbf{x}\|$, mentre in indietro $\|\boldsymbol{\delta}^{(l)}\| \approx c^{\,L-l}\|\boldsymbol{\delta}^{(L)}\|$. Il prodotto è $c^{\,l-1}\cdot c^{\,L-l}\,\|\mathbf{x}\|\,\|\boldsymbol{\delta}^{(L)}\| = c^{\,L-1}\|\mathbf{x}\|\,\|\boldsymbol{\delta}^{(L)}\|$, **lo stesso per ogni $l$**: la norma del gradiente dei pesi è piatta nonostante l'errore esploda verso l'ingresso. Succede perché una rete ReLU senza bias è omogenea: moltiplicare per $c$ i pesi di tutti gli strati moltiplica l'uscita per $c^L$. Nel laboratorio, con ReLU, $c = 3$ e 25 strati, il rapporto dei pesi è $r \approx 2.6$ ma la norma totale vale $\approx 7\cdot 10^{25}$ e il rapporto dell'errore è $r_\delta \approx 1.7\cdot 10^{12}$: il gradiente è piatto e *immenso*. Per vedere l'errore crescere premi «Segnale δ». Il clipping, che agisce sulla norma totale, è comunque necessario.
+
+</Callout>
+
+### Passo 6: proprietà del clipping
+
+Sia $s = \min(1, \tau/\|\mathbf{g}\|)$, un numero positivo, e $\mathbf{g}' = s\,\mathbf{g}$.
+
+- **Norma.** $\|\mathbf{g}'\| = s\,\|\mathbf{g}\|$. Se $\|\mathbf{g}\| \le \tau$ allora $s = 1$ e la norma è invariata; se $\|\mathbf{g}\| > \tau$ allora $s\,\|\mathbf{g}\| = \tau$. In breve $\|\mathbf{g}'\| = \min(\|\mathbf{g}\|, \tau)$.
+- **Direzione.** $\mathbf{g}'$ è un multiplo positivo di $\mathbf{g}$: stessa direzione, quindi il passo punta ancora nella direzione di discesa.
+- **Profilo per strato.** Ogni strato viene moltiplicato per lo stesso $s$, quindi $\|\mathbf{g}'^{(1)}\|/\|\mathbf{g}'^{(L)}\| = r$: il rapporto non cambia. Nello scenario *Difficile* del laboratorio, con $\|\mathbf{g}\| = 2.08\cdot 10^4$ e $\tau = 10$, si ha $s = 4.8\cdot 10^{-4}$: il primo strato scende da $1.35\cdot 10^4$ a $6.5$ e l'ultimo da $22$ a $0.011$, e il rapporto resta 616.
+- **Vanishing.** Se il gradiente è piccolo, $\|\mathbf{g}\| \le \tau$ e il clipping non fa nulla; anche quando interviene (come con $\tau = 1$ nello scenario *Medio*, dove porta la norma da 6.7 a 1) riduce tutti gli strati allo stesso modo e quindi non recupera il segnale perso dai primi strati.
+
+Il clipping è quindi una protezione contro i passi eccessivi, non una cura delle cause. Esiste anche il clipping **per valore**, che limita ogni componente a $[-\tau, \tau]$: è più semplice ma cambia la direzione del gradiente.
+
+## Quando le cose vanno storte
+
+**Sintomi.** Gradienti che svaniscono: la loss cala all'inizio e poi si ferma su un valore alto, i primi strati hanno pesi che quasi non cambiano. Gradienti che esplodono: la loss ha picchi improvvisi o diventa `NaN`, i pesi crescono. In pratica si tengono sotto controllo le norme dei gradienti per strato, come fa il laboratorio, su scala logaritmica, perché le differenze sono di ordini di grandezza.
+
+**Il clipping non cura la scomparsa.** Come visto nel passo 6, riduce soltanto: se il segnale è già svanito, non c'è niente da limitare.
+
+**Rimedi alla radice.** Si agisce sul fattore $\rho$:
+
+- attivazioni con derivata vicina a 1 per $z > 0$, come la ReLU, e una scala dei pesi coerente con l'attivazione (He, Xavier): lezione 2.7;
+- **connessioni residue** (*residual connections*): lo strato calcola $\mathbf{x} + F(\mathbf{x})$, la cui derivata è $\mathbf{I} + \partial F/\partial\mathbf{x}$ e non un fattore piccolo, quindi il gradiente ha una strada diretta verso i primi strati (lezione 3.5);
+- **normalizzazione** (*normalization*): tiene le pre-attivazioni in una zona dove la derivata non è trascurabile (lezione 3.4);
+- nelle reti ricorrenti la stessa matrice $\mathbf{W}$ viene moltiplicata a ogni istante, quindi il prodotto di $T$ fattori diventa $\rho^T$ con $T$ anche di centinaia: lezione 5.1 e, per le celle con porte che lo mitigano, 5.2.
+
+Il [laboratorio completo](#lab) mostra tre situazioni. **Facile** (*Rete poco profonda*): tre strati con tanh, le barre sono quasi alla stessa altezza ($r = 0.95$). **Medio** (*Sigmoide profonda*): 20 strati con sigmoide, i primi strati ricevono $10^{-12}$ del gradiente dell'ultimo; prova ReLU, profondità 5, e il clipping. **Difficile** (*Pesi troppo grandi*): 25 strati con tanh e pesi tre volte più grandi di Xavier, il gradiente cresce verso l'ingresso e il clipping fissa la norma totale.
+
+## Riepilogo
+
+- Il gradiente di uno strato è il prodotto di $L - 1$ fattori $\mathbf{D}^{(k)}\mathbf{W}^{(k+1)\top}$ applicato all'errore dell'uscita: $\boldsymbol{\delta}^{(1)} = \mathbf{D}^{(1)}\mathbf{W}^{(2)\top}\cdots\mathbf{D}^{(L-1)}\mathbf{W}^{(L)\top}\boldsymbol{\delta}^{(L)}$.
+- In media la norma dell'errore si moltiplica a ogni strato per $\rho = c\sqrt{\kappa m}$, con $m$ la media di $\varphi'(z)^2$: $\|\boldsymbol{\delta}^{(1)}\| \approx \rho^{L-1}\|\boldsymbol{\delta}^{(L)}\|$. Se $\rho < 1$ il gradiente **svanisce**, se $\rho > 1$ **esplode**, e l'effetto è esponenziale nella profondità.
+- **La sigmoide peggiora il problema** perché $\sigma' \le 1/4$: ogni strato ha un fattore $\rho \le c/4$ e il prodotto su $L$ strati è al più $4^{-(L-1)}$ volte i fattori dei pesi. Già con 5 strati il laboratorio dà $r \approx 2.7\cdot 10^{-3}$. La tanh e la ReLU hanno derivata fino a 1 e, con la scala giusta, $\rho \approx 1$.
+- Pesi più grandi non salvano la sigmoide (la derivata cala dove $z$ è grande) e, se fanno superare $\rho = 1$, producono l'esplosione.
+- Il **gradient clipping** per norma globale, $\mathbf{g} \leftarrow \mathbf{g}\min(1, \tau/\|\mathbf{g}\|)$, limita la norma a $\tau$ senza cambiare direzione né profilo per strato: cura le esplosioni, non la scomparsa.
+- Rimedi alla radice: scala dei pesi e attivazioni adatte (lezione 2.7), connessioni residue (3.5), normalizzazione (3.4). La stessa moltiplicazione ripetuta dà lo stesso problema nelle reti ricorrenti (5.1).

@@ -8,7 +8,7 @@ aggiornato: 2026-10-13
 Punti aperti emersi dalle integrazioni, dalle revisioni e dalla mia verifica finale. Nessuno è bloccante oggi.
 
 ## Priorità alta (prima della seconda ondata)
-- [ ] **Componenti condivisi mancanti nel lab kit**: istogramma, mappa di calore, bande o zone di saturazione, retta tangente, cursore su più serie in `Plot2D`, classi dei campioni della legenda configurabili, valore iniziale per `useStepper`. Oggi diversi laboratori se li sono costruiti da soli (ActivationPlot, Histogram, Heatmap, WarpPlot…).
+- [ ] **Componenti condivisi mancanti nel lab kit**: istogramma, mappa di calore, bande o zone di saturazione, retta tangente, cursore su più serie in `Plot2D`, classi dei campioni della legenda configurabili, valore iniziale per `useStepper`. Oggi diversi laboratori se li sono costruiti da soli (ActivationPlot, Histogram, Heatmap, WarpPlot…; dal Modulo 2 anche gli istogrammi per strato di `weight-init` e le barre logaritmiche di `vanishing-exploding`). Un grafico a barre del kit dovrebbe misurare la larghezza del contenitore come `vanishing-exploding/BarChart.tsx`, invece di scorrere su telefono.
 - [ ] **Peso di KaTeX nei laboratori**: il chunk condiviso dello Slider (circa 75 KB gzip) include KaTeX tramite `Readout`. Possibile soluzione: pre-renderizzare al build le etichette TeX del Readout, oppure caricare KaTeX in modo pigro.
 - [ ] **Minuti di partenza dei video**: tutti i video hanno `start: 0`. La specifica chiede il punto rilevante del video, verificato.
 - [ ] **Test `@slow` di tutti gli esercizi di codice nel vero Pyodide**: oggi in automatico c'è solo quello della pilota. Dal 13/10 c'è lo script `.claude/skills/scrivi-lezione/scripts/verify-pyodide.mjs` (da Node), usato dalla skill; resta da agganciarlo a `npm run verify`/CI.
@@ -22,6 +22,7 @@ Punti aperti emersi dalle integrazioni, dalle revisioni e dalla mia verifica fin
 - [ ] **Avviso Vite per i chunk sopra 500 KB** (three.js, CodeMirror): sono caricati in modo pigro, ma si può alzare la soglia o dividerli meglio.
 
 ## Priorità bassa
+- [ ] I `.lab-subtitle` hanno `text-transform: uppercase`, che trasforma le lettere greche (θ → Θ). Nel Modulo 2 i titoli sono stati riscritti a parole; si potrebbe togliere il maiuscolo CSS e scrivere i titoli già in maiuscolo, oppure aggiungere un controllo nei test.
 - [ ] A 320 px di larghezza, `sampling` e `loss-functions` scorrono orizzontalmente di qualche pixel (a 360 px e oltre va bene).
 - [ ] Linee guida di stile scritte per i laboratori futuri (colori dei dati, densità delle etichette), ricavate dai 12 attuali.
 

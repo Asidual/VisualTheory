@@ -1,0 +1,7 @@
+In the lesson on gradient descent the network takes a small step in the direction where the error falls most steeply, then starts over, remembering nothing about the previous step. It works, but in a long, narrow valley every step bumps it from one wall to the other, and it barely moves toward the bottom. **Optimizers** are smarter versions of the same idea. **Momentum** remembers the direction taken so far and keeps going by inertia; **Adam** also decides how long the step should be for each number in the network, based on how steep it has been so far.
+
+<Example title="the cart in the corridor">
+
+You push a shopping cart along a long corridor whose floor is shaped like a channel (lower in the middle) and slopes gently forward. If at every step you only look at how the floor tilts under the wheels, the cart bounces from wall to wall and barely advances. If instead you let it roll by inertia, the sideways pushes, which change direction at every bounce, cancel each other out, while the small forward pushes, always in the same direction, add up: the cart picks up speed along the corridor. The network does the same with its inner numbers.
+
+</Example>

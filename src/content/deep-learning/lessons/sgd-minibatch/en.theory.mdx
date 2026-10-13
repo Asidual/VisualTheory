@@ -1,0 +1,200 @@
+## Intuition
+
+In lesson 2.2 gradient descent took a step after computing the slope of $\mathcal{L}$, as if the slope were free information. In a real network it is not. The loss is the average of the errors over all $N$ training examples (lesson 2.1), so its gradient is the average of $N$ gradients, and computing it means running the whole dataset through the network. With millions of examples a single step would cost minutes, and training a network takes tens of thousands of steps.
+
+The idea is to trust a sample. A poll does not interview every voter: it asks a few hundred picked at random and derives an estimate. In the same way, at each step you pick $B$ examples at random, a **mini-batch**, compute the gradient on those only and use it in place of the true gradient. This estimate has two properties that drive the whole lesson:
+
+- it is **honest**: since the examples are picked at random, on average the estimate equals the exact gradient. It has no systematic error, only a random one (it is called *unbiased*);
+- it is **noisy**: each sample differs from the others, so the estimated direction wobbles around the right one. The more examples you use, the less it wobbles, but the more it costs.
+
+The batch size $B$ is therefore a knob between two extremes. With $B = N$ you get the gradient descent of lesson 2.2: a single update, perfectly informed and very expensive. With $B = 1$ you get **pure SGD** (*stochastic gradient descent*): each example yields an update right away, but each one is very noisy. In between lies everyday practice. When the network has seen every example once, one **epoch** has passed: it is the natural unit for "how much we have trained".
+
+In the preview at the top of the page change $B$ and watch three paths that start from the same point with the same $\eta$: the full batch goes straight down, the other two wobble. The rest of the lesson explains *how much* they wobble and why, and what you get in exchange. The noise does not vanish near the minimum: in lesson 2.6 you will see how to switch it off gradually by lowering $\eta$, and in lesson 2.5 how optimizers filter it.
+
+<Callout type="notation">
+
+- $N$ is the number of training examples; $\ell_i(\boldsymbol{\theta})$ is the loss of example $i$ alone, and $\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\ell_i(\boldsymbol{\theta})$ is the overall loss (lesson 2.1).
+- $B$ is the **batch size**, with $1 \le B \le N$. $\mathcal{B}_k$ is the set of indices of the examples picked at iteration $k$, and it has $B$ elements.
+- $k$ counts the **iterations**, that is the updates of $\boldsymbol{\theta}$: it is the index $t$ of lesson 2.2 under another name, because $t$ is not needed here. $\boldsymbol{\theta}_k$ are the parameters after $k$ updates.
+- $\mathbf{g}_k$ is the **gradient estimate** computed on the mini-batch; $\nabla\mathcal{L}(\boldsymbol{\theta}_k)$ is the exact gradient. Their difference $\boldsymbol{\xi}_k = \mathbf{g}_k - \nabla\mathcal{L}(\boldsymbol{\theta}_k)$ is the **gradient noise**.
+- $\lceil a \rceil$ is rounding up: $\lceil 2.1 \rceil = 3$.
+
+</Callout>
+
+## Formalization
+
+### The gradient estimate and the update rule
+
+The exact gradient is the average of the per-example gradients; the mini-batch estimate is the average over the chosen examples only:
+
+$$
+\nabla\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\nabla\ell_i(\boldsymbol{\theta}), \qquad
+\mathbf{g}_k = \frac{1}{B}\sum_{i\in\mathcal{B}_k}\nabla\ell_i(\boldsymbol{\theta}_k)
+$$
+
+The update rule is the usual one, with $\mathbf{g}_k$ in place of the true gradient:
+
+$$
+\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k
+$$
+
+Three cases have a name. With $B = N$ you have the **full-batch** gradient descent of lesson 2.2. With $B = 1$ you have **pure SGD**. With $1 < B < N$ you have **mini-batch** descent, which is what almost everyone means, in practice, when they say "SGD".
+
+An example with small numbers. Take the linear regression of the lab, with per-example loss $\ell_i = (w x_i + b - y_i)^2$ and parameters $\boldsymbol{\theta} = (w, b)$. The gradient of one example is $\nabla\ell_i = 2\,(w x_i + b - y_i)\,(x_i,\ 1)$. Four points $(x_i, y_i)$: $(-1,-1)$, $(0,1)$, $(1,1)$, $(2,4)$, and start $\boldsymbol{\theta}_0 = (0, 0)$. With $w = b = 0$ the errors $w x_i + b - y_i$ are $1,\ -1,\ -1,\ -4$ and the four gradients are
+
+$$
+\nabla\ell_1 = (-2,\ 2),\quad \nabla\ell_2 = (0,\ -2),\quad \nabla\ell_3 = (-2,\ -2),\quad \nabla\ell_4 = (-16,\ -8)
+$$
+
+The exact gradient is their average, $\nabla\mathcal{L} = (-5,\ -2.5)$. A mini-batch of $B = 2$ with examples $\{1, 4\}$ gives instead $\mathbf{g}_0 = \big(\tfrac{-2-16}{2},\ \tfrac{2-8}{2}\big) = (-9,\ -3)$: it is not the exact gradient, but it points the same general way (both components are negative). With $\eta = 0.1$ the step lands at $\boldsymbol{\theta}_1 = (0.9,\ 0.3)$ instead of $(0.5,\ 0.25)$: a bit off, but in the right direction and without reading all the data.
+
+### Iterations and epochs
+
+At the start of each epoch the indices $1,\dots,N$ are shuffled and cut into consecutive blocks of $B$ examples; the last block is smaller if $B$ does not divide $N$. Every example then appears exactly once per epoch (sampling is *without replacement*), and the iterations of one epoch are
+
+$$
+\text{iterations per epoch} = \left\lceil \frac{N}{B} \right\rceil, \qquad \text{total iterations} = \text{epochs} \times \left\lceil \frac{N}{B} \right\rceil
+$$
+
+Example: $N = 50\,000$ and $B = 128$. The ratio is $50\,000/128 = 390.625$, so an epoch has $391$ iterations: $390$ batches of $128$ examples (that is $49\,920$) and a final one of $80$. Thirty epochs are $30 \cdot 391 = 11\,730$ updates. In the lab $N = 100$:
+
+$$
+\begin{array}{c|cccc}
+B & 1 & 4 & 16 & 100 \\ \hline
+\lceil 100/B \rceil & 100 & 25 & 7 & 1
+\end{array}
+$$
+
+The cost of an iteration is proportional to $B$ ($B$ example gradients are computed), so **an epoch always costs $N$ gradients, whatever $B$ is**. What changes is how many updates that work is split into: a single, well-informed one with $B = N$; $N$ very noisy ones with $B = 1$.
+
+<Callout type="mistake">
+
+**An iteration is not an epoch.** "I trained for 1000 iterations" does not say how much data the network has seen. With $N = 60\,000$ and $B = 32$, 1000 iterations read $32\,000$ examples: a little over half an epoch ($\approx 0.53$). With $B = 512$ the same figure is $512\,000$ examples, that is $\approx 8.5$ epochs. When you compare two trainings with different batch sizes, do it per epoch (or per examples seen), not per iteration. In the lab the "Per epoch" button does exactly this.
+
+</Callout>
+
+In practice $B$ is chosen between $32$ and a few hundred, almost always a power of two because graphics cards use their memory better that way, and the upper limit is set by the available memory: the whole mini-batch (with the intermediate activations) has to fit.
+
+## Derivation
+
+Four questions: (1) is the estimate $\mathbf{g}_k$ right on average? (2) how noisy is it? (3) what does the noise do to the descent? (4) where does the descent stop, if the noise does not vanish?
+
+### Step 1: the mini-batch gradient is unbiased
+
+Let $I$ be an index chosen uniformly among $1,\dots,N$. Its expected value is
+
+$$
+\mathbb{E}\big[\nabla\ell_I(\boldsymbol{\theta})\big] = \sum_{i=1}^{N}\frac{1}{N}\,\nabla\ell_i(\boldsymbol{\theta}) = \nabla\mathcal{L}(\boldsymbol{\theta})
+$$
+
+A mini-batch has $B$ indices $I_1,\dots,I_B$. Each one, taken alone, is uniform on $\{1,\dots,N\}$, whether we sample with or without replacement (the first, second, … position of a random permutation are all uniform). By linearity of expectation, which does not require independence,
+
+$$
+\mathbb{E}[\mathbf{g}] = \frac{1}{B}\sum_{j=1}^{B}\mathbb{E}\big[\nabla\ell_{I_j}(\boldsymbol{\theta})\big] = \nabla\mathcal{L}(\boldsymbol{\theta})
+$$
+
+So we can write $\mathbf{g}_k = \nabla\mathcal{L}(\boldsymbol{\theta}_k) + \boldsymbol{\xi}_k$ with $\mathbb{E}[\boldsymbol{\xi}_k] = \mathbf{0}$, where the expectation is over the choice of the batch, with $\boldsymbol{\theta}_k$ fixed. Check on the four-point example: the six possible batches with $B = 2$ give the gradients
+
+$$
+\{1,2\}\!:(-1,\,0),\ \ \{1,3\}\!:(-2,\,0),\ \ \{1,4\}\!:(-9,\,-3),\ \ \{2,3\}\!:(-1,\,-2),\ \ \{2,4\}\!:(-8,\,-5),\ \ \{3,4\}\!:(-9,\,-5)
+$$
+
+and their average is $\big(\tfrac{-30}{6},\ \tfrac{-15}{6}\big) = (-5,\ -2.5)$, exactly the full gradient.
+
+### Step 2: the variance scales like $1/B$
+
+The noise of a single example is how far $\nabla\ell_i$ is from the average. It is summarized by the covariance matrix of the per-example gradients
+
+$$
+\boldsymbol{\Sigma}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\big(\nabla\ell_i - \nabla\mathcal{L}\big)\big(\nabla\ell_i - \nabla\mathcal{L}\big)^{\top},
+\qquad \operatorname{tr}\boldsymbol{\Sigma} = \frac{1}{N}\sum_{i=1}^{N}\big\|\nabla\ell_i - \nabla\mathcal{L}\big\|^2
+$$
+
+The average of $B$ *independent* draws (with replacement) has covariance $\boldsymbol{\Sigma}/B$: it is the rule for the variance of the mean of independent variables. Hence
+
+$$
+\mathbb{E}\|\boldsymbol{\xi}\|^2 = \frac{\operatorname{tr}\boldsymbol{\Sigma}}{B}
+$$
+
+If instead we sample without replacement, as in a shuffled epoch, the result is multiplied by the finite-population correction $\frac{N-B}{N-1}$: it is $1$ for $B = 1$ and $0$ for $B = N$ (with the whole dataset there is no noise at all). On the four-point example: $\operatorname{tr}\boldsymbol{\Sigma} = 53.75$. For $B = 2$ with replacement it would be $53.75/2 = 26.875$; without replacement it becomes $26.875\cdot\frac{2}{3} \approx 17.92$. The six batches of step 1 have squared deviations from the exact gradient $22.25$, $15.25$, $16.25$, $16.25$, $15.25$, $22.25$, with mean $107.5/6 \approx 17.92$: it matches.
+
+<Callout type="insight">
+
+The typical size of the noise is $\sqrt{\operatorname{tr}\boldsymbol{\Sigma}/B}$, that is **proportional to $1/\sqrt{B}$**. To halve it you must quadruple $B$, and with it the cost of every iteration; to divide it by ten you need a batch a hundred times larger. Returns diminish: the first examples of the batch remove a lot of noise, the last ones very little.
+
+</Callout>
+
+### Step 3: a step goes down on average, at the price of noise
+
+We use the descent lemma of lesson 2.2 (in the convergence box): if the gradient of $\mathcal{L}$ is $L$-Lipschitz, $\mathcal{L}(\mathbf{b}) \le \mathcal{L}(\mathbf{a}) + \nabla\mathcal{L}(\mathbf{a})^{\top}(\mathbf{b}-\mathbf{a}) + \frac{L}{2}\|\mathbf{b}-\mathbf{a}\|^2$. With $\mathbf{a} = \boldsymbol{\theta}_k$ and $\mathbf{b} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k$:
+
+$$
+\mathcal{L}(\boldsymbol{\theta}_{k+1}) \le \mathcal{L}(\boldsymbol{\theta}_k) - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_k)^{\top}\mathbf{g}_k + \frac{L\eta^2}{2}\|\mathbf{g}_k\|^2
+$$
+
+Take the expected value over the choice of the batch. By step 1, $\mathbb{E}[\mathbf{g}_k] = \nabla\mathcal{L}$, so the linear term becomes $-\eta\|\nabla\mathcal{L}\|^2$. For a random vector $\mathbb{E}\|\mathbf{g}\|^2 = \|\mathbb{E}\mathbf{g}\|^2 + \mathbb{E}\|\mathbf{g} - \mathbb{E}\mathbf{g}\|^2$, and by step 2 the second addend is $\operatorname{tr}\boldsymbol{\Sigma}/B$ (or less, without replacement):
+
+$$
+\mathbb{E}\big[\mathcal{L}(\boldsymbol{\theta}_{k+1})\big] \le \mathcal{L}(\boldsymbol{\theta}_k) - \eta\Big(1 - \frac{L\eta}{2}\Big)\|\nabla\mathcal{L}(\boldsymbol{\theta}_k)\|^2 + \frac{L\eta^2}{2}\cdot\frac{\operatorname{tr}\boldsymbol{\Sigma}}{B}
+$$
+
+The second term is the descent, and as in lesson 2.2 it is proportional to $\|\nabla\mathcal{L}\|^2$. The third is a **noise penalty**: positive, proportional to $\eta^2/B$ and, above all, **independent of the gradient**. Far from the minimum $\|\nabla\mathcal{L}\|^2$ is large and the descent wins. Approaching the minimum the gradient goes to zero, the descent fades, but the penalty stays: at some point the two balance and the loss stops going down. This is the **noise floor**, and it also tells us how to lower it: reduce $\eta$ (the penalty falls with the square, the descent only linearly) or increase $B$.
+
+### Step 4: where it stops, on a parabola
+
+For a quantitative estimate we study the model case of lesson 2.2, the parabola $f(\Delta) = \frac{\lambda}{2}\Delta^2$ with $\Delta$ the distance from the minimum, and assume the gradient noise has zero mean, is independent from step to step and has constant variance $s^2/B$ (where $s^2$ is the variance of the gradient of a single example). The update is
+
+$$
+\Delta_{k+1} = (1 - \eta\lambda)\,\Delta_k - \eta\,\xi_k, \qquad \mathbb{E}[\xi_k] = 0,\quad \operatorname{Var}(\xi_k) = \frac{s^2}{B}
+$$
+
+Take the variance $v_k = \mathbb{E}[\Delta_k^2]$. Since $\xi_k$ is independent of $\Delta_k$ and has zero mean, the cross term vanishes and
+
+$$
+v_{k+1} = (1 - \eta\lambda)^2\,v_k + \frac{\eta^2 s^2}{B}
+$$
+
+If $|1 - \eta\lambda| < 1$, that is $0 < \eta < 2/\lambda$ as in lesson 2.2, $v_k$ converges to the fixed point $v$ satisfying $v = (1-\eta\lambda)^2 v + \eta^2 s^2/B$. Collecting $v$ and using $1 - (1-\eta\lambda)^2 = \eta\lambda(2 - \eta\lambda)$:
+
+$$
+v = \frac{\eta\, s^2}{B\,\lambda\,(2 - \eta\lambda)}, \qquad \mathbb{E}\big[f(\Delta)\big] = \frac{\lambda}{2}\,v = \frac{\eta\, s^2}{2B\,(2 - \eta\lambda)} \;\approx\; \frac{\eta\, s^2}{4B} \quad\text{for }\eta\lambda\ll 1
+$$
+
+The result is the heart of the lesson: **with constant $\eta$, SGD does not converge to the minimum but to a cloud around it, whose "thickness" is proportional to $\eta/B$**. The transient, on the other hand, decays as in gradient descent, that is as $(1-\eta\lambda)^{2k}$: the noise does not slow the descent, it only puts a floor under the loss. To really converge you must send $\eta$ to zero (lesson 2.6) or $B$ to $N$.
+
+A numerical check with $\lambda = 2$, $s^2 = 4$, $B = 4$ and $\eta = 0.1$: the recursion is $v = 0.8^2 v + 0.01 \cdot 4/4$, that is $0.36\,v = 0.01$ and $v \approx 0.0278$; the formula gives $0.1\cdot 4/(4\cdot 2\cdot 1.8) = 0.4/14.4 \approx 0.0278$.
+
+### Step 5: the numbers of the lab
+
+In the lab the inputs $x_i$ are standardized (mean $0$, variance $1$), so the Hessian of $\mathcal{L}$ is $2\mathbf{I}$: curvature $\lambda = 2$ in both directions, circular contour lines and $\mathcal{L}(\boldsymbol{\theta}) - \mathcal{L}^{*} = \|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2$ (with $\mathcal{L}^{*}$ the minimum). At the minimum, the gradient of example $i$ is $2 r_i\,(x_i, 1)$ with $r_i$ the error of the example, whose variance is about $\mathcal{L}^{*}$. Since $\mathbb{E}[x^2] = 1$, each component has variance $s^2 \approx 4\mathcal{L}^{*}$. Substituting in step 4 and adding the two components ($w$ and $b$):
+
+$$
+\mathcal{L} - \mathcal{L}^{*} \;\approx\; 2\cdot\frac{\eta\cdot 4\mathcal{L}^{*}}{2B\,(2 - 2\eta)} \;=\; \frac{2\,\eta\,\mathcal{L}^{*}}{B\,(1 - \eta)}
+$$
+
+The lab data have $\mathcal{L}^{*} \approx 0.619$. For the *Medium* scenario ($\eta = 0.2$, $B = 4$) the formula gives $2\cdot 0.2\cdot 0.619/(4\cdot 0.8) \approx 0.077$; measuring the average gap over 40 different shuffles gives $\approx 0.080$. For $B = 16$ the formula gives $0.019$ and the measurement $0.020$. It is an estimate, not an identity: it is off by at most a factor of two in the cases tried ($\eta = 0.1$ and $B = 1$: formula $0.14$, measurement $0.17$; $\eta = 0.05$ and $B = 4$: formula $0.016$, measurement $0.008$). It neglects the correction $\frac{N-B}{N-1}$ of step 2, so it overestimates the noise when $B$ is not a small fraction of $N$; and it holds only for $\eta$ small enough to stay away from the stability limit, discussed below.
+
+Another consequence shows in the *Hard* scenario. Even if the average gradient is perfectly stable ($\eta < 1$ for curvature $2$), a single example $i$ has its own curvature $2(x_i^2 + 1)$: for $x_i = 1$ it is $4$, and the step $\eta\cdot 4$ exceeds the limit $2$ of lesson 2.2 as soon as $\eta > 0.5$; for the most extreme example in the data, $|x_i| \approx 2.84$, it is $\approx 18$ and $\eta > 0.11$ is enough. With $B = 1$ each step behaves like descent on the loss of a single example. There is no sharp threshold (it depends on which examples come up), but with $\eta = 0.6$ the blow-up is systematic: 5 shuffles out of 5, in 20 iterations with the first. With large $B$ the average curvature of the batch approaches that of the dataset, $2$, and the limit climbs back toward $\eta < 1$: the full batch converges with the same $\eta$.
+
+## Noise: enemy and ally
+
+**The cost.** The noise level $\propto \eta/B$ is the reason $\eta$ is decayed during training (lesson 2.6) and why, with high $\eta$ and small $B$, the descent can blow up (*Hard* scenario).
+
+**The gain, at equal computing.** Let us compare the three variants after one epoch, that is after reading $N = 100$ examples, with $\eta = 0.1$ and starting at $\mathcal{L} - \mathcal{L}^{*} = 4.81$. The full batch has made *one* update: the gap is still $\approx 3.1$. The mini-batch with $B = 16$ has made $7$ and is already at $\approx 0.19$, and pure SGD has made $100$ and is at $\approx 0.23$ (average values over 20 shuffles). In the early phases, when the gradient is large compared with the noise, having many approximate updates beats having few exact ones. Later the noise becomes the bottleneck and it pays to reduce it: by increasing $B$ or decreasing $\eta$. This is why you see trainings where $\eta$ falls.
+
+**Other, subtler effects.** The noise helps escape saddle points and plateaus (lesson 2.2): a random perturbation is enough to break the equilibrium. Many works also observe that very large batches, at equal epochs, can generalize worse, and read the noise as a form of implicit regularization; but the result depends on how $\eta$ and the rest are tuned, so it is a tendency and not a law.
+
+<Callout type="deep-dive" title="The linear scaling rule">
+
+From step 4 the noise level depends on $\eta$ and $B$ only through the ratio $\eta/B$. If the batch is multiplied by $c$ and $\eta$ is also multiplied by $c$, the ratio does not change, and with it (in this model) the noise level. On cost: $c$ times more examples per iteration, but $c$ times fewer iterations per epoch, so the same work per epoch. In practice you can afford larger batches (and so more parallelism on graphics cards) without changing how the training behaves. This **linear scaling rule** is an empirical heuristic, used for instance by Goyal and colleagues (2017) to train a network on ImageNet with batches of thousands of examples: it works within limits, and it is usually paired with an initial period in which $\eta$ grows gradually (*warmup*, lesson 2.6). Beyond a certain $B$ the model stops holding: noise is no longer the factor that limits speed.
+
+</Callout>
+
+## Summary
+
+- The loss is an average over $N$ examples, and its gradient costs $N$ gradients. With $\mathbf{g}_k = \frac{1}{B}\sum_{i\in\mathcal{B}_k}\nabla\ell_i(\boldsymbol{\theta}_k)$ it is estimated on $B$ examples and updated with $\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k$.
+- $B = N$ is full-batch descent, $B = 1$ is pure SGD, in between is the mini-batch. An epoch is one pass over all the data and has $\lceil N/B\rceil$ iterations; it always costs $N$ gradients.
+- The estimate is **unbiased** ($\mathbb{E}[\mathbf{g}_k] = \nabla\mathcal{L}$) but **noisy**: the variance is $\operatorname{tr}\boldsymbol{\Sigma}/B$, so the size of the noise scales as $1/\sqrt{B}$.
+- The noise puts a floor under the loss, proportional to $\eta/B$: SGD with constant $\eta$ does not converge to the minimum but circles around it. It is lowered by reducing $\eta$ or increasing $B$.
+- At equal computing, many noisy updates beat a few exact ones in the early phases; with high $\eta$ and small $B$ the noise can instead make the descent diverge even where the full batch converges.
+- The noise can be filtered with memory of the direction (**optimizers**, lesson 2.5) and switched off by lowering $\eta$ (**learning rate schedules**, lesson 2.6).

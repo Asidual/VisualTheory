@@ -1,0 +1,261 @@
+## Intuition
+
+In lesson 3.1 we saw that a model that is too flexible **overfits**: to pass through every point, noise included, its curve has to bend violently, and to do that its coefficients become huge and alternate in sign. A simpler model has smaller weights and behaves more smoothly. **Regularization** turns this observation into a training rule: we do not take flexibility away from the model, we **make large weights pay**.
+
+Concretely, we add to the loss a term, the **penalty**, which grows with the size of the weights, multiplied by a number $\lambda \ge 0$, the **strength** of the regularization. Now the model minimizes "error on the data plus a tax on the weights", and a weight stays large only if it reduces the error by more than it costs. The value of $\lambda$ is a hyperparameter, like the polynomial degree in 3.1: too low and the penalty goes unnoticed, too high and the model can no longer learn anything.
+
+Everything depends on *how* the tax is computed, and the two classic choices behave differently:
+
+- **L2** (or *ridge*, or *weight decay*): the tax is the **square** of the weight. A large weight costs a lot, a small one almost nothing: the model shrinks all weights a little, the largest ones most, but it never has a good reason to bring one exactly to zero.
+- **L1** (or *lasso*): the tax is the **absolute value** of the weight, that is $\lambda$ for every unit, whether the weight is large or small. For a weight that helps little, the error saved per unit does not exceed $\lambda$, and it pays to remove it completely: so the model uses only some of the features (**sparsity**).
+
+In the preview at the top of the page move $\lambda$ and watch the dot: it is the best weight for the chosen penalty, and with L1 it ends up on an axis, where one of the two weights is exactly zero. The rest of the lesson explains why this happens, first with a picture, then with the computations.
+
+<Callout type="notation">
+
+- $\boldsymbol{\theta} = (\theta_1, \dots, \theta_p)$ are the $p$ weights of the model; $N$ is the number of training examples.
+- $\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{2N}\sum_{i=1}^{N}(\hat y_i - y_i)^2$ is the mean squared error of lesson 2.1 times $\tfrac12$: same minimum, cleaner derivatives. In the rest of the lesson the features are centered with variance 1, and $y$ is centered, so no intercept is needed.
+- $\Omega(\boldsymbol{\theta})$ is the **penalty** and $\lambda \ge 0$ its strength; $\mathcal{J}(\boldsymbol{\theta}) = \mathcal{L}(\boldsymbol{\theta}) + \lambda\,\Omega(\boldsymbol{\theta})$ is the regularized loss.
+- $\|\boldsymbol{\theta}\|_1 = \sum_j |\theta_j|$ and $\|\boldsymbol{\theta}\|_2^2 = \sum_j \theta_j^2$ are the two norms we will use.
+- In lesson 2.5 the weight-decay coefficient is called $\lambda_{\mathrm{wd}}$, because there $\lambda$ was already the curvature of a parabola; here curvature does not appear, and $\lambda$ is always the strength of the penalty.
+
+</Callout>
+
+## Formalization
+
+The regularized loss is the usual loss plus the penalty, weighted by $\lambda$:
+
+$$
+\mathcal{J}(\boldsymbol{\theta}) = \mathcal{L}(\boldsymbol{\theta}) + \lambda\,\Omega(\boldsymbol{\theta})
+$$
+
+The three penalties of the lab are:
+
+$$
+\Omega_{\mathrm{L2}}(\boldsymbol{\theta}) = \tfrac12\|\boldsymbol{\theta}\|_2^2 = \tfrac12\sum_{j}\theta_j^2, \qquad
+\Omega_{\mathrm{L1}}(\boldsymbol{\theta}) = \|\boldsymbol{\theta}\|_1 = \sum_{j}|\theta_j|, \qquad
+\Omega_{\mathrm{EN}}(\boldsymbol{\theta}) = \alpha\,\|\boldsymbol{\theta}\|_1 + (1-\alpha)\,\tfrac12\|\boldsymbol{\theta}\|_2^2
+$$
+
+The third is the **elastic net**, a blend with one parameter $\alpha\in[0, 1]$: for $\alpha = 1$ it is L1, for $\alpha = 0$ it is L2. The $\tfrac12$ in front of the L2 norm only makes the gradient clean. With $\lambda = 0$ we recover the original loss; as $\lambda\to\infty$ the only sensible choice is $\boldsymbol{\theta} = \mathbf{0}$, a model that always predicts the mean of the data.
+
+### The gradient with the L2 term and weight decay
+
+The gradient of $\tfrac{\lambda}{2}\sum_j\theta_j^2$ with respect to $\theta_j$ is $\lambda\theta_j$, so
+
+$$
+\nabla\mathcal{J}(\boldsymbol{\theta}) = \nabla\mathcal{L}(\boldsymbol{\theta}) + \lambda\,\boldsymbol{\theta}
+$$
+
+Plugging it into the gradient descent rule (lesson 2.2) and collecting $\boldsymbol{\theta}_t$ gives the form that names **weight decay**:
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\big(\nabla\mathcal{L}(\boldsymbol{\theta}_t) + \lambda\boldsymbol{\theta}_t\big) = (1 - \eta\lambda)\,\boldsymbol{\theta}_t - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_t)
+$$
+
+At every step the weights are first **multiplied by** $1 - \eta\lambda$, a number slightly below 1, and then moved along the gradient of the loss.
+
+A numerical example with a single weight. The model is $\hat y = \theta x$ and the data are $N = 2$ examples, $x = (1, 2)$ and $y = (2, 3)$. Then $\mathcal{L}(\theta) = \tfrac14\big[(\theta - 2)^2 + (2\theta - 3)^2\big]$ and $\mathcal{L}'(\theta) = \tfrac12\big[1\cdot(\theta - 2) + 2\,(2\theta - 3)\big] = 2.5\,\theta - 4$. Start from $\theta_0 = 1$ with $\eta = 0.1$ and $\lambda = 0.5$. The gradient of the loss is $2.5 - 4 = -1.5$, so
+
+$$
+\theta_1 = (1 - 0.1\cdot 0.5)\cdot 1 - 0.1\cdot(-1.5) = 0.95 + 0.15 = 1.10
+$$
+
+Without the penalty we would have reached $1.15$. At the next step $\mathcal{L}'(1.1) = 2.75 - 4 = -1.25$ and $\theta_2 = 0.95\cdot 1.1 + 0.125 = 1.17$. The weights stop where $\mathcal{L}'(\theta) + \lambda\theta = 0$, that is $2.5\,\theta - 4 + 0.5\,\theta = 0$ and $\theta^{*} = 4/3 \approx 1.33$, instead of $\theta = 1.6$, the minimum of the loss alone: the penalty pulls the weight toward zero.
+
+<Callout type="mistake">
+
+**The penalty is not scale-invariant.** The tax is computed on the numbers $\theta_j$, and the value of a weight depends on the unit of the feature: if you measure a length in millimetres instead of metres, the matching weight becomes a thousand times smaller and the penalty taxes it almost not at all. This is why, before using L1 or L2 on a linear model, the features are **standardized** (mean 0, variance 1), as the data in this lab are. For the same reason the intercept (*bias*) term is usually not penalized: it should be free to take whatever value the outputs need.
+
+</Callout>
+
+### L1: a constant push
+
+The absolute value is not differentiable at zero, but for $\theta_j\neq 0$ its derivative is $\operatorname{sign}(\theta_j)$, so a step against the gradient of the penalty $\lambda\,\|\boldsymbol{\theta}\|_1$ subtracts $\eta\lambda$ from the absolute value of every weight, however large it is. Compare the two pure decays (flat loss) with $\theta_0 = 1.1$, $\eta = 0.1$, $\lambda = 0.5$, that is $\eta\lambda = 0.05$:
+
+- **L2:** $\theta_t = 1.1\cdot 0.95^{\,t}$. The weight shrinks by a fixed 5% at every step: after 22 steps it is still $0.36$, and it never reaches zero.
+- **L1:** $\theta_t = 1.1 - 0.05\,t$. The weight loses a fixed amount at every step and after $1.1/0.05 = 22$ steps it is exactly zero.
+
+This is the difference the rest of the lesson explains: **L2 removes a proportion, L1 removes an amount.**
+
+### A closed form in the simplest case
+
+If the features are uncorrelated and standardized, each weight can be computed on its own from its value without a penalty $\hat\theta_j$ (the least-squares solution). In the Derivation we prove that
+
+$$
+\theta_j^{\mathrm{ridge}} = \frac{\hat\theta_j}{1 + \lambda}, \qquad
+\theta_j^{\mathrm{lasso}} = S(\hat\theta_j, \lambda) = \operatorname{sign}(\hat\theta_j)\,\max\big(|\hat\theta_j| - \lambda,\ 0\big)
+$$
+
+where $S$ is called **soft-thresholding**. With the unpenalized weights of the first scenario of the lab, $\hat\theta_1 = 1.95$ and $\hat\theta_2 = 1.10$:
+
+$$
+\begin{array}{c|cc|cc}
+\lambda & \theta_1^{\mathrm{ridge}} & \theta_2^{\mathrm{ridge}} & \theta_1^{\mathrm{lasso}} & \theta_2^{\mathrm{lasso}} \\ \hline
+0.5 & 1.30 & 0.73 & 1.45 & 0.60 \\
+1 & 0.975 & 0.55 & 0.95 & 0.10 \\
+2 & 0.65 & 0.37 & 0 & 0
+\end{array}
+$$
+
+Ridge shrinks both weights by the same factor; lasso takes the same amount $\lambda$ from both, so the small weight reaches zero first, and for $\lambda \ge 1.95$ all weights are zero. In the lab, at $\lambda = 1$, the values are $(0.98,\ 0.55)$ for L2 and $(0.96,\ 0.11)$ for L1, slightly different because the two features have a sample correlation of $0.01$ instead of zero.
+
+### The geometric view
+
+An equivalent way to describe regularization is as a **constraint**: instead of taxing the weights, we require them to lie in a region. We minimize $\mathcal{L}(\boldsymbol{\theta})$ while staying inside $\Omega(\boldsymbol{\theta}) \le t$. With two weights the region is a circle centered at the origin for L2 and a **diamond** with its corners on the axes for L1; the level curves of $\mathcal{L}$ are ellipses around the minimum without a penalty. The solution is the point of the region lying on the lowest level curve: where the ellipse touches the boundary.
+
+The circle has no special points: the contact happens at an arbitrary point and, in general, both coordinates are nonzero. The diamond instead has **corners on the axes**, and an ellipse that grows from its center (the minimum without a penalty, which lies outside the region) has a good chance of touching it exactly at a corner, where one coordinate is zero. In many dimensions the difference grows: the L1 ball has corners and faces of every dimension, and the contact happens easily on one of those where many coordinates are zero. In the lab the region is drawn with the right size (the dark boundary), the level curve touching it is dashed, and the contact point is the dot.
+
+## Derivation
+
+Here we answer six questions, and then look at neural networks: (1) why do the penalty and the constraint describe the same solution? (2) what does weight decay do to the dynamics of gradient descent? (3) what is the exact ridge solution, and why does it split the weight between twin features? (4) why does L1 give exact zeros, and how is it computed? (5) what does the geometry say in terms of derivatives? (6) how is all this read probabilistically?
+
+### Step 1: from penalty to constraint
+
+Let $\boldsymbol{\theta}^{*}$ be a point that minimizes $\mathcal{J} = \mathcal{L} + \lambda\Omega$ with $\lambda\ge 0$, and let $t = \Omega(\boldsymbol{\theta}^{*})$. Take any other $\boldsymbol{\theta}$ with $\Omega(\boldsymbol{\theta}) \le t$. Since $\boldsymbol{\theta}^{*}$ minimizes $\mathcal{J}$, we have $\mathcal{L}(\boldsymbol{\theta}) + \lambda\Omega(\boldsymbol{\theta}) \ge \mathcal{L}(\boldsymbol{\theta}^{*}) + \lambda\Omega(\boldsymbol{\theta}^{*})$, that is
+
+$$
+\mathcal{L}(\boldsymbol{\theta}) \ge \mathcal{L}(\boldsymbol{\theta}^{*}) + \lambda\big(\Omega(\boldsymbol{\theta}^{*}) - \Omega(\boldsymbol{\theta})\big) \ge \mathcal{L}(\boldsymbol{\theta}^{*})
+$$
+
+The last inequality uses $\lambda\ge 0$ and $\Omega(\boldsymbol{\theta}^{*}) = t \ge \Omega(\boldsymbol{\theta})$. So $\boldsymbol{\theta}^{*}$ is also the minimum of $\mathcal{L}$ in the region $\{\Omega\le t\}$. As $\lambda$ grows, the region the lab draws shrinks; its boundary is always the one passing through the solution.
+
+### Step 2: weight decay and conditioning
+
+Take a quadratic loss with curvature $\mu$ along one direction, like the parabolas of lesson 2.2 (in a quadratic loss every direction of the Hessian's eigenvectors behaves like this), and write the direction as $\theta$ with minimum at $\theta = \hat\theta$: $\mathcal{L}'(\theta) = \mu(\theta - \hat\theta)$. The rule with the penalty becomes
+
+$$
+\theta_{t+1} = (1 - \eta\lambda)\,\theta_t - \eta\mu(\theta_t - \hat\theta) = \big(1 - \eta(\mu + \lambda)\big)\,\theta_t + \eta\mu\hat\theta
+$$
+
+It is the same recurrence as gradient descent with the curvature increased by $\lambda$. The fixed point is found by setting $\theta_{t+1} = \theta_t = \theta^{*}$ and solving:
+
+$$
+\theta^{*} = \frac{\mu}{\mu + \lambda}\,\hat\theta
+$$
+
+that is, the minimum without a penalty multiplied by $\mu/(\mu+\lambda) < 1$: it lies closer to zero. By lesson 2.2 the recurrence converges if and only if $\big|1 - \eta(\mu+\lambda)\big| < 1$, that is $\eta < 2/(\mu_{\max} + \lambda)$. There is also a useful side effect: the condition number $\kappa = \mu_{\max}/\mu_{\min}$ becomes $(\mu_{\max}+\lambda)/(\mu_{\min}+\lambda)$, always closer to 1. For the twin features of the lab the curvatures are $1.957$ and $0.043$ (computed in Step 3): $\kappa = 45$ without a penalty, $\kappa = (1.957 + 0.5)/(0.043 + 0.5) = 4.5$ with $\lambda = 0.5$. The penalty makes the valley less elongated.
+
+### Step 3: ridge in closed form
+
+Let us write the loss with matrices. Let $\mathbf{X}\in\mathbb{R}^{N\times p}$ be the feature matrix (one row per example) and $\mathbf{y}$ the vector of responses. Then
+
+$$
+\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{2N}\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2 = \tfrac12\,\boldsymbol{\theta}^{\top}\mathbf{C}\,\boldsymbol{\theta} - \mathbf{b}^{\top}\boldsymbol{\theta} + \text{constant}, \qquad \mathbf{C} = \tfrac1N\mathbf{X}^{\top}\mathbf{X},\quad \mathbf{b} = \tfrac1N\mathbf{X}^{\top}\mathbf{y}
+$$
+
+With standardized features $\mathbf{C}$ is the correlation matrix, with ones on the diagonal. The gradient is $\nabla\mathcal{L} = \mathbf{C}\boldsymbol{\theta} - \mathbf{b}$. Without a penalty, setting it to zero gives $\hat{\boldsymbol{\theta}} = \mathbf{C}^{-1}\mathbf{b}$: if two features are nearly equal $\mathbf{C}$ is nearly singular and $\hat{\boldsymbol{\theta}}$ is unstable. With the L2 penalty the gradient of $\mathcal{J}$ is $\mathbf{C}\boldsymbol{\theta} - \mathbf{b} + \lambda\boldsymbol{\theta}$, which vanishes at
+
+$$
+\boldsymbol{\theta}^{\mathrm{ridge}} = (\mathbf{C} + \lambda\mathbf{I})^{-1}\,\mathbf{b}
+$$
+
+The matrix $\mathbf{C} + \lambda\mathbf{I}$ is invertible for every $\lambda > 0$: the eigenvalues $\mu_k$ of $\mathbf{C}$ are $\ge 0$ and those of $\mathbf{C}+\lambda\mathbf{I}$ are $\mu_k + \lambda \ge \lambda > 0$. Since $\mathbf{b} = \mathbf{C}\hat{\boldsymbol{\theta}}$, we have $\boldsymbol{\theta}^{\mathrm{ridge}} = (\mathbf{C}+\lambda\mathbf{I})^{-1}\mathbf{C}\,\hat{\boldsymbol{\theta}}$. Write $\hat{\boldsymbol{\theta}}$ in the basis of the eigenvectors of $\mathbf{C}$: since $\mathbf{C}$ and $\mathbf{C} + \lambda\mathbf{I}$ have the same eigenvectors, the component of $\hat{\boldsymbol{\theta}}$ along the eigenvector with eigenvalue $\mu_k$ is multiplied by
+
+$$
+\frac{\mu_k}{\mu_k + \lambda}
+$$
+
+Directions with a small eigenvalue are the ones the data determine poorly, and they are almost wiped out; those with a large eigenvalue are well determined and stay almost intact.
+
+**Example: the twin features of the lab** (*Hard* scenario). With correlation $r = 0.957$ the eigenvalues of $\mathbf{C}$ are $1 + r = 1.957$, for the eigenvector $(1, 1)/\sqrt{2}$ ("the sum of the two weights"), and $1 - r = 0.043$, for $(1, -1)/\sqrt{2}$ ("the difference"). The unpenalized weights are $\hat{\boldsymbol{\theta}} = (-0.193,\ 2.185)$ (the truth is $(1, 1)$: noise has moved a lot of weight from one twin to the other). Their components are $(\hat\theta_1 + \hat\theta_2)/\sqrt{2} = 1.408$ and $(\hat\theta_1 - \hat\theta_2)/\sqrt{2} = -1.681$. With $\lambda = 0.5$ the factors are $1.957/2.457 = 0.796$ and $0.043/0.543 = 0.080$, so the components become $1.122$ and $-0.134$ and the weights
+
+$$
+\theta_1 = \frac{1.122 - 0.134}{\sqrt{2}} = 0.698, \qquad \theta_2 = \frac{1.122 + 0.134}{\sqrt{2}} = 0.888
+$$
+
+Ridge has kept almost all of the "sum" and cancelled almost all of the "difference": the weight is split between the two twins, and it is much closer to the truth $(1, 1)$ than before. These are the values that appear in the lab with L2 and $\lambda = 0.5$.
+
+For uncorrelated features $\mathbf{C} = \mathbf{I}$, all eigenvalues equal 1 and the formula reduces to $\theta_j = \hat\theta_j/(1+\lambda)$, the one used in the table.
+
+<Callout type="insight">
+
+**Three ways to read the same thing.** The penalty $\lambda\,\Omega$ (a tax on the weights), the constraint $\Omega \le t$ (an allowed region) and the Bayesian prior of Step 6 (a belief about how large the weights are) are the same object seen from three sides. Moving between them helps understand a result that is obscure in one view and obvious in another: exact zeros are obvious in the geometric view, the meaning of $\lambda$ is obvious in the Bayesian one, the dynamics are obvious in the penalty one.
+
+</Callout>
+
+### Step 4: why L1 gives exact zeros
+
+Consider a single weight with the simplest quadratic loss, $\tfrac12(\theta - c)^2$, where $c$ is the value the loss would prefer, plus the penalty $\lambda|\theta|$:
+
+$$
+g(\theta) = \tfrac12(\theta - c)^2 + \lambda|\theta|
+$$
+
+The absolute value has a kink at zero. The minimum of a convex function with a kink is characterized by the **subgradient**: the set $\partial|\theta|$ of the slopes of the lines lying below the function, that is $\{\operatorname{sign}(\theta)\}$ for $\theta\neq 0$ and the whole interval $[-1, 1]$ for $\theta = 0$. The optimality condition is $0\in\theta - c + \lambda\,\partial|\theta|$, and it is solved in three cases:
+
+- if $\theta > 0$: $\theta - c + \lambda = 0$, that is $\theta = c - \lambda$, admissible only if $c > \lambda$;
+- if $\theta < 0$: $\theta - c - \lambda = 0$, that is $\theta = c + \lambda$, admissible only if $c < -\lambda$;
+- if $\theta = 0$: we need $0\in -c + \lambda[-1, 1]$, that is $|c|\le\lambda$.
+
+The three cases are mutually exclusive and cover all values of $c$, so the solution is unique:
+
+$$
+\theta^{*} = S(c, \lambda) = \operatorname{sign}(c)\,\max\big(|c| - \lambda,\ 0\big)
+$$
+
+The third case is the key: **all values of $c$ in the interval $[-\lambda, \lambda]$ give exactly $\theta^{*} = 0$**. With ridge, instead, the condition is $\theta - c + \lambda\theta = 0$, which gives $\theta^{*} = c/(1+\lambda)$, zero only if $c = 0$. The difference lies in the slope of the penalty at zero: for L2 it is $\lambda\theta\to 0$, and any slope of the loss, however small, pushes away from zero; for L1 it is $\lambda\neq 0$, and a slope smaller than $\lambda$ is not enough to move the weight. When $c$ is the solution without a penalty, we have recovered the formula of the table.
+
+With several correlated weights the problem does not separate, but one weight can be solved at a time, keeping the others fixed. The gradient of the loss with respect to $\theta_j$ is $\mathbf{C}_{j\cdot}\boldsymbol{\theta} - b_j = \theta_j + \sum_{k\neq j} C_{jk}\theta_k - b_j$ (because $C_{jj} = 1$), and the previous condition holds with
+
+$$
+c_j = b_j - \sum_{k\neq j} C_{jk}\,\theta_k, \qquad \theta_j \leftarrow S(c_j, \lambda)
+$$
+
+Repeating the update for $j = 1, \dots, p$ and then starting again is **coordinate descent**, which the lab uses for the lasso (for ridge it uses the closed form of Step 3). One can stop when no weight changes any more. With $\boldsymbol{\theta} = \mathbf{0}$ we have $c_j = b_j$, so all weights stay zero if and only if $\lambda \ge \max_j|b_j|$: this is the maximum $\lambda$, beyond which the lasso is the empty model.
+
+**Example: the twins again.** In the lab's *Hard* scenario we have $C_{12} = 0.957$, $b_1 = 1.897$ and $b_2 = 2.000$, so $\lambda_{\max} = 2.0$. With L1 and $\lambda = 0.5$ the solution is $\boldsymbol{\theta} = (0,\ 1.50)$, which can be checked by hand. For $\theta_2$: $c_2 = b_2 - C_{21}\theta_1 = 2.000 - 0 = 2.000$ and $S(2.000, 0.5) = 1.50$. For $\theta_1$: $c_1 = b_1 - C_{12}\theta_2 = 1.897 - 0.957\cdot 1.50 = 0.462$, and $|0.462| \le 0.5$, so $\theta_1 = S(0.462, 0.5) = 0$ stays zero. No weight wants to change: this is the solution. The lasso keeps the second twin because its $b$ is slightly larger, and throws the other away.
+
+<Callout type="mistake">
+
+**The lasso does not "discover" the true feature.** When two features are nearly equal, the lasso keeps one and zeroes the other, but *which* of the two depends on tiny differences in the data, for example the noise: with another sample it might keep the other one. A weight being zeroed does not mean that the feature is useless. This is why, facing correlated features, ridge is often preferred, as it splits the weight, or the elastic net (see the deep dive below).
+
+</Callout>
+
+### Step 5: the geometry in terms of derivatives
+
+Contact at a corner of the diamond translates into the conditions of Step 4. In the example, at $\boldsymbol{\theta} = (0,\ 1.50)$ the gradient of the loss is $\nabla\mathcal{L} = \mathbf{C}\boldsymbol{\theta} - \mathbf{b} = (0.957\cdot 1.5 - 1.897,\ 1.5 - 2.000) = (-0.462,\ -0.500)$. The second component equals $-\lambda\operatorname{sign}(\theta_2) = -0.5$: along the $\theta_2$ axis the minimum is a true minimum, with the push of the penalty balancing that of the loss. The first component has magnitude $0.462 \le \lambda = 0.5$: the loss would like to increase $\theta_1$, but less strongly than the penalty, and the point stays on the corner. In general **a weight is zero if, at that point, the magnitude of the partial derivative of the loss with respect to it does not exceed $\lambda$**. The larger $\lambda$ is, the more weights satisfy the condition: the diamond shrinks and the minimizer moves down the axes, one weight after another, to the origin.
+
+### Step 6: the probabilistic reading
+
+Suppose the data are $y_i = \boldsymbol{\theta}^{\top}\mathbf{x}_i + \varepsilon_i$ with Gaussian noise of variance $\sigma^2$, as in lesson 2.1. We add an idea about the weights before seeing the data, a **prior distribution**. The most probable estimate after seeing the data (**MAP**, *maximum a posteriori*) minimizes the negative logarithm of the posterior probability: likelihood plus prior. The Gaussian likelihood contributes $\tfrac{1}{2\sigma^2}\sum_i(y_i - \hat y_i)^2 = \tfrac{N}{\sigma^2}\mathcal{L}(\boldsymbol{\theta})$.
+
+- **Gaussian prior** $\theta_j\sim\mathcal{N}(0, \tau^2)$: contributes $\tfrac{1}{2\tau^2}\sum_j\theta_j^2$. Multiplying everything by $\sigma^2/N$ gives $\mathcal{L}(\boldsymbol{\theta}) + \tfrac{\sigma^2}{2N\tau^2}\|\boldsymbol{\theta}\|_2^2$, that is ridge with $\lambda = \dfrac{\sigma^2}{N\tau^2}$.
+- **Laplace prior** $p(\theta_j)\propto e^{-|\theta_j|/b}$: contributes $\tfrac{1}{b}\sum_j|\theta_j|$, and multiplying by $\sigma^2/N$ gives the lasso with $\lambda = \dfrac{\sigma^2}{N\,b}$.
+
+The Laplace prior has a sharp peak at zero and heavier tails than the Gaussian one: it says "almost all weights are null, but now and then one is large", which is exactly the idea of sparsity. We also read that $\lambda$ **decreases as $N$ grows**: with more data the likelihood weighs more than the prior, and the penalty matters less.
+
+### Step 7: in neural networks
+
+For a network, $\boldsymbol{\theta}$ contains the weights of all layers and the gradient of the loss comes from backpropagation (lesson 2.3). The term $\lambda\boldsymbol{\theta}$ is added with no other change, and the weight-decay step of Step 2 holds just the same. The L2 penalty on a network is usually applied to the weight matrices, not to biases or normalization parameters. The value of $\lambda$ is chosen with a validation set, like the polynomial degree in 3.1. With an adaptive optimizer such as Adam, adding $\lambda\boldsymbol{\theta}$ to the gradient is *no longer* equivalent to weight decay, because the term goes through the normalization: this is why **AdamW** is used, which applies the decay outside it (lesson 2.5). L1 is less used for deep networks, where sparsity is obtained with other techniques.
+
+<Callout type="deep-dive" title="The elastic net and correlated features">
+
+The elastic net penalty is $\lambda\big[\alpha\|\boldsymbol{\theta}\|_1 + (1-\alpha)\tfrac12\|\boldsymbol{\theta}\|_2^2\big]$. The coordinate descent step changes slightly: instead of $\theta_j \leftarrow S(c_j, \lambda)$ we have
+
+$$
+\theta_j \leftarrow \frac{S(c_j,\ \lambda\alpha)}{1 + \lambda(1 - \alpha)}
+$$
+
+(the threshold drops to $\lambda\alpha$ and the result is shrunk as in ridge, by dividing by $1 + \lambda(1-\alpha)$). The L2 part makes the function *strictly convex* even with nearly equal features, and this stops it from "choosing" a twin: with two identical features, the penalty $\theta_1^2 + \theta_2^2$ is minimal at $\theta_1 = \theta_2$ for a given sum, so the weight is split. The L1 part keeps the ability to zero features that are truly useless. In the lab's *Hard* scenario, the elastic net with $\alpha = 0.5$ and $\lambda = 0.5$ gives $\boldsymbol{\theta} = (0.59,\ 0.95)$: neither zero, nor the ridge's $(0.70,\ 0.89)$, nor the lasso's $(0,\ 1.50)$, and in the eight-feature model it zeroes the two features without any effect.
+
+</Callout>
+
+## In the lab
+
+The lab uses two linear models with synthetic data from the same seed at every opening: one with two weights, for the geometric picture, and one with eight features, for the coefficient paths. The $\lambda$ slider is always on a logarithmic scale, from $0.001$ to $10$, and the dashed vertical line of the small chart marks where it is.
+
+**Easy** (*The circle that squeezes*): uncorrelated features, the level curves are nearly circles and the minimum without a penalty is $(1.95,\ 1.10)$. With L2 and $\lambda = 2$ each weight shrinks to about a third: $(0.65,\ 0.37)$, which is $1/(1+\lambda)$ of the starting values. With L1 and $\lambda = 1$ each weight loses about $1$: $(0.96,\ 0.11)$, and the small weight has almost disappeared.
+
+**Medium** (*The corner of the diamond*): one large weight and one small one. With L1 and $\lambda = 0.8$ the minimizer sits on a corner of the diamond, $(1.56,\ 0)$, while with L2 at the same $\lambda$ we get $(1.25,\ 0.45)$: the small weight shrinks but does not vanish. In the eight-feature model, at $\lambda = 0.8$ the lasso has already switched off 5 coefficients out of 8 (the four useless ones and the weakest of the true ones), while ridge has all coefficients nonzero. At $\lambda = 4$ the diamond is a point and every weight is zero.
+
+**Hard** (*Two twin features*): correlation $0.957$, a very long ellipse. The minimum without a penalty $(-0.19,\ 2.19)$ is unstable (the truth is $(1, 1)$). With L1 and $\lambda = 0.5$ we get $(0,\ 1.50)$; with L2, $(0.70,\ 0.89)$; with the elastic net, $(0.59,\ 0.95)$. In the small chart twin pairs share a colour: for ridge the two curves of each pair stay close, for the lasso they separate and usually one of the two goes to zero before the other.
+
+## Summary
+
+- **Regularization** minimizes $\mathcal{J} = \mathcal{L} + \lambda\,\Omega$: a price is paid for large weights, with strength $\lambda$ (a hyperparameter chosen with validation).
+- **L2 (ridge, weight decay):** $\Omega = \tfrac12\|\boldsymbol{\theta}\|_2^2$. The gradient is $\nabla\mathcal{L} + \lambda\boldsymbol{\theta}$ and the step becomes $\boldsymbol{\theta}_{t+1} = (1 - \eta\lambda)\boldsymbol{\theta}_t - \eta\nabla\mathcal{L}$. It shrinks all weights by a proportion, never zeroes them, and splits the weight among correlated features. In closed form $\boldsymbol{\theta} = (\mathbf{C} + \lambda\mathbf{I})^{-1}\mathbf{b}$, always well defined for $\lambda > 0$.
+- **L1 (lasso):** $\Omega = \|\boldsymbol{\theta}\|_1$. It removes a fixed amount, through soft-thresholding $S(c, \lambda)$, and brings to exact zero every weight whose loss derivative does not exceed $\lambda$: sparse solutions. With correlated features it keeps one at random.
+- **Geometry:** the penalty is equivalent to a constraint. The L2 circle has no special points, the L1 diamond has its corners on the axes, and there a weight is zero.
+- **Bayesian reading:** L2 is a Gaussian prior and L1 a Laplace prior, with $\lambda = \sigma^2/(N\tau^2)$ and $\lambda = \sigma^2/(N b)$.
+- Features are standardized, the bias is not penalized, and with Adam one uses **AdamW** (lesson 2.5). Too high a $\lambda$ gives underfitting; the complementary remedy, dropout, is in lesson 3.3.

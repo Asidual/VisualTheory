@@ -1,0 +1,248 @@
+import starter from './code/dropout.starter.py?raw';
+import solution from './code/dropout.solution.py?raw';
+import tests from './code/dropout.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="During training with inverted dropout the units that stay on are multiplied by $1/(1-p)$. Why?"
+  options={[
+    {
+      text: "To make up for the fact that switched-off units get no gradient: without the factor the network would learn more slowly.",
+      explanation: "No: the scaling concerns the values of the forward pass, not the learning speed. The factor also shows up in the gradient, but that is a consequence of the scaling, not its purpose."
+    },
+    {
+      text: "To keep the expected value of the activation unchanged, so that at inference the full network can be used without corrections.",
+      correct: true,
+      explanation: "Right: $\\mathbb{E}[m\\,a/(1-p)] = a$, so on average the next layer sees in training the same values it will see at inference with all units on."
+    },
+    {
+      text: "To increase the strength of the regularization: the larger the factor, the more constrained the model.",
+      explanation: "No: the strength of the regularization depends on $p$. The factor $1/(1-p)$ is not a free parameter, it is fixed by $p$ to keep the mean unchanged."
+    },
+    {
+      text: "To make the masks always sum to $1$.",
+      explanation: "No: the masks are independent and the number of units that stay on changes from one draw to the next. Only its expected value is $(1-p)H$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You trained a network with inverted dropout and $p = 0.3$. How do you use it to predict on new data?"
+  options={[
+    {
+      text: "With dropout still active, because that is how the network learned.",
+      explanation: "No: with the masks active every prediction is random and two calls on the same input give different results. (Keeping it on and averaging many predictions is a technique of its own, Monte Carlo dropout, used to estimate uncertainty.)"
+    },
+    {
+      text: "With all units on and no other correction.",
+      correct: true,
+      explanation: "Right: the scaling $1/(1-p)$ was already applied in training, so at inference $\\tilde{\\mathbf{a}} = \\mathbf{a}$."
+    },
+    {
+      text: "With all units on, but multiplying the weights by $1-p = 0.7$.",
+      explanation: "No, not with inverted dropout: it would correct twice. Multiplying the weights by $1-p$ at inference is needed in the historical variant, the one without scaling in training."
+    },
+    {
+      text: "Always switching off the same units, chosen once and for all, in the proportion $30\\%$.",
+      explanation: "No: a network with $30\\%$ of the units removed in a fixed way is just one of the sub-networks, not the ensemble, and its predictions would be worse."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about dropout are correct? Select all that apply."
+  options={[
+    {
+      text: "The training loss measured with dropout on is usually higher than the one measured on the same data with dropout off.",
+      correct: true,
+      explanation: "Correct: with dropout on, every prediction uses a random, noisy sub-network. In the lab, at $p = 0.5$, it is about $0.14$ against $0.07$."
+    },
+    {
+      text: "A network with $n$ droppable units contains $2^n$ sub-networks that share the same weights.",
+      correct: true,
+      explanation: "Correct: each mask in $\\{0, 1\\}^n$ defines a different sub-network. In the lab $n = 64$ and $2^{64} \\approx 1.8\\cdot 10^{19}$."
+    },
+    {
+      text: "With $p$ too high the network underfits: it cannot learn even the training data.",
+      correct: true,
+      explanation: "Correct: at $p = 0.8$ only $6.4$ units out of $32$ stay on on average and the noise $p/(1-p) = 4$ times $a^2$ is large. In the lab the training loss stays around $0.35$, well above the noise $\\sigma^2 = 0.09$."
+    },
+    {
+      text: "The higher $p$ is, the better the network generalizes: it is best to choose $p$ close to $1$.",
+      explanation: "No: beyond a certain value dropout removes too much capacity. There is a trade-off, as for the model capacity in lesson 3.1."
+    },
+    {
+      text: "Dropout reduces the number of parameters of the final model.",
+      explanation: "No: at inference the full network is used with all its parameters. Dropout changes how the network is trained, not how many parameters it has."
+    }
+  ]}
+/>
+
+<Quiz
+  question="With $p = 0.8$ a network has $\mathcal{L}_{\mathrm{train}} = 0.35$ and $\mathcal{L}_{\mathrm{val}} = 0.39$, while the irreducible noise is $\sigma^2 = 0.09$. What do these numbers suggest?"
+  options={[
+    {
+      text: "Overfitting: it is better to increase $p$ even more.",
+      explanation: "No: overfitting has a large gap between the two losses, here the gap is only about $0.03$."
+    },
+    {
+      text: "All fine: the two losses are close, so the network generalizes.",
+      explanation: "No: they are close, but both are far above the noise $0.09$. A good network should get close to $\\sigma^2$ at least on the training data."
+    },
+    {
+      text: "Underfitting: $p$ is too high and should be reduced, for example to $0.5$.",
+      correct: true,
+      explanation: "Right: the network cannot even follow the training points ($0.35 > 1.5\\,\\sigma^2$). In the lab, lowering $p$ from $0.8$ to $0.5$, the training loss falls to about $0.07$ and the validation loss to about $0.12$."
+    },
+    {
+      text: "Nothing can be said without the test data.",
+      explanation: "No: the diagnosis comes from the training and validation curves. The test set is only for the end, to report an honest number (lesson 3.1)."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Mean and variance of a masked unit">
+
+A unit has activation $a = 3.2$ and dropout has $p = 0.2$.
+
+**(a)** Which values does the unit's output take without scaling, and with which probabilities? What is its mean?
+
+**(b)** Repeat with the scaling $1/(1-p)$: values, probabilities and mean.
+
+**(c)** Compute the variance of the scaled output from the definition and compare it with $a^2\,\dfrac{p}{1-p}$.
+
+**(d)** What is the factor $1/(1-p)$ for $p = 0.5$ and for $p = 0.8$, and what is $p/(1-p)$?
+
+<Hint>
+
+The mask is $1$ with probability $1-p$ and $0$ with probability $p$. The variance is $\mathbb{E}[x^2] - (\mathbb{E}[x])^2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The output is $0$ with probability $p = 0.2$ and $3.2$ with probability $1-p = 0.8$. The mean is $0.8\cdot 3.2 = 2.56$, that is $(1-p)\,a$: smaller than the original activation, by a factor $0.8$.
+
+**(b)** With the scaling the values are $0$ and $3.2/(1-0.2) = 4$, with the same probabilities $0.2$ and $0.8$. The mean is $0.8\cdot 4 = 3.2 = a$: the expected value is the original one. This is the answer to the question «why $1/(1-p)$»: it is the number that makes the mean equal to $a$ again.
+
+**(c)** The mean square is $\mathbb{E}[x^2] = 0.8\cdot 4^2 = 12.8$, so the variance is
+
+$$
+\mathrm{Var} = 12.8 - 3.2^2 = 12.8 - 10.24 = 2.56
+$$
+
+The formula gives
+
+$$
+a^2\,\frac{p}{1-p} = 10.24\cdot\frac{0.2}{0.8} = 10.24\cdot 0.25 = 2.56
+$$
+
+and the two results coincide.
+
+**(d)** For $p = 0.5$: $1/(1-p) = 2$ and $p/(1-p) = 1$. For $p = 0.8$: $1/(1-p) = 5$ and $p/(1-p) = 4$. The relative variance $\mathrm{Var}/a^2$ goes from $0.25$ to $1$ to $4$: the higher $p$, the noisier a single draw.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="A neuron with three inputs">
+
+A neuron receives three activations $\mathbf{a} = (2,\ 4,\ 1)$ with weights $\mathbf{w} = (1,\ -0.5,\ 2)$ and bias $0$. Dropout has $p = 0.2$ and the three masks are independent.
+
+**(a)** Compute $z = \mathbf{w}^{\top}\mathbf{a}$ at inference (all units on).
+
+**(b)** Compute the expected value of $z$ in training **with** the scaling $1/(1-p)$ and **without** scaling.
+
+**(c)** Compute the variance of $z$ in training with the scaling.
+
+**(d)** Without scaling, by what factor is $z$ at inference «too large» with respect to the mean seen in training? And if the same happened in two consecutive layers with ReLU activations and zero biases?
+
+<Hint>
+
+For the mean use linearity: $\mathbb{E}[z] = \sum_j w_j\,\mathbb{E}[\tilde a_j]$. For the variance, with independent masks, $\mathrm{Var}(z) = \sum_j w_j^2\,\mathrm{Var}(\tilde a_j)$ and $\mathrm{Var}(\tilde a_j) = a_j^2\,p/(1-p)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = 1\cdot 2 - 0.5\cdot 4 + 2\cdot 1 = 2 - 2 + 2 = 2$.
+
+**(b)** With the scaling $\mathbb{E}[\tilde a_j] = a_j$, so $\mathbb{E}[z] = \sum_j w_j a_j = 2$: the same value as at inference. Without scaling $\mathbb{E}[\tilde a_j] = (1-p)\,a_j = 0.8\,a_j$, so $\mathbb{E}[z] = 0.8\cdot 2 = 1.6$.
+
+**(c)** The terms $w_j a_j$ are $2$, $-2$ and $2$, with squares $4$, $4$ and $4$. With the factor $p/(1-p) = 0.25$:
+
+$$
+\mathrm{Var}(z) = 0.25\,(4 + 4 + 4) = 3, \qquad \text{standard deviation } \sqrt{3} \approx 1.73
+$$
+
+A single draw can therefore fall far from the mean $2$: this is the regularizing noise of dropout. (You can check it with the $2^3 = 8$ possible masks.)
+
+**(d)** At inference $z = 2$, in training without scaling the mean is $1.6$: the ratio is $2/1.6 = 1.25 = 1/(1-p)$. In two consecutive layers, with ReLU (homogeneous) and zero biases, the two factors multiply: $1.25^2 = 1.5625$, that is the output activations are about $56\%$ larger than the ones seen in training. For $p = 0.5$ the factor would be $4$ and for $p = 0.8$ it would be $25$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Dropout on a linear model">
+
+A linear model has two features $\mathbf{x} = (2,\ 1)$, weights $\mathbf{w} = (1,\ 1)$ and the target is $y = 2$. Inverted dropout is applied to the two features with $p = 0.5$.
+
+**(a)** List the four possible masks with their probabilities, the prediction $\hat y$ and the squared error $(y - \hat y)^2$ of each.
+
+**(b)** Compute the expected squared error.
+
+**(c)** Check the result with the formula
+
+$$
+\big(y - \mathbf{w}^{\top}\mathbf{x}\big)^2 + \frac{p}{1-p}\sum_j w_j^2 x_j^2
+$$
+
+
+**(d)** Which part of the expected error is the «penalty» introduced by dropout?
+
+<Hint>
+
+With $p = 0.5$ each mask has probability $1/4$ and $\hat y = \dfrac{w_1 m_1 x_1 + w_2 m_2 x_2}{1-p}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $1/(1-p) = 2$ we have $\hat y = 2\,(m_1\cdot 2 + m_2\cdot 1) = 4\,m_1 + 2\,m_2$, and each mask has probability $1/4$:
+
+- $(m_1, m_2) = (0, 0)$: $\hat y = 0$, error $(2-0)^2 = 4$
+- $(0, 1)$: $\hat y = 2$, error $0$
+- $(1, 0)$: $\hat y = 4$, error $(2-4)^2 = 4$
+- $(1, 1)$: $\hat y = 6$, error $(2-6)^2 = 16$
+
+**(b)** The mean of the errors is $(4 + 0 + 4 + 16)/4 = 24/4 = 6$.
+
+**(c)** Here $\mathbf{w}^{\top}\mathbf{x} = 3$, so $(y - \mathbf{w}^{\top}\mathbf{x})^2 = (2-3)^2 = 1$. The penalty is $\dfrac{0.5}{0.5}\,(1\cdot 4 + 1\cdot 1) = 5$. The sum is $1 + 5 = 6$, as in (b).
+
+**(d)** The penalty is the term $\dfrac{p}{1-p}\sum_j w_j^2 x_j^2 = 5$: it is the variance of $\hat y$ due to the masks. Note that $\hat y$ has mean $3$ (the error of the «average» model is only $1$) and that almost all of the expected error, $5$ out of $6$, comes from the noise of the masks: to reduce it you need smaller weights, especially on the large features, and this is the sense in which dropout is a regularizer.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement inverted dropout" starter={starter} solution={solution} tests={tests}>
+
+Write two functions. `dropout_forward(a, p, rng, training=True)` receives the activations `a` (a NumPy array), the probability `p` of switching off each unit and a generator `rng` (`np.random.default_rng`). It must return the pair `(out, mask)`: `mask` has the shape of `a` and is `0` on dropped units and `1/(1 - p)` on the ones that stay on, and `out = a * mask`. With `training=False` nothing is dropped (mask all `1`, `out` is a copy of `a`). `a` must not be modified, and a `p` outside $[0, 1)$ must raise `ValueError`. `dropout_backward(dout, mask)` returns the gradient with respect to `a`.
+
+The code is already set up: you have to write the lines marked TODO. First draw `keep = rng.random(a.shape) >= p` (each unit stays on with probability $1-p$) and then build the scaled mask. Press *Run* to see a sample mask and *Check* to run the tests.
+
+Then experiment: compute the mean of `out` over many rows equal to `a` and check that it comes back close to `a`; try removing the factor `1/(1 - p)` and see what changes.
+
+</CodeExercise>
+
+</ExerciseGroup>

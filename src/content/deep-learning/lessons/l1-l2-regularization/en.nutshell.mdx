@@ -1,0 +1,9 @@
+A very flexible model can use huge numbers to chase every oddity of the data, noise included, and then be wrong on new data. **Regularization** is a simple remedy: add a **penalty** to the error, a tax on large weights. The model looks for a compromise between making few mistakes and keeping its weights small.
+
+The kind of tax matters. With a penalty on the square (**L2**) all weights shrink a little, but none disappears. With one on the absolute value (**L1**) the barely useful weights end up exactly at zero, and the model uses only the features that really matter.
+
+<Example title="the travel suitcase">
+
+The airline charges for every kilo of your suitcase. With no tax you stuff in everything "just in case". With a tax that grows quickly on heavy items you trim a bit of everything: lighter shoes, fewer heavy clothes, but a little of everything. With a flat tax per kilo, whatever the item, you give up the barely useful things completely and leave the hair dryer and the spare shoes at home. The suitcase (the model) gets lighter and simpler. The height of the rate is the **strength** of the regularization: if it is too high you leave without even the essentials.
+
+</Example>

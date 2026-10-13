@@ -1,0 +1,52 @@
+slug: vanishing-exploding
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Il gradiente di uno strato è un prodotto di tanti fattori, uno per strato: se sono sotto 1 il segnale svanisce, se sono sopra 1 esplode, e la profondità fa crescere l'effetto in modo esponenziale."
+  en: "The gradient of a layer is a product of many factors, one per layer: below 1 the signal vanishes, above 1 it explodes, and depth makes the effect grow exponentially."
+prerequisites: [backpropagation, activation-functions, weight-init]
+knowledge:
+  it:
+    - "La ricorrenza della backpropagation: l'errore di uno strato si ottiene da quello dello strato successivo con W trasposta e la derivata dell'attivazione"
+    - "Le derivate di sigmoide, tanh e ReLU e il loro valore massimo"
+    - "La norma euclidea di un vettore e di una matrice"
+  en:
+    - "The backpropagation recurrence: the error of a layer comes from the next one through the transposed W and the derivative of the activation"
+    - "The derivatives of sigmoid, tanh and ReLU and their maximum value"
+    - "The Euclidean norm of a vector and of a matrix"
+lab: vanishing-exploding
+videos:
+  - youtubeId: "qhXZsFVxGKo"
+    title: "Vanishing/Exploding Gradients (C2W1L10)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng mostra su una rete profonda con attivazione lineare come pesi appena sopra o appena sotto 1 fanno crescere o decadere in modo esponenziale attivazioni e gradienti con la profondità: è il prodotto di L fattori visto in questa lezione."
+      en: "Andrew Ng shows, on a deep network with linear activations, how weights slightly above or below 1 make activations and gradients grow or decay exponentially with depth: the product of L factors seen in this lesson."
+  - youtubeId: "s2coXdufOzE"
+    title: "Weight Initialization in a Deep Network (C2W1L11)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Il seguito del video precedente: perché scegliere la varianza dei pesi come 1/n o 2/n tiene il fattore per strato vicino a 1 ed evita sia la sparizione sia l'esplosione. Il tema è approfondito nella lezione sull'inizializzazione."
+      en: "The follow-up to the previous video: why choosing the weight variance as 1/n or 2/n keeps the per-layer factor close to 1 and avoids both vanishing and exploding. The topic is developed in the lesson on initialization."
+  - youtubeId: "P6sfmUTpUmc"
+    title: "Building makemore Part 3: Activations & Gradients, BatchNorm"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "In codice vero: istogrammi delle attivazioni e dei gradienti strato per strato, la saturazione della tanh che azzera i gradienti, l'effetto della scala dei pesi e come la batch normalization riporta tutto sotto controllo."
+      en: "In real code: histograms of activations and gradients layer by layer, tanh saturation that kills gradients, the effect of the weight scale and how batch normalization brings everything back under control."
+readings:
+  - title: "Nielsen, Neural Networks and Deep Learning, cap. 5: Why are deep neural networks hard to train?"
+    url: "http://neuralnetworksanddeeplearning.com/chap5.html"
+    kind: book
+  - title: "Dive into Deep Learning - Numerical Stability and Initialization"
+    url: "https://d2l.ai/chapter_multilayer-perceptrons/numerical-stability-and-init.html"
+    kind: book
+  - title: "Pascanu, Mikolov, Bengio - On the difficulty of training recurrent neural networks (gradient clipping)"
+    url: "https://arxiv.org/abs/1211.5063"
+    kind: article

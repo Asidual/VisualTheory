@@ -1,0 +1,163 @@
+/* Optimizers lab. Colors come from the global tokens only. Each racer also has its own dash pattern
+   (--dash) and marker shape, so the five of them can be told apart without relying on hue. */
+
+.lab-opt {
+  color: var(--text);
+}
+
+.lab-opt-sgd {
+  color: var(--text);
+  --dash: 1 5;
+}
+
+.lab-opt-momentum {
+  color: var(--path);
+  --dash: none;
+}
+
+.lab-opt-nesterov {
+  color: var(--good);
+  --dash: 10 5;
+}
+
+.lab-opt-rmsprop {
+  color: var(--warn);
+  --dash: 10 4 2 4;
+}
+
+.lab-opt-adam {
+  color: var(--start);
+  --dash: 4 3;
+}
+
+.lab-opt-finish {
+  color: var(--muted);
+  --dash: 6 4;
+}
+
+/* ---- Chart ----------------------------------------------------------------------------------- */
+
+.lab-opt-line {
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: var(--dash, none);
+}
+
+.lab-opt-dot {
+  fill: currentColor;
+  stroke: var(--bg);
+  stroke-width: 0.6;
+}
+
+.lab-opt-head {
+  fill: currentColor;
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+/* Same dash pattern on the loss chart (series wrapped in .lab-opt-*). */
+.lab-opt .lk-line {
+  stroke-dasharray: var(--dash, none);
+  stroke-linecap: round;
+}
+
+.lab-opt-finish .lk-line {
+  stroke-width: 1.5;
+}
+
+.lab-opt-plot .lk-tick-labels text {
+  font-size: 13px;
+}
+
+.lab-opt-icon {
+  flex: none;
+}
+
+/* ---- Racer toggles --------------------------------------------------------------------------- */
+
+.lab-opt-toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.25rem 0.75rem;
+}
+
+.lab-opt-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  font-size: 0.9375rem;
+}
+
+.lab-opt-toggle input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.lab-opt-toggle input:disabled {
+  cursor: not-allowed;
+}
+
+.lab-opt-toggle input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lab-opt-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.lab-opt-group {
+  margin: 0.25rem 0 0;
+  color: var(--text-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* ---- Legend swatches ------------------------------------------------------------------------- */
+
+.lk-swatch.lab-opt-sw {
+  width: 1.75rem;
+  height: 0.25rem;
+  border-radius: 1px;
+}
+
+.lk-swatch.lab-opt-sw-sgd {
+  color: var(--text);
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+}
+
+.lk-swatch.lab-opt-sw-momentum {
+  color: var(--path);
+  background: currentColor;
+}
+
+.lk-swatch.lab-opt-sw-nesterov {
+  color: var(--good);
+  background: repeating-linear-gradient(90deg, currentColor 0 10px, transparent 10px 15px);
+}
+
+.lk-swatch.lab-opt-sw-rmsprop {
+  color: var(--warn);
+  background: repeating-linear-gradient(90deg, currentColor 0 10px, transparent 10px 14px, currentColor 14px 16px, transparent 16px 20px);
+}
+
+.lk-swatch.lab-opt-sw-adam {
+  color: var(--start);
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px);
+}
+
+.lk-swatch.lab-opt-sw-finish {
+  height: 0.125rem;
+  color: var(--muted);
+  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px);
+}

@@ -1,0 +1,288 @@
+## Intuizione
+
+Nella lezione 2.2 il punto scendeva con la regola più semplice possibile: a ogni passo guarda il gradiente *lì dove sei* e muoviti in senso opposto. È una regola senza memoria. Su una valle lunga e stretta funziona male: il gradiente è quasi perpendicolare al fondo, quindi punta verso la parete più vicina, il punto rimbalza da una parete all'altra e progredisce lungo il fondo a passi minuscoli. Un $\eta$ piccolo, adatto alle pareti ripide, è troppo timido per il fondo piatto; un $\eta$ grande, adatto al fondo, fa esplodere i rimbalzi. In questa lezione vediamo quattro modi di aggiungere un po' di memoria alla regola, e uno di correggere un suo difetto.
+
+- **Inerzia** (*momentum*). Immagina una pallina pesante che rotola nella valle. Non cambia direzione a ogni gradiente: ha una **velocità** che accumula i gradienti passati. I rimbalzi laterali, che cambiano segno a ogni passo, si annullano a vicenda; la spinta lungo il fondo, sempre nello stesso verso, si somma e la pallina accelera. Il prezzo è che l'inerzia può portarla oltre il minimo.
+- **Guardare avanti** (*Nesterov*). Stessa pallina, ma il gradiente non lo misuri dove sei, bensì nel punto dove l'inerzia ti sta portando. Se stai per scavalcare il fondo, lo vedi in anticipo e freni prima.
+- **Un passo per ogni coordinata** (*RMSProp*). Nelle reti i parametri hanno scale di gradiente molto diverse. Invece di un solo $\eta$ per tutti, dividi il gradiente di ogni parametro per la sua taglia tipica recente: le coordinate ripide fanno passi più corti, quelle piatte più lunghi.
+- **Tutto insieme** (*Adam*). Inerzia più passo per coordinata, con una correzione per il fatto che le medie partono da zero. È l'ottimizzatore di partenza più usato per reti grandi.
+- **Un ritocco** (*AdamW*). Il decadimento dei pesi (*weight decay*) va applicato fuori dalla normalizzazione di Adam, non dentro.
+
+Nell'anteprima in cima alla pagina cinque ottimizzatori partono dallo stesso punto della valle: muovi $\beta$ e guarda cambiare la corsa di Momentum e Nesterov. Tutto quello che segue vale anche quando il gradiente è la stima rumorosa $\mathbf{g}_k$ calcolata su un mini-batch (lezione 2.4): non cambia la regola, cambia solo cosa le diamo in ingresso. Nel laboratorio useremo il gradiente esatto, così le differenze tra i corridori vengono solo dalla regola di aggiornamento.
+
+<Callout type="notation">
+
+- $k$ è l'indice del passo, da $1$ in poi (nella lezione 2.2 si usava $t$): $\boldsymbol{\theta}_k$ sono i parametri dopo $k$ passi e $\boldsymbol{\theta}_0$ quelli di partenza.
+- $\mathbf{g}_k$ è la stima del gradiente al passo $k$. Per la discesa classica è $\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_{k-1})$; con i mini-batch è una stima rumorosa di quel gradiente. Attenzione all'indice: qui è spostato di uno rispetto alla lezione 2.4, perché i passi si contano da 1 (serve per la correzione del bias $1-\beta^k$), quindi $\mathbf{g}_k$ è il gradiente calcolato in $\boldsymbol{\theta}_{k-1}$.
+- $\eta$ è il learning rate. $\mathbf{v}_k$ è la **velocità** del momentum e $\beta \in [0, 1)$ il suo coefficiente di inerzia.
+- $\mathbf{m}_k$ e $\mathbf{s}_k$ sono la media mobile del gradiente e quella del suo quadrato; $\beta_1, \beta_2 \in [0, 1)$ i loro coefficienti ($\rho$ quello di RMSProp); $\varepsilon$ un numero minuscolo ($10^{-8}$) che evita le divisioni per zero.
+- Potenze, radici e divisioni tra vettori sono **coordinata per coordinata**: $\mathbf{g}^{\odot 2}$ è il vettore dei quadrati delle componenti di $\mathbf{g}$.
+- $\lambda$ è la curvatura di una parabola (come nella lezione 2.2); il coefficiente del decadimento dei pesi si chiama invece $\lambda_{\mathrm{wd}}$ (*weight decay*).
+
+</Callout>
+
+## Formalizzazione
+
+Tutti gli ottimizzatori di questa lezione hanno la stessa struttura: ricevono il gradiente $\mathbf{g}_k$, aggiornano un piccolo stato (una velocità, delle medie mobili) che parte da zero, e producono i nuovi parametri.
+
+### SGD
+
+È il punto di partenza, la regola della lezione 2.2:
+
+$$
+\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{g}_k
+$$
+
+### Momentum
+
+Lo stato è la velocità $\mathbf{v}_k$, con $\mathbf{v}_0 = \mathbf{0}$:
+
+$$
+\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k, \qquad \boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k
+$$
+
+Il coefficiente $\beta$ regola l'inerzia ($1 - \beta$ si comporta come un attrito): il valore tipico è $0.9$, e con $\beta = 0$ si ritrova esattamente SGD. Un esempio con numeri, in una variabile: $f(x) = x^2$, quindi $g = 2x$, con $\eta = 0.1$, $\beta = 0.9$ e $x_0 = 1$.
+
+- $k = 1$: $g_1 = 2$, $v_1 = 0.9\cdot 0 + 2 = 2$, $x_1 = 1 - 0.1\cdot 2 = 0.8$.
+- $k = 2$: $g_2 = 1.6$, $v_2 = 0.9\cdot 2 + 1.6 = 3.4$, $x_2 = 0.8 - 0.34 = 0.46$.
+- $k = 3$: $g_3 = 0.92$, $v_3 = 0.9\cdot 3.4 + 0.92 = 3.98$, $x_3 = 0.46 - 0.398 = 0.062$.
+- $k = 4$: $g_4 = 0.124$, $v_4 = 0.9\cdot 3.98 + 0.124 = 3.706$, $x_4 = 0.062 - 0.3706 = -0.3086$.
+
+La discesa semplice con lo stesso $\eta$ avrebbe dato $0.8,\ 0.64,\ 0.512,\ 0.4096$. Il momentum è molto più veloce all'inizio ($0.062$ contro $0.512$ al terzo passo) ma al quarto ha già scavalcato il minimo ($-0.3086$): l'inerzia non si ferma di colpo. Poi tornerà indietro, con oscillazioni sempre più piccole.
+
+<Callout type="mistake">
+
+**Un $\beta$ più alto non è sempre meglio.** Con un gradiente costante la velocità tende a $\mathbf{g}/(1 - \beta)$: con $\beta = 0.9$ il passo a regime è **dieci** volte quello della discesa semplice, con $\beta = 0.99$ cento volte. Più inerzia vuol dire più velocità, ma anche più spazio per scavalcare il minimo e oscillare. Nello scenario *Facile* del laboratorio, con $\beta = 0.95$ Momentum non si assesta nemmeno in 100 passi, mentre con $\beta = 0.8$ ci arriva in 40.
+
+</Callout>
+
+### Nesterov
+
+Stessa velocità, ma il gradiente si valuta nel **punto anticipato** (*look-ahead point*) $\boldsymbol{\theta}_{k-1} - \eta\beta\,\mathbf{v}_{k-1}$, dove l'inerzia da sola porterebbe i parametri:
+
+$$
+\mathbf{g}_k = \nabla_{\boldsymbol{\theta}}\mathcal{L}\big(\boldsymbol{\theta}_{k-1} - \eta\beta\,\mathbf{v}_{k-1}\big), \qquad \mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k, \qquad \boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k
+$$
+
+Lo stesso esempio con Nesterov. Al primo passo $v_0 = 0$ e il punto anticipato coincide con $x_0$, quindi $x_1 = 0.8$ e $v_1 = 2$. Al secondo passo il punto anticipato è $0.8 - 0.1\cdot 0.9\cdot 2 = 0.62$, dove il gradiente vale $1.24$ (invece di $1.6$): $v_2 = 0.9\cdot 2 + 1.24 = 3.04$ e $x_2 = 0.8 - 0.304 = 0.496$. Proseguendo si ottiene $x_3 = 0.17792$ e $x_4 = -0.0866816$. Al quarto passo Nesterov è a distanza $0.087$ dal minimo, il momentum classico a $0.309$: ha sentito prima che stava per scavalcare.
+
+### RMSProp
+
+Lo stato è la media mobile dei quadrati dei gradienti, $\mathbf{s}_k$, con $\mathbf{s}_0 = \mathbf{0}$ e un coefficiente di decadimento $\rho$ (il valore classico è $0.9$):
+
+$$
+\mathbf{s}_k = \rho\,\mathbf{s}_{k-1} + (1 - \rho)\,\mathbf{g}_k^{\odot 2}, \qquad \boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\frac{\mathbf{g}_k}{\sqrt{\mathbf{s}_k} + \varepsilon}
+$$
+
+La radice di $\mathbf{s}_k$ è la taglia tipica recente del gradiente, coordinata per coordinata (la radice della media dei quadrati: da qui il nome, *root mean square*). Dividere per essa significa che ogni coordinata si muove, grosso modo, di $\eta$ per passo, qualunque sia la scala del suo gradiente.
+
+### Adam
+
+Adam tiene due medie mobili, quella del gradiente ($\mathbf{m}_k$, l'inerzia) e quella del suo quadrato ($\mathbf{s}_k$, la taglia), entrambe con partenza da zero, e le **corregge** prima di usarle:
+
+$$
+\begin{aligned}
+\mathbf{m}_k &= \beta_1\,\mathbf{m}_{k-1} + (1 - \beta_1)\,\mathbf{g}_k, & \hat{\mathbf{m}}_k &= \frac{\mathbf{m}_k}{1 - \beta_1^{\,k}} \\[4pt]
+\mathbf{s}_k &= \beta_2\,\mathbf{s}_{k-1} + (1 - \beta_2)\,\mathbf{g}_k^{\odot 2}, & \hat{\mathbf{s}}_k &= \frac{\mathbf{s}_k}{1 - \beta_2^{\,k}}
+\end{aligned}
+$$
+
+$$
+\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\frac{\hat{\mathbf{m}}_k}{\sqrt{\hat{\mathbf{s}}_k} + \varepsilon}
+$$
+
+I valori standard sono $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\varepsilon = 10^{-8}$. Attenzione alla differenza con il momentum: $\mathbf{m}_k$ è una **media** (i pesi $(1-\beta_1)\beta_1^{k-j}$ sommano a circa 1), mentre $\mathbf{v}_k$ è una **somma** (i pesi $\beta^{k-j}$ sommano a $1/(1-\beta)$). Per questo il $\eta$ di Adam non ha la stessa scala di quello del momentum.
+
+Il primo passo è speciale. Con $k = 1$ la correzione dà $\hat{\mathbf{m}}_1 = \mathbf{g}_1$ e $\hat{\mathbf{s}}_1 = \mathbf{g}_1^{\odot 2}$, quindi il passo è $\eta\,\mathbf{g}_1/(|\mathbf{g}_1| + \varepsilon) \approx \eta\,\mathrm{sign}(\mathbf{g}_1)$: ogni coordinata si muove esattamente di $\eta$, per grande o piccolo che sia il suo gradiente.
+
+<Callout type="mistake">
+
+**Adam non è «il migliore» e il suo $\eta$ non è quello di SGD.** Il passo di SGD è $\eta$ per il gradiente; quello di RMSProp e Adam è circa $\eta$ in unità dei parametri. Usare lo stesso numero per tutti, per esempio $0.05$, vuol dire cose molto diverse: per questo il laboratorio ha due cursori di $\eta$. E nella valle del laboratorio (scenario *Facile*) SGD con un $\eta$ ben scelto arriva in 75 passi, **prima** di Adam (87) e di RMSProp (96): su una parabola ben condizionata la normalizzazione non serve. Adam eccelle dove le scale dei gradienti sono molto diverse o rumorose, non ovunque.
+
+</Callout>
+
+### AdamW
+
+Il decadimento dei pesi (*weight decay*) serve a tenere piccoli i parametri; in forma di regolarizzazione L2 (lezione 3.2) equivale ad aggiungere $\lambda_{\mathrm{wd}}\,\boldsymbol{\theta}$ al gradiente. Se lo si fa dentro Adam, quel termine attraversa anche la normalizzazione e viene diviso per $\sqrt{\hat{\mathbf{s}}_k}$: i pesi con gradienti grandi vengono decaduti poco, quelli con gradienti piccoli molto. **AdamW** (*decoupled weight decay*, «decadimento disaccoppiato») lo applica fuori:
+
+$$
+\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\left(\frac{\hat{\mathbf{m}}_k}{\sqrt{\hat{\mathbf{s}}_k} + \varepsilon} + \lambda_{\mathrm{wd}}\,\boldsymbol{\theta}_{k-1}\right)
+$$
+
+dove $\mathbf{g}_k$ è il solo gradiente della loss. Ora ogni parametro viene ridotto dello stesso fattore $1 - \eta\lambda_{\mathrm{wd}}$ a ogni passo, indipendentemente dalla storia dei suoi gradienti. È la variante standard per addestrare i Transformer.
+
+## Derivazione
+
+Qui rispondiamo a quattro domande: (1) perché il momentum smorza i rimbalzi e accelera sul fondo; (2) quanto più veloce può essere, e fino a che $\eta$ regge; (3) perché Nesterov ha un limite di stabilità più stretto; (4) perché Adam ha la correzione del bias e cosa fa davvero la normalizzazione.
+
+### Passo 1: il momentum è una somma pesata di gradienti passati
+
+Srotolando la ricorsione $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ con $\mathbf{v}_0 = \mathbf{0}$ si ottiene
+
+$$
+\mathbf{v}_k = \mathbf{g}_k + \beta\,\mathbf{g}_{k-1} + \beta^2\,\mathbf{g}_{k-2} + \dots + \beta^{k-1}\,\mathbf{g}_1 = \sum_{j=1}^{k}\beta^{k-j}\,\mathbf{g}_j
+$$
+
+(si verifica per induzione: $\mathbf{v}_1 = \mathbf{g}_1$, e moltiplicando per $\beta$ e aggiungendo $\mathbf{g}_{k+1}$ si passa da $k$ a $k+1$). I gradienti recenti pesano di più, quelli vecchi decadono come $\beta^{k-j}$. Due casi estremi mostrano perché serve contro lo zig-zag.
+
+- **Direzione coerente.** Se il gradiente è costante, $\mathbf{g}_j = \mathbf{g}$, la somma è una serie geometrica: $\mathbf{v}_k = \mathbf{g}\,(1 - \beta^k)/(1 - \beta) \to \mathbf{g}/(1 - \beta)$. Con $\beta = 0.9$ il passo cresce di un fattore $10$.
+- **Direzione che si inverte.** Se il gradiente cambia segno a ogni passo, $\mathbf{g}_j = (-1)^j\mathbf{c}$, i termini si annullano a coppie: $|\mathbf{v}_k| \to |\mathbf{c}|/(1 + \beta)$, cioè $0.53\,|\mathbf{c}|$ per $\beta = 0.9$. Il passo non cresce, anzi si riduce.
+
+Sulla valle le due situazioni convivono: lungo il fondo il gradiente ha sempre lo stesso segno (fattore $\approx 10$), attraverso le pareti lo cambia a ogni rimbalzo (fattore $\approx 0.5$). Il rapporto tra i due, $(1+\beta)/(1-\beta) = 19$ per $\beta = 0.9$, è il vantaggio del momentum.
+
+### Passo 2: il momentum su una parabola
+
+Per quantificare studiamo il caso modello della lezione 2.2, la parabola $f(\theta) = \tfrac{\lambda}{2}\theta^2$ con gradiente $g = \lambda\theta$. La regola diventa $v_k = \beta v_{k-1} + \lambda\theta_{k-1}$ e $\theta_k = \theta_{k-1} - \eta v_k$. Eliminiamo la velocità: dalla seconda $v_k = (\theta_{k-1} - \theta_k)/\eta$, e analogamente $v_{k-1} = (\theta_{k-2} - \theta_{k-1})/\eta$. Sostituendo nella prima e moltiplicando per $\eta$:
+
+$$
+\theta_{k-1} - \theta_k = \beta\,(\theta_{k-2} - \theta_{k-1}) + \eta\lambda\,\theta_{k-1}
+\quad\Longrightarrow\quad
+\theta_k = (1 + \beta - \eta\lambda)\,\theta_{k-1} - \beta\,\theta_{k-2}
+$$
+
+È una ricorrenza lineare a due passi. Si risolve cercando soluzioni del tipo $\theta_k = z^k$: sostituendo e dividendo per $z^{k-2}$ si ottiene il **polinomio caratteristico**
+
+$$
+z^2 - (1 + \beta - \eta\lambda)\,z + \beta = 0
+$$
+
+Le due radici $z_1, z_2$ danno la soluzione generale $\theta_k = c_1 z_1^k + c_2 z_2^k$, quindi $\theta_k \to 0$ se e solo se $|z_1| < 1$ e $|z_2| < 1$. Tre conseguenze.
+
+**(a) Il prodotto delle radici è $\beta$.** Lo dice la formula di Viète: $z_1 z_2 = \beta$. Se le radici sono complesse coniugate, hanno lo stesso modulo, quindi $|z_1| = |z_2| = \sqrt{\beta}$: la distanza dal minimo si riduce di $\sqrt{\beta}$ a ogni passo, **qualunque siano $\eta$ e $\lambda$**, finché si resta in questo regime (i punti oscillano attorno al minimo).
+
+**(b) Quando sono complesse.** Il discriminante è negativo se $(1 + \beta - \eta\lambda)^2 < 4\beta$, cioè $|1 + \beta - \eta\lambda| < 2\sqrt{\beta}$, cioè
+
+$$
+(1 - \sqrt{\beta})^2 < \eta\lambda < (1 + \sqrt{\beta})^2
+$$
+
+(perché $1 + \beta \mp 2\sqrt{\beta} = (1 \mp \sqrt{\beta})^2$).
+
+**(c) Il limite di stabilità.** Per qualunque $\lambda > 0$ il momentum converge se e solo se
+
+$$
+0 < \eta\lambda < 2\,(1 + \beta)
+$$
+
+Con radici reali, il polinomio $p(z) = z^2 - (1 + \beta - \eta\lambda)z + \beta$ è una parabola con il vertice in $(1 + \beta - \eta\lambda)/2$ e ha entrambe le radici in $(-1, 1)$ se e solo se $p(1) > 0$ e $p(-1) > 0$ (il vertice è allora automaticamente in $(-1, 1)$). Ora $p(1) = \eta\lambda$ e $p(-1) = 2(1 + \beta) - \eta\lambda$, da cui la condizione. Con radici complesse basta $\beta < 1$, e l'intervallo (b) è contenuto in quello di (c) perché $(1 + \sqrt{\beta})^2 \le 2(1 + \beta)$, cioè $2\sqrt{\beta} \le 1 + \beta$. Per $\beta = 0$ si ritrova $0 < \eta\lambda < 2$ della lezione 2.2: l'inerzia **allarga** l'intervallo di $\eta$ ammesso di un fattore $1 + \beta$.
+
+Un controllo con i numeri del laboratorio (scenario *Facile*): curvature $\lambda = 1$ e $\lambda = 25$, $\eta = 0.05$, $\beta = 0.8$. Per $\lambda = 1$ il polinomio è $z^2 - 1.75\,z + 0.8$, con discriminante $1.75^2 - 3.2 = -0.1375 < 0$; per $\lambda = 25$ è $z^2 - 0.55\,z + 0.8$, con discriminante $0.55^2 - 3.2 = -2.8975 < 0$. In entrambi i casi le radici sono complesse e hanno modulo $\sqrt{0.8} = 0.894$. La discesa semplice con lo stesso $\eta$ avrebbe fattori $1 - 0.05 = 0.95$ e $1 - 1.25 = -0.25$: la direzione lenta, quella piatta, si contrae solo di $0.95$ a passo, contro $0.894$ del momentum.
+
+### Passo 3: la scelta ottimale di $\eta$ e $\beta$
+
+La valle ha due curvature, $\lambda_{\min}$ e $\lambda_{\max}$. Il momentum le tratta bene se **entrambe** cadono nell'intervallo di (b), perché allora il fattore di contrazione è $\sqrt{\beta}$ in tutte e due le direzioni: $(1 - \sqrt{\beta})^2 \le \eta\lambda_{\min}$ e $\eta\lambda_{\max} \le (1 + \sqrt{\beta})^2$. Un $\eta$ che le soddisfa entrambe esiste solo se $\kappa \le \big((1 + \sqrt{\beta})/(1 - \sqrt{\beta})\big)^2$ (basta dividere la seconda per la prima); il $\beta$ più piccolo, cioè la contrazione più forte, si ha quando vale l'uguaglianza:
+
+$$
+\kappa = \frac{\lambda_{\max}}{\lambda_{\min}} = \left(\frac{1 + \sqrt{\beta}}{1 - \sqrt{\beta}}\right)^{2}
+\quad\Longrightarrow\quad
+\sqrt{\beta^{*}} = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}
+$$
+
+Ricavato $\beta^*$, dalla prima uguaglianza si ha $\eta^* = (1 - \sqrt{\beta^*})^2/\lambda_{\min}$, e con $1 - \sqrt{\beta^*} = 2/(\sqrt{\kappa} + 1)$ si arriva a $\eta^* = 4/(\sqrt{\lambda_{\min}} + \sqrt{\lambda_{\max}})^2$. Per la valle del laboratorio, $\lambda_{\min} = 1$, $\lambda_{\max} = 25$, $\kappa = 25$:
+
+$$
+\sqrt{\beta^{*}} = \frac{5 - 1}{5 + 1} = \frac{2}{3}, \qquad \beta^{*} = \frac{4}{9} \approx 0.444, \qquad \eta^{*} = \frac{4}{(1 + 5)^2} = \frac{1}{9} \approx 0.111
+$$
+
+Ogni direzione si contrae di $2/3$ a passo. La discesa semplice, con il suo $\eta$ migliore $2/(\lambda_{\min} + \lambda_{\max}) = 2/26$, ha $\rho = (\kappa - 1)/(\kappa + 1) = 24/26 = 12/13 \approx 0.923$. I passi necessari per una data precisione stanno nel rapporto dei logaritmi: $\ln(2/3)/\ln(12/13) \approx 5.07$, cioè circa $\sqrt{\kappa} = 5$ volte meno passi per il momentum (il conto esatto ne aggiunge qualcuno, perché alle radici doppie compare un fattore lineare in $k$). In generale
+
+$$
+\rho_{\mathrm{GD}} = \frac{\kappa - 1}{\kappa + 1} \approx 1 - \frac{2}{\kappa}, \qquad \sqrt{\beta^{*}} = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1} \approx 1 - \frac{2}{\sqrt{\kappa}}
+$$
+
+e i passi necessari scalano come $\kappa$ per SGD ma come $\sqrt{\kappa}$ per il momentum: con $\kappa = 10^4$, circa $100$ volte meno passi. Nel laboratorio la coppia $\eta = 0.111$, $\beta = 0.44$ è uno degli esempi guidati.
+
+<Callout type="insight">
+
+Il momentum non rende il fondo meno piatto: rende il **tempo di rilassamento** proporzionale a $\sqrt{\kappa}$ invece che a $\kappa$. Nelle reti reali non conosci $\lambda_{\min}$ e $\lambda_{\max}$, quindi $\beta = 0.9$ è un valore di partenza ragionevole e si regola $\eta$ di conseguenza: con $\beta$ alto il passo a regime è $1/(1-\beta)$ volte più lungo.
+
+</Callout>
+
+### Passo 4: Nesterov e il suo limite di stabilità
+
+Studiamo Nesterov sulla stessa parabola, con $g = \lambda\cdot(\text{punto anticipato})$. Chiamiamo $c = 1 - \eta\lambda$. La velocità è
+$v_k = \beta v_{k-1} + \lambda(\theta_{k-1} - \eta\beta v_{k-1}) = \lambda\theta_{k-1} + \beta c\, v_{k-1}$, e il parametro $\theta_k = \theta_{k-1} - \eta v_k = c\,\theta_{k-1} - \eta\beta c\, v_{k-1}$. Il vettore $(\theta_k, v_k)$ si ottiene da $(\theta_{k-1}, v_{k-1})$ con la matrice
+
+$$
+\mathbf{M} = \begin{pmatrix} c & -\eta\beta c \\ \lambda & \beta c \end{pmatrix}, \qquad \operatorname{tr}\mathbf{M} = c\,(1 + \beta), \qquad \det\mathbf{M} = \beta c^2 + \eta\beta\lambda c = \beta c
+$$
+
+(nell'ultimo passaggio $c + \eta\lambda = 1$). Il polinomio caratteristico è $p(z) = z^2 - c(1 + \beta)z + \beta c$. Come prima servono $p(1) > 0$ e $p(-1) > 0$:
+
+$$
+p(1) = 1 - c(1 + \beta) + \beta c = 1 - c = \eta\lambda > 0, \qquad p(-1) = 1 + c(1 + \beta) + \beta c = 1 + c\,(1 + 2\beta) > 0
+$$
+
+La seconda dà $c > -1/(1 + 2\beta)$, cioè $\eta\lambda < 1 + \frac{1}{1 + 2\beta}$. Il limite di Nesterov è dunque
+
+$$
+\eta < \frac{2\,(1 + \beta)}{(1 + 2\beta)\,\lambda}
+$$
+
+Per $\beta = 0.8$ e $\lambda = 25$ vale $3.6/65 \approx 0.0554$, contro $2(1 + \beta)/\lambda = 0.144$ del momentum classico e $2/\lambda = 0.08$ di SGD. Il laboratorio lo mostra: con $\eta = 0.08$ SGD rimbalza per sempre, Momentum arriva e Nesterov diverge. Il punto anticipato reagisce prima, ma in cambio è più sensibile a un $\eta$ grande. Il suo vantaggio teorico è altrove: per funzioni convesse e lisce, con un coefficiente $\beta$ che cresce verso $1$ in modo opportuno (Nesterov, 1983), l'errore sulla loss scende come $\mathcal{O}(1/k^2)$ invece di $\mathcal{O}(1/k)$ della discesa semplice, ed è la velocità ottimale per questa classe di funzioni; per il momentum classico non vale una garanzia analoga.
+
+### Passo 5: dividere per la taglia del gradiente (RMSProp)
+
+Moltiplichiamo il gradiente di una coordinata per una costante $a > 0$ (un'altra scala, o un'altra unità di misura): $g_k \to a g_k$. Allora $s_k \to a^2 s_k$ e $\sqrt{s_k} \to a\sqrt{s_k}$, quindi il passo $\eta\,g_k/(\sqrt{s_k} + \varepsilon)$ non cambia (se $\varepsilon$ è trascurabile). La normalizzazione rende ogni coordinata **indifferente alla scala del proprio gradiente**: è ciò che serve quando i parametri hanno gradienti con ordini di grandezza diversi.
+
+Il passo è anche limitato. Poiché $s_k = \rho\,s_{k-1} + (1-\rho)\,g_k^2 \ge (1-\rho)\,g_k^2$, vale $\sqrt{s_k} \ge \sqrt{1-\rho}\,|g_k|$ e quindi
+
+$$
+\left|\eta\,\frac{g_k}{\sqrt{s_k}}\right| \le \frac{\eta}{\sqrt{1 - \rho}}
+$$
+
+che per $\rho = 0.9$ è $3.16\,\eta$ (l'uguaglianza vale al primo passo, quando $s_1 = (1-\rho)g_1^2$). Vicino al minimo, però, il gradiente tende a zero **e anche la sua taglia tipica**: il rapporto $g_k/\sqrt{s_k}$ resta di ordine uno e il passo di ordine $\eta$. Con $\eta$ costante, RMSProp non si ferma: ballonzola in un intorno del minimo di raggio dell'ordine di $\eta$. Nella valle a banana del laboratorio, con $\eta = 0.05$, non riesce ad assestarsi sotto $10^{-3}$ di loss entro 200 passi. Rimedi: ridurre $\eta$ nel tempo (lezione 2.6), oppure aggiungere inerzia che mediando i segni smorza i rimbalzi, che è la scelta di Adam.
+
+### Passo 6: la correzione del bias di Adam
+
+Le medie mobili partono da zero e quindi, nei primi passi, sono troppo piccole. Quantifichiamolo per $\mathbf{m}_k$ supponendo che il gradiente abbia sempre la stessa media $\boldsymbol{\mu}$. Srotolando come nel passo 1, con $\mathbf{m}_0 = \mathbf{0}$:
+
+$$
+\mathbf{m}_k = (1 - \beta_1)\sum_{j=1}^{k}\beta_1^{\,k-j}\,\mathbf{g}_j
+\quad\Longrightarrow\quad
+\mathbb{E}[\mathbf{m}_k] = (1 - \beta_1)\,\frac{1 - \beta_1^{\,k}}{1 - \beta_1}\,\boldsymbol{\mu} = (1 - \beta_1^{\,k})\,\boldsymbol{\mu}
+$$
+
+La stima è sistematicamente più piccola di un fattore $1 - \beta_1^k$, quindi dividendo per esso si ottiene $\hat{\mathbf{m}}_k$ con media $\boldsymbol{\mu}$. Lo stesso vale per $\mathbf{s}_k$ con $\beta_2$ e $\mathbb{E}[\mathbf{g}^{\odot 2}]$. I fattori valgono, per $\beta_1 = 0.9$ e $\beta_2 = 0.999$:
+
+- $k = 1$: $1 - \beta_1 = 0.1$ e $1 - \beta_2 = 0.001$;
+- $k = 100$: $1 - \beta_1^{100} \approx 1.000$ ma $1 - \beta_2^{100} \approx 0.095$;
+- $k = 1000$: $1 - \beta_2^{1000} \approx 0.632$.
+
+Per $\beta_1$ la correzione svanisce in poche decine di passi, per $\beta_2 = 0.999$ ne servono migliaia. Che cosa succederebbe senza correzione? Al primo passo, con $\mathbf{m}_1 = 0.1\,\mathbf{g}_1$ e $\mathbf{s}_1 = 0.001\,\mathbf{g}_1^{\odot 2}$, il passo sarebbe $\eta\cdot 0.1\,g_1/(\sqrt{0.001}\,|g_1|) = 3.16\,\eta$, cioè $3.16$ volte troppo lungo. Con la correzione è esattamente $\eta$. Se si corregge solo $\mathbf{m}$ e non $\mathbf{s}$, l'errore sarebbe ancora peggiore, $31.6$ volte, perché la radice di $0.001$ è piccola.
+
+Riassumendo: il passo di Adam è l'inerzia $\hat{\mathbf{m}}_k$ (media del gradiente) divisa per la taglia $\sqrt{\hat{\mathbf{s}}_k}$ (radice della media dei quadrati). Se il gradiente ha sempre lo stesso segno il rapporto è circa $\pm 1$ e il passo è circa $\eta$; se il segno cambia a ogni passo, $\hat{\mathbf{m}}_k$ si annulla mentre $\hat{\mathbf{s}}_k$ no, e il passo si riduce. Il segno costante viene premiato, il rumore smorzato.
+
+### Passo 7: perché AdamW
+
+Prendiamo un peso il cui gradiente della loss è quasi nullo, $g \approx 0$. Con la regolarizzazione L2 dentro Adam il gradiente efficace è $g_k + \lambda_{\mathrm{wd}}\theta_{k-1} \approx \lambda_{\mathrm{wd}}\theta_{k-1}$: poiché la normalizzazione cancella la scala, $\hat{m}_k/\sqrt{\hat{s}_k} \approx \mathrm{sign}(\theta)$ e il peso viene ridotto di circa $\eta$ per passo **indipendentemente da $\lambda_{\mathrm{wd}}$ e da quanto è grande** (finché $\lambda_{\mathrm{wd}}|\theta|$ resta molto più grande di $\varepsilon$). All'opposto, un peso con gradiente della loss grande ha $\sqrt{\hat{s}_k}$ grande, e il decadimento $\lambda_{\mathrm{wd}}\theta/\sqrt{\hat{s}_k}$ quasi sparisce. L'effetto di $\lambda_{\mathrm{wd}}$ è quindi incoerente da un peso all'altro. In AdamW il termine $\eta\lambda_{\mathrm{wd}}\,\boldsymbol{\theta}_{k-1}$ sta fuori dalla frazione, quindi moltiplica tutti i pesi per $1 - \eta\lambda_{\mathrm{wd}}$ a ogni passo (con $\eta = 10^{-3}$ e $\lambda_{\mathrm{wd}} = 0.01$ il fattore è $0.99999$) e $\lambda_{\mathrm{wd}}$ regola da solo la forza del decadimento.
+
+<Callout type="deep-dive" title="Due convenzioni per il momentum">
+
+Molti testi, tra cui *Deep Learning* di Goodfellow et al., scrivono il momentum con $\eta$ dentro la velocità: $\mathbf{u}_k = \beta\,\mathbf{u}_{k-1} - \eta\,\mathbf{g}_k$ e $\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} + \mathbf{u}_k$. È la stessa cosa della forma usata qui, con $\mathbf{u}_k = -\eta\,\mathbf{v}_k$: infatti moltiplicando $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ per $-\eta$ si ottiene $\mathbf{u}_k = \beta\,\mathbf{u}_{k-1} - \eta\,\mathbf{g}_k$, e $\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k = \boldsymbol{\theta}_{k-1} + \mathbf{u}_k$. Le due forme coincidono finché $\eta$ è costante; se invece si cambia $\eta$ durante l'addestramento (lezione 2.6) non sono più equivalenti, perché nella seconda i vecchi gradienti restano pesati con il $\eta$ del loro tempo. PyTorch usa la forma di questa lezione.
+
+</Callout>
+
+## Nel laboratorio
+
+Il laboratorio fa correre i cinque ottimizzatori dallo stesso punto sulla stessa superficie; ognuno ha un colore, un tratteggio e una forma del marcatore. Chi arriva **per primo** è chi porta la loss entro $10^{-3}$ dal minimo e ci resta fino alla fine della gara.
+
+- **Facile: la valle allungata** $f = \tfrac12(x^2 + 25y^2)$, con $\eta = 0.05$ e $\beta = 0.8$. Arrivano nell'ordine Nesterov (passo 24), Momentum (40), SGD (75), Adam (87), RMSProp (96): l'inerzia batte SGD, la normalizzazione no. Gli esempi guidati ritrovano $\beta = 0$ (tutti uguali a SGD), il limite $2/\lambda$, la coppia ottimale $\eta = 0.111$, $\beta = 0.44$ e l'eccesso di inerzia.
+- **Medio: la valle a banana** $f = (1-x)^2 + 10(y - x^2)^2$, una versione della funzione di Rosenbrock (quella classica ha 100 al posto di 10 ed è molto più dura): il fondo è la parabola $y = x^2$. Arrivano Nesterov (60), Momentum (81) e Adam (107); SGD è ancora lontano dopo 200 passi e RMSProp ballonzola. Senza la media del gradiente ($\beta_1 = 0$) Adam perde il vantaggio.
+- **Difficile: la sella** $f = \tfrac12 x^2 + \tfrac14 y^4 - \tfrac12 y^2$. Si parte quasi sulla cresta della sella ($y_0 = 10^{-4}$), dove il gradiente lungo $y$ è minuscolo. Per SGD la distanza dalla sella cresce solo di un fattore $1 + \eta$ per passo: da $10^{-4}$ a $1$ servono $\ln(10^4)/\ln(1.05) \approx 189$ passi per uscire dalla sella (SGD arriva al minimo al passo 215, mentre il budget del laboratorio è di 120). Il momentum amplifica la spinta, la normalizzazione la porta subito a taglia $\eta$: arrivano Adam (60), Nesterov (67), Momentum (99), RMSProp (110). Se si parte esattamente da $y = 0$ il gradiente lungo $y$ è zero ovunque e **nessuno** esce dalla sella: né l'inerzia né Adam inventano una spinta che non c'è.
+
+<Callout type="mistake">
+
+**Confrontare gli ottimizzatori con lo stesso $\eta$ non ha senso.** Nello scenario *Medio* un $\eta$ da 0.006 per SGD, Momentum e Nesterov e da 0.05 per RMSProp e Adam funziona; scambiarli fa esplodere i primi o rende lentissimi i secondi. Ogni ottimizzatore ha la sua scala di $\eta$ e la gara è «equa» solo se ciascuno ha il proprio $\eta$ ben scelto, come nei cursori del laboratorio.
+
+</Callout>
+
+## Riepilogo
+
+- Il **momentum** aggiunge una velocità $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$: i gradienti coerenti si sommano (passo a regime $\eta/(1-\beta)$ volte il gradiente), quelli che cambiano segno si annullano. Su una parabola converge se e solo se $0 < \eta\lambda < 2(1+\beta)$ e, nella scelta ottimale, riduce il tempo di rilassamento da $\kappa$ a $\sqrt{\kappa}$.
+- **Nesterov** valuta il gradiente nel punto anticipato $\boldsymbol{\theta}_{k-1} - \eta\beta\mathbf{v}_{k-1}$: frena prima di scavalcare, ma ha un limite di stabilità più stretto, $2(1+\beta)/((1+2\beta)\lambda)$.
+- **RMSProp** divide il gradiente per $\sqrt{\mathbf{s}_k}$, la radice della media mobile dei suoi quadrati: ogni coordinata si muove di circa $\eta$ per passo, qualunque sia la scala del suo gradiente. Con $\eta$ costante non si ferma mai del tutto.
+- **Adam** unisce inerzia ($\hat{\mathbf{m}}_k$) e normalizzazione ($\sqrt{\hat{\mathbf{s}}_k}$) con la **correzione del bias** $1/(1-\beta^k)$: senza di essa il primo passo sarebbe $3.16$ volte troppo lungo. Valori standard $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\varepsilon = 10^{-8}$.
+- **AdamW** applica il decadimento dei pesi fuori dalla normalizzazione, come $-\eta\lambda_{\mathrm{wd}}\boldsymbol{\theta}_{k-1}$, così ogni peso decade dello stesso fattore.
+- Nessun ottimizzatore vince sempre: su una parabola ben condizionata SGD è competitivo, su valli strette e selle l'inerzia e la normalizzazione aiutano molto, e il $\eta$ di Adam non è quello di SGD.
+- Con $\eta$ costante RMSProp e Adam ballonzolano attorno al minimo: far scendere $\eta$ nel tempo è il tema della lezione 2.6 (*learning rate schedule*). Come inizializzare i pesi e perché i gradienti possono svanire sono le lezioni 2.7 e 2.8.

@@ -1,0 +1,222 @@
+## Intuizione
+
+Nella lezione 3.1 hai visto che un modello molto flessibile, con pochi dati, impara anche il rumore: l'errore di addestramento scende quasi a zero, quello sui dati nuovi no. Una rete neurale è un modello flessibilissimo, e il **dropout** (*dropout*, letteralmente «abbandono») è una delle difese più semplici e più usate. A ogni passo di addestramento si **spengono a caso** alcune unità (*units*, i neuroni) degli strati nascosti, ciascuna con probabilità $p$, e si fa il passo di addestramento con la rete che resta. Al passo successivo si estrae una maschera nuova.
+
+Perché dovrebbe aiutare? Ci sono due modi di vederlo, che si completano.
+
+- **Niente co-adattamento** (*co-adaptation*). Senza dropout un'unità può «appoggiarsi» alle altre: impara a correggere gli errori di una vicina invece di essere utile da sola, e insieme costruiscono una scorciatoia fragile che funziona solo sui dati visti, per esempio «se l'ingresso è esattamente questo, rispondi esattamente quest'altro». Con il dropout la vicina può sparire al passo dopo, quindi ogni unità deve dare un contributo utile con qualunque sottoinsieme di compagne.
+- **Un ensemble implicito.** Ogni maschera seleziona una rete più piccola, quella formata dalle sole unità accese. Una rete con $n$ unità spegnibili contiene $2^n$ reti di questo tipo, e tutte condividono gli stessi pesi. L'addestramento le allena tutte insieme, ognuna per pochissimi passi, e la rete completa usata in inferenza ne approssima la media (articolo originale: Srivastava e coautori, 2014).
+
+C'è una conseguenza pratica da subito: il dropout si applica **solo durante l'addestramento** (*train mode*). In inferenza (*eval mode*) si accendono tutte le unità. Ma durante l'addestramento ne era accesa in media solo una frazione $1-p$, quindi i segnali che arrivano allo strato successivo hanno una dimensione diversa: serve una correzione di scala. È la domanda a cui risponde questa lezione, ed è anche la prima cosa da sbagliare quando si implementa il dropout a mano.
+
+Nell'anteprima in cima alla pagina muovi $p$ e guarda la rete: a ogni passo una maschera nuova spegne alcune unità (cerchi vuoti con una croce) e i loro collegamenti (tratteggiati). Nel laboratorio completo una piccola rete viene addestrata davvero, nel tuo browser, su 12 punti rumorosi, e le sue curve di loss con e senza dropout sono messe a confronto.
+
+<Callout type="notation">
+
+- $p$ è la probabilità di **spegnere** ogni unità, con $0 \le p < 1$. Attenzione: l'articolo originale e il corso di Andrew Ng usano invece la probabilità di **tenere** l'unità (*keep probability*), che qui è $1-p$. PyTorch e questo sito usano $p$ = probabilità di spegnere.
+- $m^{(l)}_j \in \{0, 1\}$ è la maschera dell'unità $j$ dello strato $l$ ($1$ = accesa) e $\mathbf{m}^{(l)}$ il vettore delle maschere dello strato. Il simbolo $\odot$ è il prodotto componente per componente.
+- $\mathbf{a}^{(l)}$ sono le attivazioni dello strato $l$, come nella lezione 1.3, e $\tilde{\mathbf{a}}^{(l)}$ le stesse dopo il dropout. Il dropout agisce sugli strati nascosti $l = 1, \dots, L-1$, dove $L$ è il numero di strati di pesi.
+- $H$ è la larghezza di uno strato nascosto (nel laboratorio $H = 32$) e $t$ l'indice del passo di addestramento.
+- $\mathcal{L}_{\mathrm{train}}$ e $\mathcal{L}_{\mathrm{val}}$ sono la loss di addestramento e di validazione calcolate **con il dropout spento**, $\sigma^2$ è il rumore irriducibile (lezione 3.1).
+
+</Callout>
+
+## Formalizzazione
+
+Lo strato $l$ produce le attivazioni $\mathbf{a}^{(l)}$ (lezione 1.3). Con il dropout, in addestramento, prima di passarle allo strato successivo si estrae una maschera casuale e si fa
+
+$$
+\begin{aligned}
+m^{(l)}_j &\sim \mathrm{Bernoulli}(1-p)\ \text{(indipendenti)} \\
+\tilde{\mathbf{a}}^{(l)} &= \frac{1}{1-p}\,\mathbf{m}^{(l)} \odot \mathbf{a}^{(l)} \\
+\mathbf{z}^{(l+1)} &= \mathbf{W}^{(l+1)}\,\tilde{\mathbf{a}}^{(l)} + \mathbf{b}^{(l+1)}
+\end{aligned}
+$$
+
+cioè $m^{(l)}_j = 1$ con probabilità $1-p$ e $m^{(l)}_j = 0$ con probabilità $p$. L'ultimo passaggio è il solito strato della lezione 1.3, che riceve $\tilde{\mathbf{a}}^{(l)}$ al posto di $\mathbf{a}^{(l)}$. Il fattore $1/(1-p)$ è la scalatura del **dropout invertito** (*inverted dropout*): si applica durante l'addestramento, così in inferenza non c'è niente da correggere e la rete si usa com'è:
+
+$$
+\tilde{\mathbf{a}}^{(l)} = \mathbf{a}^{(l)}
+$$
+
+(inferenza: nessuna maschera, nessuna scalatura).
+
+La maschera è nuova a ogni passo $t$ e, nell'implementazione standard, anche per ogni esempio del batch. Di solito si applica agli strati nascosti, non all'uscita; sull'ingresso si usa a volte con una $p$ piccola.
+
+Un esempio con numeri. Prendi uno strato con $\mathbf{a} = (1,\ 2,\ 0.5,\ 3)$ e $p = 0.5$, quindi $1/(1-p) = 2$, e supponi che l'estrazione dia $\mathbf{m} = (1,\ 0,\ 1,\ 0)$. Allora
+
+$$
+\tilde{\mathbf{a}} = 2\,\mathbf{m} \odot \mathbf{a} = (2,\ 0,\ 1,\ 0)
+$$
+
+Un neurone dello strato successivo con pesi $\mathbf{w} = (0.5,\ -1,\ 2,\ 0.25)$ e bias $0.1$ calcola in addestramento $z = 0.5\cdot 2 + 2\cdot 1 + 0.1 = 3.1$. In inferenza (tutte le unità accese, nessuna scalatura) calcola invece
+
+$$
+z = 0.5\cdot 1 - 1\cdot 2 + 2\cdot 0.5 + 0.25\cdot 3 + 0.1 = 0.35
+$$
+
+ I due valori sono molto diversi, perché una singola estrazione è rumorosa. Ma la media di $z$ su tutte le $2^4 = 16$ maschere possibili vale esattamente $0.35$: la derivazione spiega perché.
+
+Anche il passo all'indietro segue la maschera: poiché $\tilde a_j = m_j\,a_j/(1-p)$,
+
+$$
+\frac{\partial \mathcal{L}}{\partial a^{(l)}_j} = \frac{m^{(l)}_j}{1-p}\,\frac{\partial \mathcal{L}}{\partial \tilde a^{(l)}_j}
+$$
+
+Un'unità spenta riceve gradiente $0$: in quel passo i pesi che la alimentano non vengono aggiornati da quell'esempio.
+
+Il dropout cambia anche *che cosa* si minimizza. Non è più $\mathcal{L}(\boldsymbol{\theta})$ ma la loss **media sulle maschere**,
+
+$$
+\mathcal{J}(\boldsymbol{\theta}) = \mathbb{E}_{\mathbf{m}}\big[\mathcal{L}(\boldsymbol{\theta};\,\mathbf{m})\big]
+$$
+
+di cui ogni passo usa una stima con una sola maschera: è un rumore in più, oltre a quello dei mini-batch (lezione 2.4). Per questo la loss misurata durante l'addestramento con il dropout acceso è più alta e più rumorosa di quella con tutte le unità accese, e servono più passi per convergere.
+
+Il laboratorio usa una rete $1 \to 32 \to 32 \to 1$ con attivazione ReLU e dropout sui due strati nascosti. La addestra con Adam (lezione 2.5), $\eta = 0.02$, a pieno batch, per 800 passi, su $N = 12$ punti con rumore $\sigma = 0.3$ (quindi $\sigma^2 = 0.09$), e misura la loss di validazione su 200 punti nuovi.
+
+### Modalità train e modalità eval
+
+Le librerie hanno due modalità. In PyTorch `model.train()` accende le maschere e `model.eval()` le spegne: lo stesso vale per i livelli di normalizzazione (lezione 3.4), che si comportano in modo diverso nelle due modalità. Lo strato è `nn.Dropout(p)` e `p` è la probabilità di **spegnere**, come in questa lezione.
+
+<Callout type="mistake">
+
+**Valutare con il dropout acceso, oppure spegnerlo senza la scalatura.** Sono due errori opposti con lo stesso sintomo: addestramento e inferenza non coincidono. In PyTorch, dimenticare `model.eval()` lascia le maschere attive in validazione e in test: le predizioni diventano casuali e due chiamate sullo stesso ingresso danno risultati diversi. Se invece scrivi il dropout a mano e dimentichi il fattore $1/(1-p)$ in addestramento (o il fattore $1-p$ sui pesi in inferenza), ogni strato nascosto con dropout riceve in inferenza segnali circa $1/(1-p)$ volte troppo grandi. Nello scenario *Medio* del laboratorio, con $p = 0.5$, la loss di validazione passa da $0.12$ a $1.27$ se la scalatura viene dimenticata.
+
+</Callout>
+
+## Derivazione
+
+Rispondiamo a quattro domande: (1) perché proprio $1/(1-p)$? (2) che cosa penalizza il dropout, cioè in che senso regolarizza? (3) in che senso è un ensemble? (4) come si leggono i numeri del laboratorio?
+
+### Passo 1: il valore atteso di un'unità con maschera
+
+La maschera $m$ di un'unità vale $1$ con probabilità $1-p$ e $0$ con probabilità $p$, quindi $\mathbb{E}[m] = 1\cdot(1-p) + 0\cdot p = 1-p$. Per un'unità con attivazione $a$ (un numero fissato, nel momento in cui estraiamo la maschera)
+
+$$
+\mathbb{E}[m\,a] = (1-p)\,a
+$$
+
+Senza correzione, il neurone successivo vedrebbe in media $(1-p)\,a$ in addestramento e $a$ in inferenza: un fattore $1/(1-p)$ di differenza. Con la scalatura invece
+
+$$
+\mathbb{E}\!\left[\frac{m}{1-p}\,a\right] = \frac{1-p}{1-p}\,a = a
+$$
+
+Un esempio numerico: $a = 3.2$ e $p = 0.2$. L'unità vale $0$ con probabilità $0.2$ e $3.2$ con probabilità $0.8$: la media è $0.8\cdot 3.2 = 2.56 = (1-p)\,a$. Con la scalatura i valori possibili sono $0$ e $3.2/0.8 = 4$, con le stesse probabilità, e la media è $0.8\cdot 4 = 3.2 = a$.
+
+### Passo 2: per lo strato successivo la media è esatta
+
+Il neurone $k$ dello strato successivo calcola $z_k = \sum_j W_{kj}\,\tilde a_j + b_k$. Il valore atteso è lineare (e per la linearità non serve l'indipendenza delle maschere), quindi
+
+$$
+\begin{aligned}
+\mathbb{E}[z_k] &= \sum_j W_{kj}\,\mathbb{E}[\tilde a_j] + b_k \\
+&= \sum_j W_{kj}\,a_j + b_k
+\end{aligned}
+$$
+
+che è esattamente il valore che lo stesso neurone calcola in inferenza con tutte le unità accese. Nell'esempio della Formalizzazione: la media su 16 maschere vale $0.35$, il valore di inferenza.
+
+Senza scalatura il risultato cambierebbe in $\mathbb{E}[z_k] = (1-p)\sum_j W_{kj}\,a_j + b_k$: la parte dei pesi in inferenza è $1/(1-p)$ volte più grande di quella vista in addestramento (il bias, che non viene spento, non cambia). Con la ReLU, che è omogenea di grado uno ($\mathrm{ReLU}(c\,z) = c\,\mathrm{ReLU}(z)$ se $c > 0$), e bias piccoli, questi fattori si compongono tra gli strati. Nel laboratorio il dropout è su due strati: l'uscita può risultare fino a $1/(1-p)^2$ volte troppo grande, cioè $4$ volte per $p = 0.5$ e $25$ volte per $p = 0.8$. È il motivo per cui le predizioni dello scenario *Medio* sono lontanissime dai dati.
+
+Esiste una variante equivalente in media, quella dell'articolo originale: non si scala in addestramento, e in inferenza si moltiplicano per $1-p$ i pesi in uscita dagli strati con dropout. Il dropout invertito è oggi la scelta comune perché lascia invariato il codice di inferenza.
+
+### Passo 3: la varianza introdotta dal dropout
+
+La media non basta: il dropout aggiunge rumore. La maschera ha varianza $p(1-p)$ (è una Bernoulli), quindi per un'unità scalata
+
+$$
+\begin{aligned}
+\mathrm{Var}\!\left(\frac{m}{1-p}\,a\right) &= \frac{a^2}{(1-p)^2}\,p\,(1-p) \\
+&= a^2\,\frac{p}{1-p}
+\end{aligned}
+$$
+
+Con $a = 3.2$ e $p = 0.2$: $10.24 \cdot 0.25 = 2.56$. Si può verificare dal Passo 1: i valori $0$ e $4$ hanno media quadratica $0.8\cdot 16 = 12.8$, e $12.8 - 3.2^2 = 2.56$. Il fattore $p/(1-p)$ vale $0.25$ per $p = 0.2$, vale $1$ per $p = 0.5$ e vale $4$ per $p = 0.8$: il rumore cresce in fretta con $p$, ed è il primo motivo per cui una $p$ troppo alta fa male.
+
+### Passo 4: il dropout come regolarizzazione (modello lineare)
+
+Per vedere *che cosa* viene penalizzato, studiamo il caso in cui i conti si fanno esattamente: un modello lineare $\hat y = \sum_j w_j\,\tilde x_j$ con dropout sulle feature, $\tilde x_j = m_j x_j/(1-p)$. Se $y$ è fissato, per qualunque variabile casuale $\hat y$ vale
+
+$$
+\mathbb{E}\big[(y - \hat y)^2\big] = \big(y - \mathbb{E}[\hat y]\big)^2 + \mathrm{Var}(\hat y)
+$$
+
+Dal Passo 1 la media è $\mathbb{E}[\hat y] = \mathbf{w}^{\top}\mathbf{x}$; con maschere indipendenti le varianze si sommano e, dal Passo 3,
+
+$$
+\mathrm{Var}(\hat y) = \sum_j w_j^2\,x_j^2\,\frac{p}{1-p}
+$$
+
+Mettendo insieme:
+
+$$
+\begin{aligned}
+\mathbb{E}\big[(y - \hat y)^2\big] &= \big(y - \mathbf{w}^{\top}\mathbf{x}\big)^2 \\
+&\quad + \frac{p}{1-p}\sum_j w_j^2\,x_j^2
+\end{aligned}
+$$
+
+Il primo termine è l'errore quadratico di sempre. Il secondo è una penalità di tipo L2 (*ridge*, lezione 3.2), con un peso diverso per ogni feature perché dipende da $x_j^2$: costa di più avere pesi grandi su feature grandi. Una verifica con numeri: $\mathbf{x} = (1,\ 2)$, $\mathbf{w} = (1,\ 0.5)$, $y = 2.5$ e $p = 0.5$. Le quattro maschere, ognuna con probabilità $1/4$, danno $\hat y = 2\,(m_1 + m_2)$, cioè $0$, $2$, $2$, $4$, con errori quadratici $6.25$, $0.25$, $0.25$, $2.25$: la media è $9/4 = 2.25$. La formula dà
+
+$$
+(2.5 - 2)^2 + 1\cdot(1\cdot 1 + 0.25\cdot 4) = 0.25 + 2 = 2.25
+$$
+
+
+
+Per una rete con unità nonlineari il conto non è esatto, ma il messaggio resta: il rumore delle maschere costa di più alle soluzioni che dipendono da poche unità con pesi grandi, e le costringe a distribuire il lavoro. Per questo il dropout è un regolarizzatore e si combina bene con la penalità L2 della lezione 3.2.
+
+### Passo 5: l'ensemble implicito e la regola di scalatura dei pesi
+
+Con $n$ unità spegnibili ci sono $2^n$ maschere possibili. Nel laboratorio $n = 2\cdot 32 = 64$, quindi $2^{64} \approx 1.8\cdot 10^{19}$ sotto-reti, mentre l'addestramento estrae $800\cdot 12 = 9600$ maschere: una frazione di circa $5\cdot 10^{-16}$. Nessuna sotto-rete viene addestrata a fondo, ma i pesi sono condivisi, quindi allenare una sotto-rete migliora anche le altre.
+
+La predizione dell'ensemble sarebbe la media sulle maschere,
+
+$$
+\bar y(\mathbf{x}) = \mathbb{E}_{\mathbf{m}}\big[f(\mathbf{x};\mathbf{m})\big]
+$$
+
+impossibile da calcolare con $2^n$ termini. La **regola di scalatura dei pesi** (*weight scaling inference rule*) la approssima valutando una sola volta la rete completa. Per un modello lineare è esatta (Passo 2). Per una rete profonda con attivazioni nonlineari è un'approssimazione che nella pratica funziona bene.
+
+<Callout type="deep-dive" title="Perché la regola di scalatura è solo approssimata">
+
+Il valore atteso passa attraverso una funzione lineare ma non attraverso una nonlineare: in generale $\mathbb{E}[\sigma(z)] \neq \sigma(\mathbb{E}[z])$ (disuguaglianza di Jensen per le funzioni convesse). Un esempio con la ReLU: se la preattivazione $z$ vale $-1$ oppure $3$ con probabilità $1/2$ ciascuna, allora $\mathbb{E}[z] = 1$ e $\mathrm{ReLU}(\mathbb{E}[z]) = 1$, ma $\mathbb{E}[\mathrm{ReLU}(z)] = 1.5$ (la metà delle volte $0$, la metà $3$). L'inferenza con tutte le unità accese calcola il primo numero, mentre l'ensemble medierebbe il secondo. La differenza è piccola quando $z$ varia poco da una maschera all'altra, cioè quando $p$ è piccola o gli strati sono larghi, e aumenta con $p$.
+
+</Callout>
+
+### Passo 6: i numeri del laboratorio
+
+Con il campione fisso del laboratorio ($N = 12$, $\sigma^2 = 0.09$) i risultati dopo 800 passi, calcolati con dropout spento, sono questi:
+
+- $p = 0$: $\mathcal{L}_{\mathrm{train}} \approx 0.004$ e $\mathcal{L}_{\mathrm{val}} \approx 0.46$, più di $5$ volte il rumore. La rete ha memorizzato i punti, compreso il rumore: overfitting.
+- $p = 0.5$: $\mathcal{L}_{\mathrm{train}} \approx 0.07$ e $\mathcal{L}_{\mathrm{val}} \approx 0.12$. Il gap scende da circa $0.46$ a circa $0.05$. La loss di addestramento *sale*: il dropout non aiuta a stimare meglio i dati visti, impedisce di memorizzarli.
+- $p = 0.8$: $\mathcal{L}_{\mathrm{train}} \approx 0.35$ e $\mathcal{L}_{\mathrm{val}} \approx 0.39$. In media restano accese solo $(1-p)\,H = 6.4$ unità su $32$ per strato e il rumore del Passo 3 vale $p/(1-p) = 4$ volte $a^2$: la rete non riesce nemmeno a seguire i punti di addestramento (underfitting).
+
+La loss che Adam minimizza, con il dropout acceso, a $p = 0.5$ vale circa $0.14$, più del doppio di quella misurata con tutte le unità accese sugli stessi punti ($0.07$): con la scalatura giusta la rete completa, che approssima la media dell'ensemble, sbaglia *meno* della sotto-rete media, come prevede la convessità della loss quadratica. Senza scalatura (stesso $p = 0.5$) le due quantità si separano: circa $0.11$ con dropout acceso, circa $0.84$ con dropout spento. È il campanello d'allarme che il laboratorio mostra come «addestramento e inferenza non coincidono».
+
+Un avvertimento: sono i risultati di un solo campione di 12 punti. Ripetendo lo stesso esperimento su 40 campioni diversi (stessa rete, stesso addestramento), con $p = 0.5$ rispetto a $p = 0$ la loss di addestramento sale in tutti e 40 i casi e il gap si riduce in 35, ma la loss di validazione è più bassa solo in 26 su 40. La mediana della loss di validazione passa da $0.21$ a $0.18$, il caso peggiore da $3.2$ a $0.50$: con pochi dati il dropout serve soprattutto a evitare i casi peggiori, quelli in cui la rete, senza freni, oscilla tra due punti vicini. La scalatura dimenticata, invece, peggiora la loss di validazione di più del doppio in 36 casi su 40.
+
+## Il dropout nella pratica
+
+**Valori tipici.** Nei livelli completamente connessi si parte spesso da $p = 0.5$ negli strati nascosti, valore proposto nell'articolo originale, e da una $p$ molto più piccola (circa $0.1$–$0.2$) sull'ingresso. Come ogni iperparametro (lezione 3.1) si sceglie con la validazione: nel laboratorio la loss di validazione migliore si trova per valori intermedi, e sia $p = 0$ sia $p = 0.8$ sono peggiori.
+
+**Reti convoluzionali.** Le attivazioni vicine di una mappa di feature sono molto correlate: spegnere un pixel alla volta toglie poca informazione, perché i vicini la contengono ancora. Per questo si usano varianti che spengono canali interi (*spatial dropout*) o blocchi contigui (*DropBlock*). Il dropout può anche interagire male con la normalizzazione (lezione 3.4): il dropout cambia la varianza delle attivazioni tra addestramento e inferenza, e la normalizzazione si aspetta di vedere statistiche stabili.
+
+**Transformer.** Nell'architettura originale ($P_{\text{drop}} = 0.1$ nel modello base) il dropout viene applicato all'uscita di ogni sottostrato (attenzione e rete feed-forward) *prima* che si sommi alla connessione residua (lezione 3.5) e alla somma di embedding e codifica posizionale; molte implementazioni lo applicano anche ai pesi di attenzione (*attention dropout*).
+
+**Modelli linguistici di grandi dimensioni.** Nel pre-addestramento di diversi grandi modelli linguistici il dropout è assente o molto piccolo. Una spiegazione plausibile è che i dati sono enormi e ogni esempio viene visto circa una volta, quindi il modello non ha occasione di memorizzare e l'overfitting è un rischio minore, mentre un regolarizzatore rallenterebbe l'addestramento; non è però una regola universale, e il dropout (spesso con $p$ intorno a $0.1$) resta comune nel fine-tuning, nei modelli addestrati su più epoche e nei dataset piccoli.
+
+**Incertezza.** Tenendo il dropout acceso anche in inferenza e mediando molte predizioni si ottiene una stima dell'incertezza (*Monte Carlo dropout*): è un uso deliberato, diverso dall'errore descritto sopra.
+
+**Costo.** Il dropout rende l'addestramento più rumoroso, e servono più passi per raggiungere la stessa loss di addestramento. Insieme all'arresto anticipato (lezione 3.6) e alla penalità L2 (lezione 3.2) fa parte della cassetta degli attrezzi contro l'overfitting.
+
+## Riepilogo
+
+- Il **dropout** spegne a caso ogni unità nascosta con probabilità $p$ a ogni passo di addestramento: $\tilde{\mathbf{a}} = \mathbf{m} \odot \mathbf{a}/(1-p)$ con $m_j \sim \mathrm{Bernoulli}(1-p)$.
+- Il fattore $1/(1-p)$ (**dropout invertito**) mantiene invariato il valore atteso: $\mathbb{E}[\tilde a_j] = a_j$. Per questo in inferenza si usa la rete completa senza maschere né correzioni; dimenticare la scalatura rende le attivazioni circa $1/(1-p)$ volte troppo grandi per strato.
+- Il dropout aggiunge rumore di varianza $a^2\,p/(1-p)$ per unità. Su un modello lineare equivale a una penalità L2 pesata dai dati, $\tfrac{p}{1-p}\sum_j w_j^2 x_j^2$, ed è un ensemble implicito di $2^n$ sotto-reti che condividono i pesi.
+- Si gestisce con `model.train()` e `model.eval()`: valutare con il dropout acceso, o spegnerlo senza la scalatura, dà predizioni sbagliate.
+- Una $p$ troppo piccola non regolarizza, una $p$ troppo grande va in underfitting: nel laboratorio $p = 0$ memorizza il rumore e $p = 0.8$ non riesce nemmeno a seguire i punti.
+- Oggi si usa nei livelli completamente connessi, nei Transformer (sulle uscite dei sottostrati e sull'attenzione) e nel fine-tuning; nel pre-addestramento di molti grandi modelli linguistici è spesso assente o molto piccolo. Lezioni collegate: overfitting (3.1), regolarizzazione L2 (3.2), normalizzazione (3.4), connessioni residue (3.5).

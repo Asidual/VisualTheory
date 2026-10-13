@@ -1,0 +1,175 @@
+## Intuition
+
+A deeper network should be at least as good as a shallower one: it would be enough for the extra layers to do nothing, that is, to compute the identity function. In practice that does not happen. He and colleagues (2015) observed, on CIFAR-10, that a "plain" network of 56 layers had a *higher* error on the training set than one of 20 layers, and the phenomenon is called the **degradation problem**. It is not overfitting, which would lower the training error and raise the validation error (lesson 3.1): here it is the optimization that fails to find even a solution that exists. For an ordinary layer, learning "do nothing" is surprisingly hard: it would need a matrix $\mathbf{W}$ that returns the input unchanged, passing through a nonlinearity on the way.
+
+The idea of **residual blocks** is to change what the layer has to learn. Instead of asking the block to compute the desired function $H(\mathbf{x})$ directly, we ask it to compute the **residual** $F(\mathbf{x}) = H(\mathbf{x}) - \mathbf{x}$, the difference from what is already there, and the output is
+
+$$
+\mathbf{y} = \mathbf{x} + F(\mathbf{x})
+$$
+
+The sum with $\mathbf{x}$ is the **shortcut** (*skip connection*). This small change has two effects, and it is worth keeping them apart:
+
+- **In the forward pass**: if the identity is needed, $F(\mathbf{x}) = \mathbf{0}$ is enough, for example with small or zero weights. Adding a block cannot make the network worse at the start: in the worst case nothing changes.
+- **In the backward pass**: the derivative of $\mathbf{x} + F(\mathbf{x})$ is $1 + F'(\mathbf{x})$, not $F'(\mathbf{x})$. The "$1 +$" is a direct road for the gradient, and it breaks the product of many small factors that made the signal vanish in lesson 2.8.
+
+In the preview at the top of the page move the depth: the dashed line is the plain network, the solid one is the same network with shortcuts. With 20 sigmoid layers the first loses twelve orders of magnitude of gradient, the second does not. The rest of the lesson explains *why*, and where this advantage ends.
+
+<Callout type="notation">
+
+- $L$ is the number of layers; $\mathbf{W}^{(l)}$ the weights of layer $l$, with $l = 1$ next to the input and $l = L$ next to the output. $\mathbf{z}^{(l)}$ are the pre-activations, $\varphi$ the activation, $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ the error of the layer and $\mathbf{g}^{(l)} = \partial\mathcal{L}/\partial\mathbf{W}^{(l)}$ its gradient: as in lessons 2.3 and 2.8.
+- $F$ is the **branch** of a block, $\mathbf{x}$ its input and $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$ its output. In the lab $F(\mathbf{z}) = \beta\,\mathbf{W}\varphi(\mathbf{z})$, where $\beta$ is the **branch scale** (in the original ResNets $\beta = 1$).
+- $\mathbf{I}$ is the identity matrix, $\mathbf{D}^{(l)} = \operatorname{diag}\big(\varphi'(\mathbf{z}^{(l)})\big)$ as in lesson 2.8, and $r = \|\mathbf{g}^{(1)}\|/\|\mathbf{g}^{(L)}\|$ is the ratio between the gradient of the first and of the last layer; $r_{\delta} = \|\boldsymbol{\delta}^{(1)}\|/\|\boldsymbol{\delta}^{(L)}\|$ is the same ratio for the error $\boldsymbol{\delta}$.
+- In the lab the first layer (the stem) and the last (the head) are ordinary layers: the residual blocks are layers $2, \dots, L-1$, so $L - 2$ blocks.
+
+</Callout>
+
+## Formalization
+
+### The residual block
+
+A block takes a vector $\mathbf{x}$ and returns $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$. For the sum to make sense, $F(\mathbf{x})$ must have the same dimension as $\mathbf{x}$; when a block changes dimension, a projection is used on the shortcut, $\mathbf{y} = \mathbf{W}_s\mathbf{x} + F(\mathbf{x})$, but in most blocks the shortcut is the pure identity, with no parameters.
+
+In the lab the block of layer $l$ is
+
+$$
+\mathbf{z}^{(l)} = \mathbf{z}^{(l-1)} + \beta\,\mathbf{W}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)
+$$
+
+while the plain network, with the same weights, computes $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)$. The only difference is the added term $\mathbf{z}^{(l-1)}$.
+
+### A chain of one variable
+
+The simplest case is one neuron per layer. A block computes $y = x + f(x)$ and its derivative is
+
+$$
+\frac{dy}{dx} = 1 + f'(x)
+$$
+
+For a stack of $B$ blocks $x_b = x_{b-1} + f_b(x_{b-1})$, the chain rule multiplies the derivatives:
+
+$$
+\frac{dx_B}{dx_0} = \prod_{b=1}^{B}\big(1 + f_b'\big) \qquad \text{versus} \qquad \prod_{b=1}^{B} f_b' \ \text{ for a stack without shortcuts}
+$$
+
+where $f_b'$ is the derivative of $f_b$ at the point $x_{b-1}$. An example with four blocks and $f_1' = 0.5$, $f_2' = -0.2$, $f_3' = 0.3$, $f_4' = 0.1$. Without shortcuts the product is $0.5\cdot(-0.2)\cdot 0.3\cdot 0.1 = -0.003$. With shortcuts it is $1.5\cdot 0.8\cdot 1.3\cdot 1.1 = 1.716$. With small factors the difference is huge: ten blocks with $f' = 0.1$ give $0.1^{10} = 10^{-10}$ without shortcuts and $1.1^{10} \approx 2.59$ with them.
+
+<Callout type="mistake">
+
+**Thinking that the shortcut always guarantees a gradient of order 1.** The "$1 +$" helps only if $f'$ is not close to $-1$: with $f' = -0.5$ repeated for ten blocks the residual product is $(1 - 0.5)^{10} \approx 9.8\cdot 10^{-4}$, exactly like $(-0.5)^{10}$ without shortcuts. And if $f'$ is positive and large, the product $\prod(1 + f')$ *grows*: with $f' = 1$ for fifty blocks it is $2^{50} \approx 1.1\cdot 10^{15}$. The shortcut removes the systematic push toward zero, it does not protect against explosion: that is why the scale $\beta$ exists.
+
+</Callout>
+
+### With vectors: the error recurrence
+
+In the network with several neurons per layer the derivative of the block becomes the Jacobian matrix $\mathbf{I} + \beta\,\mathbf{W}^{(l)}\mathbf{D}^{(l-1)}$, and the backpropagation recurrence (lesson 2.3) becomes, for $l = 2, \dots, L-1$,
+
+$$
+\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \beta\,\mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}
+$$
+
+instead of the plain network's $\boldsymbol{\delta}^{(l-1)} = \mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}$. The first term, $\boldsymbol{\delta}^{(l)}$, goes through the shortcut without being multiplied by anything. The gradient of the weights of a block is $\mathbf{g}^{(l)} = \beta\,\boldsymbol{\delta}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)^{\top}$ (for one example; for a batch the contributions are summed): it is $\beta$ times that of the plain network, for the same $\boldsymbol{\delta}^{(l)}$.
+
+### The residual stream
+
+If all the blocks are unrolled, the network becomes a sum. Calling $\mathbf{x}_b$ the output of block $b$ and $F_b$ its branch,
+
+$$
+\mathbf{x}_B = \mathbf{x}_0 + \sum_{b=1}^{B} F_b(\mathbf{x}_{b-1})
+$$
+
+One vector, the **residual stream**, runs through the whole network, and every block *reads* its current content and *writes* a contribution to be added. This is the reading used for Transformers: every attention block and every MLP adds its own contribution to the same stream (lesson 7.4). It is also why an experiment such as "remove one block and see what changes" makes sense: the other blocks see an almost identical stream.
+
+### Pre-activation blocks
+
+In the original ResNets the output went through an activation after the sum: $\mathbf{y} = \varphi\big(\mathbf{x} + F(\mathbf{x})\big)$. Later work (He et al., 2016) showed that it is better to put the activations (and the normalizations, lesson 3.4) *inside* the branch, $\mathbf{y} = \mathbf{x} + F\big(\varphi(\mathbf{x})\big)$: then there is no function on the shortcut any more, and the derivative along it is exactly $\mathbf{I}$, without a factor $\varphi'$. It is the form used by the lab and, with the normalization before each branch, by many modern Transformers.
+
+## Derivation
+
+Here we show (1) that the gradient of a block always contains a direct term from the output, (2) what happens in one dimension with positive factors and why the scale $\beta$ matters, (3) how the norm of the error grows in a wide network with random weights, and (4) why a residual network can start from zero weights.
+
+### Step 1: unrolling the network forward
+
+In the lab, with $\mathbf{z}^{(l)} = \mathbf{z}^{(l-1)} + \beta\mathbf{W}^{(l)}\varphi(\mathbf{z}^{(l-1)})$ for $l = 2, \dots, L-1$, adding up the $L-2$ equalities makes the intermediate terms cancel:
+
+$$
+\mathbf{z}^{(L-1)} = \mathbf{z}^{(1)} + \sum_{l=2}^{L-1}\beta\,\mathbf{W}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)
+$$
+
+The input layer $\mathbf{z}^{(1)} = \mathbf{W}^{(1)}\mathbf{x}$ arrives at the end unchanged, plus the sum of the contributions of the branches.
+
+### Step 2: the gradient always has a direct term
+
+Let $\mathbf{u}^{(l)} = \beta\,\mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}$ be the contribution of the branch of block $l$. The recurrence of the formalization says $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \mathbf{u}^{(l)}$ for $l = 2, \dots, L-1$. Adding from $l = m+1$ to $L-1$ the intermediate terms cancel (telescoping sum) and for every $m = 1, \dots, L-1$
+
+$$
+\boldsymbol{\delta}^{(m)} = \boldsymbol{\delta}^{(L-1)} + \sum_{l=m+1}^{L-1}\mathbf{u}^{(l)}
+$$
+
+The error of *any* layer contains the whole of $\boldsymbol{\delta}^{(L-1)}$, the one that comes from the output, plus correction terms that come from the branches. The plain network has nothing like it: $\boldsymbol{\delta}^{(m)}$ is a product of $L - m$ matrices $\mathbf{D}\mathbf{W}^{\top}$ applied to $\boldsymbol{\delta}^{(L)}$ and no addend survives without being multiplied.
+
+<Callout type="insight">
+
+The direct term explains why in the lab, with the sigmoid and $L = 20$, the network with shortcuts has $r \approx 0.20$ while the plain one has $r \approx 1.4\cdot 10^{-12}$. It is not $r \approx 1$ because the last layer, the head, is not a block: the step backward from the head multiplies the error by about $0.16$ (in the plain network, by $0.25$), and it is the *only* small factor left; the $18$ blocks together multiply it by $1.30$, so $0.16\cdot 1.30 \approx 0.21 = r_{\delta}$. With $L = 50$ the plain network falls to $r \approx 5\cdot 10^{-32}$ and the one with shortcuts to $r \approx 0.25$: the $48$ blocks are worth $2.04$ and the head $0.12$. Adding blocks does not add small factors.
+
+</Callout>
+
+### Step 3: the one-variable case
+
+If all the derivatives $f_b'$ are $\geq 0$, the product $\prod(1 + f_b')$ expands into a sum of terms that are all non-negative: the first is $1$, then $\sum f_b'$, then the pairwise products and so on. Hence
+
+$$
+1 + \sum_{b=1}^{B} f_b' \;\leq\; \prod_{b=1}^{B}\big(1 + f_b'\big) \;\leq\; e^{\sum_b f_b'}
+$$
+
+where the right-hand inequality follows from $1 + t \leq e^t$ for every $t$, applied to each factor. The product never falls below $1$, and it grows at most like the exponential of the *sum* of the derivatives: this sum is what the explosion depends on. If the branch is scaled by $\beta$ and the derivative of the unscaled branch is at most $1$, every $f_b' \leq \beta$ and the sum is at most $\beta B$. Choosing $\beta = 1/B$ keeps the upper bound below $e$: for $B = 50$ and $f_b' = 1/50$, $(1 + 1/50)^{50} \approx 2.69 \leq e \approx 2.72$, against $2^{50} \approx 1.1\cdot 10^{15}$ for $f_b' = 1$.
+
+### Step 4: the vector case, on average
+
+With matrices, we start from the recurrence $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \mathbf{u}^{(l)}$ and compute the squared norm:
+
+$$
+\|\boldsymbol{\delta}^{(l-1)}\|^2 = \|\boldsymbol{\delta}^{(l)}\|^2 + 2\,\boldsymbol{\delta}^{(l)\top}\mathbf{u}^{(l)} + \|\mathbf{u}^{(l)}\|^2
+$$
+
+The cross term is $2\beta\,\boldsymbol{\delta}^{(l)\top}\mathbf{D}^{(l-1)}\mathbf{W}^{(l)\top}\boldsymbol{\delta}^{(l)}$, a *linear* function of $\mathbf{W}^{(l)}$. The weights have zero mean and, to a first approximation, $\boldsymbol{\delta}^{(l)}$ and $\mathbf{D}^{(l-1)}$ are independent of $\mathbf{W}^{(l)}$ ($\mathbf{D}^{(l-1)}$ depends on the layers before $l$; $\boldsymbol{\delta}^{(l)}$ on those after it, and on $\mathbf{W}^{(l)}$ only through the error at the output), so the expected value of the cross term is about zero. For the third term the approximation of lesson 2.8 holds: $\mathbb{E}\|\beta\mathbf{D}\mathbf{W}^{\top}\boldsymbol{\delta}\|^2 \approx \beta^2\rho^2\|\boldsymbol{\delta}\|^2$, with $\rho = c\sqrt{\kappa m}$ the per-layer factor of the plain network. Therefore
+
+$$
+\mathbb{E}\,\|\boldsymbol{\delta}^{(l-1)}\|^2 \approx \big(1 + \beta^2\rho^2\big)\,\|\boldsymbol{\delta}^{(l)}\|^2 \qquad\Longrightarrow\qquad \text{factor per block} \approx \sqrt{1 + \beta^2\rho^2}
+$$
+
+The factor per block is always $\geq 1$ (on average and up to the approximations): **the expected norm of the error cannot decrease when crossing a block**. If $\rho$ is small, as for the sigmoid, the factor is close to $1$ and the error stays practically intact; if $\rho$ is close to $1$ and $\beta = 1$ the factor is $\approx\sqrt{2}$ per block and the error *explodes* exponentially. In the lab, with the sigmoid and $L = 20$, the $18$ blocks multiply the error by $1.30$ in total, about $1.015$ per block, and no block shrinks it by more than 2%; the head multiplies it by $0.16$. The lab also computes an estimate of the mean factor per layer (head included) using the value $m$ measured on the network itself, and compares it with the measurement: with tanh, $L = 14$ and $\beta = 0.3$ the estimate is $0.982$ and the measurement $0.982$; with $\beta = 1$ the estimate is $1.051$ and the measurement $1.037$.
+
+With ReLU and the He scale the estimate says "about $\sqrt{2}$ per block, hence exponential growth". The lab, with $L = 20$ and $\beta = 1$, measures about $1.6$ per block, $r_{\delta} \approx 7\cdot 10^{3}$ (the error at the first layer is seven thousand times that of the last) and a total norm of $4.5\cdot 10^{8}$, against $2\cdot 10^{2}$ for the plain network. The estimate gives the trend but not the value: the independence approximations do not fully hold with ReLU. Lowering $\beta$ to $0.3$ brings the total norm down to $4\cdot 10^{2}$.
+
+<Callout type="deep-dive" title="How many paths does a stack of blocks have">
+
+Expanding the product of the one-variable chain gives a sum over the **subsets** of blocks: every subset $S$ contributes $\prod_{b \in S} f_b'$. With four blocks there are $2^4 = 16$ subsets, and for the example of the formalization their sum is $1.716$, equal to $1.5\cdot 0.8\cdot 1.3\cdot 1.1$. Reading each subset as a **path** that goes through the branches of $S$ and skips the others, a network with $B$ blocks contains $2^B$ paths of different lengths, most of them "half long". Veit and colleagues (2016) argue that a ResNet behaves like an ensemble of shallow networks, and that the very long paths contribute little to the gradient: this is consistent with the fact that removing a single block from a trained ResNet hurts the result only a little.
+
+</Callout>
+
+### Step 5: zero initialization
+
+Suppose you set all the weights of the blocks to zero, $\mathbf{W}^{(l)} = \mathbf{0}$ for $l = 2, \dots, L-1$. In the residual network every block is the identity, $\mathbf{z}^{(l)} = \mathbf{z}^{(l-1)}$, and from the recurrence $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)}$ for every $l$: the error reaches the bottom intact. The gradient of each block is $\mathbf{g}^{(l)} = \beta\,\boldsymbol{\delta}^{(l)}\varphi\big(\mathbf{z}^{(l-1)}\big)^{\top}$, which is in general nonzero, so **every block starts learning right away**. In the plain network with all weights zero, instead, $\boldsymbol{\delta}^{(l-1)} = \mathbf{D}\mathbf{0}^{\top}\boldsymbol{\delta}^{(l)} = \mathbf{0}$: the error vanishes at the first step back and nothing is learned in the layers before the last one. This is why in deep residual networks it is common to zero (or greatly reduce) the last layer of each branch, for example the parameter $\gamma$ of the last normalization (Goyal et al., 2017): the network starts as an identity and the blocks "switch on" as they are needed. The lab's scale $\beta$ has a similar effect.
+
+## When things go wrong
+
+**A branch that is too strong makes the signal explode.** As seen in step 4, with ReLU and $\beta = 1$ the gradient does not vanish, it explodes. In the lab, *Medium* scenario, press "Switch to ReLU": the status bar flags the divergence. Real deep residual networks keep the branch under control with a normalization (lesson 3.4) inside the branch, with a small scale $\beta$, or with the zero initial weights trick of step 5.
+
+**The shortcut is not magic.** It needs an $F$ that is not too close to $-\mathbf{I}$ (see the classic mistake above). A residual architecture can still overfit (lesson 3.1) and still needs a good learning rate (lesson 2.6). And the deep plain network is not always "broken": in the *Easy* scenario and, with tanh, even at $L = 14$, the gradient norms per layer are similar in the two networks.
+
+**Gradient norms do not tell the whole story.** The loss landscape tells more. The *Hard* scenario uses tanh with $L = 14$ and trains the plain network and the one with shortcuts on the same data and from the same initial weights; then it computes a flat slice of the loss around the point reached, in the style of Li and colleagues (2018). Two random directions in weight space, normalized row by row so that they have the same norm as the trained weights, define the plane; $\mathcal{L}$ is computed by moving by $a$ and $b$ times those directions, with $a, b \in [-0.5, 0.5]$. In the plain network only $21\%$ of the slice has $\mathcal{L} \leq 0.3$ and the median loss is $1.98$: a narrow valley. With shortcuts and $\beta = 0.3$ the share rises to $70\%$ and the median drops to $0.19$; with $\beta = 1$ the values are $51\%$ and $0.30$. Shortcuts widen the valley, but a branch that is too strong narrows it again. It is a single randomly chosen slice, on toy data, and not a proof: Li and colleagues use it on much larger networks (for example ResNets with 56 layers, with and without shortcuts) and with other precautions, and report that without shortcuts deep networks have chaotic landscapes.
+
+**The extreme case is in the *Medium* scenario.** The plain 20-layer sigmoid network, with the same training procedure (Adam, 1500 steps), does not leave the plateau $\mathcal{L} = \ln 2 \approx 0.693$ (the constant output of someone guessing between two classes): the slice is flat. With shortcuts the same network reaches $\mathcal{L} \approx 4\cdot 10^{-4}$.
+
+The [full lab](#lab) has three scenarios. **Easy** (*A shallow network*): three layers with tanh, the two networks are almost the same; try the sigmoid and depth $2$ (no block). **Medium** (*Deep sigmoid*): $20$ layers, the gradient of the plain network vanishes and that of the network with shortcuts does not; try ReLU and lower $\beta$, then open the loss landscape. **Hard** (*Loss landscapes*): the gradient norms are similar, the landscapes are not; compare $\beta = 0.3$ and $\beta = 1$.
+
+## Summary
+
+- A **residual block** computes $\mathbf{y} = \mathbf{x} + F(\mathbf{x})$: it learns a correction rather than a whole function. If the identity is needed, $F = \mathbf{0}$ is enough, so adding blocks does not make the network worse at the start.
+- The derivative of a block is $1 + F'(\mathbf{x})$ (in matrix form $\mathbf{I} + \partial F/\partial\mathbf{x}$). The gradient of a stack becomes $\prod(1 + f_b')$ rather than $\prod f_b'$: with ten factors of $0.1$, $2.59$ against $10^{-10}$.
+- The error recurrence becomes $\boldsymbol{\delta}^{(l-1)} = \boldsymbol{\delta}^{(l)} + \beta\mathbf{D}\mathbf{W}^{\top}\boldsymbol{\delta}^{(l)}$ and, by telescoping, $\boldsymbol{\delta}^{(m)} = \boldsymbol{\delta}^{(L-1)} + \sum_{l>m}\mathbf{u}^{(l)}$: the error of the output reaches every layer whole.
+- On average the norm of the error is multiplied by $\sqrt{1 + \beta^2\rho^2} \geq 1$ at every block: the gradient does not vanish, but it can **explode** if the branch is strong (large $\beta$, $\rho \approx 1$); hence the scale $\beta$, normalization and zero initialization.
+- The residual stream $\mathbf{x}_B = \mathbf{x}_0 + \sum_b F_b(\mathbf{x}_{b-1})$ is the reading used in Transformers (lesson 7.4). Pre-activation blocks keep the shortcut free of functions.
+- Shortcuts also make the loss landscape wider and smoother around the trained point (in the lab, on toy data), but they are not a guarantee: it depends on the strength of the branch.
+- This lesson closes the loop with 2.8 (the problem), 2.7 (the scale of the weights) and 3.4 (normalization, which keeps the branch under control).

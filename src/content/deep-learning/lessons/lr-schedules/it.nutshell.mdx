@@ -1,0 +1,7 @@
+Ogni passo di addestramento sposta i numeri interni di una rete di una certa quantità, il **learning rate** (*tasso di apprendimento*). Un valore fisso va male per tutto il viaggio: all'inizio servono passi lunghi, per fare molta strada; alla fine servono passi corti, perché i dati disturbano ogni passo e un passo lungo fa solo sbandare attorno al punto giusto. Per questo il learning rate si cambia nel tempo, seguendo un **programma** (*learning rate schedule*): spesso parte con pochi passi minuscoli di riscaldamento (*warmup*), poi cammina veloce e infine rallenta fino quasi a fermarsi.
+
+<Example title="parcheggiare l'auto">
+
+Arrivi in una città nuova. Sulla tangenziale vai veloce, perché devi fare molti chilometri; entrando nella via giusta rallenti; negli ultimi metri vai a passo d'uomo per infilarti nel posto senza toccare le altre auto. Se andassi sempre a passo d'uomo ci metteresti ore; se andassi sempre veloce non riusciresti mai a fermarti nel posto, e ogni piccolo scossone ti farebbe sbandare. Se la strada è sconosciuta o ghiacciata, i primi metri li fai piano, finché non capisci come risponde l'auto. La velocità è il learning rate, e il modo in cui la fai cambiare durante il viaggio è il programma.
+
+</Example>

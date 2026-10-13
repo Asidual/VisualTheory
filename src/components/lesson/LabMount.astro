@@ -19,6 +19,16 @@ import SelfAttention from '../../labs/self-attention/Lab';
 import SpaceWarping from '../../labs/space-warping/Lab';
 import VectorsMatrices from '../../labs/vectors-matrices/Lab';
 import WordEmbeddings from '../../labs/word-embeddings/Lab';
+import SgdMinibatch from '../../labs/sgd-minibatch/Lab';
+import Optimizers from '../../labs/optimizers/Lab';
+import LrSchedules from '../../labs/lr-schedules/Lab';
+import WeightInit from '../../labs/weight-init/Lab';
+import VanishingExploding from '../../labs/vanishing-exploding/Lab';
+import UniversalApproximation from '../../labs/universal-approximation/Lab';
+import L1L2Regularization from '../../labs/l1-l2-regularization/Lab';
+import Dropout from '../../labs/dropout/Lab';
+import Normalization from '../../labs/normalization/Lab';
+import ResidualConnections from '../../labs/residual-connections/Lab';
 
 type Props = { id: LabId; mode: LabMode; lang: Lang };
 
@@ -37,6 +47,16 @@ const { id, mode, lang } = Astro.props;
 {id === 'loss-functions' && <LossFunctions client:visible mode={mode} lang={lang} />}
 {id === 'gradient-descent' && <GradientDescent client:visible mode={mode} lang={lang} />}
 {id === 'backpropagation' && <Backpropagation client:visible mode={mode} lang={lang} />}
+{id === 'sgd-minibatch' && <SgdMinibatch client:visible mode={mode} lang={lang} />}
+{id === 'optimizers' && <Optimizers client:visible mode={mode} lang={lang} />}
+{id === 'lr-schedules' && <LrSchedules client:visible mode={mode} lang={lang} />}
+{id === 'weight-init' && <WeightInit client:visible mode={mode} lang={lang} />}
+{id === 'vanishing-exploding' && <VanishingExploding client:visible mode={mode} lang={lang} />}
+{id === 'universal-approximation' && <UniversalApproximation client:visible mode={mode} lang={lang} />}
+{id === 'l1-l2-regularization' && <L1L2Regularization client:visible mode={mode} lang={lang} />}
+{id === 'dropout' && <Dropout client:visible mode={mode} lang={lang} />}
+{id === 'normalization' && <Normalization client:visible mode={mode} lang={lang} />}
+{id === 'residual-connections' && <ResidualConnections client:visible mode={mode} lang={lang} />}
 {id === 'overfitting' && <Overfitting client:visible mode={mode} lang={lang} />}
 {id === 'convolution' && <Convolution client:visible mode={mode} lang={lang} />}
 {id === 'word-embeddings' && <WordEmbeddings client:visible mode={mode} lang={lang} />}

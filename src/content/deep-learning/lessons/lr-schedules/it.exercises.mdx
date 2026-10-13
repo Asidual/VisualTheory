@@ -1,0 +1,239 @@
+import starter from './code/sched.starter.py?raw';
+import solution from './code/sched.solution.py?raw';
+import tests from './code/sched.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Addestri con mini-batch e un learning rate costante $\eta$. Che cosa succede alla loss quando i parametri arrivano vicino al minimo?"
+  options={[
+    {
+      text: "Scende fino a zero, perché nel minimo il gradiente medio è nullo.",
+      explanation: "No: il gradiente medio è nullo, ma ogni passo usa la stima di un mini-batch, che ha un rumore $\\boldsymbol{\\varepsilon}_t$ non nullo. Il passo $-\\eta\\,\\mathbf{g}_t$ continua a muovere i parametri anche nel minimo."
+    },
+    {
+      text: "Si ferma su un fondo rumoroso proporzionale a $\\eta$: i parametri continuano a saltellare attorno al minimo.",
+      correct: true,
+      explanation: "Giusto: per una parabola il fondo vale $\\eta\\sigma^2/(2(2-\\eta a))$, circa $\\eta\\sigma^2/4$ se $\\eta a$ è piccolo. Dimezzare $\\eta$ dimezza (circa) il fondo."
+    },
+    {
+      text: "Diverge, perché il rumore si accumula a ogni passo.",
+      explanation: "No: finché $0 < \\eta a < 2$ la varianza dei parametri converge a un valore finito, $V_\\infty = \\eta\\sigma^2/(a(2-\\eta a))$. Il rumore non si accumula all'infinito, perché il termine $(1-\\eta a)^2$ lo smorza a ogni passo."
+    },
+    {
+      text: "Il fondo non dipende da $\\eta$ ma solo dalla dimensione $N$ del dataset.",
+      explanation: "No: dipende da $\\eta$ (è proporzionale) e dall'intensità del rumore, che scende con la dimensione del batch $B$, non con $N$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Uno schedule a coseno ha $\eta_{\max} = 0.2$ e $\eta_{\min} = 0.02$, senza warmup. Quanto vale $\eta$ esattamente a metà del percorso, cioè per $s = T'/2$?"
+  options={[
+    {
+      text: "$0.10$, cioè metà di $\\eta_{\\max}$.",
+      explanation: "No: a metà percorso il coseno vale $\\cos(\\pi/2) = 0$, quindi $\\eta$ è a metà tra massimo e minimo, non a metà del massimo: $0.02 + 0.09\\cdot(1 + 0) = 0.11$."
+    },
+    {
+      text: "$0.11$, cioè $(\\eta_{\\max} + \\eta_{\\min})/2$.",
+      correct: true,
+      explanation: "Giusto: $\\eta = \\eta_{\\min} + \\tfrac12(\\eta_{\\max}-\\eta_{\\min})(1+\\cos(\\pi/2)) = 0.02 + 0.09\\cdot 1 = 0.11$."
+    },
+    {
+      text: "$0.174$, cioè circa $0.2\\cdot 0.87$.",
+      explanation: "No: $0.1736$ è il valore a un quarto del percorso ($s = T'/4$, dove $\\cos(\\pi/4) = 0.7071$): $0.02 + 0.09\\cdot 1.7071 = 0.1736$."
+    },
+    {
+      text: "$0.02$, cioè $\\eta_{\\min}$.",
+      explanation: "No: $\\eta_{\\min}$ si raggiunge solo alla fine, per $s = T'$, dove $\\cos\\pi = -1$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul warmup sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Parte da un $\\eta$ piccolo e lo fa salire (qui linearmente) fino a $\\eta_{\\max}$.",
+      correct: true,
+      explanation: "Corretto: $\\eta_t = \\eta_{\\max}(t+1)/W$ per $t < W$."
+    },
+    {
+      text: "Protegge i primi passi, quando la curvatura è alta o il rumore e le stime dell'ottimizzatore sono poco affidabili e un passo grande può lanciare i parametri lontano.",
+      correct: true,
+      explanation: "Corretto: un passo è stabile solo se $\\eta < 2/\\lambda$, e se $\\lambda$ è grande all'inizio il limite è basso. Nel laboratorio, scenario Difficile, $\\eta_{\\max} = 1$ è oltre cinque volte il limite iniziale $2/10.9$."
+    },
+    {
+      text: "Abbassa il fondo rumoroso della loss alla fine dell'addestramento.",
+      explanation: "No: il fondo dipende dal $\\eta$ degli ultimi passi. Con warmup e poi $\\eta$ costante il fondo resta alto; serve il decadimento."
+    },
+    {
+      text: "Permette di usare qualunque $\\eta_{\\max}$ senza che l'addestramento diverga.",
+      explanation: "No: se il picco è troppo alto, il rumore può comunque spingere un parametro nella zona ripida e far divergere la loss (nel laboratorio, $\\eta_{\\max} = 2$ con $W = 20$)."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con un decadimento a gradini che dimezza $\eta$ ogni 3 passi, la loss si ferma dopo poche decine di passi su un valore ancora alto e non scende più. Qual è la spiegazione più probabile?"
+  options={[
+    {
+      text: "Il rumore del gradiente è aumentato.",
+      explanation: "No: il rumore ha la stessa intensità, ma viene moltiplicato per un $\\eta$ sempre più piccolo, quindi il suo effetto diminuisce."
+    },
+    {
+      text: "L'area sotto lo schedule, $\\sum_t\\eta_t$, è troppo piccola: $\\eta$ è diventato minuscolo prima che i parametri avessero fatto abbastanza strada.",
+      correct: true,
+      explanation: "Giusto: con $\\eta_0 = 1$ l'area totale è $3\\,(1 + \\tfrac12 + \\tfrac14 + \\cdots) = 6$. La parte deterministica della loss si moltiplica solo per $e^{-2a\\cdot 6}$: con $a = 0.1$ è $0.30$, quindi resta quasi un terzo della loss iniziale."
+    },
+    {
+      text: "Il fondo rumoroso è troppo alto, perché $\\eta$ è troppo grande.",
+      explanation: "No: è il contrario. Il fondo è proporzionale a $\\eta$, che qui è piccolissimo, quindi il fondo è bassissimo. Quello che manca è la strada percorsa."
+    },
+    {
+      text: "Il decadimento a gradini non funziona con i mini-batch.",
+      explanation: "No: lo stesso decadimento con un intervallo più lungo (per esempio 40 passi) funziona benissimo nel laboratorio. Il problema è l'intervallo troppo corto."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Disegna un coseno con warmup">
+
+Uno schedule ha $\eta_{\max} = 0.2$, $\eta_{\min} = 0.02$, warmup di $W = 5$ passi e $T = 25$ passi totali. Dopo il warmup usa il coseno
+
+$$
+\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi s}{T'}\right), \qquad s = t - W,\quad T' = T - W
+$$
+
+**(a)** Quanto valgono $W$ passi di warmup e $T'$? Calcola $\eta_0$, $\eta_2$ e $\eta_4$ con la regola lineare $\eta_t = \eta_{\max}(t+1)/W$.
+
+**(b)** Calcola $\eta_5$, $\eta_{10}$, $\eta_{15}$, $\eta_{20}$ e $\eta_{24}$ con la formula del coseno.
+
+**(c)** Disegna i punti trovati con $t$ in orizzontale e $\eta_t$ in verticale. Dove la curva è più ripida?
+
+<Hint>
+
+Il coseno vale $1$ per $s = 0$, $\cos(\pi/4) = 0.7071$, $\cos(\pi/2) = 0$, $\cos(3\pi/4) = -0.7071$. Controlla di usare $s = t - 5$ e $T' = 20$, non $t$ e $T$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il warmup dura $W = 5$ passi e il resto $T' = 25 - 5 = 20$. Nel warmup:
+
+$$
+\eta_0 = 0.2\cdot\tfrac15 = 0.04, \qquad \eta_2 = 0.2\cdot\tfrac35 = 0.12, \qquad \eta_4 = 0.2\cdot\tfrac55 = 0.2
+$$
+
+**(b)** Qui $\tfrac12(\eta_{\max} - \eta_{\min}) = 0.09$. Per $t = 5$ si ha $s = 0$ e $\cos 0 = 1$, quindi $\eta_5 = 0.02 + 0.09\cdot 2 = 0.2$. Per $t = 10$, $s = 5$ e $\cos(5\pi/20) = \cos(\pi/4) = 0.7071$:
+
+$$
+\eta_{10} = 0.02 + 0.09\,(1 + 0.7071) = 0.02 + 0.1536 = 0.1736
+$$
+
+Per $t = 15$, $s = 10$ e $\cos(\pi/2) = 0$: $\eta_{15} = 0.02 + 0.09 = 0.11$. Per $t = 20$, $s = 15$ e $\cos(3\pi/4) = -0.7071$:
+
+$$
+\eta_{20} = 0.02 + 0.09\,(1 - 0.7071) = 0.02 + 0.0264 = 0.0464
+$$
+
+Per $t = 24$, $s = 19$ e $\cos(19\pi/20) = -0.9877$: $\eta_{24} = 0.02 + 0.09\cdot 0.0123 = 0.0211$, appena sopra $\eta_{\min}$ (il valore $0.02$ sarebbe a $s = 20$, cioè $t = 25$, un passo oltre la fine).
+
+**(c)** I punti sono $(0, 0.04)$, $(2, 0.12)$, $(4, 0.2)$, $(5, 0.2)$, $(10, 0.174)$, $(15, 0.11)$, $(20, 0.046)$, $(24, 0.021)$. La curva sale in linea retta fino a $t = 4$, ha un tratto piatto in cima ($\eta_4 = \eta_5 = 0.2$), poi scende lentamente, più ripida attorno a $t = 15$ (pendenza media circa $-0.0127$ per passo tra $t = 10$ e $t = 20$) e si appiattisce di nuovo verso $\eta_{\min}$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quanto vale il fondo rumoroso?">
+
+Una loss parabolica ha curvatura $a = 0.2$ e il gradiente ha rumore con deviazione standard $\sigma = 1$. Per $\eta$ costante la loss media si assesta su $\eta\sigma^2/\bigl(2(2 - \eta a)\bigr)$.
+
+**(a)** Calcola il fondo per $\eta = 0.5$ e per $\eta = 0.1$. Quante volte è più basso il secondo?
+
+**(b)** Qual è il massimo $\eta$ per cui la formula ha senso? Che cosa succede per $\eta a \ge 2$?
+
+**(c)** Dopo il passaggio da $\eta = 0.5$ a $\eta = 0.1$, la varianza dei parametri si avvicina al nuovo fondo con costante di tempo circa $1/(2\eta a)$. Quanti passi servono (circa) a $\eta = 0.1$?
+
+<Hint>
+
+Sostituisci i numeri nella formula con attenzione al denominatore $2(2 - \eta a)$. Per (b) il denominatore deve restare positivo; per (c) calcola $1/(2\eta a)$ con $\eta = 0.1$ e $a = 0.2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per $\eta = 0.5$: $\eta a = 0.1$, quindi
+
+$$
+\frac{0.5\cdot 1}{2\,(2 - 0.1)} = \frac{0.5}{3.8} = 0.1316
+$$
+
+Per $\eta = 0.1$: $\eta a = 0.02$ e
+
+$$
+\frac{0.1}{2\,(2 - 0.02)} = \frac{0.1}{3.96} = 0.02525
+$$
+
+Il rapporto è $0.1316/0.02525 = 5.21$: il secondo fondo è circa cinque volte più basso, poco più del rapporto $5$ tra i due $\eta$ (la differenza viene dal termine $2 - \eta a$ al denominatore).
+
+**(b)** Il denominatore $2\,(2 - \eta a)$ è positivo solo per $\eta a < 2$, cioè $\eta < 2/a = 10$: è il limite di stabilità della lezione sulla discesa del gradiente. Per $\eta a \ge 2$ il fattore $(1 - \eta a)^2$ è almeno $1$, la varianza non si stabilizza e la loss non ha un fondo: diverge.
+
+**(c)** Con $\eta = 0.1$ e $a = 0.2$ la costante di tempo è $1/(2\cdot 0.1\cdot 0.2) = 1/0.04 = 25$ passi. Per avvicinarsi al nuovo fondo servono quindi alcune decine di passi: dopo 10 passi dal salto resta ancora circa due terzi del divario ($e^{-10/25} = 0.67$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="L'area sotto lo schedule">
+
+Con $a = 0.2$, $\theta_0 = 5$ e $\mathcal{L}(\theta) = \tfrac{a}{2}\theta^2$, la parte deterministica della loss dopo i passi vale approssimativamente $\mathcal{L}(\theta_0)\,e^{-2a\sum_t\eta_t}$. Lo schedule A ha 30 passi: $\eta = 0.5$ per i primi 10, $0.25$ per i 10 successivi, $0.125$ per gli ultimi 10. Lo schedule B è costante, $\eta = 0.125$, per 30 passi.
+
+**(a)** Quanto vale $\mathcal{L}(\theta_0)$?
+
+**(b)** Calcola l'area $\sum_t\eta_t$ dei due schedule.
+
+**(c)** Calcola la parte deterministica della loss alla fine per A e per B. Il fondo rumoroso finale è diverso?
+
+<Hint>
+
+L'area di un tratto costante è $\eta\times$ numero di passi. Per (c) calcola prima l'esponente $2a\sum_t\eta_t$. Il fondo rumoroso dipende solo dall'$\eta$ dell'ultimo tratto.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathcal{L}(\theta_0) = \tfrac{0.2}{2}\cdot 5^2 = 0.1\cdot 25 = 2.5$.
+
+**(b)** Per A: $10\cdot 0.5 + 10\cdot 0.25 + 10\cdot 0.125 = 5 + 2.5 + 1.25 = 8.75$. Per B: $30\cdot 0.125 = 3.75$.
+
+**(c)** Per A l'esponente è $2\cdot 0.2\cdot 8.75 = 3.5$, quindi la parte deterministica vale $2.5\,e^{-3.5} = 2.5\cdot 0.0302 = 0.0755$. Per B l'esponente è $2\cdot 0.2\cdot 3.75 = 1.5$ e la parte vale $2.5\,e^{-1.5} = 2.5\cdot 0.2231 = 0.558$. A ha percorso molta più strada: la parte non percorsa è circa $7$ volte più piccola. Il fondo rumoroso finale è lo stesso, perché l'ultimo $\eta$ è $0.125$ per entrambi (con $\sigma = 1$ vale $0.125/(2\cdot 1.975) = 0.0316$). A parità di fondo finale, partire con $\eta$ grande e scendere porta più lontano.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il coseno con warmup" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `cosine_warmup(total, eta_max, eta_min, warmup)`. Deve restituire l'array NumPy $[\eta_0, \dots, \eta_{T-1}]$ di uno schedule con warmup lineare di `warmup` passi, $\eta_t = \eta_{\max}(t+1)/W$, e poi coseno,
+
+$$
+\eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi s}{T'}\right), \qquad s = t - W,\quad T' = T - W
+$$
+
+Il ramo del warmup è già scritto: devi completare quello del coseno al posto di `eta_max`. Premi *Esegui* per vedere alcuni valori di prova (quelli della lezione, con $\eta_{\max} = 0.1$, $W = 4$, $T = 24$) e *Verifica* per lanciare i test.
+
+Poi sperimenta: calcola l'area `etas.sum()` per diversi `warmup`, e prova `eta_min=0.01`. Come cambia l'area totale sotto lo schedule? Ricorda che la strada percorsa dipende da $\sum_t\eta_t$.
+
+</CodeExercise>
+
+</ExerciseGroup>

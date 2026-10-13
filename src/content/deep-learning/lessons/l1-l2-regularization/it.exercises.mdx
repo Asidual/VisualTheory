@@ -1,0 +1,306 @@
+import wdStarter from './code/wd.starter.py?raw';
+import wdSolution from './code/wd.solution.py?raw';
+import wdTests from './code/wd.tests.py?raw';
+import lassoStarter from './code/lasso.starter.py?raw';
+import lassoSolution from './code/lasso.solution.py?raw';
+import lassoTests from './code/lasso.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un peso ha $c = 0.4$ (il valore preferito dalla loss, cioè quello senza penalità) e la penalità ha forza $\lambda = 0.5$. Quali valori danno L1 e L2 per questo peso, nel caso di una sola feature con varianza 1?"
+  options={[
+    {
+      text: "L1: $0$. L2: circa $0.27$.",
+      correct: true,
+      explanation: "Giusto: con L1 vale la soglia morbida $S(0.4, 0.5) = 0$, perché $|0.4| \\le 0.5$; con L2 il peso è $0.4/(1 + 0.5) \\approx 0.27$, ridotto ma non nullo."
+    },
+    {
+      text: "L1: $-0.1$. L2: circa $0.27$.",
+      explanation: "No: la soglia morbida toglie $\\lambda$ al valore assoluto ma si ferma in zero, non cambia mai il segno del peso. $0.4 - 0.5$ sarebbe un peso di segno opposto, che la loss non vuole."
+    },
+    {
+      text: "L1: circa $0.27$. L2: $0$.",
+      explanation: "È il contrario: è L1 che può dare zero esatti, perché la sua pendenza in zero, $\\lambda$, resiste a qualsiasi spinta più debole. Con L2 la pendenza in zero è nulla e il peso si riduce soltanto."
+    },
+    {
+      text: "Entrambe danno $0$, perché $0.4 < 0.5$.",
+      explanation: "No: il confronto $|c| \\le \\lambda$ vale solo per L1. Per L2 il peso è $c/(1+\\lambda)$, che è zero soltanto quando $c = 0$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si usa il weight decay con $\eta = 0.1$ e $\lambda = 0.5$. In un punto la loss è piatta ($\nabla\mathcal{L} = 0$) e il peso vale $\theta = 2$. Quanto vale dopo un passo di discesa?"
+  options={[
+    {
+      text: "$1.9$",
+      correct: true,
+      explanation: "Giusto: il peso viene moltiplicato per $1 - \\eta\\lambda = 0.95$, quindi $0.95\\cdot 2 = 1.9$."
+    },
+    {
+      text: "$1.0$",
+      explanation: "È il risultato di moltiplicare per $1 - \\lambda = 0.5$, dimenticando il learning rate: la penalità entra nel passo moltiplicata per $\\eta$."
+    },
+    {
+      text: "$1.95$",
+      explanation: "Sarebbe un passo di L1: sottrae una quantità fissa $\\eta\\lambda = 0.05$. Il decadimento L2 sottrae una proporzione, il $5\\%$ del peso, cioè $0.1$."
+    },
+    {
+      text: "$2$: con gradiente nullo il peso non si muove.",
+      explanation: "Il gradiente della sola loss è nullo, ma quello della loss regolarizzata no: vale $\\lambda\\theta = 1$, e il peso scende comunque."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Nella vista geometrica la penalità è un vincolo: si minimizza la loss restando dentro una regione centrata nell'origine. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "La regione di L1 è un rombo con gli spigoli sugli assi coordinati, e un contatto in uno spigolo dà un peso esattamente zero.",
+      correct: true,
+      explanation: "Corretto: sugli spigoli del rombo una coordinata vale zero. L'ellisse della loss, che cresce dal suo centro, ha buone probabilità di toccare il rombo proprio lì."
+    },
+    {
+      text: "Con L2 il contatto avviene in generale in un punto con entrambe le coordinate diverse da zero.",
+      correct: true,
+      explanation: "Corretto: il cerchio non ha punti speciali. Una coordinata nulla richiederebbe un contatto esattamente sull'asse, e succede solo per casi particolari."
+    },
+    {
+      text: "Aumentando $\\lambda$ la regione permessa si restringe, fino a ridursi all'origine.",
+      correct: true,
+      explanation: "Corretto: più si paga, più i pesi sono tenuti vicini a zero. Per L1 la regione diventa un punto da $\\lambda = \\max_j|b_j|$ in poi."
+    },
+    {
+      text: "Con L2 un peso diventa zero non appena la derivata della loss rispetto a lui è abbastanza piccola.",
+      explanation: "No: è la proprietà di L1. Con L2 la penalità ha pendenza zero in zero, quindi anche una derivata minuscola della loss sposta il peso fuori da zero."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Due feature sono quasi identiche (correlazione 0.96) e hanno entrambe un effetto reale sulla risposta. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "I minimi quadrati senza penalità danno pesi instabili: piccole variazioni dei dati spostano peso da una feature all'altra.",
+      correct: true,
+      explanation: "Corretto: la matrice $\\mathbf{C}$ è quasi singolare e la direzione «differenza tra i due pesi» è determinata quasi solo dal rumore."
+    },
+    {
+      text: "La ridge divide il peso tra le due feature, perché cancella quasi del tutto la direzione «differenza».",
+      correct: true,
+      explanation: "Corretto: il fattore $\\mu/(\\mu+\\lambda)$ è piccolo proprio per l'autovalore piccolo, quello della differenza."
+    },
+    {
+      text: "Il lasso ne tiene una e azzera l'altra, e quale delle due dipende da piccole differenze nei dati.",
+      correct: true,
+      explanation: "Corretto: nell'esempio svolto vince la feature con $b$ appena più grande. Un altro campione potrebbe scegliere l'altra."
+    },
+    {
+      text: "Se il lasso azzera una delle due, quella feature non ha alcun effetto sulla risposta.",
+      explanation: "No: l'effetto è condiviso con la gemella che resta, che ne assorbe il peso. Lo zero dice soltanto che quella feature è ridondante, non inutile."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Alleni una rete con Adam e aggiungi $\lambda\boldsymbol{\theta}$ al gradiente della loss. Perché con Adam questo non equivale al weight decay della lezione, e che cosa si usa al suo posto?"
+  options={[
+    {
+      text: "Il termine $\\lambda\\boldsymbol{\\theta}$ passa dalla normalizzazione di Adam e viene diviso per $\\sqrt{\\hat{\\mathbf{s}}}$: i pesi con gradienti grandi decadono poco e gli altri molto. Si usa AdamW, che applica il decadimento fuori dalla normalizzazione.",
+      correct: true,
+      explanation: "Giusto: in AdamW ogni peso viene moltiplicato per lo stesso fattore $1 - \\eta\\lambda_{\\mathrm{wd}}$, indipendentemente dalla storia dei suoi gradienti (lezione 2.5)."
+    },
+    {
+      text: "Con Adam il termine $\\lambda\\boldsymbol{\\theta}$ è sempre nullo, perché Adam usa la media mobile dei gradienti. Si usa SGD con momentum.",
+      explanation: "No: il termine non è nullo, viene solo trasformato dalla normalizzazione. Cambiare ottimizzatore non è necessario: basta applicare il decadimento a parte."
+    },
+    {
+      text: "Adam non è compatibile con nessuna forma di regolarizzazione e va usato senza.",
+      explanation: "No: AdamW è la variante standard per addestrare i Transformer e include un decadimento dei pesi."
+    },
+    {
+      text: "In realtà sono equivalenti: $\\lambda\\boldsymbol{\\theta}$ nel gradiente e decadimento disaccoppiato danno gli stessi pesi con qualsiasi ottimizzatore.",
+      explanation: "L'equivalenza vale per la discesa del gradiente semplice (Passo 2 della lezione), non per gli ottimizzatori che riscalano il gradiente per ogni peso."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Leggendo la ridge come stima MAP con rumore gaussiano di varianza $\sigma^2$ e prior $\mathcal{N}(0, \tau^2)$ sui pesi, si trova $\lambda = \sigma^2/(N\tau^2)$. Se raddoppi il numero di esempi $N$ e lasci invariati $\sigma^2$ e il prior, come cambia il $\lambda$ equivalente?"
+  options={[
+    {
+      text: "Si dimezza.",
+      correct: true,
+      explanation: "Giusto: $N$ sta al denominatore. Con più dati la verosimiglianza pesa di più e il prior, cioè la penalità, conta meno."
+    },
+    {
+      text: "Raddoppia.",
+      explanation: "No: sarebbe vero se $N$ fosse al numeratore. Con più esempi serve meno regolarizzazione, non di più."
+    },
+    {
+      text: "Non cambia: $\\lambda$ dipende solo da $\\sigma^2$ e $\\tau^2$.",
+      explanation: "No: la loss $\\mathcal{L}$ è una media su $N$ esempi, mentre il prior non cresce con $N$; per questo $N$ compare nella formula."
+    },
+    {
+      text: "Diventa quattro volte più grande.",
+      explanation: "No: $\\lambda$ dipende da $N$ in modo lineare inverso, non quadratico."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Un passo di weight decay">
+
+La loss è $\mathcal{L}(\theta) = (\theta - 3)^2$, con un solo peso. Usa la discesa del gradiente con $\eta = 0.1$ e penalità L2 $\tfrac{\lambda}{2}\theta^2$ con $\lambda = 0.5$, a partire da $\theta_0 = 2$.
+
+**(a)** Calcola il gradiente di $\mathcal{J} = \mathcal{L} + \tfrac{\lambda}{2}\theta^2$ in $\theta_0$ e il valore $\theta_1$. Verifica il risultato con la forma $\theta_1 = (1 - \eta\lambda)\theta_0 - \eta\mathcal{L}'(\theta_0)$ e confrontalo con il passo senza penalità.
+
+**(b)** In quale punto $\theta^{*}$ si ferma l'algoritmo? Confrontalo con il minimo della sola loss.
+
+**(c)** Se la loss fosse piatta ($\nabla\mathcal{L} = 0$), dopo quanti passi il peso scenderebbe sotto la metà del valore iniziale?
+
+<Hint>
+
+La derivata della loss è $2(\theta - 3)$. Per (b) il punto di arresto è quello dove il gradiente di $\mathcal{J}$ si annulla. Per (c) a ogni passo il peso viene moltiplicato per lo stesso numero.
+
+</Hint>
+
+<Solution>
+
+**(a)** La derivata della loss è $\mathcal{L}'(\theta) = 2(\theta - 3)$, quindi $\mathcal{L}'(2) = -2$. Il gradiente di $\mathcal{J}$ è $\mathcal{L}'(\theta) + \lambda\theta$, cioè in $\theta_0 = 2$:
+
+$$
+\mathcal{J}'(2) = -2 + 0.5\cdot 2 = -1
+$$
+
+Quindi $\theta_1 = 2 - 0.1\cdot(-1) = 2.1$. Con la forma del weight decay: $\theta_1 = (1 - 0.1\cdot 0.5)\cdot 2 - 0.1\cdot(-2) = 1.9 + 0.2 = 2.1$, lo stesso. Senza penalità il passo sarebbe $2 - 0.1\cdot(-2) = 2.2$: la penalità frena l'avvicinamento a $3$.
+
+**(b)** L'algoritmo si ferma dove $\mathcal{J}'(\theta) = 0$:
+
+$$
+2(\theta - 3) + 0.5\,\theta = 0 \iff 2.5\,\theta = 6 \iff \theta^{*} = 2.4
+$$
+
+Il minimo della sola loss è $\theta = 3$. Il peso penalizzato sta più vicino a zero. È anche il punto fisso del Passo 2 della lezione: $\theta^{*} = \dfrac{\mu}{\mu+\lambda}\,\hat\theta = \dfrac{2}{2.5}\cdot 3 = 2.4$, con $\mu = 2$ (la curvatura di $(\theta-3)^2$).
+
+**(c)** Con $\nabla\mathcal{L} = 0$ il passo è $\theta_{t+1} = 0.95\,\theta_t$, quindi $\theta_t = 0.95^{\,t}\theta_0$. Si chiede $0.95^{\,t} < 0.5$, cioè (il logaritmo di $0.95$ è negativo e la disuguaglianza si inverte)
+
+$$
+t > \frac{\ln 0.5}{\ln 0.95} = \frac{-0.6931}{-0.0513} \approx 13.5
+$$
+
+Il primo intero valido è $t = 14$. Verifica: $0.95^{13} \approx 0.513$ (ancora sopra $0.5$) e $0.95^{14} \approx 0.488$ (sotto).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Ridge e lasso su tre pesi">
+
+Tre feature non correlate e standardizzate hanno, senza penalità, i pesi $\hat\theta_1 = 3$, $\hat\theta_2 = 0.8$, $\hat\theta_3 = -0.3$. Usa $\lambda = 0.5$.
+
+**(a)** Calcola i pesi della ridge, $\hat\theta_j/(1+\lambda)$.
+
+**(b)** Calcola i pesi del lasso, con la soglia morbida $S(\hat\theta_j, \lambda)$.
+
+**(c)** Da quale valore di $\lambda$ in poi il lasso azzera il secondo peso? E da quale tutti?
+
+**(d)** Quale delle due penalità riduce di più, in valore assoluto, il peso più grande? E quale riduce di più, in proporzione, i pesi piccoli?
+
+<Hint>
+
+Per il lasso confronta ogni $|\hat\theta_j|$ con $\lambda$: se non lo supera, il risultato è zero. Per (c) cerca il $\lambda$ in cui $|\hat\theta_j| - \lambda$ diventa zero.
+
+</Hint>
+
+<Solution>
+
+**(a)** Si divide per $1 + 0.5 = 1.5$:
+
+$$
+\theta^{\mathrm{ridge}} = \left(\frac{3}{1.5},\ \frac{0.8}{1.5},\ \frac{-0.3}{1.5}\right) = (2,\ 0.533,\ -0.2)
+$$
+
+**(b)** Si sottrae $0.5$ al valore assoluto, fermandosi in zero: $S(3, 0.5) = 2.5$; $S(0.8, 0.5) = 0.3$; per il terzo $|-0.3| = 0.3 \le 0.5$, quindi $S(-0.3, 0.5) = 0$.
+
+$$
+\theta^{\mathrm{lasso}} = (2.5,\ 0.3,\ 0)
+$$
+
+**(c)** Il secondo peso è zero quando $\lambda \ge |\hat\theta_2| = 0.8$, il terzo quando $\lambda \ge 0.3$ e il primo quando $\lambda \ge 3$. Tutti i pesi sono zero da $\lambda = \max_j|\hat\theta_j| = 3$ in poi.
+
+**(d)** Il peso più grande passa da $3$ a $2$ con la ridge (perde $1$) e da $3$ a $2.5$ con il lasso (perde $0.5$): in valore assoluto è la ridge a ridurlo di più, perché toglie una proporzione ($1/3$ del peso). In proporzione, il lasso riduce di più i pesi piccoli: il secondo perde circa il $62\%$ del suo valore ($0.8\to 0.3$) contro il $33\%$ della ridge ($0.8\to 0.533$), e il terzo lo perde per intero ($-0.3\to 0$) contro un terzo ($-0.3\to -0.2$). Il lasso toglie una quantità, quindi pesa di più sui pesi piccoli.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Dal prior al valore di lambda">
+
+Un modello lineare ha rumore gaussiano con varianza $\sigma^2 = 2$ e viene addestrato su $N = 50$ esempi. Ricorda che, per la stima MAP con la loss $\mathcal{L}$ di questa lezione, la ridge corrisponde a $\lambda = \sigma^2/(N\tau^2)$ per un prior gaussiano di deviazione standard $\tau$, e il lasso a $\lambda = \sigma^2/(N b)$ per un prior di Laplace con parametro $b$.
+
+**(a)** Il prior gaussiano ha deviazione standard $\tau = 0.2$. Quanto vale $\lambda$?
+
+**(b)** Con lo stesso prior e $N = 200$ esempi, quanto vale $\lambda$? Che cosa significa?
+
+**(c)** Quale parametro $b$ di un prior di Laplace dà lo stesso $\lambda$ di (a) per il lasso?
+
+<Hint>
+
+In (a) i numeri sono: $\tau^2 = 0.04$ e $N\tau^2 = 2$. Per (c) risolvi $\sigma^2/(Nb) = \lambda$ rispetto a $b$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\tau^2 = 0.2^2 = 0.04$, quindi
+
+$$
+\lambda = \frac{\sigma^2}{N\tau^2} = \frac{2}{50\cdot 0.04} = \frac{2}{2} = 1
+$$
+
+**(b)** Con $N = 200$: $\lambda = \dfrac{2}{200\cdot 0.04} = \dfrac{2}{8} = 0.25$. Con quattro volte i dati serve un quarto della penalità: la verosimiglianza pesa di più, e l'idea a priori sui pesi conta meno.
+
+**(c)** Si vuole $\dfrac{\sigma^2}{Nb} = 1$ con $\sigma^2 = 2$ e $N = 50$:
+
+$$
+b = \frac{\sigma^2}{N\lambda} = \frac{2}{50\cdot 1} = 0.04
+$$
+
+Un prior di Laplace con $b = 0.04$ dà lo stesso $\lambda = 1$ del prior gaussiano con $\tau = 0.2$, ma con una forma diversa: picco aguzzo in zero e code più lunghe.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Discesa del gradiente con weight decay" starter={wdStarter} solution={wdSolution} tests={wdTests}>
+
+Scrivi la funzione `weight_decay_gd(grad_loss, theta0, eta, lam, steps)`. Riceve la funzione `grad_loss` che, dato `theta` (array NumPy), restituisce il gradiente della **sola loss**, il punto di partenza `theta0`, il learning rate `eta`, la forza `lam` della penalità L2 e il numero di passi. Deve restituire la **lista di tutti i punti**, da `theta0` all'ultimo: `steps + 1` array NumPy.
+
+Il ciclo è già impostato: devi scrivere la riga che applica il passo $\boldsymbol{\theta}_{t+1} = (1 - \eta\lambda)\,\boldsymbol{\theta}_t - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_t)$. Premi *Esegui* per vedere i primi passi dello stesso esempio del primo esercizio carta e penna ($\mathcal{L}(\theta) = (\theta - 3)^2$, $\theta_0 = 2$), poi *Verifica*.
+
+Poi sperimenta: porta `lam` a `0` e ritrovi la discesa del gradiente semplice; con `lam = 0.5` e molti passi il peso si ferma in `2.4`, non in `3`.
+
+</CodeExercise>
+
+<CodeExercise title="Soglia morbida e lasso a coordinate" starter={lassoStarter} solution={lassoSolution} tests={lassoTests}>
+
+Scrivi due funzioni. `soft_threshold(c, t)` calcola $S(c, t) = \operatorname{sign}(c)\max(|c| - t,\ 0)$ elemento per elemento, senza modificare l'ingresso. `lasso_cd(C, b, lam, sweeps)` risolve il lasso con la **discesa a coordinate** del Passo 4: a ogni giro (*sweep*), per ogni peso $j$, calcola $c_j = b_j - \sum_{k\neq j} C_{jk}\theta_k$ e imposta $\theta_j \leftarrow S(c_j, \lambda)$, usando subito i valori appena aggiornati.
+
+Il nome `th` nel codice è il vettore dei pesi $\boldsymbol{\theta}$. Premi *Esegui* per confrontare, con feature non correlate, i pesi $(1.95,\ 1.10)$ prima e dopo $\lambda = 1$, poi *Verifica*.
+
+Poi sperimenta con le gemelle: `C = [[1, 0.9], [0.9, 1]]`, `b = [1.0, 1.2]` e `lam = 0.5` danno $(0,\ 0.7)$: il lasso azzera una gemella. Prova `lam = 0` (soluzione dei minimi quadrati) e `lam = 1.2` (tutto a zero).
+
+</CodeExercise>
+
+</ExerciseGroup>

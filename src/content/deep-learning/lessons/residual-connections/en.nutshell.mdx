@@ -1,0 +1,7 @@
+In a very deep network the information has to cross dozens of layers, and every layer risks distorting it or switching it off. **Residual connections** add a **shortcut** (*skip connection*) to every block: the input is copied and added to the output, so the block only has to learn a *correction* to add to what is already there. If no correction is needed, it simply does nothing. And the error signal that travels back during training gets a direct road to the first layers, without having to pass through every block.
+
+<Example title="the photocopy with corrections">
+
+You have to improve an essay written by a classmate. You could rewrite it from scratch, but if you repeat the rewriting ten times, mistake after mistake, the original text gets lost. Or you can keep the copy and mark only the corrections on it with a red pen. If a paragraph is already fine, you write nothing and it stays as it is. The network does the same: every block adds its correction to the copy that is passed from hand to hand, and even after many passes the starting text is still there.
+
+</Example>

@@ -1,0 +1,279 @@
+import chainStarter from './code/chain.starter.py?raw';
+import chainSolution from './code/chain.solution.py?raw';
+import chainTests from './code/chain.tests.py?raw';
+import clipStarter from './code/clip.starter.py?raw';
+import clipSolution from './code/clip.solution.py?raw';
+import clipTests from './code/clip.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Why does the sigmoid make the vanishing gradient problem worse than tanh and ReLU do?"
+  options={[
+    {
+      text: "Because its derivative is at most $1/4$: at every layer the signal is multiplied by a factor that, all else being equal, is at most a quarter, and over $L$ layers the product is at most $4^{-(L-1)}$ times the weight factors.",
+      correct: true,
+      explanation: "Right: $\\sigma'(z) = \\sigma(z)(1 - \\sigma(z)) \\le 1/4$, with the maximum at $z = 0$. Tanh and ReLU have derivatives up to 1, so with a suitable weight scale the per-layer factor can stay close to 1."
+    },
+    {
+      text: "Because the sigmoid is not differentiable at $z = 0$.",
+      explanation: "No: the sigmoid is differentiable everywhere, and at $z = 0$ it has its largest derivative ($0.25$). The non-differentiable point is the ReLU's."
+    },
+    {
+      text: "Because the sigmoid outputs are always positive, so the gradients always have the same sign.",
+      explanation: "Positive outputs cause other problems (weight updates all of the same sign), but they are not why the gradient vanishes with depth: that depends on the size of the factors, not on their sign."
+    },
+    {
+      text: "Because the ReLU has a derivative larger than 1 for $z > 0$ and makes up for small factors.",
+      explanation: "No: the ReLU derivative is exactly 1 for $z > 0$ and 0 for $z < 0$. It is not larger than 1."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A chain of 6 layers, one neuron per layer, uses the sigmoid with $z = 0$ everywhere and all weights equal to 1. By what factor is the error multiplied going from the last layer to the first?"
+  options={[
+    {
+      text: "$0.25^{5} \\approx 9.8\\cdot 10^{-4}$, about a thousandth.",
+      correct: true,
+      explanation: "Right: between 6 layers there are 5 steps, and at each one the factor is $\\sigma'(0)\\cdot w = 0.25\\cdot 1$. So $0.25^5 = 1/1024 \\approx 9.8\\cdot 10^{-4}$."
+    },
+    {
+      text: "$0.25^{6} \\approx 2.4\\cdot 10^{-4}$.",
+      explanation: "Close: with 6 layers the backward steps are 5, not 6 (the last layer is where we start from). The product has $L - 1$ factors."
+    },
+    {
+      text: "$0.25\\cdot 5 = 1.25$, that is the signal grows.",
+      explanation: "No: the factors are multiplied together, not added. $0.25^5$ is much smaller than 1."
+    },
+    {
+      text: "$1$: with weights equal to 1 the signal is preserved.",
+      explanation: "With weights 1 and a tanh at $z = 0$ (derivative 1) yes, but with the sigmoid every step also multiplies by $\\sigma'(0) = 0.25$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A network has vanishing gradients: the total norm is $6.7$ and the first layer receives $10^{-12}$ times the gradient of the last one. Clipping is turned on with threshold $\tau = 1$. What happens?"
+  options={[
+    {
+      text: "The total norm becomes 1 and all layers are multiplied by the same factor (about $0.15$): the ratio between first and last layer stays $10^{-12}$.",
+      correct: true,
+      explanation: "Right: the factor is $\\min(1, \\tau/\\|\\mathbf{g}\\|) = 1/6.7 \\approx 0.15$ for all layers. The profile across layers does not change, so the first layer still gets no signal."
+    },
+    {
+      text: "The ratio between first and last layer gets close to 1, because clipping rebalances the layers.",
+      explanation: "No: clipping does not work layer by layer, it multiplies the whole gradient by a single number. It cannot rebalance the layers."
+    },
+    {
+      text: "Nothing happens, because clipping only acts when the gradient is small.",
+      explanation: "It is the other way round: clipping only acts when the norm exceeds the threshold. Here $6.7 > 1$, so it acts (by reducing the gradient)."
+    },
+    {
+      text: "The gradients of the first layers are multiplied by a large factor to make up for it.",
+      explanation: "No: the factor $\\min(1, \\tau/\\|\\mathbf{g}\\|)$ never exceeds 1, and it is the same for all layers."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which of these observations point to exploding gradients? Select all that apply."
+  options={[
+    {
+      text: "After a few training steps the loss becomes NaN or infinite.",
+      correct: true,
+      explanation: "Correct: an enormous gradient produces an enormous step $\\eta\\,\\mathbf{g}$, the weights end up out of scale and the computations overflow."
+    },
+    {
+      text: "The total gradient norm has spikes orders of magnitude above its typical value.",
+      correct: true,
+      explanation: "Correct: these are the spikes that gradient clipping is there to limit."
+    },
+    {
+      text: "The bars of the error $\\|\\boldsymbol{\\delta}^{(l)}\\|$ grow toward the input, that is $r \\gg 1$.",
+      correct: true,
+      explanation: "Correct: if the per-layer factor is larger than 1, the error grows as it climbs the network like $\\rho^{L-1}$."
+    },
+    {
+      text: "The loss drops very slowly but smoothly, and the weights of the first layers barely change.",
+      explanation: "This is the picture of vanishing gradients (or of a learning rate that is too small), not of explosion."
+    },
+    {
+      text: "All gradients are exactly zero because many ReLU neurons are always off.",
+      explanation: "That is a different problem (dead neurons): zero gradients, not enormous ones."
+    }
+  ]}
+/>
+
+<Quiz
+  question="An 11-layer ReLU network has weights at twice the He scale ($c = 2$), so the per-layer factor is $\rho = c = 2$. By roughly what factor does the error grow going from the last layer to the first?"
+  options={[
+    {
+      text: "By a factor of $2^{10} = 1024$.",
+      correct: true,
+      explanation: "Right: between 11 layers there are 10 backward steps, each multiplying the norm of the error by about $\\rho = 2$. So $\\rho^{L-1} = 2^{10} = 1024$."
+    },
+    {
+      text: "By a factor of $2^{11} = 2048$.",
+      explanation: "The steps are $L - 1 = 10$, not $L = 11$."
+    },
+    {
+      text: "By a factor of $2\\cdot 10 = 20$.",
+      explanation: "The per-layer factors are multiplied, not added: the growth is exponential in depth."
+    },
+    {
+      text: "It does not grow: the ReLU derivative is at most 1, so the signal cannot increase.",
+      explanation: "The ReLU derivative is at most 1, but the signal is also multiplied by the weights: $\\rho = c\\sqrt{\\kappa m}$ includes the weight scale $c$, and with $c = 2$ it equals 2."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Why does the sigmoid make the problem worse?">
+
+The sigmoid is $\sigma(z) = 1/(1 + e^{-z})$.
+
+**(a)** Show that $\sigma'(z) = \sigma(z)\,(1 - \sigma(z))$ and that its maximum value is $1/4$, reached at $z = 0$.
+
+**(b)** In a chain of $L = 10$ layers with one neuron per layer and all weights equal to 1, find an upper bound for $|\delta^{(1)}/\delta^{(10)}|$.
+
+**(c)** What changes with tanh instead of the sigmoid?
+
+**(d)** To make up for it, how large would the weight of each layer have to be at least? Why does this not work well with the sigmoid? (Try $|w| = 4$ and an input activation $a = 0.5$, so $z = 2$.)
+
+<Hint>
+
+For (a) differentiate $1/(1 + e^{-z})$ with the chain rule, write the result in terms of $\sigma$ and complete the square: $s(1 - s) = \tfrac14 - (s - \tfrac12)^2$. For (b) count how many factors there are between 10 layers.
+
+</Hint>
+
+<Solution>
+
+**(a)** Differentiating $\sigma(z) = (1 + e^{-z})^{-1}$:
+
+$$
+\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}}\cdot\frac{e^{-z}}{1 + e^{-z}} = \sigma(z)\,\big(1 - \sigma(z)\big)
+$$
+
+because $\dfrac{e^{-z}}{1 + e^{-z}} = 1 - \dfrac{1}{1 + e^{-z}} = 1 - \sigma(z)$. Setting $s = \sigma(z) \in (0, 1)$ and completing the square,
+
+$$
+s(1 - s) = \frac14 - \Big(s - \frac12\Big)^2 \le \frac14
+$$
+
+with equality if and only if $s = 1/2$, that is $z = 0$. Hence $\sigma'(z) \le 1/4$.
+
+**(b)** The factor of each hidden layer is $\sigma'(z^{(k)})\,w^{(k+1)}$, with $|w^{(k+1)}| = 1$, so its absolute value is at most $1/4$. Between 10 layers there are $L - 1 = 9$ factors:
+
+$$
+\Big|\frac{\delta^{(1)}}{\delta^{(10)}}\Big| \le \Big(\frac14\Big)^{9} = 3.8\cdot 10^{-6}
+$$
+
+The first layer receives at most about three millionths of the signal of the last one.
+
+**(c)** For tanh $\varphi'(z) = 1 - \tanh^2 z \le 1$, with maximum 1 at $z = 0$. With weights 1 and $z = 0$ the factor is 1 and the product is $1^9 = 1$: the derivatives do not reduce the signal. (Away from $z = 0$ the derivative drops, but the upper bound is no longer $4^{-9}$.) The same holds for the ReLU, whose derivative is 1 on the active neurons.
+
+**(d)** We would need $|w|\,\sigma'(z) \ge 1$, and since $\sigma' \le 1/4$ this requires at least $|w| \ge 4$. But a large weight moves $z$ away from 0: with $|w| = 4$ and $a = 0.5$ we get $z = 2$ and $\sigma'(2) = \sigma(2)(1 - \sigma(2)) = 0.881\cdot 0.119 \approx 0.105$. The factor is $4\cdot 0.105 \approx 0.42 < 1$: not enough, and for larger $z$ the value of $\sigma'$ drops further (this is saturation). A large weight and a $z$ close to 0 (where $\sigma'$ is largest) work against each other: this is why the sigmoid is discouraged in the hidden layers of deep networks.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The error along a five-layer chain">
+
+A chain of $L = 5$ layers with one neuron per layer uses the sigmoid with $z^{(k)} = 0$ everywhere ($\sigma' = 0.25$). The weights are $w^{(2)} = 3$, $w^{(3)} = -2$, $w^{(4)} = -4$, $w^{(5)} = 1$, and $\delta^{(5)} = 2$.
+
+**(a)** Compute $\delta^{(4)}, \delta^{(3)}, \delta^{(2)}, \delta^{(1)}$ with the recurrence $\delta^{(l)} = \sigma'(z^{(l)})\,w^{(l+1)}\,\delta^{(l+1)}$.
+
+**(b)** Check the result as a product of factors.
+
+**(c)** With all weights equal to 2 (factor $0.25\cdot 2 = 0.5$ per layer), from how many layers on does the ratio $|\delta^{(1)}/\delta^{(L)}|$ fall below $10^{-6}$?
+
+<Hint>
+
+In (c) look for the smallest number of factors $n$ with $0.5^n < 10^{-6}$ using logarithms, then remember that $L = n + 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Starting from $\delta^{(5)} = 2$:
+
+$$
+\begin{aligned}
+\delta^{(4)} &= 0.25\cdot w^{(5)}\cdot\delta^{(5)} = 0.25\cdot 1\cdot 2 = 0.5 \\
+\delta^{(3)} &= 0.25\cdot w^{(4)}\cdot\delta^{(4)} = 0.25\cdot(-4)\cdot 0.5 = -0.5 \\
+\delta^{(2)} &= 0.25\cdot w^{(3)}\cdot\delta^{(3)} = 0.25\cdot(-2)\cdot(-0.5) = 0.25 \\
+\delta^{(1)} &= 0.25\cdot w^{(2)}\cdot\delta^{(2)} = 0.25\cdot 3\cdot 0.25 = 0.1875
+\end{aligned}
+$$
+
+**(b)** The four factors are $0.25\cdot 3 = 0.75$, $0.25\cdot(-2) = -0.5$, $0.25\cdot(-4) = -1$, $0.25\cdot 1 = 0.25$. Their product is $0.75\cdot(-0.5)\cdot(-1)\cdot 0.25 = 0.09375$ and $0.09375\cdot 2 = 0.1875$: it matches $\delta^{(1)}$. Note that the large weights ($|w| = 4$) make up for the factor $0.25$ of one layer, but the product stays below 1 because of the others.
+
+**(c)** With $n$ factors of $0.5$ the ratio is $0.5^n$. We want $0.5^n < 10^{-6}$, that is (the inequality flips because $\ln 0.5 < 0$)
+
+$$
+n > \frac{\ln 10^{-6}}{\ln 0.5} = \frac{-13.816}{-0.6931} \approx 19.93
+$$
+
+The first valid integer is $n = 20$ (check: $0.5^{19} \approx 1.9\cdot 10^{-6}$ is still above, $0.5^{20} \approx 9.5\cdot 10^{-7}$ is below). Since $n = L - 1$, we need $L = 21$ layers.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Clipping by hand">
+
+Two layers have gradients with norms $\|\mathbf{g}^{(1)}\| = 600$ and $\|\mathbf{g}^{(2)}\| = 800$. The learning rate is $\eta = 0.1$.
+
+**(a)** Compute the total norm $\|\mathbf{g}\|$ and the step length $\eta\|\mathbf{g}\|$ without clipping.
+
+**(b)** Apply global norm clipping with $\tau = 2$: find the factor, the new norms of the two layers and the new step length.
+
+**(c)** Does the ratio $\|\mathbf{g}^{(1)}\|/\|\mathbf{g}^{(2)}\|$ change? And what happens with $\tau = 2000$?
+
+<Hint>
+
+The norm of a vector split into blocks is the square root of the sum of the squared norms of the blocks. The factor is $\min(1, \tau/\|\mathbf{g}\|)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\|\mathbf{g}\| = \sqrt{600^2 + 800^2} = \sqrt{360000 + 640000} = \sqrt{1000000} = 1000$. The step without clipping has length $\eta\|\mathbf{g}\| = 0.1\cdot 1000 = 100$.
+
+**(b)** The factor is $s = \min(1, 2/1000) = 0.002$. The new norms are $600\cdot 0.002 = 1.2$ and $800\cdot 0.002 = 1.6$; the total norm is $\sqrt{1.2^2 + 1.6^2} = \sqrt{1.44 + 2.56} = \sqrt{4} = 2 = \tau$. The step length becomes $0.1\cdot 2 = 0.2$, 500 times smaller.
+
+**(c)** The ratio was $600/800 = 0.75$ before and $1.2/1.6 = 0.75$ after: it does not change, because the two layers are multiplied by the same $s$. With $\tau = 2000$ we have $\tau/\|\mathbf{g}\| = 2 > 1$, so $s = \min(1, 2) = 1$: clipping does nothing, because the norm $1000$ is already below the threshold (clipping never scales gradients up).
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The error along a chain of sigmoids" starter={chainStarter} solution={chainSolution} tests={chainTests}>
+
+Write the function `backward_chain(w, z, delta_last)` for a chain of $L$ sigmoids with one neuron per layer. It receives the list of weights `w = [w^(2), ..., w^(L)]`, the pre-activations `z = [z^(1), ..., z^(L-1)]` and the error of the last layer `delta_last`, and returns the list `[delta^(1), ..., delta^(L)]`.
+
+The loop is already set up: you write the line that applies the recurrence $\delta^{(l)} = \sigma'(z^{(l)})\,w^{(l+1)}\,\delta^{(l+1)}$ (the derivative `dphi` is already computed). Press *Run* to see the first example from the theory and *Check* to run the tests.
+
+Then experiment: with ten layers, weights 1 and $z = 0$ the first error is $0.25^9$; change the weights to `[4.0] * 9` and see that the factor $4\cdot 0.25 = 1$ preserves the signal; then set `z = [2.0] * 9`: the derivative drops to $0.105$ and the signal vanishes again.
+
+</CodeExercise>
+
+<CodeExercise title="Global norm clipping" starter={clipStarter} solution={clipSolution} tests={clipTests}>
+
+Write the function `clip_global_norm(grads, max_norm)`. It receives a list of NumPy arrays (one gradient per layer) and the threshold `max_norm` ($\tau$), and returns the pair (list of gradients after clipping, total norm before clipping).
+
+The total norm `total` is already computed. You write the factor $\min(1, \tau/\|\mathbf{g}\|)$, taking care of the case where the gradient is all zeros (no division by zero) and never scaling small gradients up. Press *Run* for the example from the theory (norms 300 and 400, threshold 5) and *Check* for the tests.
+
+</CodeExercise>
+
+</ExerciseGroup>

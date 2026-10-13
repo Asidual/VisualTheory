@@ -1,0 +1,317 @@
+import momentumStarter from './code/momentum.starter.py?raw';
+import momentumSolution from './code/momentum.solution.py?raw';
+import momentumTests from './code/momentum.tests.py?raw';
+import adamStarter from './code/adam.starter.py?raw';
+import adamSolution from './code/adam.solution.py?raw';
+import adamTests from './code/adam.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Il gradiente è costante e vale $g = 0.5$. Con il Momentum $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ e $\beta = 0.9$, a quale valore tende la velocità $v_k$?"
+  options={[
+    {
+      text: "$0.5$, il valore del gradiente.",
+      explanation: "No: sarebbe vero con $\\beta = 0$ (discesa semplice). Con $\\beta > 0$ ogni nuovo gradiente si somma a una parte di quelli passati, quindi la velocità supera il gradiente."
+    },
+    {
+      text: "$5$, cioè $g/(1 - \\beta)$.",
+      correct: true,
+      explanation: "Giusto: a regime $v = \\beta v + g$, quindi $v(1 - \\beta) = g$ e $v = g/(1-\\beta) = 0.5/0.1 = 5$. Il passo a regime è dieci volte quello della discesa semplice."
+    },
+    {
+      text: "$0.45$, cioè $\\beta g$.",
+      explanation: "No: $\\beta g$ è solo il contributo dei gradienti passati in un passo. A regime $v = \\beta v + g$, e la velocità include anche il gradiente appena arrivato e la sua storia: $v = g/(1-\\beta)$."
+    },
+    {
+      text: "Cresce senza limite, perché ogni passo aggiunge qualcosa.",
+      explanation: "No: i vecchi contributi decadono come $\\beta^{k-j}$, e la somma $1 + \\beta + \\beta^2 + \\dots$ converge a $1/(1-\\beta) = 10$ perché $\\beta < 1$. La velocità si stabilizza."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Qual è la differenza tra il Momentum classico e Nesterov?"
+  options={[
+    {
+      text: "Nesterov calcola il gradiente nel punto anticipato $\\boldsymbol{\\theta} - \\eta\\beta\\mathbf{v}$ invece che in $\\boldsymbol{\\theta}$.",
+      correct: true,
+      explanation: "Giusto: la velocità si aggiorna nello stesso modo, ma il gradiente è misurato dove l'inerzia sta per portare i parametri. Se sta per scavalcare il minimo, il gradiente anticipato punta già indietro e frena prima."
+    },
+    {
+      text: "Nesterov divide il gradiente per la radice della media mobile dei suoi quadrati.",
+      explanation: "No: questa è la normalizzazione di RMSProp e Adam. Nesterov ha ancora un solo $\\eta$ per tutte le coordinate."
+    },
+    {
+      text: "Nesterov non ha il coefficiente $\\beta$.",
+      explanation: "No: ha lo stesso $\\beta$ del Momentum, e con $\\beta = 0$ entrambi diventano SGD."
+    },
+    {
+      text: "Nesterov usa il gradiente su tutto il dataset, il Momentum su un mini-batch.",
+      explanation: "No: entrambi funzionano con qualunque stima del gradiente. La differenza è dove si valuta, non su quali dati."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni su Adam sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Le medie mobili partono da zero, quindi nei primi passi sono troppo piccole: la divisione per $1 - \\beta^k$ le corregge.",
+      correct: true,
+      explanation: "Corretto: ad esempio $\\mathbb{E}[\\mathbf{m}_k] = (1 - \\beta_1^k)\\boldsymbol{\\mu}$, quindi $\\mathbf{m}_k$ sottostima la media del gradiente di quel fattore, e dividendo si toglie il bias."
+    },
+    {
+      text: "Il passo di ogni coordinata è circa $\\eta$, qualunque sia la scala del suo gradiente.",
+      correct: true,
+      explanation: "Corretto: il rapporto $\\hat{m}/\\sqrt{\\hat{s}}$ è invariante se si moltiplica il gradiente per una costante, e vale circa $\\pm 1$ quando il segno è stabile. Al primo passo il passo vale esattamente $\\eta$."
+    },
+    {
+      text: "La divisione per $\\sqrt{\\hat{\\mathbf{s}}_k}$ si fa coordinata per coordinata.",
+      correct: true,
+      explanation: "Corretto: ogni parametro ha la propria taglia tipica del gradiente, e quindi il proprio passo. È questo che permette di trattare scale diverse."
+    },
+    {
+      text: "Con $\\eta$ costante converge esattamente al minimo di qualunque funzione.",
+      explanation: "No: il passo resta di ordine $\\eta$ anche vicino al minimo (il gradiente e la sua taglia tipica si riducono insieme), quindi con $\\eta$ costante si ballonzola in un intorno. Per questo si riduce $\\eta$ nel tempo (lezione 2.6)."
+    },
+    {
+      text: "Si può usare lo stesso $\\eta$ di SGD senza cambiare niente.",
+      explanation: "No: il passo di SGD è $\\eta$ per il gradiente, quello di Adam è circa $\\eta$ in unità dei parametri. Nel laboratorio, $0.05$ è un buon $\\eta$ per Adam e fa divergere SGD, Momentum e Nesterov sulla valle a banana."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Qual è la differenza tra Adam con regolarizzazione L2 e AdamW?"
+  options={[
+    {
+      text: "In AdamW il termine $\\lambda_{\\mathrm{wd}}\\boldsymbol{\\theta}$ non passa dalla normalizzazione: ogni peso viene ridotto dello stesso fattore $1 - \\eta\\lambda_{\\mathrm{wd}}$.",
+      correct: true,
+      explanation: "Giusto: in Adam con L2 il termine $\\lambda_{\\mathrm{wd}}\\boldsymbol{\\theta}$ entra nel gradiente e viene diviso per $\\sqrt{\\hat{\\mathbf{s}}_k}$, quindi l'effetto del decadimento dipende dalla storia dei gradienti di ogni peso. Fuori dalla frazione dipende solo da $\\eta$ e $\\lambda_{\\mathrm{wd}}$."
+    },
+    {
+      text: "AdamW non ha la correzione del bias.",
+      explanation: "No: AdamW mantiene $\\hat{\\mathbf{m}}_k$ e $\\hat{\\mathbf{s}}_k$ identici ad Adam. Cambia solo dove si applica il decadimento."
+    },
+    {
+      text: "AdamW usa il momentum di Nesterov al posto della media mobile del gradiente.",
+      explanation: "No: la media mobile $\\mathbf{m}_k$ resta quella di Adam. (Esiste una variante NAdam che usa un'idea simile a Nesterov, ma non è AdamW.)"
+    },
+    {
+      text: "AdamW elimina il bisogno del learning rate.",
+      explanation: "No: il passo di AdamW è ancora $\\eta$ per la frazione normalizzata, più il decadimento $\\eta\\lambda_{\\mathrm{wd}}\\boldsymbol{\\theta}$. Il learning rate serve eccome."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Il Momentum con $\beta = 0.8$ gira su una parabola di curvatura $\lambda = 25$. Per quali valori di $\eta$ converge? Seleziona tutti quelli corretti."
+  options={[
+    {
+      text: "$\\eta = 0.05$",
+      correct: true,
+      explanation: "Converge: $\\eta\\lambda = 1.25 < 2(1 + \\beta) = 3.6$."
+    },
+    {
+      text: "$\\eta = 0.10$",
+      correct: true,
+      explanation: "Converge: $\\eta\\lambda = 2.5 < 3.6$. È oltre il limite $2/\\lambda = 0.08$ della discesa semplice, ma l'inerzia allarga l'intervallo di un fattore $1 + \\beta$."
+    },
+    {
+      text: "$\\eta = 0.14$",
+      correct: true,
+      explanation: "Converge, anche se di poco: $\\eta\\lambda = 3.5 < 3.6$. Il limite è $\\eta < 3.6/25 = 0.144$."
+    },
+    {
+      text: "$\\eta = 0.15$",
+      explanation: "Diverge: $\\eta\\lambda = 3.75 > 3.6$. Il polinomio $z^2 - (1.8 - 3.75)z + 0.8$ ha una radice di modulo $1.36$."
+    },
+    {
+      text: "$\\eta = 0.20$",
+      explanation: "Diverge: $\\eta\\lambda = 5 > 3.6$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nello scenario *Difficile* del laboratorio si parte esattamente da $y = 0$, sulla cresta della sella $f = \tfrac12 x^2 + \tfrac14 y^4 - \tfrac12 y^2$. Perché nessuno dei cinque ottimizzatori esce dalla sella?"
+  options={[
+    {
+      text: "Perché la derivata di $f$ rispetto a $y$ è zero in ogni punto della retta $y = 0$: tutti i gradienti, le velocità e le medie hanno componente $y$ nulla.",
+      correct: true,
+      explanation: "Giusto: $\\partial f/\\partial y = y^3 - y = 0$ per $y = 0$, e il passo non genera mai una componente $y$. L'inerzia amplifica una spinta esistente e la normalizzazione la ingrandisce, ma $0$ per qualunque fattore resta $0$."
+    },
+    {
+      text: "Perché Adam e RMSProp divergono sulle selle.",
+      explanation: "No: partendo da $y = 10^{-4}$ nel laboratorio escono dalla sella (prima di SGD). Il problema qui è che non c'è nessuna componente da amplificare."
+    },
+    {
+      text: "Perché il learning rate è troppo piccolo.",
+      explanation: "No: nessun $\\eta$ cambia le cose, perché la componente $y$ del passo è $\\eta\\cdot 0 = 0$ (e lo stesso per le medie)."
+    },
+    {
+      text: "Perché la sella è un minimo locale.",
+      explanation: "No: lungo $y$ la funzione scende allontanandosi dalla sella. Il gradiente è zero, ma non è un minimo."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Due passi di Adam a mano">
+
+Considera $f(x, y) = x^2 + 25\,y^2$, il cui gradiente è $(2x,\ 50y)$. Esegui due passi di Adam da $\boldsymbol{\theta}_0 = (1,\ 1)$ con $\eta = 0.1$, $\beta_1 = 0.9$, $\beta_2 = 0.999$ (trascura $\varepsilon$, che qui è minuscolo).
+
+**(a)** Primo passo: calcola $\mathbf{g}_1$, $\mathbf{m}_1$, $\mathbf{s}_1$, le versioni corrette $\hat{\mathbf{m}}_1$ e $\hat{\mathbf{s}}_1$, e $\boldsymbol{\theta}_1$.
+
+**(b)** Secondo passo: calcola $\mathbf{g}_2$, $\mathbf{m}_2$, $\mathbf{s}_2$, $\hat{\mathbf{m}}_2$, $\hat{\mathbf{s}}_2$ e $\boldsymbol{\theta}_2$ (4 cifre decimali).
+
+**(c)** Che cosa noti sui due passi, dato che i gradienti delle due coordinate differiscono di un fattore 25? Che cosa farebbe invece un passo di SGD con $\eta = 0.1$?
+
+**(d)** Quanto sarebbe stato lungo il primo passo senza la correzione del bias?
+
+<Hint>
+
+Usa $1 - \beta_1 = 0.1$, $1 - \beta_2 = 0.001$ al primo passo; al secondo, $1 - \beta_1^2 = 0.19$ e $1 - \beta_2^2 = 0.001999$. Tutte le operazioni sono coordinata per coordinata.
+
+</Hint>
+
+<Solution>
+
+**(a)** In $\boldsymbol{\theta}_0 = (1, 1)$ il gradiente è $\mathbf{g}_1 = (2,\ 50)$. Con $\mathbf{m}_0 = \mathbf{s}_0 = \mathbf{0}$:
+
+$$
+\mathbf{m}_1 = 0.1\cdot(2,\ 50) = (0.2,\ 5), \qquad \mathbf{s}_1 = 0.001\cdot(4,\ 2500) = (0.004,\ 2.5)
+$$
+
+Le correzioni dividono per $1 - 0.9 = 0.1$ e per $1 - 0.999 = 0.001$:
+
+$$
+\hat{\mathbf{m}}_1 = (2,\ 50), \qquad \hat{\mathbf{s}}_1 = (4,\ 2500), \qquad \sqrt{\hat{\mathbf{s}}_1} = (2,\ 50)
+$$
+
+Il passo è $\eta\,\hat{\mathbf{m}}_1/\sqrt{\hat{\mathbf{s}}_1} = 0.1\cdot(1,\ 1) = (0.1,\ 0.1)$, quindi $\boldsymbol{\theta}_1 = (0.9,\ 0.9)$.
+
+**(b)** In $\boldsymbol{\theta}_1 = (0.9, 0.9)$ il gradiente è $\mathbf{g}_2 = (1.8,\ 45)$ e i suoi quadrati sono $(3.24,\ 2025)$.
+
+$$
+\mathbf{m}_2 = 0.9\cdot(0.2,\ 5) + 0.1\cdot(1.8,\ 45) = (0.18 + 0.18,\ 4.5 + 4.5) = (0.36,\ 9)
+$$
+
+$$
+\mathbf{s}_2 = 0.999\cdot(0.004,\ 2.5) + 0.001\cdot(3.24,\ 2025) = (0.003996 + 0.00324,\ 2.4975 + 2.025) = (0.007236,\ 4.5225)
+$$
+
+Le correzioni dividono per $1 - 0.9^2 = 0.19$ e per $1 - 0.999^2 = 0.001999$:
+
+$$
+\hat{\mathbf{m}}_2 = (1.8947,\ 47.3684), \qquad \hat{\mathbf{s}}_2 = (3.6198,\ 2262.38), \qquad \sqrt{\hat{\mathbf{s}}_2} = (1.9026,\ 47.5645)
+$$
+
+I rapporti sono $1.8947/1.9026 = 0.9959$ e $47.3684/47.5645 = 0.9959$, quindi il passo è $0.1\cdot 0.9959 = 0.0996$ in ciascuna coordinata e
+
+$$
+\boldsymbol{\theta}_2 = (0.9 - 0.0996,\ 0.9 - 0.0996) = (0.8004,\ 0.8004)
+$$
+
+**(c)** Le due coordinate fanno lo stesso passo (0.1, poi circa 0.0996), anche se il gradiente di $y$ è 25 volte quello di $x$: la normalizzazione cancella la scala. Con SGD e $\eta = 0.1$ il primo passo sarebbe $0.1\cdot(2,\ 50) = (0.2,\ 5)$, quindi $\boldsymbol{\theta}_1 = (0.8,\ -4)$: la coordinata $y$ è già esplosa, perché per $\lambda_y = 50$ il limite di stabilità è $2/50 = 0.04$.
+
+**(d)** Senza correzione si userebbe $\mathbf{m}_1 = (0.2,\ 5)$ e $\sqrt{\mathbf{s}_1} = (0.0632,\ 1.5811)$. I rapporti valgono $0.2/0.0632 = 3.162$ e $5/1.5811 = 3.162$, quindi il passo sarebbe $0.316$ in ogni coordinata invece di $0.1$: $3.16$ volte troppo lungo, cioè $(1 - \beta_1)/\sqrt{1 - \beta_2}$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Momentum e Nesterov a mano">
+
+Considera $f(x) = x^2$ (quindi $g = 2x$) con $\eta = 0.1$, $\beta = 0.5$ e $x_0 = 1$.
+
+**(a)** Calcola tre passi del Momentum e confrontali con quelli della discesa semplice.
+
+**(b)** Calcola due passi di Nesterov. Qual è il punto anticipato al secondo passo?
+
+**(c)** Se il gradiente fosse costante e uguale a $2$, a quale valore tenderebbe la velocità del Momentum con $\beta = 0.5$? E di quanto sarebbe il passo $\eta v$?
+
+<Hint>
+
+Il Momentum aggiorna prima $v_k = \beta v_{k-1} + g_k$ con $g_k = 2x_{k-1}$, poi $x_k = x_{k-1} - \eta v_k$. In Nesterov il gradiente si calcola in $x_{k-1} - \eta\beta v_{k-1}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Momentum, con $v_0 = 0$:
+
+- $k = 1$: $g_1 = 2$, $v_1 = 0.5\cdot 0 + 2 = 2$, $x_1 = 1 - 0.1\cdot 2 = 0.8$.
+- $k = 2$: $g_2 = 1.6$, $v_2 = 0.5\cdot 2 + 1.6 = 2.6$, $x_2 = 0.8 - 0.26 = 0.54$.
+- $k = 3$: $g_3 = 1.08$, $v_3 = 0.5\cdot 2.6 + 1.08 = 2.38$, $x_3 = 0.54 - 0.238 = 0.302$.
+
+La discesa semplice moltiplica $x$ per $1 - 2\eta = 0.8$ a ogni passo: $0.8,\ 0.64,\ 0.512$. Il momentum è già più avanti: $0.302 < 0.512$.
+
+**(b)** Nesterov. Al primo passo $v_0 = 0$, il punto anticipato è $x_0 = 1$, quindi $g_1 = 2$, $v_1 = 2$, $x_1 = 0.8$ (come il Momentum). Al secondo passo il punto anticipato è
+$x_1 - \eta\beta v_1 = 0.8 - 0.1\cdot 0.5\cdot 2 = 0.7$, dove il gradiente vale $g_2 = 1.4$ (contro $1.6$ in $x_1$). Allora $v_2 = 0.5\cdot 2 + 1.4 = 2.4$ e $x_2 = 0.8 - 0.1\cdot 2.4 = 0.56$. Con $\beta = 0.5$, al secondo passo Nesterov è un po' più indietro del Momentum ($0.56$ contro $0.54$): il gradiente anticipato è più piccolo, perché il punto anticipato è più vicino al minimo. Il vantaggio compare quando c'è il rischio di scavalcare, come nell'esempio con $\beta = 0.9$ della teoria.
+
+**(c)** A regime $v = \beta v + g$, quindi $v = g/(1 - \beta) = 2/0.5 = 4$. Il passo è $\eta v = 0.1\cdot 4 = 0.4$, il doppio del passo $\eta g = 0.2$ della discesa semplice: il fattore è $1/(1 - \beta) = 2$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La condizione di stabilità del Momentum">
+
+Considera la parabola $f(\theta) = \tfrac{\lambda}{2}\theta^2$ con $\lambda = 4$, e il Momentum con $\beta = 0.5$.
+
+**(a)** Scrivi il polinomio caratteristico $z^2 - (1 + \beta - \eta\lambda)z + \beta$ e ricava il valore massimo di $\eta$ per cui il Momentum converge. Confrontalo con il limite $2/\lambda$ della discesa semplice.
+
+**(b)** Per $\eta = 0.5$ calcola le radici e il loro modulo. Che cosa succede alla discesa semplice con questo $\eta$?
+
+**(c)** Per $\eta = 0.8$ calcola le radici. Il Momentum converge?
+
+<Hint>
+
+Il limite di stabilità è $\eta\lambda < 2(1 + \beta)$. Per le radici usa la formula del secondo grado: se il discriminante è negativo le radici sono complesse coniugate e il loro modulo è $\sqrt{\beta}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il polinomio è $z^2 - (1.5 - 4\eta)\,z + 0.5$. Il Momentum converge se e solo se $0 < \eta\lambda < 2(1 + \beta)$, cioè $0 < 4\eta < 3$, quindi $\eta < 0.75$. Il limite della discesa semplice è $2/\lambda = 0.5$: con l'inerzia l'intervallo si allarga di un fattore $1 + \beta = 1.5$.
+
+**(b)** Con $\eta = 0.5$ il coefficiente è $1.5 - 2 = -0.5$ e il polinomio è $z^2 + 0.5\,z + 0.5$. Il discriminante è $0.25 - 2 = -1.75 < 0$: le radici sono complesse coniugate, $z = -0.25 \pm 0.661\,i$, con modulo $\sqrt{0.25^2 + 0.661^2} = \sqrt{0.5} = 0.707 < 1$. Il Momentum converge, con contrazione $0.707$ a passo. La discesa semplice con $\eta = 0.5 = 2/\lambda$ è esattamente al limite: il fattore è $1 - 0.5\cdot 4 = -1$ e il punto rimbalza tra $+\theta_0$ e $-\theta_0$ per sempre.
+
+**(c)** Con $\eta = 0.8$ il coefficiente è $1.5 - 3.2 = -1.7$ e il polinomio è $z^2 + 1.7\,z + 0.5$. Il discriminante è $2.89 - 2 = 0.89 > 0$, le radici sono $z = (-1.7 \pm 0.943)/2$, cioè $-0.378$ e $-1.322$. Una radice ha modulo maggiore di $1$: il Momentum **diverge**. Era prevedibile, perché $\eta\lambda = 3.2 > 3 = 2(1 + \beta)$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il Momentum" starter={momentumStarter} solution={momentumSolution} tests={momentumTests}>
+
+Scrivi la funzione `momentum_descent(grad, x0, lr, beta, steps)`. Riceve la funzione `grad` che, dato un punto `x` (array NumPy), restituisce il gradiente in quel punto, il punto di partenza `x0`, il learning rate `lr`, il coefficiente di inerzia `beta` e il numero di passi `steps`. Deve restituire la **lista di tutti i punti visitati**: `steps + 1` array NumPy.
+
+Il ciclo è già impostato, con la velocità `v` inizializzata a zero: devi scrivere le due righe che aggiornano `v` secondo $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ e `x` secondo $\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k$. Premi *Esegui* per vedere il percorso di prova su $f(x) = x^2$ (confrontalo con i numeri della teoria: $0.8,\ 0.46,\ 0.062,\ -0.3086$) e *Verifica* per lanciare i test.
+
+Poi sperimenta: cambia `beta` da `0.9` a `0` (ritrovi la discesa semplice?), a `0.99` (che cosa succede alle oscillazioni?) e prova `lr=1.0` con `beta=0.5`.
+
+</CodeExercise>
+
+<CodeExercise title="Implementa Adam" starter={adamStarter} solution={adamSolution} tests={adamTests}>
+
+Scrivi la funzione `adam(grad, x0, lr, steps, beta1, beta2, eps)`. Come prima, riceve la funzione `grad`, il punto di partenza `x0` e il learning rate `lr`; i coefficienti `beta1`, `beta2` e `eps` hanno i valori standard. Deve restituire la **lista di tutti i punti visitati**: `steps + 1` array NumPy.
+
+Il ciclo è già impostato, con `m` e `s` inizializzate a zero e il numero del passo `k` che parte da 1. Devi scrivere: l'aggiornamento di `m` e di `s`, la correzione del bias (dividere per `1 - beta1 ** k` e per `1 - beta2 ** k`) e l'aggiornamento di `x`. Premi *Esegui* per vedere i due passi di prova (sono quelli dell'esercizio a mano: devi ottenere circa $(0.9,\ 0.9)$ e poi $(0.8004,\ 0.8004)$) e *Verifica* per lanciare i test.
+
+Poi sperimenta: togli la correzione del bias e guarda quanto è lungo il primo passo (dovrebbe diventare $3.16$ volte più lungo); moltiplica il gradiente per `1000` e osserva che il percorso non cambia.
+
+</CodeExercise>
+
+</ExerciseGroup>

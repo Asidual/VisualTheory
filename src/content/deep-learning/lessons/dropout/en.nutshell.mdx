@@ -1,0 +1,7 @@
+A neural network with many neurons can memorize its training examples, noise included, and then get new data wrong. **Dropout** is a surprisingly simple remedy: at every training step some neurons are **switched off at random**, as if they did not exist. No neuron can rely on one particular partner any more, because at the next step that partner may vanish, so the network learns more robust answers. In real use (**inference**) all neurons are back on, with a small change of scale that accounts for the fact that fewer of them were on during training.
+
+<Example title="the team without a captain">
+
+A team of six colleagues prepares a project, but every morning two of them, picked at random, stay home. If only one person knew how to do everything, the work would stop on the day that person is absent: so everyone learns a bit of everything and nobody becomes indispensable. On presentation day all six are there, and the project holds up better precisely because each person had to learn to cope without the others. The randomly absent colleagues are the switched-off neurons, the mornings are the training steps.
+
+</Example>

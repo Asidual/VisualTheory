@@ -1,0 +1,52 @@
+slug: optimizers
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Momentum, Nesterov, RMSProp e Adam migliorano la discesa del gradiente con un po' di memoria: dell'inerzia, e della taglia tipica dei gradienti."
+  en: "Momentum, Nesterov, RMSProp and Adam improve gradient descent with a little memory: of the inertia, and of the typical size of the gradients."
+prerequisites: [gradient-descent, sgd-minibatch]
+knowledge:
+  it:
+    - "La regola di aggiornamento θ ← θ − η∇ℒ e la condizione di stabilità η < 2/λ su una parabola (lezione 2.2)"
+    - "L'idea di gradiente stimato su un mini-batch, che è un po' rumoroso (lezione 2.4)"
+    - "Somme geometriche e medie mobili esponenziali: 1 + β + β² + … = 1/(1 − β) per 0 ≤ β < 1"
+  en:
+    - "The update rule θ ← θ − η∇ℒ and the stability condition η < 2/λ on a parabola (lesson 2.2)"
+    - "The idea of a gradient estimated on a mini-batch, which is a little noisy (lesson 2.4)"
+    - "Geometric sums and exponential moving averages: 1 + β + β² + … = 1/(1 − β) for 0 ≤ β < 1"
+lab: optimizers
+videos:
+  - youtubeId: "k8fTYJPd3_I"
+    title: "Gradient Descent With Momentum (C2W2L06)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng spiega il momentum come media mobile esponenziale dei gradienti: smorza le oscillazioni di traverso e accelera lungo la direzione utile, con β = 0.9 come valore tipico."
+      en: "Andrew Ng explains momentum as an exponential moving average of the gradients: it damps the sideways oscillations and speeds up along the useful direction, with β = 0.9 as the typical value."
+  - youtubeId: "_e-LFe_igno"
+    title: "RMSProp (C2W2L07)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra come dividere il gradiente per la radice della media mobile dei suoi quadrati: le direzioni dove il gradiente è grande fanno passi più piccoli, e si può usare un learning rate più alto."
+      en: "Shows how dividing the gradient by the root of the moving average of its squares makes the directions where the gradient is large take smaller steps, so a higher learning rate can be used."
+  - youtubeId: "JXQT_vxqwIs"
+    title: "Adam Optimization Algorithm (C2W2L08)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Mette insieme momentum e RMSProp con la correzione del bias e indica i valori standard β₁ = 0.9, β₂ = 0.999, ε = 10⁻⁸: è la ricetta di questa lezione, spiegata in pochi minuti."
+      en: "Puts momentum and RMSProp together with the bias correction and gives the standard values β₁ = 0.9, β₂ = 0.999, ε = 10⁻⁸: the recipe of this lesson, explained in a few minutes."
+readings:
+  - title: "Distill - Why Momentum Really Works"
+    url: "https://distill.pub/2017/momentum/"
+    kind: interactive
+  - title: "Kingma & Ba - Adam: A Method for Stochastic Optimization"
+    url: "https://arxiv.org/abs/1412.6980"
+    kind: article
+  - title: "Loshchilov & Hutter - Decoupled Weight Decay Regularization (AdamW)"
+    url: "https://arxiv.org/abs/1711.05101"
+    kind: article

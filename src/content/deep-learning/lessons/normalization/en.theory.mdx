@@ -1,0 +1,241 @@
+## Intuition
+
+In lesson 2.7 we chose the initial scale of the weights so that the signal crossed the whole network without vanishing or exploding. But that choice controls the signal only **at the start** of training: as soon as the weights change, the scale of the values in every layer changes with them. **Normalization** removes the problem at its root: instead of hoping the scale stays right, it puts it back in order **at every pass**, inside the network.
+
+The operation is the one from the grades example: for a group of values, subtract the mean and divide by the standard deviation (the *z-score*). Whatever the starting scale, the group comes out with mean $0$ and standard deviation $1$.
+
+Why does it help? The simplest case is a linear model with two uncorrelated zero-mean features, with standard deviations $1$ and $10$, and the mean squared loss. The curvature of the loss (the Hessian matrix of lesson 2.2) has twice the feature variances as eigenvalues (the second derivative of $(\hat y-y)^2$ carries a factor $2$), $\lambda_{\min}=2$ and $\lambda_{\max}=200$, so $\kappa=100$. The stability limit is $\eta<2/200=0.01$, and even with the best step, $\eta^{*}=2/202=1/101$, the factor $\rho^{*}=99/101$ takes 231 steps to shrink the error by a factor of 100. If the features are first rescaled to standard deviation $1$, the Hessian becomes $2\mathbf{I}$, $\kappa=1$, and with $\eta=0.5$ you reach the minimum in a single step. Offsets get in the way too: a nonzero mean adds to the Hessian a term with a huge eigenvalue in a single direction. In a network the input of a layer is the output of the previous one, and normalizing it at every layer brings the same benefit everywhere.
+
+The techniques differ by a single question: **which values do you compute the mean and variance over?** BatchNorm uses a **column** of the data matrix, that is the same feature across all the examples of the batch. LayerNorm and RMSNorm use a **row**, that is all the features of a single example. In the preview at the top of the page, move the batch size $B$ and watch what happens when the group has very few values: it is the most delicate point of BatchNorm, and the rest of the lesson is about understanding it.
+
+<Callout type="notation">
+
+- A batch of $B$ examples, each with $d$ features, is the matrix $\mathbf{X}\in\mathbb{R}^{B\times d}$ with one example per row and one feature per column. $x_{ij}$ is the value of feature $j$ in example $i$; it is usually the pre-activation $z^{(l)}_j$ of lesson 1.3. $B$ is the batch size (lesson 2.4).
+- The mean and variance of a group of values are written $\mu$ and $\sigma^2$. The index says which group: $\mu_j$ and $\sigma_j^2$ for column $j$ (BatchNorm), $\mu_i$ and $\sigma_i^2$ for row $i$ (LayerNorm). A $\sigma$ with a subscript is a standard deviation, never the activation function $\sigma(\cdot)$ of lesson 1.3.
+- $\hat{x}_{ij}$ is the normalized value and $y_{ij}$ the final output. $\varepsilon$ is a tiny number ($10^{-5}$) that avoids division by zero, as in Adam (lesson 2.5).
+- $\gamma_j$ and $\beta_j$ are the **learnable** scale and shift of each feature: they are part of the parameters $\boldsymbol{\theta}$. They are not Adam's coefficients $\beta_1$ and $\beta_2$.
+- $\hat{\mu}_t$ and $\hat{\sigma}^2_t$ are the **running** mean and variance after $t$ mini-batches, counted from 1 as in lesson 2.5; $\alpha$ is the weight of the new batch. PyTorch calls it *momentum*, but it is not the momentum of lesson 2.5.
+
+</Callout>
+
+## Formalization
+
+### BatchNorm: one column at a time
+
+BatchNorm treats each feature on its own, using the $B$ values of **column** $j$:
+
+$$
+\mu_j = \frac{1}{B}\sum_{i=1}^{B} x_{ij}, \qquad \sigma_j^2 = \frac{1}{B}\sum_{i=1}^{B} (x_{ij} - \mu_j)^2
+$$
+
+Then it subtracts the mean, divides by the standard deviation and applies a learnable scale and shift:
+
+$$
+\hat{x}_{ij} = \frac{x_{ij} - \mu_j}{\sqrt{\sigma_j^2 + \varepsilon}}, \qquad y_{ij} = \gamma_j\,\hat{x}_{ij} + \beta_j
+$$
+
+The variance here has the factor $1/B$ (the *biased* estimator), not $1/(B-1)$. The number $\varepsilon$ sits inside the square root: if a feature is constant, $\sigma_j^2 = 0$ and without $\varepsilon$ we would divide by zero.
+
+### LayerNorm and RMSNorm: one row at a time
+
+LayerNorm does the same operation, but on **row** $i$, that is on the $d$ features of a single example:
+
+$$
+\mu_i = \frac{1}{d}\sum_{j=1}^{d} x_{ij}, \qquad \sigma_i^2 = \frac{1}{d}\sum_{j=1}^{d} (x_{ij} - \mu_i)^2, \qquad y_{ij} = \gamma_j\,\frac{x_{ij} - \mu_i}{\sqrt{\sigma_i^2 + \varepsilon}} + \beta_j
+$$
+
+RMSNorm (*root mean square normalization*) is even simpler: it does not subtract the mean and has no shift $\beta$. It divides every value by the root mean square of the row:
+
+$$
+\mathrm{rms}_i = \sqrt{\frac{1}{d}\sum_{j=1}^{d} x_{ij}^2 + \varepsilon}, \qquad y_{ij} = \gamma_j\,\frac{x_{ij}}{\mathrm{rms}_i}
+$$
+
+### The same matrix, two axes
+
+The only change is the axis the sums run over. Take the $3\times 2$ matrix (three examples, two features)
+
+$$
+\mathbf{X} = \begin{pmatrix} 1 & 10 \\ 3 & 20 \\ 5 & 30 \end{pmatrix}
+$$
+
+BatchNorm looks at the columns. The first has mean $3$ and variance $8/3 \approx 2.667$, the second mean $20$ and variance $200/3 \approx 66.67$; yet after normalization the two columns are identical and equal $-1.225$, $0$ and $1.225$ (with $\gamma = 1$, $\beta = 0$):
+
+$$
+\text{BatchNorm}(\mathbf{X}) \approx \begin{pmatrix} -1.225 & -1.225 \\ 0 & 0 \\ 1.225 & 1.225 \end{pmatrix}
+$$
+
+LayerNorm looks at the rows. The first row $(1, 10)$ has mean $5.5$ and standard deviation $4.5$, so it becomes $(-1, 1)$; the same happens to the other two, though their scales are very different:
+
+$$
+\text{LayerNorm}(\mathbf{X}) \approx \begin{pmatrix} -1 & 1 \\ -1 & 1 \\ -1 & 1 \end{pmatrix}
+$$
+
+BatchNorm keeps *how a feature changes from one example to the next* (the second example is always in the middle) and erases the difference of scale between features. LayerNorm erases the magnitude of each example. With just $d = 2$ values per row, only the sign of the difference is left: in the lab you will see the same phenomenon in BatchNorm with $B = 2$.
+
+### The parameters $\gamma$ and $\beta$
+
+Forcing every output to have mean $0$ and standard deviation $1$ would take freedom away from the network: for instance, values with standard deviation $1$ in front of a sigmoid stay in its almost linear region (lesson 1.2). This is why normalization ends with the transformation $y = \gamma\hat{x} + \beta$, with two parameters per feature, learned by gradient descent like all the others. Training starts from $\gamma_j = 1$ and $\beta_j = 0$.
+
+The network can even *undo* the normalization: if $\gamma_j = \sqrt{\sigma_j^2 + \varepsilon}$ and $\beta_j = \mu_j$, then $y_{ij} = x_{ij}$ for every $i$. So normalizing does not reduce the network's capacity: it moves the choice of scale and level from the many weights of the previous layer to just two numbers per feature.
+
+### Training and inference
+
+BatchNorm's statistics come from the batch, and this is a problem once the network is in use: a single example has no batch, and an example's output must not depend on which other examples happen to share its batch. At inference we therefore use **fixed** means and variances, estimated during training with an exponential moving average. After every mini-batch $t$ (starting from $\hat{\mu}_0 = 0$ and $\hat{\sigma}^2_0 = 1$):
+
+$$
+\hat{\mu}_t = (1-\alpha)\,\hat{\mu}_{t-1} + \alpha\,\mu_{\mathcal{B}_t}, \qquad \hat{\sigma}^2_t = (1-\alpha)\,\hat{\sigma}^2_{t-1} + \alpha\,\tilde{\sigma}^2_{\mathcal{B}_t}
+$$
+
+Here $\mu_{\mathcal{B}_t}$ is the mean of the feature over mini-batch $\mathcal{B}_t$ and $\tilde{\sigma}^2_{\mathcal{B}_t}$ its variance with the factor $1/(B-1)$. The reason for this choice is that the variance with $1/B$ underestimates the true one by a factor $(B-1)/B$ on average, and the estimate we keep should be the corrected one; PyTorch does this, while the forward pass uses $1/B$. The typical value is $\alpha = 0.1$ (in Keras the same behavior is obtained with 0.9, because there the parameter is the weight of the old value).
+
+At inference the normalization becomes
+
+$$
+\hat{x}_{ij} = \frac{x_{ij} - \hat{\mu}_j}{\sqrt{\hat{\sigma}_j^2 + \varepsilon}}, \qquad y_{ij} = \gamma_j\,\hat{x}_{ij} + \beta_j
+$$
+
+a fixed affine transformation (a scale and a shift) of each feature, which can even be folded into the previous layer. LayerNorm and RMSNorm do not have this problem: the statistics come from the row itself, so **training and inference coincide** and there is nothing to store.
+
+### Where each one is used
+
+- **BatchNorm**: typical of convolutional networks (module 4), where a channel's statistics are computed over all the examples *and* all the positions of the image. It works well with large batches.
+- **LayerNorm**: in Transformers and recurrent networks. The statistics are computed for each element of the sequence over all its features, depending neither on the batch nor on the sequence length (lesson 7.4).
+- **RMSNorm**: the cheapest variant, used in many recent language models.
+
+In Transformers it also matters *where* the normalization sits relative to the residual connection (lesson 3.5): the original *post-norm* computes $\mathrm{LN}(\mathbf{x} + F(\mathbf{x}))$, *pre-norm* computes $\mathbf{x} + F(\mathrm{LN}(\mathbf{x}))$, which leaves the shortcut path free and generally makes deep stacks more stable to train.
+
+## Derivation
+
+Here we answer five questions: what actually comes out of a normalization, why nothing is left when the group has few values, how RMSNorm differs from LayerNorm, why the scale of the weights in front of a BatchNorm loses importance, and how fast the running averages reach the true ones.
+
+### Step 1: what comes out of a normalization
+
+Fix a column and drop the index $j$. The values are $x_1,\dots,x_B$, with mean $\mu$ and variance $\sigma^2$. The mean of the normalized values is
+
+$$
+\frac{1}{B}\sum_{i=1}^{B}\hat{x}_i = \frac{1}{B\sqrt{\sigma^2+\varepsilon}}\sum_{i=1}^{B}(x_i-\mu) = 0
+$$
+
+because $\sum_i (x_i - \mu) = B\mu - B\mu = 0$. Since the mean is zero, the variance is the mean of the squares:
+
+$$
+\frac{1}{B}\sum_{i=1}^{B}\hat{x}_i^{\,2} = \frac{\frac{1}{B}\sum_i (x_i-\mu)^2}{\sigma^2+\varepsilon} = \frac{\sigma^2}{\sigma^2+\varepsilon}
+$$
+
+If $\sigma^2 \gg \varepsilon$ this is almost $1$. With the scale and shift, the output $y_i = \gamma\hat{x}_i + \beta$ has mean **exactly** $\beta$ and variance $\gamma^2\sigma^2/(\sigma^2+\varepsilon) \approx \gamma^2$. For $[2, 4, 6, 8]$ the variance of the $\hat{x}$ is $5/(5+10^{-5}) = 0.999998$. The ratio drops only if the feature is nearly constant: with $\sigma^2 = \varepsilon$ it equals $1/2$.
+
+### Step 2: why nothing is left with few examples
+
+Let $a$ and $b$ be the only two values of a column, $B = 2$. Then $\mu = (a+b)/2$ and $\sigma^2 = \big((a-b)/2\big)^2$, and
+
+$$
+\hat{x}_1 = \frac{(a-b)/2}{\sqrt{(a-b)^2/4+\varepsilon}} = \frac{\operatorname{sgn}(a-b)}{\sqrt{1+4\varepsilon/(a-b)^2}} \approx \pm 1, \qquad \hat{x}_2 = -\hat{x}_1
+$$
+
+(the approximation holds when $|a-b|$ is much larger than $2\sqrt{\varepsilon} \approx 0.006$). With $\gamma$ and $\beta$ the outputs are $\beta+\gamma$ and $\beta-\gamma$, **whatever** $a$ and $b$ were: only the information about which of the two is larger survives. With $B = 1$ we get $\sigma^2 = 0$, so $\hat{x} = 0/\sqrt{\varepsilon} = 0$ and the output equals $\beta$ for every input.
+
+The general reason is a count of constraints. For $\varepsilon\to 0$ the normalized vector $(\hat{x}_1,\dots,\hat{x}_B)$ satisfies $\sum_i\hat{x}_i = 0$ and $\sum_i\hat{x}_i^2 = B$: two conditions, so only $B-2$ degrees of freedom remain. For $B = 2$ none remain. The same happens to LayerNorm with $d = 2$ features, and the reason it is fine in Transformers is that $d$ is in the hundreds. There is also a second problem: the mean of $B$ values has standard deviation $\sigma/\sqrt{B}$, so with a small $B$ the batch statistics are very noisy and differ from those that will be used at inference.
+
+### Step 3: RMSNorm is LayerNorm without re-centering
+
+For a row of $d$ values with mean $\mu$ and variance $\sigma^2$ the following identity holds:
+
+$$
+\frac{1}{d}\sum_j x_j^2 = \frac{1}{d}\sum_j\big((x_j-\mu)+\mu\big)^2 = \underbrace{\frac{1}{d}\sum_j (x_j-\mu)^2}_{\sigma^2} + 2\mu\underbrace{\frac{1}{d}\sum_j (x_j-\mu)}_{0} + \mu^2 = \sigma^2 + \mu^2
+$$
+
+So RMSNorm divides by $\sqrt{\sigma^2+\mu^2+\varepsilon}$ instead of $\sqrt{\sigma^2+\varepsilon}$, and does not subtract $\mu$. The two coincide when $\mu = 0$. In general the output of RMSNorm (with $\gamma = 1$) has mean $m = \mu/\sqrt{\sigma^2+\mu^2}$ and standard deviation $s = \sigma/\sqrt{\sigma^2+\mu^2}$, with $m^2+s^2 = 1$: they lie on a circle, and the root mean square equals $1$. For $[2, 4, 6, 8]$: $\mu = 5$, $\sigma^2 = 5$, so the mean square is $5+25 = 30$ and $\mathrm{rms} = \sqrt{30} \approx 5.477$; the output has mean $5/5.477 \approx 0.913$ and standard deviation $2.236/5.477 \approx 0.408$.
+
+Why give up the mean? Computing $\mu$ costs an extra pass over the data, and the authors of RMSNorm argue that what makes normalization useful is mostly the independence from the scale, not the re-centering. In practice many large models work just as well without it.
+
+### Step 4: scale invariance
+
+A neuron with weights $\mathbf{w}$ produces $z_i = \mathbf{w}^{\top}\mathbf{h}_i$ for example $i$ and is followed by a BatchNorm. Multiply the weights by $c > 0$: every $z_i$ becomes $c z_i$, so $\mu \to c\mu$ and $\sigma^2 \to c^2\sigma^2$, and
+
+$$
+\hat{z}_i \;\to\; \frac{c\,(z_i-\mu)}{\sqrt{c^2\sigma^2+\varepsilon}} \;\xrightarrow{\;\varepsilon\to 0\;}\; \hat{z}_i
+$$
+
+The scale of $\mathbf{w}$ **has no effect** on the neuron's output (with $\varepsilon$ negligible): the initialization of lesson 2.7 matters much less in front of a BatchNorm. Two facts about the gradient follow. If $\mathcal{L}(c\mathbf{w}) = \mathcal{L}(\mathbf{w})$ for every $c>0$, differentiating with respect to $c$ at $c = 1$ gives $\mathbf{w}^{\top}\nabla\mathcal{L}(\mathbf{w}) = 0$: the gradient is **perpendicular to the weights**. Differentiating with respect to $\mathbf{w}$ gives $c\,\nabla\mathcal{L}(c\mathbf{w}) = \nabla\mathcal{L}(\mathbf{w})$, that is $\|\nabla\mathcal{L}\|$ scales like $1/\|\mathbf{w}\|$.
+
+For a gradient descent step with $\mathbf{g} = \nabla\mathcal{L}(\mathbf{w})$, the Pythagorean theorem (the cross term is zero because $\mathbf{g}\perp\mathbf{w}$) gives
+
+$$
+\|\mathbf{w}-\eta\mathbf{g}\|^2 = \|\mathbf{w}\|^2 + \eta^2\|\mathbf{g}\|^2 \;\ge\; \|\mathbf{w}\|^2
+$$
+
+The norm of the weights never decreases. Since $\|\mathbf{g}\|\propto 1/\|\mathbf{w}\|$, the relative step $\eta\|\mathbf{g}\|/\|\mathbf{w}\|$ scales like $\eta/\|\mathbf{w}\|^2$: if the norm doubles, the relative step becomes a quarter. It is an automatic slowdown, one of the proposed reasons why higher learning rates can be used with BatchNorm (lesson 2.2).
+
+<Callout type="deep-dive" title="The gradient through BatchNorm">
+
+Let $g_i = \partial\mathcal{L}/\partial\hat{x}_i$ be the gradient with respect to the normalized values and $s = \sqrt{\sigma^2+\varepsilon}$. We want $\partial\mathcal{L}/\partial x_k = \sum_i g_i\,\partial\hat{x}_i/\partial x_k$. Since $\hat{x}_i = (x_i-\mu)/s$, we must differentiate both $\mu$ and $s$.
+
+For the mean, $\partial\mu/\partial x_k = 1/B$. For $s$, using $\sum_i(x_i-\mu) = 0$ to remove the terms containing $\partial\mu/\partial x_k$:
+
+$$
+\frac{\partial\sigma^2}{\partial x_k} = \frac{2}{B}(x_k-\mu), \qquad \frac{\partial s}{\partial x_k} = \frac{1}{2s}\frac{\partial\sigma^2}{\partial x_k} = \frac{x_k-\mu}{B\,s}
+$$
+
+Therefore
+
+$$
+\frac{\partial\hat{x}_i}{\partial x_k} = \frac{\delta_{ik}-1/B}{s} - \frac{(x_i-\mu)(x_k-\mu)}{B\,s^3} = \frac{1}{s}\Big(\delta_{ik}-\frac{1}{B}-\frac{\hat{x}_i\hat{x}_k}{B}\Big)
+$$
+
+where $\delta_{ik}$ is $1$ if $i=k$ and $0$ otherwise. Summing over $i$ with the weights $g_i$:
+
+$$
+\frac{\partial\mathcal{L}}{\partial x_k} = \frac{1}{B\,s}\Big(B\,g_k - \sum_i g_i - \hat{x}_k\sum_i g_i\hat{x}_i\Big)
+$$
+
+(The formula was checked against finite differences on an example: they agree to about $4\cdot 10^{-10}$.) Two things can be read off. The gradient of $x_k$ depends on **all** the other examples of the batch, through the two sums: BatchNorm couples the examples in the backward pass too. And, summing over $k$, we find $\sum_k\partial\mathcal{L}/\partial x_k = 0$ and, for $\varepsilon\to 0$ (where $\sum_k\hat{x}_k^2 = B$), $\sum_k\hat{x}_k\,\partial\mathcal{L}/\partial x_k = 0$: the gradient has no component along the constant direction or along $\hat{\mathbf{x}}$, because the normalization has already fixed the mean and the scale.
+
+</Callout>
+
+### Step 5: the running averages chase the true ones
+
+Applying the update rule $t$ times gives the closed form
+
+$$
+\hat{\mu}_t = (1-\alpha)^t\,\hat{\mu}_0 + \alpha\sum_{s=1}^{t}(1-\alpha)^{t-s}\,\mu_{\mathcal{B}_s}
+$$
+
+The weights add up to $1$, as they must for an average: $(1-\alpha)^t + \alpha\cdot\frac{1-(1-\alpha)^t}{\alpha} = 1$. If every batch had the same mean $\mu$, the error would be $\hat{\mu}_t - \mu = (1-\alpha)^t(\hat{\mu}_0-\mu)$: with $\alpha = 0.1$ it drops below $10\%$ after 22 steps ($0.9^{22} \approx 0.0985$) and to $1\%$ after 44 ($0.9^{44}\approx 0.0097$). For a feature with true mean $12$ starting from $\hat{\mu}_0 = 0$, after just 3 steps the estimate is $12\,(1-0.9^3) = 3.25$: using the running averages too early gives wrong values, and it is the “Running statistics not ready” case of the lab.
+
+The batch means, however, fluctuate: each has variance $\sigma^2/B$. If they are independent, the running mean in steady state has variance $\sigma^2/B$ times $\sum_s \alpha^2(1-\alpha)^{2(t-s)} \to \alpha^2/(1-(1-\alpha)^2) = \alpha/(2-\alpha)$:
+
+$$
+\operatorname{Var}(\hat{\mu}) \approx \frac{\alpha}{2-\alpha}\cdot\frac{\sigma^2}{B}
+$$
+
+With $\alpha = 0.1$ and $B = 16$ the standard deviation of the estimate is $\sigma\sqrt{0.0526/16} \approx 0.057\,\sigma$; with $B = 2$ it rises to $0.16\,\sigma$. A large $\alpha$ makes the estimate fast but noisy, a small one makes it stable but slow, and a small $B$ makes the noise worse: in the lab you can try all three.
+
+<Callout type="mistake">
+
+**“After normalization the output has mean 0 and variance 1” is only half true.** It holds for BatchNorm in *training*, on the $\hat{x}$ values before $\gamma$ and $\beta$, and with $\varepsilon$ negligible. After the transformation the output has mean $\beta$ and standard deviation $\gamma$. At *inference* BatchNorm uses the running averages, not the batch ones, so the mean and variance of the output are close to the ideal ones but not equal. And RMSNorm does not subtract the mean: for $[2, 4, 6, 8]$ the output has mean $0.913$ and standard deviation $0.408$, not $0$ and $1$. What RMSNorm guarantees is that the root mean square equals $1$.
+
+</Callout>
+
+## When things go wrong
+
+**Wrong mode.** A network with BatchNorm behaves in two ways, and forgetting which one is active is the most common mistake. In PyTorch `model.train()` uses the batch statistics (and updates the running ones), `model.eval()` uses the running statistics. Evaluating a network in training mode makes every output depend on the other examples of the batch, and with a single example it gives an error or meaningless results. In the lab it is the *Hard* scenario: with $B = 1$ every output equals $\beta$.
+
+**Small or unrepresentative batches.** With $B = 1$ or $B = 2$ BatchNorm erases almost all the information (Step 2), and even with a moderate $B$ the statistics are noisy. The problem gets worse when the examples of a batch resemble each other, for instance all of the same class or the same sequence: the batch mean no longer represents the population and the running averages differ from what was seen in training. This is why, when batches have to be small, LayerNorm or other normalizations that do not look at the batch are preferred.
+
+**Variable-length sequences.** In recurrent networks and Transformers the number of elements changes from one example to the next and the batch often contains padding: BatchNorm would be awkward. LayerNorm, which looks at one element at a time, does not have the problem.
+
+**$\varepsilon$ too small.** If a feature is nearly constant, $\sigma^2$ is close to zero and dividing by $\sqrt{\sigma^2+\varepsilon}$ turns a tiny noise into a signal of size $1$. $\varepsilon$ is there for this reason too.
+
+**Why BatchNorm really works.** The original paper (Ioffe and Szegedy, 2015) attributed the benefit to a reduction of the *internal covariate shift*, the continual change in the distribution of each layer's inputs as the weights change. This explanation is **debated** today: Santurkar and colleagues (2018) show that adding, after BatchNorm, noise that artificially recreates that change does not remove the advantage, and that BatchNorm makes the loss landscape and its gradients smoother, which allows larger steps. That reading is not the last word either: the scale invariance of Step 4 and the noise of the batches (a mild regularizing effect, in line with the dropout of lesson 3.3) contribute. What is observed with confidence is that with normalization training tolerates higher learning rates and is less sensitive to the initialization.
+
+The [full lab](#lab) shows all of this. **Easy** (*BatchNorm on different scales*) shows six columns on very different scales brought to the same one. **Medium** (*LayerNorm versus RMSNorm*) changes the group, from column to row, and shows that RMSNorm does not bring the mean to zero. **Hard** (*Tiny batch and inference*) covers $B = 1$ and $B = 2$, and the running averages that inference needs but that take a few steps to be ready.
+
+## Summary
+
+- **Normalization** subtracts the mean and divides by the standard deviation of a group of values. The techniques differ in the group: a **column** (the same feature across the batch) for BatchNorm, a **row** (the features of one example) for LayerNorm and RMSNorm.
+- $y = \gamma\hat{x}+\beta$: the learnable parameters $\gamma$ and $\beta$ give back the freedom to choose scale and level, even to undo the normalization.
+- RMSNorm divides by $\sqrt{\sigma^2+\mu^2+\varepsilon}$ and does not subtract the mean: it coincides with LayerNorm when $\mu = 0$ and outputs a root mean square of $1$, not a mean of $0$.
+- In **training** BatchNorm uses the batch statistics, at **inference** the running means and variances, updated with $\hat{\mu}_t = (1-\alpha)\hat{\mu}_{t-1} + \alpha\mu_{\mathcal{B}_t}$. LayerNorm and RMSNorm are the same in both modes.
+- With $B = 1$ BatchNorm returns $\beta$ everywhere; with $B = 2$ only $\beta\pm\gamma$. $B-2$ degrees of freedom remain: BatchNorm needs reasonably large batches.
+- LayerNorm and RMSNorm are the Transformer choice (lesson 7.4), with the normalization before (*pre-norm*) or after (*post-norm*) the residual connection (lesson 3.5); BatchNorm is typical of convolutional networks.
+- The original *internal covariate shift* explanation is debated; the observed effects are higher learning rates and less dependence on the initialization (lesson 2.7).

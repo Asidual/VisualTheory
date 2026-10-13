@@ -65,5 +65,9 @@ tags: [progetto, cronologia]
   - bottoni del lab «timbro» (bordo 2px e ombra sfalsata); i `.lk-btn-small` diventano controlli segmentati;
   - `areas.yaml` ha un campo `order`: il loader non conserva l'ordine del file.
   - Verifica: tipi 0 errori, 1767 unitari, 41 pagine, 626 end-to-end.
+- **Modulo 2 completato** con la skill (workflow di 12 agenti, circa 58 minuti): [[2.4 SGD, mini-batch ed epoche]], [[2.5 Ottimizzatori]], [[2.6 Learning rate schedule]], [[2.7 Inizializzazione dei pesi]], [[2.8 Gradienti che svaniscono o esplodono]]. Tutti i laboratori calcolano dal vivo nel browser, senza dati precalcolati. 11 segnalazioni dei revisori più 4 mie, tutte corrette → [[Revisioni e correzioni]]
+  - Verifica finale: tipi 0 errori, 2209 unitari, 51 pagine, 806 end-to-end, 26/26 esercizi in Pyodide, screenshot a 1280/390/360 px nei due temi.
+- **Lezione 1.5 e Modulo 3 fino alla 3.5** (workflow di 13 agenti, circa 74 minuti): [[1.5 Approssimazione universale]], [[3.2 Regolarizzazione L1L2]], [[3.3 Dropout]], [[3.4 Normalizzazione]], [[3.5 Connessioni residue]]. Quattro laboratori calcolano dal vivo (la 3.3 addestra una piccola rete nel browser); la 3.5 usa paesaggi della loss precalcolati con NumPy. 15 segnalazioni dei revisori più 1 mia, tutte corrette → [[Revisioni e correzioni]]
+  - Verifica finale: tipi 0 errori, 2681 unitari, 61 pagine, 985 end-to-end, 33/33 esercizi in Pyodide, screenshot a 1280/390/360 px nei due temi.
 
 Collegamenti: [[Stato attuale]] · [[Roadmap]]

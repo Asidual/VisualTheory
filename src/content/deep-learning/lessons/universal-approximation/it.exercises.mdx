@@ -1,0 +1,224 @@
+import starter from './code/relunet.starter.py?raw';
+import solution from './code/relunet.solution.py?raw';
+import tests from './code/relunet.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Che cosa garantisce il teorema di approssimazione universale per una rete con un solo strato nascosto e attivazione ReLU?"
+  options={[
+    {
+      text: "Per ogni funzione continua su un insieme chiuso e limitato e per ogni $\\varepsilon > 0$ esistono un numero di neuroni e dei pesi per cui l'errore massimo è minore di $\\varepsilon$.",
+      correct: true,
+      explanation: "Giusto: è un'affermazione di esistenza, nella norma del massimo, per funzioni continue su un compatto. Non dice quanti neuroni servano né come trovare i pesi."
+    },
+    {
+      text: "Con pochi neuroni, per esempio $10$, la rete approssima qualunque funzione continua.",
+      explanation: "No: il numero di neuroni dipende dalla funzione e da $\\varepsilon$, e può essere enorme. Il teorema non pone nessun limite su $m$."
+    },
+    {
+      text: "La discesa del gradiente trova sempre i pesi che approssimano la funzione.",
+      explanation: "No: il teorema dice che i pesi esistono, non che l'addestramento li trovi. La loss di una rete non è convessa e l'algoritmo può fermarsi altrove."
+    },
+    {
+      text: "La rete approssimata funziona bene anche su dati nuovi, mai visti.",
+      explanation: "No: il teorema riguarda la funzione nota su tutto l'insieme, non un campione finito di esempi. La generalizzazione è un altro problema (lezione 3.1)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Una rete con $10$ neuroni ReLU nascosti, un ingresso scalare e uscita lineare calcola $\hat y_{10}(x)$. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "$\\hat y_{10}$ è una funzione continua.",
+      correct: true,
+      explanation: "Corretto: è somma di funzioni continue (ReLU di funzioni lineari), quindi non può avere salti."
+    },
+    {
+      text: "$\\hat y_{10}$ ha al più $10$ punti di piega.",
+      correct: true,
+      explanation: "Corretto: ogni neurone ReLU è lineare a tratti con un solo punto di piega, e una somma può cambiare pendenza solo nei punti di piega dei suoi termini."
+    },
+    {
+      text: "$\\hat y_{10}$ è fatta di al più $11$ tratti dritti.",
+      correct: true,
+      explanation: "Corretto: $10$ pieghe dividono la retta in al più $11$ tratti."
+    },
+    {
+      text: "Con pesi scelti bene $\\hat y_{10}$ può riprodurre esattamente un gradino.",
+      explanation: "No: un gradino ha un salto e $\\hat y_{10}$ è continua. Si può solo avvicinare il gradino con una rampa molto ripida, mai uguagliarlo."
+    },
+    {
+      text: "$\\hat y_{10}$ ha $20$ punti di piega, due per neurone.",
+      explanation: "No: un neurone ReLU ha una sola piega, nel punto in cui il suo argomento vale zero."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si approssima un gradino (valore $0$ per $x < 0$, valore $1$ per $x \ge 0$) con reti ReLU sempre più larghe. Che cosa succede quando $m$ cresce?"
+  options={[
+    {
+      text: "L'errore quadratico medio tende a $0$, ma l'errore massimo resta almeno $1/2$.",
+      correct: true,
+      explanation: "Giusto: la rete si avvicina al gradino con una rampa sempre più stretta (MSE circa $w/48$ per una rampa larga $w$), ma una funzione continua non può stare vicina sia a $0$ sia a $1$ nello stesso punto: nel salto l'errore è almeno $1/2$."
+    },
+    {
+      text: "Sia l'errore quadratico medio sia l'errore massimo tendono a $0$.",
+      explanation: "No: l'errore massimo non può scendere sotto $1/2$, perché la rete è continua e il gradino no."
+    },
+    {
+      text: "Nessuno dei due errori scende: la ReLU non sa fare i gradini.",
+      explanation: "No: l'errore quadratico medio scende, perché la zona sbagliata (la rampa) diventa sempre più stretta."
+    },
+    {
+      text: "Con una sigmoide molto ripida al posto della ReLU l'errore massimo andrebbe a $0$.",
+      explanation: "No: anche la sigmoide è continua, per quanto ripida. Vale lo stesso limite $1/2$ sul massimo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Se una rete con un solo strato nascosto basta per il teorema, perché si usano reti con molti strati?"
+  options={[
+    {
+      text: "Perché alcune funzioni richiedono, con un solo strato, un numero di neuroni enormemente più grande che con più strati.",
+      correct: true,
+      explanation: "Giusto: la tenda $T_k$ composta $k$ volte ha $2^k$ tratti e si calcola con $2k$ neuroni in $k$ strati, mentre uno strato solo ne richiede almeno $2^k - 1$. «Esiste» non vuol dire «è efficiente»."
+    },
+    {
+      text: "Perché il teorema vale solo per reti con almeno due strati.",
+      explanation: "No: il teorema è proprio sul caso di uno strato nascosto."
+    },
+    {
+      text: "Perché con più strati si possono approssimare anche funzioni discontinue nella norma del massimo.",
+      explanation: "No: una rete ReLU profonda è comunque continua, quindi il limite $1/2$ sul gradino vale ancora."
+    },
+    {
+      text: "Perché la discesa del gradiente non funziona su una rete con un solo strato.",
+      explanation: "No: la discesa del gradiente si applica a qualunque rete. Il problema è l'efficienza (quanti neuroni servono), non l'algoritmo."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Quante ReLU servono per un triangolo?">
+
+Considera il triangolo $\Lambda(x)$ con vertici in $x = -1$, $x = 0$ e $x = 1$, alto $1$ in $x = 0$ e uguale a $0$ fuori da $[-1, 1]$.
+
+**(a)** Scrivi le pendenze di $\Lambda$ nei quattro tratti e i cambi di pendenza nei tre vertici. Con questi, scrivi $\Lambda$ come somma di tre ReLU.
+
+**(b)** Verifica la formula calcolandola in $x = -0.5$, $x = 0.5$ e $x = 2$.
+
+**(c)** Perché non bastano due ReLU? E come cambia la formula per un triangolo alto $2$ con vertici in $-0.5$, $0$ e $0.5$?
+
+<Hint>
+
+Il peso di ogni neurone è il cambio di pendenza nel suo nodo: pendenza dopo meno pendenza prima. Per (c) conta le pieghe.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le pendenze sono $0$ (per $x < -1$), $+1$ (tra $-1$ e $0$), $-1$ (tra $0$ e $1$), $0$ (per $x > 1$). I cambi sono $1 - 0 = +1$ in $x = -1$, $-1 - 1 = -2$ in $x = 0$, $0 - (-1) = +1$ in $x = 1$. Quindi
+
+$$
+\Lambda(x) = \mathrm{ReLU}(x + 1) - 2\,\mathrm{ReLU}(x) + \mathrm{ReLU}(x - 1)
+$$
+
+**(b)** In $x = -0.5$: $0.5 - 2\cdot 0 + 0 = 0.5$. In $x = 0.5$: $1.5 - 2\cdot 0.5 + 0 = 0.5$. In $x = 2$: $3 - 2\cdot 2 + 1 = 0$. Sono i valori del triangolo ($\Lambda(\pm 0.5) = 0.5$, $\Lambda(2) = 0$).
+
+**(c)** $\Lambda$ ha tre pieghe, in $-1$, $0$ e $1$. Ogni neurone ReLU ha una sola piega, e la somma di funzioni lineari a tratti può cambiare pendenza solo nelle pieghe dei suoi termini: con due neuroni la rete ha al più due pieghe, quindi non può essere $\Lambda$. Per il triangolo alto $2$ con vertici in $-0.5$, $0$ e $0.5$ le pendenze sono $0$, $+4$, $-4$, $0$ (salita di $2$ su $0.5$), i cambi sono $+4$, $-8$, $+4$ e
+
+$$
+4\,\mathrm{ReLU}(x + 0.5) - 8\,\mathrm{ReLU}(x) + 4\,\mathrm{ReLU}(x - 0.5)
+$$
+
+Verifica: in $x = 0$ vale $4\cdot 0.5 = 2$; in $x = 0.5$ vale $4 - 4 + 0 = 0$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Dai punti ai pesi">
+
+Una rete con uno strato nascosto ReLU deve riprodurre su $[0, 4]$ la spezzata che passa per i punti $(0, 0)$, $(1, 2)$, $(2, 1)$, $(3, 1)$ e $(4, 3)$.
+
+**(a)** Calcola la pendenza di ciascuno dei quattro tratti.
+
+**(b)** Scrivi la rete nella forma $c + \sum_i v_i\,\mathrm{ReLU}(x - t_i)$ con nodi $t_i = 0, 1, 2, 3$: quanto valgono $c$ e i pesi $v_i$?
+
+**(c)** Verifica il risultato in $x = 2$ e in $x = 4$. Quanti neuroni servono, e perché uno è «in più» rispetto ai nodi interni?
+
+<Hint>
+
+Usa la formula del passo 1 della derivazione: $c = p(a)$, il primo peso è la pendenza iniziale, gli altri sono differenze di pendenze consecutive.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le pendenze sono $(2 - 0)/1 = 2$ in $[0, 1]$, $(1 - 2)/1 = -1$ in $[1, 2]$, $(1 - 1)/1 = 0$ in $[2, 3]$, $(3 - 1)/1 = 2$ in $[3, 4]$.
+
+**(b)** Il bias di uscita è $c = p(0) = 0$. Il primo peso è la pendenza iniziale, $v_1 = 2$ (nodo $0$). Poi i cambi: $v_2 = -1 - 2 = -3$ (nodo $1$), $v_3 = 0 - (-1) = 1$ (nodo $2$), $v_4 = 2 - 0 = 2$ (nodo $3$):
+
+$$
+p(x) = 2\,\mathrm{ReLU}(x) - 3\,\mathrm{ReLU}(x - 1) + \mathrm{ReLU}(x - 2) + 2\,\mathrm{ReLU}(x - 3)
+$$
+
+**(c)** In $x = 2$: $2\cdot 2 - 3\cdot 1 + 0 + 0 = 1$ ✓. In $x = 4$: $2\cdot 4 - 3\cdot 3 + 2 + 2\cdot 1 = 8 - 9 + 2 + 2 = 3$ ✓. Servono $4$ neuroni: i nodi interni sono $3$ (in $1$, $2$ e $3$), il quarto neurone, con nodo nell'estremo sinistro $0$, serve a dare la pendenza iniziale $2$ (senza di esso la rete sarebbe piatta fino al primo nodo, come nel laboratorio).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il gradino e il limite 1/2">
+
+Sia $s(x) = 0$ per $x < 0$ e $s(x) = 1$ per $x \ge 0$, e sia $h$ una funzione continua, per esempio una rete ReLU.
+
+**(a)** Chiama $E$ il massimo di $|s(x) - h(x)|$ su un intervallo che contiene lo $0$ al suo interno. Dimostra che $E \ge 1/2$.
+
+**(b)** Una rampa $r_w$ vale $0$ per $x \le -w/2$, $1$ per $x \ge w/2$, ed è lineare in mezzo. Calcola l'integrale di $\bigl(s(x) - r_w(x)\bigr)^2$ e l'errore quadratico medio su un intervallo lungo $4$.
+
+**(c)** Per $w = 4/41$ (il caso $m = 40$ del laboratorio), quanto vale il risultato di (b)? Perché il massimo di $|s - r_w|$ resta $1/2$?
+
+<Hint>
+
+Per (a) usa $h(0)$: confrontalo con $0$ (limite da sinistra) e con $1$. Per (b) l'errore è simmetrico rispetto al salto: calcola l'integrale da $0$ a $w/2$ e raddoppia.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per ogni $x < 0$ vale $|h(x) - 0| \le E$; per continuità, facendo tendere $x$ a $0$ da sinistra, $|h(0)| \le E$. In $x = 0$ vale $|h(0) - 1| \le E$. Quindi $1 = |h(0) + (1 - h(0))| \le |h(0)| + |1 - h(0)| \le 2E$, cioè $E \ge 1/2$.
+
+**(b)** Per $0 \le x \le w/2$ la rampa vale $r_w(x) = \tfrac{1}{2} + x/w$ e $s = 1$, quindi l'errore è $1 - r_w = \tfrac{1}{2} - x/w$. Con $u = x/w$:
+
+$$
+\int_0^{w/2}\Bigl(\tfrac{1}{2} - \tfrac{x}{w}\Bigr)^2 dx = w\int_0^{1/2}\Bigl(\tfrac{1}{2} - u\Bigr)^2 du = w\cdot\frac{(1/2)^3}{3} = \frac{w}{24}
+$$
+
+Per $-w/2 \le x < 0$ il calcolo è identico per simmetria ($s = 0$ e l'errore è $r_w$, che va da $0$ a $1/2$). L'integrale totale è $2\cdot w/24 = w/12$, e l'errore quadratico medio su lunghezza $4$ è $\dfrac{w/12}{4} = \dfrac{w}{48}$.
+
+**(c)** Con $w = 4/41 \approx 0.0976$: $\mathrm{MSE} = \dfrac{4/41}{48} = \dfrac{1}{492} \approx 0.00203$. (I minimi quadrati del laboratorio, che possono scegliere anche i pesi di tutti gli altri neuroni, ottengono $0.00186$, un poco meglio.) Il massimo di $|s - r_w|$ resta $1/2$ perché in $x = 0$ la rampa vale $1/2$ per ogni $w$, e il gradino vale $1$ in $0$ e $0$ appena prima: è l'argomento di (a).
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Costruisci e adatta una rete di rampe ReLU" starter={starter} solution={solution} tests={tests}>
+
+Scrivi tre funzioni. `design_matrix(x, knots)` costruisce la matrice delle rampe: una riga per punto, una colonna di $1$ (il bias $c$) e poi una colonna $\mathrm{ReLU}(x - t_i)$ per ogni nodo. `fit_relu_net(x, y, knots)` trova $c$ e i pesi $v_i$ ai minimi quadrati (cioè la stessa cosa che fa il laboratorio). `predict` calcola l'uscita della rete. I pesi devono seguire l'ordine dei nodi ricevuti, e gli argomenti non vanno modificati. Premi *Esegui* per vedere i pesi del triangolo e *Verifica* per lanciare i test.
+
+</CodeExercise>
+
+</ExerciseGroup>

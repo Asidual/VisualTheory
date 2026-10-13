@@ -1,0 +1,227 @@
+## Intuizione
+
+Addestrare una rete significa partire da dei parametri iniziali $\boldsymbol{\theta}_0$ e migliorarli passo dopo passo con la discesa del gradiente (lezione 2.2). Ma da dove si parte? Ci sono due scelte ovvie, e sono entrambe sbagliate.
+
+**Partire da zero (o da un numero uguale per tutti).** Sembra la scelta più neutra, ed è la peggiore. Se tutti i neuroni di uno strato hanno gli stessi pesi, calcolano lo stesso valore, danno lo stesso contributo alla perdita e ricevono lo stesso gradiente: dopo un passo sono ancora identici, e dopo mille passi pure. Cento neuroni che restano copie fanno il lavoro di uno. È il problema della **simmetria** (*symmetry*): per rompere l'uguaglianza i pesi devono partire **casuali**.
+
+**Partire da numeri casuali di grandezza qualunque.** Casuali non basta. Il segnale attraversa tutti gli strati: ogni strato lo moltiplica per una matrice di pesi, quindi, in prima approssimazione, per un fattore che dipende dalla grandezza dei pesi. Se quel fattore vale $0.1$ e gli strati sono otto, il segnale arriva in fondo moltiplicato per $0.1^8 = 10^{-8}$: è svanito. Se il fattore vale $10$, arriva moltiplicato per $10^8$: è esploso, oppure, con una funzione come $\tanh$, tutte le unità si schiacciano sui due estremi (si **saturano**, *saturate*) e smettono di trasmettere gradiente. Una potenza amplifica ogni piccolo scostamento da $1$.
+
+Il rimedio è scegliere la grandezza dei pesi in modo che **ogni strato lasci il segnale più o meno della stessa grandezza**. Le regole di Xavier (o Glorot) e di He dicono esattamente quale. Nell'anteprima in cima alla pagina una rete a sei strati con $\tanh$ parte con i pesi di Xavier: muovi il guadagno $g$ che li moltiplica e guarda gli istogrammi delle attivazioni, strato per strato. Per $g < 1$ il segnale si restringe fino a una sola barra al centro, per $g > 1$ le colonne ai lati (unità saturate) crescono. Il resto della lezione serve a capire *perché* e a dare i numeri.
+
+Il problema ha un gemello: gli stessi fattori ripetuti agiscono anche sui gradienti che tornano indietro, ed è il tema della lezione 2.8 sui gradienti che svaniscono o esplodono. Qui ci occupiamo del passaggio in avanti e del punto di partenza.
+
+<Callout type="notation">
+
+- Come nella lezione 1.3, lo strato $l$ calcola $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)}$ e $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$, con $\mathbf{a}^{(0)} = \mathbf{x}$. In questa lezione i bias partono da zero (è la scelta abituale e non crea simmetria, perché la rompono i pesi), quindi li omettiamo.
+- $n_{\text{in}} = n_{l-1}$ è il numero di ingressi di ciascun neurone dello strato $l$ (*fan-in*) e $n_{\text{out}} = n_l$ il numero di neuroni dello strato (*fan-out*). $W_{jk}$ indica un singolo peso.
+- $\mathbb{E}[\cdot]$ e $\mathrm{Var}(\cdot)$ sono media e varianza rispetto al sorteggio casuale dei pesi e degli ingressi. Scriviamo $\sigma_w^2 = \mathrm{Var}(W_{jk})$ per la varianza di un peso (la sua radice $\sigma_w$ è la deviazione standard).
+- $\mathcal{N}(0, s^2)$ è la normale con media $0$ e **varianza** $s^2$, cioè deviazione standard $s$. Quindi $\mathcal{N}(0, 0.01^2)$ ha deviazione standard $0.01$ e varianza $0.0001$.
+- Per le attivazioni usiamo il **momento secondo** $q^{(l)} = \mathbb{E}\bigl[(a^{(l)}_k)^2\bigr]$, la «potenza media» del segnale, e per le preattivazioni la varianza $v^{(l)} = \mathrm{Var}\bigl(z^{(l)}_j\bigr)$. Il laboratorio mostra la deviazione standard $\sigma_l$ di tutte le attivazioni dello strato $l$ (64 esempi per 100 unità); l'ingresso ha deviazione standard $1$. Attenzione al simbolo: $\sigma(\cdot)$ con un argomento è l'attivazione, $\sigma_w$ o $\sigma_l$ con un pedice è una deviazione standard.
+
+</Callout>
+
+## Formalizzazione
+
+### Il problema della simmetria
+
+Prendiamo due neuroni $j$ e $j'$ dello stesso strato $l$ con gli stessi pesi in ingresso (riga $j$ di $\mathbf{W}^{(l)}$ uguale alla riga $j'$) e gli stessi pesi in uscita (colonne uguali in $\mathbf{W}^{(l+1)}$). Allora producono la stessa attivazione, $a_j = a_{j'}$. La backpropagation (lezione 2.3) dà il gradiente di un peso in ingresso come il prodotto di due fattori, con $\delta_j = \partial\mathcal{L}/\partial z_j$ l'«errore» del neurone:
+
+$$
+\frac{\partial\mathcal{L}}{\partial W^{(l)}_{jk}} = \delta^{(l)}_j\,a^{(l-1)}_k, \qquad \delta^{(l)}_j = \sigma'\bigl(z^{(l)}_j\bigr)\sum_{i} W^{(l+1)}_{ij}\,\delta^{(l+1)}_i
+$$
+
+La prima uguaglianza dipende da $j$ solo attraverso $\delta^{(l)}_j$, e la seconda solo attraverso $z^{(l)}_j$ e la colonna $j$ di $\mathbf{W}^{(l+1)}$. Con pesi in ingresso e in uscita uguali, $\delta_j = \delta_{j'}$, quindi i due neuroni ricevono lo **stesso** gradiente (e lo stesso vale per i loro pesi in uscita, il cui gradiente è $\delta^{(l+1)}_i\,a^{(l)}_j$). Il passo $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}$ li modifica dello stesso valore, e restano uguali per sempre. Se *tutti* i pesi di una rete partono uguali (a una costante $c$), questo succede per ogni coppia di neuroni di ogni strato: lo strato con 100 neuroni vale come uno solo.
+
+Il caso $c = 0$ è ancora peggiore. Senza bias e con $\sigma(0) = 0$ (come per $\tanh$ e ReLU), pesi tutti nulli danno attivazioni tutte nulle, $\mathbf{a}^{(l)} = \mathbf{0}$. Allora per $l \ge 2$ il gradiente $\delta^{(l)}_j\,a^{(l-1)}_k$ è nullo perché $a^{(l-1)}_k = 0$; e per $l = 1$ lo è perché $\delta^{(1)}_j$ contiene i pesi di $\mathbf{W}^{(2)}$, che sono nulli. Nessun gradiente, nessun movimento: la rete non impara niente.
+
+Il rimedio è **rompere la simmetria** con pesi casuali: due neuroni diversi hanno gradienti diversi e si specializzano. Resta da decidere la loro **scala**.
+
+### La scala del segnale
+
+Fissiamo la distribuzione dei pesi: indipendenti, con media $0$ e varianza $\sigma_w^2$. Nella Derivazione mostriamo che, in prima approssimazione, ogni strato moltiplica la varianza del segnale per un fattore costante $\kappa$:
+
+$$
+v^{(l)} = \kappa\,v^{(l-1)}, \qquad \kappa = n_{\text{in}}\,\sigma_w^2 \ \text{(lineare, o } \tanh \text{ vicino a zero)}, \qquad \kappa = \tfrac{1}{2}\,n_{\text{in}}\,\sigma_w^2 \ \text{(ReLU)}
+$$
+
+Dopo $L$ strati la varianza è moltiplicata per circa $\kappa^L$, e la deviazione standard per circa $\kappa^{L/2}$. Con $\kappa < 1$ svanisce, con $\kappa > 1$ esplode, e l'unica scelta che non dipende dalla profondità è $\kappa = 1$.
+
+Un esempio con i numeri del laboratorio: strati da $n_{\text{in}} = 100$ unità, attivazione $\tanh$ (quasi lineare vicino a zero), ingresso con varianza $1$.
+
+- Pesi $\mathcal{N}(0, 0.01^2)$: $\sigma_w^2 = 10^{-4}$, $\kappa = 100\cdot 10^{-4} = 0.01$. La deviazione standard si moltiplica per $\sqrt{0.01} = 0.1$ a ogni strato: $0.1,\ 0.01,\ 0.001,\ \dots,\ 10^{-8}$ dopo otto strati. Il laboratorio mostra $0.101,\ 0.0100,\ 0.00097$ nei primi tre strati.
+- Pesi $\mathcal{N}(0, 1)$: $\kappa = 100\cdot 1 = 100$, la deviazione standard si moltiplicherebbe per $10$ a ogni strato. Ma $\tanh$ non può superare $1$ in valore assoluto: il segnale si schiaccia sui due estremi e il laboratorio mostra circa il $78\%$ delle attivazioni saturate in ogni strato.
+- Pesi con $\sigma_w^2 = 1/100$: $\kappa = 1$. È la regola di Xavier per questo caso.
+
+### Le regole di inizializzazione
+
+Le tre regole più usate impongono $\kappa = 1$ in modi leggermente diversi. Con $n_{\text{in}}$ ingressi e $n_{\text{out}}$ uscite per neurone:
+
+- **LeCun**: $\sigma_w^2 = \dfrac{1}{n_{\text{in}}}$;
+- **Xavier / Glorot**: $\sigma_w^2 = \dfrac{2}{n_{\text{in}} + n_{\text{out}}}$, pensata per attivazioni quasi lineari vicino a zero come $\tanh$;
+- **He** (o *Kaiming*): $\sigma_w^2 = \dfrac{2}{n_{\text{in}}}$, pensata per ReLU e simili.
+
+Si usano con una normale $\mathcal{N}(0, \sigma_w^2)$ oppure con una distribuzione uniforme $\mathcal{U}(-a, a)$, la cui varianza è $a^2/3$: per avere la varianza di Xavier serve $a = \sqrt{6/(n_{\text{in}} + n_{\text{out}})}$.
+
+Un esempio: uno strato che trasforma $n_{\text{in}} = 256$ valori in $n_{\text{out}} = 128$.
+
+- Xavier: $\sigma_w^2 = 2/384 \approx 0.00521$, deviazione standard $\sigma_w \approx 0.0722$; in versione uniforme $a = \sqrt{6/384} = 0.125$.
+- He: $\sigma_w^2 = 2/256 \approx 0.00781$, $\sigma_w \approx 0.0884$.
+- LeCun: $\sigma_w^2 = 1/256 \approx 0.00391$, $\sigma_w = 0.0625$.
+
+Nel laboratorio gli strati sono quadrati ($n_{\text{in}} = n_{\text{out}} = 100$): Xavier dà $\sigma_w = 0.1$, He dà $\sigma_w = \sqrt{0.02} \approx 0.1414$, un fattore $\sqrt{2}$ in più.
+
+<Callout type="mistake">
+
+**«Più piccoli sono i pesi, più sicura è la partenza.»** È falso. Con $\mathcal{N}(0, 0.01^2)$ e strati da 100 unità il segnale perde un fattore $10$ a ogni strato: con tre strati la deviazione standard è già $0.001$ e dopo otto è dell'ordine di $10^{-8}$, un numero che non distingue più un esempio dall'altro. Anche i gradienti, che nascono dall'uscita e tornano indietro attraverso gli stessi pesi, diventano minuscoli. La scala giusta dipende dal **numero di ingressi** di ogni neurone, non è un valore fisso come $0.01$: per questo le regole hanno $n_{\text{in}}$ al denominatore.
+
+</Callout>
+
+<Callout type="mistake">
+
+**«Inizializzare tutto a zero è la scelta neutra.»** Con pesi nulli (o costanti) i neuroni di uno strato sono indistinguibili e lo restano per sempre; con pesi nulli e senza bias non si muove nemmeno nulla, perché tutti i gradienti valgono zero. I bias possono partire da zero, i **pesi** no.
+
+</Callout>
+
+## Derivazione
+
+Ricaviamo il fattore $\kappa$ e con esso le regole di Xavier e di He. Ipotesi: i pesi $W_{jk}$ di uno strato sono indipendenti tra loro e dagli ingressi $a_k$, con media $\mathbb{E}[W_{jk}] = 0$ e varianza $\sigma_w^2$. Non serve sapere altro degli ingressi, né che siano indipendenti tra loro o a media zero.
+
+### Passo 1: la varianza di una somma di prodotti
+
+Un neurone calcola la somma di $n = n_{\text{in}}$ prodotti, $z = \sum_{k=1}^{n} W_k\,a_k$. Per la linearità del valore atteso e perché $W_k$ e $a_k$ sono indipendenti,
+
+$$
+\mathbb{E}[W_k a_k] = \mathbb{E}[W_k]\,\mathbb{E}[a_k] = 0 \quad\Longrightarrow\quad \mathbb{E}[z] = 0
+$$
+
+Anche i prodotti di indici diversi sono incorrelati: per $j \ne k$, $\mathbb{E}[W_j a_j W_k a_k] = \mathbb{E}[W_j]\,\mathbb{E}[W_k]\,\mathbb{E}[a_j a_k] = 0$. La varianza di una somma di termini incorrelati è la somma delle varianze, quindi
+
+$$
+\mathrm{Var}(z) = \sum_{k=1}^{n}\mathrm{Var}(W_k a_k)
+$$
+
+La varianza di ogni termine, poiché la sua media è nulla, è il momento secondo, che si fattorizza ancora per l'indipendenza:
+
+$$
+\mathrm{Var}(W_k a_k) = \mathbb{E}\bigl[W_k^2\,a_k^2\bigr] = \mathbb{E}[W_k^2]\;\mathbb{E}[a_k^2] = \sigma_w^2\;\mathbb{E}[a_k^2]
+$$
+
+dove $\mathbb{E}[W_k^2] = \mathrm{Var}(W_k) = \sigma_w^2$ perché la media è zero. Se gli $n$ ingressi hanno lo stesso momento secondo $q = \mathbb{E}[a_k^2]$ (nel laboratorio hanno la stessa distribuzione),
+
+$$
+\boxed{\ \mathrm{Var}(z) = n\,\sigma_w^2\,q\ }
+$$
+
+Ecco la forma che useremo: la varianza della preattivazione è $n_{\text{in}}\sigma_w^2$ volte la «potenza media» degli ingressi. Un controllo con numeri piccoli: $n = 4$ ingressi con $q = 1$ e $\sigma_w^2 = 0.25$ danno $\mathrm{Var}(z) = 4\cdot 0.25\cdot 1 = 1$.
+
+### Passo 2: da uno strato al successivo
+
+Applichiamo il Passo 1 allo strato $l$, dove gli ingressi sono le attivazioni $a^{(l-1)}_k$ con momento secondo $q^{(l-1)}$:
+
+$$
+v^{(l)} = n_{\text{in}}\,\sigma_w^2\,q^{(l-1)}
+$$
+
+Per proseguire serve il legame tra $q^{(l-1)}$ e $v^{(l-1)}$, che dipende dall'attivazione.
+
+### Passo 3: caso lineare e $\tanh$ vicino a zero (Xavier)
+
+Se $\sigma$ è l'identità, o se è $\tanh$ con preattivazioni piccole (dove $\tanh z \approx z$), allora $a = z$ e, poiché $\mathbb{E}[z] = 0$, $q^{(l-1)} = \mathbb{E}[z^2] = v^{(l-1)}$. Il Passo 2 diventa
+
+$$
+v^{(l)} = \bigl(n_{\text{in}}\,\sigma_w^2\bigr)\,v^{(l-1)} \quad\Longrightarrow\quad v^{(L)} = \bigl(n_{\text{in}}\,\sigma_w^2\bigr)^L\,v^{(0)}, \qquad v^{(0)} = \mathbb{E}[x^2]
+$$
+
+La varianza resta costante da uno strato all'altro se e solo se il fattore vale $1$:
+
+$$
+n_{\text{in}}\,\sigma_w^2 = 1 \quad\Longleftrightarrow\quad \sigma_w^2 = \frac{1}{n_{\text{in}}}
+$$
+
+Questa è la regola di LeCun. Glorot e Bengio notarono che anche il passaggio all'indietro dei gradienti ha un fattore analogo, con $n_{\text{out}}$ al posto di $n_{\text{in}}$ (vedi il riquadro più sotto): le due condizioni $\sigma_w^2 = 1/n_{\text{in}}$ e $\sigma_w^2 = 1/n_{\text{out}}$ coincidono solo se $n_{\text{in}} = n_{\text{out}}$, e il compromesso è $\sigma_w^2 = 2/(n_{\text{in}} + n_{\text{out}})$, cioè l'inverso della media delle due dimensioni. Per strati quadrati, come i 100 × 100 del laboratorio, Xavier e LeCun coincidono: $\sigma_w^2 = 1/100$.
+
+Con $\tanh$ la condizione è approssimata: $\tanh z$ è sempre un po' più piccola di $z$ in valore assoluto, quindi il segnale si restringe lentamente. Il laboratorio lo mostra: con Xavier la deviazione standard va da $0.63$ nel primo strato a $0.25$ nell'ottavo e $0.21$ nel decimo. Non crolla e non satura, a differenza di quanto accade con $\mathcal{N}(0, 0.01^2)$ o $\mathcal{N}(0, 1)$.
+
+### Passo 4: ReLU (He)
+
+Con $a = \max(0, z)$ le attivazioni non hanno media zero, quindi non possiamo identificare $q$ con la varianza di $a$: ci serve proprio il momento secondo, che il Passo 1 ha già isolato. Supponiamo che $z$ abbia una distribuzione simmetrica attorno a $0$ (vale per una somma di termini simmetrici, ed è molto vicina a una normale quando $n_{\text{in}}$ è grande). La parte negativa viene azzerata e quella positiva resta, per simmetria metà del contributo a $\mathbb{E}[z^2]$:
+
+$$
+q = \mathbb{E}\bigl[\max(0, z)^2\bigr] = \int_0^{\infty} z^2\,p(z)\,dz = \frac{1}{2}\int_{-\infty}^{\infty} z^2\,p(z)\,dz = \frac{1}{2}\,\mathrm{Var}(z)
+$$
+
+Sostituendo nel Passo 2:
+
+$$
+v^{(l)} = n_{\text{in}}\,\sigma_w^2\cdot\frac{1}{2}\,v^{(l-1)} = \Bigl(\tfrac{1}{2}\,n_{\text{in}}\,\sigma_w^2\Bigr)\,v^{(l-1)}
+$$
+
+Il fattore per strato vale $1$ se e solo se
+
+$$
+\frac{1}{2}\,n_{\text{in}}\,\sigma_w^2 = 1 \quad\Longleftrightarrow\quad \boxed{\ \sigma_w^2 = \frac{2}{n_{\text{in}}}\ }
+$$
+
+È la regola di He: il $2$ compensa il fatto che ReLU azzera metà della potenza del segnale. Con i pesi di Xavier ($\sigma_w^2 = 1/n_{\text{in}}$) il fattore vale invece $\tfrac12$ a ogni strato: dopo $L$ strati il momento secondo è $2^{-L}$ volte quello dell'ingresso e la radice quadrata, la «potenza efficace», $2^{-L/2}$. Per $L = 10$ è $2^{-5} = 1/32 \approx 0.031$.
+
+I numeri del laboratorio, con strati da 100 unità e ingresso di momento secondo $1$ (scenario *Difficile*):
+
+- **He**: $\kappa = \tfrac12\cdot 100\cdot\tfrac{2}{100} = 1$ e $q = 1$ in ogni strato. La deviazione standard però è minore della radice di $q$: nel primo strato $z$ ha varianza $2$, la media delle attivazioni è $\sqrt{2/(2\pi)} \approx 0.564$ e quindi $\sigma = \sqrt{1 - 0.564^2} \approx 0.826$ (il laboratorio mostra $0.84$). Nei dieci strati la deviazione standard resta tra $0.65$ e $0.88$.
+- **Xavier**: la potenza efficace scende di un fattore $\sqrt{1/2} \approx 0.71$ a ogni strato, quindi $0.25$ dopo quattro strati e $0.031$ dopo dieci. La deviazione standard misurata è $0.215$ al quarto strato e $0.020$ al decimo, dello stesso ordine di grandezza, e un po' più piccola perché le attivazioni ReLU hanno media positiva (la deviazione standard toglie la media, la potenza efficace no) e perché una singola estrazione con 100 unità fluttua.
+- **$\mathcal{N}(0, 1)$**: $\kappa = \tfrac12\cdot 100\cdot 1 = 50$, la potenza efficace si moltiplica per $\sqrt{50} \approx 7.07$ a ogni strato e dopo dieci è circa $7.07^{10} = 50^5 = 3.1\cdot 10^{8}$. Il laboratorio mostra una deviazione standard di $2\cdot 10^{8}$.
+
+### Passo 5: quando la scala è troppo grande, tanh satura
+
+Se la varianza $v$ della preattivazione è grande, $\tanh z$ vale quasi $\pm 1$ e il momento secondo $q$ si ferma vicino a $1$, per quanto cresca $v$. Con pesi $\mathcal{N}(0, 1)$ e $n_{\text{in}} = 100$ il momento secondo delle attivazioni saturate è circa $0.92$ e il Passo 2 dà $v \approx 100\cdot 1\cdot 0.92 = 92$: la preattivazione ha deviazione standard circa $9.6$ in ogni strato. Una attivazione è saturata se $|\tanh z| > 0.99$, cioè $|z| > \operatorname{artanh}(0.99) = 2.65$. Per una normale di deviazione standard $9.6$ la probabilità è $2\bigl(1 - \Phi(2.65/9.6)\bigr) \approx 0.78$: il $78\%$ delle unità, in ogni strato, come nel grafico. La derivata di $\tanh$ in una zona saturata è $1 - \tanh^2 z \approx 0$, e il gradiente che passa si spegne (lezione 2.8).
+
+<Callout type="deep-dive" title="Perché Glorot usa 2/(n_in + n_out): il passaggio all'indietro">
+
+Nel passaggio all'indietro la backpropagation (lezione 2.3) calcola l'errore di un neurone dello strato $l-1$ sommando i contributi di tutti i $n_{\text{out}}$ neuroni dello strato $l$ a cui è collegato:
+
+$$
+\delta^{(l-1)}_k = \sigma'\bigl(z^{(l-1)}_k\bigr)\sum_{j=1}^{n_{\text{out}}} W^{(l)}_{jk}\,\delta^{(l)}_j
+$$
+
+Nel caso lineare ($\sigma' = 1$) è una somma di $n_{\text{out}}$ prodotti, esattamente come nel Passo 1 ma con $n_{\text{out}}$ termini. Se i pesi sono indipendenti dagli errori $\delta^{(l)}_j$ e hanno media $0$, lo stesso calcolo dà
+
+$$
+\mathrm{Var}\bigl(\delta^{(l-1)}\bigr) = n_{\text{out}}\,\sigma_w^2\;\mathrm{Var}\bigl(\delta^{(l)}\bigr)
+$$
+
+Per non far crescere né svanire i gradienti servirebbe $\sigma_w^2 = 1/n_{\text{out}}$; per non far crescere né svanire le attivazioni, $\sigma_w^2 = 1/n_{\text{in}}$. Le due condizioni coincidono solo per $n_{\text{in}} = n_{\text{out}}$. Glorot e Bengio scelgono la media armonica dei due valori richiesti:
+
+$$
+\frac{2}{\,n_{\text{in}} + n_{\text{out}}\,} = \frac{2\cdot\frac{1}{n_{\text{in}}}\cdot\frac{1}{n_{\text{out}}}}{\frac{1}{n_{\text{in}}} + \frac{1}{n_{\text{out}}}}
+$$
+
+Per $n_{\text{in}} = 256$ e $n_{\text{out}} = 128$ i due requisiti sono $1/256 = 0.0039$ e $1/128 = 0.0078$, e il compromesso è $2/384 = 0.0052$, tra i due. Il fatto che i gradienti nel passaggio all'indietro possano svanire o esplodere è il tema della lezione 2.8.
+
+</Callout>
+
+<Callout type="insight">
+
+Le regole di inizializzazione non dicono «usa pesi piccoli» ma «scegli la scala in modo che il fattore per strato $\kappa$ valga $1$». Di conseguenza, ogni scelta di scala equivale a un moltiplicatore sull'altra: i pesi $\mathcal{N}(0, 0.01^2)$ moltiplicati per $10$ sono esattamente i pesi di Xavier per uno strato da 100 unità, e quelli di Xavier moltiplicati per $\sqrt{2}$ sono esattamente quelli di He. Il laboratorio ha un cursore «guadagno» proprio per verificarlo.
+
+</Callout>
+
+## Cosa vedere nel laboratorio
+
+Il laboratorio costruisce una rete con strati da 100 unità, senza bias, e la fa girare su 64 esempi con ingressi $\mathcal{N}(0, 1)$. Gli stessi numeri casuali valgono per ogni scelta, quindi quello che cambia a schermo è soltanto la scala dei pesi. Ogni riquadro è un istogramma delle attivazioni di uno strato, sempre sullo stesso asse orizzontale.
+
+**Facile** (*Xavier con tanh*). Una campana larga in ogni strato, che si restringe lentamente. Con $\mathcal{N}(0, 1)$ compaiono le due colonne laterali: unità saturate.
+
+**Medio** (*Pesi troppo piccoli o tutti uguali*). Con $\mathcal{N}(0, 0.01^2)$ ogni istogramma è più stretto del precedente, finché diventa una sola barra al centro. Con «Costante 0.1» la scala è giusta ma le unità sono tutte identiche: la lettura «unità diverse» scende a 1 su 100. Con «Tutti zero» non c'è alcun segnale.
+
+**Difficile** (*ReLU: servono i pesi di He*). Con Xavier le barre si ammassano verso lo zero strato dopo strato. Con He restano distribuite. Con $\mathcal{N}(0, 1)$ la colonna a destra (valori oltre 4) cresce fino a contenere quasi tutti i valori positivi.
+
+Un limite da tenere a mente: l'inizializzazione controlla solo il segnale **all'inizio** dell'addestramento. Dopo i primi passi i pesi cambiano, e a tenere stabile il segnale durante l'addestramento ci pensano altre tecniche: la normalizzazione (lezione 3.4) e le connessioni residue (lezione 3.5) rendono la rete molto meno sensibile alla scelta iniziale, ma non la rendono irrilevante. Come procedere da questo punto di partenza, con mini-batch e ottimizzatori, è il tema delle lezioni 2.4 e 2.5, e come far variare il learning rate nel tempo quello della 2.6.
+
+## Riepilogo
+
+- I pesi devono partire **casuali**: se sono uguali (o nulli), i neuroni di uno strato ricevono lo stesso gradiente e restano identici per sempre. I bias possono partire da zero.
+- Il segnale attraversa $L$ strati e viene moltiplicato per un fattore per strato $\kappa$: se $\kappa < 1$ svanisce come $\kappa^{L/2}$, se $\kappa > 1$ esplode (o, con $\tanh$, satura). L'obiettivo è $\kappa = 1$.
+- La varianza di una somma di $n$ prodotti di pesi a media zero e ingressi indipendenti è $\mathrm{Var}(z) = n\,\sigma_w^2\,q$, con $q$ il momento secondo degli ingressi.
+- Per attivazioni lineari o $\tanh$ vicino a zero: $\sigma_w^2 = 1/n_{\text{in}}$ (LeCun); Xavier/Glorot usa $2/(n_{\text{in}} + n_{\text{out}})$ come compromesso con il passaggio all'indietro.
+- Per ReLU, che azzera metà del segnale, $q = \tfrac12 \mathrm{Var}(z)$ e serve $\sigma_w^2 = 2/n_{\text{in}}$ (He). Con i pesi di Xavier, dopo $L$ strati il momento secondo è $2^{-L}$ volte l'ingresso.
+- Con $\mathcal{N}(0, s^2)$ la deviazione standard è $s$, non la varianza. Pesi piccoli «per prudenza» non sono sicuri: la scala giusta dipende da $n_{\text{in}}$.
+- Lo stesso ragionamento, applicato al passaggio all'indietro, è il tema dei **gradienti che svaniscono o esplodono** (lezione 2.8). La **normalizzazione** (lezione 3.4) e le **connessioni residue** (lezione 3.5) riducono la dipendenza dalla scelta iniziale.

@@ -1,0 +1,192 @@
+## Intuition
+
+Backpropagation (lesson 2.3) computes the gradient of every layer with a recurrence: to go from the error of one layer to the error of the previous one you do **one multiplication**. In a network with $L$ layers there are $L - 1$ multiplications, and the gradient that reaches the first layers is the product of all the factors met along the way.
+
+A product of many factors is very sensitive to their value, like compound interest. A capital that loses 10% a year ($\times 0.9$) is worth 12% of its starting value after 20 years ($0.9^{20} \approx 0.12$) and 0.5% after 50. One that gains 10% ($\times 1.1$) is worth 6.7 times as much after 20 years and 117 times as much after 50. A factor only slightly different from 1 is enough, and depth does the rest: **every extra layer is one more multiplication**. With the sigmoid, as we will see, the typical factor is not 0.9 but about 0.25, and after 20 layers the product is of the order of $10^{-12}$.
+
+The consequences are opposite:
+
+- **Vanishing gradients**: the factor is smaller than 1 and the error signal dies out as it climbs the network. The last layers learn, the first ones do not: their weights move by negligible amounts and the loss stalls at a high value without any error being reported.
+- **Exploding gradients**: the factor is larger than 1 and the gradient grows as it climbs the network. A step $\eta\,\mathbf{g}$ with an enormous $\mathbf{g}$ throws the weights far away, the loss jumps and often becomes `NaN`.
+
+In the preview at the top of the page, move the depth of a sigmoid network: each bar is the gradient norm of one layer, on a logarithmic scale, and you see the bars of the first layers fall by many orders of magnitude (18 at 30 layers). How to choose the initial scale of the weights so as to keep the factor close to 1 is the subject of weight initialization (lesson 2.7); here we look at what happens when that does not work, why the sigmoid makes things worse, and how explosions are tamed.
+
+<Callout type="notation">
+
+- $L$ is the number of layers (the **depth**); $\mathbf{W}^{(l)}$ are the weights of layer $l$, with $l = 1$ the layer next to the input and $l = L$ the one next to the output. Biases are set to zero and left out, as in the lab.
+- $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)}$ are the pre-activations, $\mathbf{a}^{(l)} = \varphi(\mathbf{z}^{(l)})$ the activations ($\varphi$ is sigmoid, tanh or ReLU; the last layer is linear) and $\boldsymbol{\delta}^{(l)} = \partial\mathcal{L}/\partial\mathbf{z}^{(l)}$ is the **error** of layer $l$ (lesson 2.3).
+- $\mathbf{g}^{(l)} = \partial\mathcal{L}/\partial\mathbf{W}^{(l)}$ is the gradient of layer $l$ and $\mathbf{g} = \nabla_{\boldsymbol{\theta}}\mathcal{L}$ the full gradient, with all layers stacked in one vector. $\|\cdot\|$ is the Euclidean norm (for a matrix, the Frobenius norm: the square root of the sum of the squared entries).
+- $r = \|\mathbf{g}^{(1)}\|/\|\mathbf{g}^{(L)}\|$ is the ratio between the gradient of the first and of the last layer: $r \ll 1$ means it vanishes, $r \gg 1$ that it explodes.
+- $\rho$ is the **per-layer factor**: by how much, on average, the norm of the error is multiplied at every layer crossed backward.
+- $c$ is the multiplier of the weight scale relative to Xavier or He; $\tau$ is the clipping threshold.
+
+</Callout>
+
+## Formalization
+
+### The product along the chain
+
+The backpropagation recurrence, for $l = L-1, \dots, 1$, is
+
+$$
+\boldsymbol{\delta}^{(l)} = \Big(\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}\Big)\odot\varphi'\big(\mathbf{z}^{(l)}\big) = \mathbf{D}^{(l)}\,\mathbf{W}^{(l+1)\top}\,\boldsymbol{\delta}^{(l+1)}, \qquad \mathbf{D}^{(l)} = \operatorname{diag}\big(\varphi'(\mathbf{z}^{(l)})\big)
+$$
+
+where the diagonal matrix $\mathbf{D}^{(l)}$ turns the element-wise product into a matrix product. Applying it several times gives the error of the first layer in terms of that of the last:
+
+$$
+\boldsymbol{\delta}^{(1)} = \mathbf{D}^{(1)}\mathbf{W}^{(2)\top}\;\mathbf{D}^{(2)}\mathbf{W}^{(3)\top}\;\cdots\;\mathbf{D}^{(L-1)}\mathbf{W}^{(L)\top}\;\boldsymbol{\delta}^{(L)}
+$$
+
+and the weight gradient of each layer is $\mathbf{g}^{(l)} = \boldsymbol{\delta}^{(l)}\mathbf{a}^{(l-1)\top}$ (for one example; for a batch the contributions are summed). The $L-1$ pairs $\mathbf{D}\mathbf{W}^{\top}$ are the factors of the product.
+
+The simplest case is one neuron per layer: the matrices become numbers, $w^{(l)}$ is the weight connecting layer $l-1$ to layer $l$, and
+
+$$
+\delta^{(1)} = \Big[\prod_{k=1}^{L-1}\varphi'\big(z^{(k)}\big)\,w^{(k+1)}\Big]\,\delta^{(L)}
+$$
+
+Numerical example. Four layers with a sigmoid, $z^{(k)} = 0$ everywhere (where $\sigma'(0) = 0.25$, the maximum) and weights $w^{(2)} = 2$, $w^{(3)} = -3$, $w^{(4)} = 4$. The three factors are $0.25\cdot 2 = 0.5$, $0.25\cdot(-3) = -0.75$ and $0.25\cdot 4 = 1$, so $\delta^{(1)} = 0.5\cdot(-0.75)\cdot 1\cdot\delta^{(4)} = -0.375\,\delta^{(4)}$. With all weights equal to 1 each factor is $0.25$: ten layers give $0.25^9 \approx 3.8\cdot 10^{-6}$, twenty layers $0.25^{19} \approx 3.6\cdot 10^{-12}$. This is the order of magnitude you find in the *Medium* scenario of the lab ($r \approx 1.4\cdot 10^{-12}$).
+
+### A factor per layer
+
+In a wide network, with $n$ neurons per layer and random weights, it is not convenient to follow the individual matrices: we follow the **norm** of the error. In the derivation we show that, on average, one step backward multiplies it by
+
+$$
+\rho = c\,\sqrt{\kappa\,m}, \qquad m = \text{mean of } \varphi'(z)^2 \text{ over the neurons of the layer}
+$$
+
+where $\kappa = 1$ for the Xavier scale ($\operatorname{Var}(W_{ij}) = 1/n$) and $\kappa = 2$ for the He scale ($2/n$), and $c$ multiplies the standard deviation of the weights relative to that scale. Hence
+
+$$
+\|\boldsymbol{\delta}^{(1)}\| \approx \rho^{\,L-1}\,\|\boldsymbol{\delta}^{(L)}\|
+$$
+
+If $\rho < 1$ the signal vanishes exponentially with depth, if $\rho > 1$ it explodes, if $\rho \approx 1$ it is preserved. The lab computes both the estimate $\hat\rho$ and the measured value $\rho = (\|\boldsymbol{\delta}^{(1)}\|/\|\boldsymbol{\delta}^{(L)}\|)^{1/(L-1)}$.
+
+The three cases we use:
+
+- **sigmoid.** $\sigma'(z) \le 1/4$, so $m \le 1/16$ and $\rho \le c/4$. With $c = 1$ the factor is at most $1/4$ per layer: after $L$ layers the signal is at most $4^{-(L-1)}$ times the starting one. In the lab $\hat\rho = 0.235$ at 20 layers.
+- **tanh.** $\varphi'(z) = 1 - \tanh^2 z \le 1$, so $\rho \le c$; near $z = 0$ the derivative is almost 1, for large $|z|$ almost 0. With $c = 1$ the lab gives $\hat\rho = 0.91$ at 20 layers.
+- **ReLU.** $\varphi'$ is 1 for $z > 0$ and 0 for $z < 0$: if the pre-activations are symmetric around zero, half of the neurons are active and $m = 1/2$. With the He scale ($\kappa = 2$) we get $\rho = c\sqrt{2\cdot\tfrac12} = c$: with $c = 1$ the factor is exactly 1. This is why He has a 2 in the numerator (lesson 2.7).
+
+<Callout type="mistake">
+
+**Thinking that larger weights are enough to make up for the sigmoid.** To bring the factor to 1 you would need $c \cdot 0.25 \ge 1$, that is $c \ge 4$. But larger weights produce pre-activations $z$ farther from 0, where $\sigma'$ is much smaller than $1/4$: $\sigma'(4) \approx 0.018$. In the lab, at 20 layers with the sigmoid and $c = 4$, the estimated factor is $\hat\rho = 0.63$ and the ratio is still $r \approx 5\cdot 10^{-5}$: weights four times larger gain only about seven orders of magnitude out of twelve, and the problem remains.
+
+</Callout>
+
+### Gradient clipping
+
+When the gradient explodes, a direct remedy is to limit its norm. **Global norm clipping** picks a threshold $\tau > 0$ and replaces $\mathbf{g}$ with
+
+$$
+\mathbf{g} \;\leftarrow\; \mathbf{g}\cdot\min\!\Big(1,\ \frac{\tau}{\|\mathbf{g}\|}\Big)
+$$
+
+If $\|\mathbf{g}\| \le \tau$ nothing changes; otherwise $\mathbf{g}$ is shortened exactly to norm $\tau$, keeping the **same direction**. The gradient descent step (lesson 2.2) $\eta\,\mathbf{g}$ therefore has length at most $\eta\tau$, however large the explosion. Example: two layers with $\|\mathbf{g}^{(1)}\| = 300$ and $\|\mathbf{g}^{(2)}\| = 400$ have total norm $\sqrt{300^2 + 400^2} = 500$; with $\tau = 5$ the factor is $5/500 = 0.01$ and the two gradients become 3 and 4, with total norm 5. In the *Hard* scenario of the lab the total norm $2.1\cdot 10^4$ is brought back to $\tau = 10$ with a factor $4.8\cdot 10^{-4}$.
+
+## Derivation
+
+Here we derive (1) the formula $\rho = c\sqrt{\kappa m}$, (2) what it means for the weight gradients shown in the bars of the lab, and (3) the properties of clipping.
+
+### Step 1: unrolling the recurrence
+
+It is already in the formalization: from the recurrence $\boldsymbol{\delta}^{(l)} = \mathbf{D}^{(l)}\mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}$ one gets, by induction on $l$, the product of $L-1$ pairs $\mathbf{D}\mathbf{W}^{\top}$ applied to $\boldsymbol{\delta}^{(L)}$. Taking norms and recalling that $\|\mathbf{A}\mathbf{x}\| \le \|\mathbf{A}\|_2\|\mathbf{x}\|$, where $\|\mathbf{A}\|_2$ is the spectral norm (the largest stretch $\mathbf{A}$ can give a vector), we have the rigorous bound
+
+$$
+\|\boldsymbol{\delta}^{(1)}\| \le \prod_{k=1}^{L-1}\|\mathbf{D}^{(k)}\|_2\,\|\mathbf{W}^{(k+1)}\|_2\;\|\boldsymbol{\delta}^{(L)}\|
+$$
+
+For the sigmoid $\|\mathbf{D}^{(k)}\|_2 = \max_i \sigma'(z_i^{(k)}) \le 1/4$. If also $\|\mathbf{W}^{(k+1)}\|_2 \le 1$ for every $k$, the product is at most $4^{-(L-1)}$. The bound can be pessimistic, though, because a worst case is not a typical case: to understand what happens with random weights we need the next step.
+
+### Step 2: the effect of $\mathbf{W}^{\top}$ on a vector
+
+Let $\mathbf{W}$ be an $n\times n$ matrix with independent entries, mean 0 and variance $\sigma_w^2$, and $\mathbf{v}$ a fixed vector. Component $j$ of $\mathbf{W}^{\top}\mathbf{v}$ is $\sum_i W_{ij}v_i$: a sum of independent zero-mean variables, whose variance is the sum of the variances,
+
+$$
+\mathbb{E}\Big[\Big(\sum_{i=1}^{n} W_{ij}v_i\Big)^2\Big] = \sum_{i=1}^{n} v_i^2\,\sigma_w^2 = \sigma_w^2\,\|\mathbf{v}\|^2
+$$
+
+There are $n$ components (one per $j$), so summing their squares
+
+$$
+\mathbb{E}\,\|\mathbf{W}^{\top}\mathbf{v}\|^2 = n\,\sigma_w^2\,\|\mathbf{v}\|^2
+$$
+
+With weight variance $\sigma_w^2 = \kappa c^2/n$ ($\kappa = 1$ Xavier, $\kappa = 2$ He, multiplied by $c^2$) the factor $n$ cancels: $\mathbb{E}\|\mathbf{W}^{\top}\mathbf{v}\|^2 = \kappa c^2\,\|\mathbf{v}\|^2$. The product with $\mathbf{W}^{\top}$ multiplies the squared norm on average by $\kappa c^2$, independently of $n$: this is why the weight scale is defined with $1/n$.
+
+### Step 3: the effect of $\mathbf{D}$
+
+Let $\mathbf{u} = \mathbf{W}^{(l+1)\top}\boldsymbol{\delta}^{(l+1)}$. Then
+
+$$
+\|\mathbf{D}^{(l)}\mathbf{u}\|^2 = \sum_{i=1}^{n}\varphi'\big(z_i^{(l)}\big)^2\,u_i^2
+$$
+
+The pre-activations $z^{(l)}$ depend on the weights of layers $\le l$ and on the input, while $\mathbf{u}$ depends mostly on the weights of layers $> l$: to a first approximation ($\varphi'(z_i)$ and $u_i$ independent) the expected value of the sum is the mean of the $\varphi'(z_i)^2$ times the sum of the $u_i^2$:
+
+$$
+\mathbb{E}\,\|\mathbf{D}^{(l)}\mathbf{u}\|^2 \approx m\,\|\mathbf{u}\|^2, \qquad m = \frac1n\sum_{i=1}^{n}\varphi'\big(z_i^{(l)}\big)^2
+$$
+
+This is an approximation, not an identity: it explains the order of magnitude and the trend, but the actual value fluctuates.
+
+### Step 4: the per-layer factor and the three cases
+
+Combining steps 2 and 3,
+
+$$
+\mathbb{E}\,\|\boldsymbol{\delta}^{(l)}\|^2 \approx \kappa c^2 m\,\|\boldsymbol{\delta}^{(l+1)}\|^2 \quad\Longrightarrow\quad \|\boldsymbol{\delta}^{(l)}\| \approx \rho\,\|\boldsymbol{\delta}^{(l+1)}\|, \quad \rho = c\sqrt{\kappa m}
+$$
+
+and repeating $L - 1$ times, $\|\boldsymbol{\delta}^{(1)}\| \approx \rho^{L-1}\|\boldsymbol{\delta}^{(L)}\|$. Computations for the activations:
+
+- **sigmoid**, $\kappa = 1$: from $\sigma' \le 1/4$ it follows that $m \le 1/16$ and $\rho \le c/4$. With $c = 1$ and $L = 20$: $\rho^{19} \le 0.25^{19} \approx 3.6\cdot 10^{-12}$. The lab measures $\hat\rho = 0.235$ and $0.235^{19} \approx 1.1\cdot 10^{-12}$, against a measured ratio of $1.4\cdot 10^{-12}$.
+- **ReLU**, $\kappa = 2$: if $z$ is symmetric around 0, $\varphi'^2$ is 1 for half of the neurons and 0 for the other half, so $m = 1/2$ and $\rho = c\sqrt{2\cdot\tfrac12} = c$. With $c = 1$ the signal is preserved; with $c = 2$ every layer doubles it.
+- **tanh**, $\kappa = 1$: $m$ depends on how large the $z$ are. With $c = 3$ and $L = 25$ the lab estimates $\hat\rho = 1.346$: $\hat\rho^{24} \approx 1.3\cdot 10^3$, and the measured error ratio is 861, of the same order of magnitude. The weights are so large that the factor exceeds 1 despite saturation.
+
+### Step 5: from the error $\boldsymbol{\delta}$ to the weight gradient
+
+For one example, $\mathbf{g}^{(l)} = \boldsymbol{\delta}^{(l)}\mathbf{a}^{(l-1)\top}$ is an outer product and its Frobenius norm is the product of the norms: $\|\mathbf{g}^{(l)}\| = \|\boldsymbol{\delta}^{(l)}\|\,\|\mathbf{a}^{(l-1)}\|$ (for a batch it is a sum of $B$ terms of this kind, and it still holds as an order of magnitude). If the activations have a bounded norm, as for the sigmoid (in $(0,1)$) and tanh (in $(-1,1)$), $\|\mathbf{a}^{(l-1)}\|$ is practically constant along the network, and the bars of $\|\mathbf{g}^{(l)}\|$ follow those of $\|\boldsymbol{\delta}^{(l)}\|$ up to a constant factor. In the lab, for the sigmoid at 20 layers, $r = 1.40\cdot 10^{-12}$ and $r_\delta = 1.42\cdot 10^{-12}$.
+
+<Callout type="deep-dive" title="Why with ReLU the weight bars can look flat">
+
+The ReLU is unbounded: if $\rho = c > 1$, the activations going forward grow by a factor $\approx c$ at every layer, so $\|\mathbf{a}^{(l-1)}\| \approx c^{\,l-1}\|\mathbf{x}\|$, while going backward $\|\boldsymbol{\delta}^{(l)}\| \approx c^{\,L-l}\|\boldsymbol{\delta}^{(L)}\|$. The product is $c^{\,l-1}\cdot c^{\,L-l}\,\|\mathbf{x}\|\,\|\boldsymbol{\delta}^{(L)}\| = c^{\,L-1}\|\mathbf{x}\|\,\|\boldsymbol{\delta}^{(L)}\|$, **the same for every $l$**: the norm of the weight gradient is flat even though the error explodes toward the input. This happens because a ReLU network without biases is homogeneous: multiplying the weights of all layers by $c$ multiplies the output by $c^L$. In the lab, with ReLU, $c = 3$ and 25 layers, the weight ratio is $r \approx 2.6$ but the total norm is $\approx 7\cdot 10^{25}$ and the error ratio is $r_\delta \approx 1.7\cdot 10^{12}$: the gradient is flat and *immense*. To see the error grow, press “Signal δ”. Clipping, which acts on the total norm, is still necessary.
+
+</Callout>
+
+### Step 6: properties of clipping
+
+Let $s = \min(1, \tau/\|\mathbf{g}\|)$, a positive number, and $\mathbf{g}' = s\,\mathbf{g}$.
+
+- **Norm.** $\|\mathbf{g}'\| = s\,\|\mathbf{g}\|$. If $\|\mathbf{g}\| \le \tau$ then $s = 1$ and the norm is unchanged; if $\|\mathbf{g}\| > \tau$ then $s\,\|\mathbf{g}\| = \tau$. In short $\|\mathbf{g}'\| = \min(\|\mathbf{g}\|, \tau)$.
+- **Direction.** $\mathbf{g}'$ is a positive multiple of $\mathbf{g}$: same direction, so the step still points in the descent direction.
+- **Profile across layers.** Every layer is multiplied by the same $s$, so $\|\mathbf{g}'^{(1)}\|/\|\mathbf{g}'^{(L)}\| = r$: the ratio does not change. In the *Hard* scenario of the lab, with $\|\mathbf{g}\| = 2.08\cdot 10^4$ and $\tau = 10$, we have $s = 4.8\cdot 10^{-4}$: the first layer falls from $1.35\cdot 10^4$ to $6.5$ and the last from $22$ to $0.011$, and the ratio stays 616.
+- **Vanishing.** If the gradient is small, $\|\mathbf{g}\| \le \tau$ and clipping does nothing; even when it acts (as with $\tau = 1$ in the *Medium* scenario, where it brings the norm from 6.7 to 1) it reduces all layers in the same way and so it does not recover the signal lost by the first layers.
+
+Clipping is therefore a protection against excessive steps, not a cure for the causes. There is also clipping **by value**, which limits every component to $[-\tau, \tau]$: it is simpler but changes the direction of the gradient.
+
+## When things go wrong
+
+**Symptoms.** Vanishing gradients: the loss drops at first and then stalls at a high value, the first layers have weights that barely change. Exploding gradients: the loss has sudden spikes or becomes `NaN`, the weights grow. In practice you monitor the per-layer gradient norms, as the lab does, on a logarithmic scale, because the differences are orders of magnitude.
+
+**Clipping does not cure vanishing.** As seen in step 6, it only reduces: if the signal has already vanished, there is nothing to limit.
+
+**Root remedies.** They act on the factor $\rho$:
+
+- activations whose derivative is close to 1 for $z > 0$, like the ReLU, and a weight scale consistent with the activation (He, Xavier): lesson 2.7;
+- **residual connections**: the layer computes $\mathbf{x} + F(\mathbf{x})$, whose derivative is $\mathbf{I} + \partial F/\partial\mathbf{x}$ and not a small factor, so the gradient has a direct path to the first layers (lesson 3.5);
+- **normalization**: it keeps the pre-activations in a region where the derivative is not negligible (lesson 3.4);
+- in recurrent networks the same matrix $\mathbf{W}$ is multiplied at every time step, so the product of $T$ factors becomes $\rho^T$ with $T$ even in the hundreds: lesson 5.1 and, for the gated cells that mitigate it, 5.2.
+
+The [full lab](#lab) shows three situations. **Easy** (*A shallow network*): three layers with tanh, the bars are almost at the same height ($r = 0.95$). **Medium** (*A deep sigmoid network*): 20 layers with the sigmoid, the first layers receive $10^{-12}$ of the gradient of the last one; try ReLU, depth 5, and clipping. **Hard** (*Weights that are too large*): 25 layers with tanh and weights three times larger than Xavier, the gradient grows toward the input and clipping fixes the total norm.
+
+## Summary
+
+- The gradient of a layer is the product of $L - 1$ factors $\mathbf{D}^{(k)}\mathbf{W}^{(k+1)\top}$ applied to the output error: $\boldsymbol{\delta}^{(1)} = \mathbf{D}^{(1)}\mathbf{W}^{(2)\top}\cdots\mathbf{D}^{(L-1)}\mathbf{W}^{(L)\top}\boldsymbol{\delta}^{(L)}$.
+- On average the norm of the error is multiplied at every layer by $\rho = c\sqrt{\kappa m}$, with $m$ the mean of $\varphi'(z)^2$: $\|\boldsymbol{\delta}^{(1)}\| \approx \rho^{L-1}\|\boldsymbol{\delta}^{(L)}\|$. If $\rho < 1$ the gradient **vanishes**, if $\rho > 1$ it **explodes**, and the effect is exponential in depth.
+- **The sigmoid makes the problem worse** because $\sigma' \le 1/4$: every layer has a factor $\rho \le c/4$ and the product over $L$ layers is at most $4^{-(L-1)}$ times the weight factors. Already with 5 layers the lab gives $r \approx 2.7\cdot 10^{-3}$. Tanh and ReLU have derivatives up to 1 and, with the right scale, $\rho \approx 1$.
+- Larger weights do not save the sigmoid (the derivative drops where $z$ is large) and, if they push $\rho$ above 1, they produce the explosion.
+- Global norm **gradient clipping**, $\mathbf{g} \leftarrow \mathbf{g}\min(1, \tau/\|\mathbf{g}\|)$, limits the norm to $\tau$ without changing the direction or the profile across layers: it cures explosions, not vanishing.
+- Root remedies: a weight scale and activations that fit together (lesson 2.7), residual connections (3.5), normalization (3.4). The same repeated multiplication causes the same problem in recurrent networks (5.1).

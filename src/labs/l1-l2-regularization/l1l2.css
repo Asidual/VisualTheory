@@ -1,0 +1,169 @@
+/* Styles of the L1/L2 regularization lab. Colours come only from the global tokens. */
+
+/* ---- Overlays on the contour chart (drawn by ContourPlot's `paths`: a <g> with this class holding .lk-path-line) ---- */
+
+.l1l2-halo,
+.l1l2-ball,
+.l1l2-level,
+.l1l2-trail {
+  color: var(--text);
+}
+
+.l1l2-halo .lk-dot,
+.l1l2-ball .lk-dot,
+.l1l2-level .lk-dot,
+.l1l2-trail .lk-dot {
+  display: none;
+}
+
+/* A halo in the page colour under each line keeps it readable on both the dark and the bright end of the contour colours. */
+.l1l2-halo .lk-path-line {
+  stroke: var(--bg);
+  stroke-width: 6;
+}
+
+.l1l2-ball .lk-path-line {
+  stroke: var(--text);
+  stroke-width: 2.75;
+}
+
+.l1l2-level .lk-path-line {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+
+.l1l2-trail .lk-path-line {
+  stroke: var(--path);
+  stroke-width: 2.75;
+}
+
+/* ---- Coefficient-path chart (Plot2D sets `color` through the class, `.lk-line` strokes with currentColor) ---- */
+
+.l1l2-s-c0 {
+  color: var(--accent);
+}
+
+.l1l2-s-c1 {
+  color: var(--path);
+}
+
+.l1l2-s-c2 {
+  color: var(--good);
+}
+
+.l1l2-s-c3 {
+  color: var(--warn);
+}
+
+.l1l2-s-noise {
+  color: var(--muted);
+}
+
+.l1l2-s-noise .lk-line {
+  stroke-width: 1.5;
+}
+
+.l1l2-dash1 .lk-line {
+  stroke-dasharray: 7 4;
+}
+
+.l1l2-dash2 .lk-line {
+  stroke-dasharray: 2 3;
+}
+
+.l1l2-dash3 .lk-line {
+  stroke-dasharray: 10 3 2 3;
+}
+
+/* ---- Penalty selector: three segments that share the width, so they fit a 360 px screen ---- */
+
+.l1l2-penalty .lk-btn-small {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+}
+
+/* ---- Status badge ---- */
+
+.l1l2-badge-none {
+  border-inline-start-color: var(--muted);
+}
+
+.l1l2-badge-shrunk {
+  border-inline-start-color: var(--warn);
+}
+
+.l1l2-badge-sparse {
+  border-inline-start-color: var(--good);
+}
+
+.l1l2-badge-allZero {
+  border-inline-start-color: var(--bad);
+}
+
+/* ---- Legend swatches (the kit Legend adds `.lk-swatch`: a box painted with currentColor) ---- */
+
+.lk-swatch.l1l2-sw-contour {
+  width: 1.25rem;
+  height: 0.75rem;
+  background: none;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.lk-swatch.l1l2-sw-ball {
+  height: 0.25rem;
+  border-radius: 999px;
+  color: var(--text);
+}
+
+.lk-swatch.l1l2-sw-level {
+  height: 0;
+  background: none;
+  border-top: 3px dashed var(--text);
+}
+
+.lk-swatch.l1l2-sw-trail {
+  height: 0.25rem;
+  border-radius: 999px;
+  color: var(--path);
+}
+
+.lk-swatch.l1l2-sw-cursor {
+  width: 0;
+  height: 1rem;
+  margin-inline: 0.5rem;
+  background: none;
+  border-left: 2px dashed var(--muted);
+}
+
+.lk-swatch.l1l2-sw-c0,
+.lk-swatch.l1l2-sw-c1,
+.lk-swatch.l1l2-sw-c2,
+.lk-swatch.l1l2-sw-c3,
+.lk-swatch.l1l2-sw-noise {
+  height: 0.25rem;
+  border-radius: 999px;
+}
+
+.lk-swatch.l1l2-sw-c0 {
+  color: var(--accent);
+}
+
+.lk-swatch.l1l2-sw-c1 {
+  color: var(--path);
+}
+
+.lk-swatch.l1l2-sw-c2 {
+  color: var(--good);
+}
+
+.lk-swatch.l1l2-sw-c3 {
+  color: var(--warn);
+}
+
+.lk-swatch.l1l2-sw-noise {
+  height: 0.125rem;
+  color: var(--muted);
+}

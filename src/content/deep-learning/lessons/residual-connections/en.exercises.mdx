@@ -1,0 +1,261 @@
+import starter from './code/resgrad.starter.py?raw';
+import solution from './code/resgrad.solution.py?raw';
+import tests from './code/resgrad.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A residual block computes $y = x + f(x)$ and, at a certain point, $f'(x) = 0.2$. What is $dy/dx$ at that point?"
+  options={[
+    {
+      text: "$0.2$",
+      explanation: "No: $0.2$ would be the derivative of a layer without a shortcut, $y = f(x)$. Here the sum with $x$ adds the derivative of $x$, which is $1$."
+    },
+    {
+      text: "$1.2$",
+      correct: true,
+      explanation: "Correct: $\\frac{d}{dx}\\big(x + f(x)\\big) = 1 + f'(x) = 1.2$. The $1$ is the direct road of the shortcut, $0.2$ is the contribution of the branch."
+    },
+    {
+      text: "$1$",
+      explanation: "No: $1$ would be the derivative of the shortcut alone. The branch $f$ still contributes $f'(x) = 0.2$, and the two derivatives add up."
+    },
+    {
+      text: "$0.8$",
+      explanation: "No: $0.8 = 1 - 0.2$ is the derivative of $x - f(x)$. The shortcut has a plus sign, so $1 + 0.2$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why is the “degradation problem” observed by He and colleagues not overfitting?"
+  options={[
+    {
+      text: "Because the deeper network has fewer parameters than the shallower one.",
+      explanation: "No: the deeper network has more parameters, not fewer. And the number of parameters alone does not decide whether it is overfitting."
+    },
+    {
+      text: "Because the training error gets worse too: the deeper network cannot even fit the training data as well as the shallower one.",
+      correct: true,
+      explanation: "Correct: overfitting lowers the training error and raises the validation error (lesson 3.1). Here the training error goes up too, so it is the optimization that fails, even though a better solution exists (copy the shallow network and let the extra layers compute the identity)."
+    },
+    {
+      text: "Because plain networks cannot overfit.",
+      explanation: "No: plain networks can overfit too. The point is that this phenomenon is something else."
+    },
+    {
+      text: "Because the validation error of the deeper network goes down.",
+      explanation: "No: in that comparison the validation error gets worse as well, and the decisive signal is the training error, which goes up."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about residual connections are correct? Select all the correct ones."
+  options={[
+    {
+      text: "If $F(\\mathbf{x}) = \\mathbf{0}$ the block is the identity function, so adding a block cannot make the network worse at the start.",
+      correct: true,
+      explanation: "Correct: $\\mathbf{y} = \\mathbf{x} + \\mathbf{0} = \\mathbf{x}$. It is the “free starting point” of a residual block, for example with zero weights."
+    },
+    {
+      text: "By telescoping, the error of every layer contains the whole of the error $\\boldsymbol{\\delta}^{(L-1)}$ that comes from the output.",
+      correct: true,
+      explanation: "Correct: $\\boldsymbol{\\delta}^{(m)} = \\boldsymbol{\\delta}^{(L-1)} + \\sum_{l>m}\\mathbf{u}^{(l)}$. The first term is not multiplied by any matrix."
+    },
+    {
+      text: "They make gradient explosion impossible.",
+      explanation: "No: if the branch is strong (for example ReLU, He scale and $\\beta = 1$) the norm of the error is multiplied by about $\\sqrt{2}$ at every block and the gradient explodes."
+    },
+    {
+      text: "With a pure shortcut, $F(\\mathbf{x})$ must have the same dimension as $\\mathbf{x}$; otherwise a projection on the shortcut is needed.",
+      correct: true,
+      explanation: "Correct: the sum $\\mathbf{x} + F(\\mathbf{x})$ is defined only for vectors of the same dimension. When the dimension changes one uses $\\mathbf{W}_s\\mathbf{x} + F(\\mathbf{x})$."
+    },
+    {
+      text: "They remove the need to choose a good scale for the initial weights.",
+      explanation: "No: the scale still matters, especially that of the branch. In the lab $\\beta = 1$ with ReLU leads to a total norm of $4.5\\cdot 10^{8}$, $\\beta = 0.3$ to $4\\cdot 10^{2}$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In the lab, with ReLU, $L = 20$ and $\beta = 1$, the network with shortcuts has a total gradient norm of about $4.5\cdot 10^{8}$, against $2\cdot 10^{2}$ for the plain network. What is the explanation?"
+  options={[
+    {
+      text: "Every block multiplies the squared norm of the error on average by $1 + \\beta^2\\rho^2 \\approx 2$: the direct term stays and the branch adds as much again, so the norm grows exponentially with the blocks.",
+      correct: true,
+      explanation: "Correct: with the He scale $\\rho \\approx 1$, so with $\\beta = 1$ the factor per block is about $\\sqrt{2}$. Over $18$ blocks that is $2^{9} = 512$ in theory, and the lab measures about seven thousand for the error."
+    },
+    {
+      text: "The shortcut multiplies the gradient by $2$ just once, at the beginning.",
+      explanation: "No: the shortcut multiplies by nothing, and the factor $\\sqrt{2}$ applies at *every* block. A single multiplication by $2$ would not explain six orders of magnitude."
+    },
+    {
+      text: "The weights of the network with shortcuts were initialized worse.",
+      explanation: "No: the weights are the same, with the same seed. The only difference is the added term $\\mathbf{z}^{(l-1)}$."
+    },
+    {
+      text: "The derivative of ReLU is $2$ for $z > 0$.",
+      explanation: "No: the derivative of ReLU is $1$ for $z > 0$ and $0$ for $z < 0$. The $2$ comes from the variance of He's weights, which compensates for the half of the neurons that are off."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why, in a pre-activation block $\mathbf{y} = \mathbf{x} + F\big(\varphi(\mathbf{x})\big)$, is the derivative along the shortcut exactly $\mathbf{I}$?"
+  options={[
+    {
+      text: "Because the weights of the branch are always zero.",
+      explanation: "No: the weights of the branch are not zero, and even if they were this would not explain the derivative along the shortcut."
+    },
+    {
+      text: "Because there is no function on the shortcut: activation and normalization sit inside the branch, and the derivative of $\\mathbf{x}$ with respect to itself is $\\mathbf{I}$.",
+      correct: true,
+      explanation: "Correct: in the original form $\\varphi(\\mathbf{x} + F(\\mathbf{x}))$ the derivative along the shortcut includes the factor $\\varphi'$, which can be smaller than $1$ (or $0$ for ReLU), and at every block it switches off part of the signal."
+    },
+    {
+      text: "Because the derivative of a sum is always the identity matrix.",
+      explanation: "No: the derivative of a sum is the sum of the derivatives, $\\mathbf{I} + \\partial F/\\partial\\mathbf{x}$ in this case. It is the identity only for the shortcut term."
+    },
+    {
+      text: "Because normalization brings the norm of $\\mathbf{x}$ to $1$.",
+      explanation: "No: normalization acts on the branch and not on the value on the shortcut, and anyway a norm equal to $1$ would not imply a derivative equal to $\\mathbf{I}$."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The derivative of a residual block">
+
+Consider the block $y = x + f(x)$ with $f(x) = 0.3\tanh(x)$, evaluated at $x = 0.5$.
+
+**(a)** Write $dy/dx$ as a function of $x$.
+
+**(b)** Compute $dy/dx$ at $x = 0.5$ and compare it with the derivative of the branch $f(x)$ alone.
+
+**(c)** Put two identical blocks in series, $x_1 = x_0 + f(x_0)$ and $x_2 = x_1 + f(x_1)$ with $x_0 = 0.5$. Compute $dx_2/dx_0$ with the chain rule and compare it with that of two layers without shortcuts, $0.3\tanh\big(0.3\tanh(x_0)\big)$.
+
+<Hint>
+
+The derivative of $\tanh$ is $1 - \tanh^2$. For (c) you need $x_1$ and then $f'(x_1)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Since $f'(x) = 0.3\,(1 - \tanh^2 x)$,
+
+$$
+\frac{dy}{dx} = 1 + f'(x) = 1 + 0.3\,\big(1 - \tanh^2 x\big)
+$$
+
+**(b)** With $\tanh 0.5 \approx 0.4621$ we have $\tanh^2 0.5 \approx 0.2136$ and $1 - 0.2136 = 0.7864$, so $f'(0.5) = 0.3\cdot 0.7864 \approx 0.2359$ and
+
+$$
+\frac{dy}{dx}\Big|_{x=0.5} = 1 + 0.2359 = 1.2359
+$$
+
+The derivative of the branch alone is $0.2359$: the shortcut adds $1$ and brings the derivative of the block above $1$.
+
+**(c)** The first block gives $x_1 = 0.5 + 0.3\cdot 0.4621 = 0.6386$. With $\tanh 0.6386 \approx 0.5640$, $f'(x_1) = 0.3\,(1 - 0.5640^2) = 0.3\cdot 0.6819 \approx 0.2046$. By the chain rule
+
+$$
+\frac{dx_2}{dx_0} = \big(1 + f'(x_0)\big)\big(1 + f'(x_1)\big) = 1.2359\cdot 1.2046 \approx 1.489
+$$
+
+Two layers without shortcuts: the output of the first is $0.3\tanh 0.5 \approx 0.1386$, the derivative of the second is $0.3\,(1 - \tanh^2 0.1386) \approx 0.2943$, and the product is $0.2359\cdot 0.2943 \approx 0.0694$. With shortcuts the derivative is about $21$ times larger ($1.489/0.0694 \approx 21.4$), and after more blocks the gap keeps growing.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The product along the chain">
+
+Consider a stack of one-variable blocks, each with the same branch derivative $f'$.
+
+**(a)** For $B = 10$ blocks and $f' = 0.1$, compute the product without shortcuts $\prod f'$ and with shortcuts $\prod(1 + f')$.
+
+**(b)** Repeat with $f' = -0.5$. What do you notice?
+
+**(c)** With a constant $f' > 0$, what is the largest value of $f'$ for which, with $B = 20$ blocks, the product $\prod(1 + f')$ stays below $10$?
+
+**(d)** With $B = 50$ blocks and $f' = 1$ the product is $2^{50}$. What is it if the branch is scaled by $\beta = 1/50$, that is $f' = 1/50$?
+
+<Hint>
+
+For (c) you have to solve $(1 + f')^{20} < 10$: take the twentieth root.
+
+</Hint>
+
+<Solution>
+
+**(a)** Without shortcuts $0.1^{10} = 10^{-10}$. With shortcuts $1.1^{10} \approx 2.594$. The gradient without shortcuts is gone, the one with shortcuts is of order $1$.
+
+**(b)** Without shortcuts $(-0.5)^{10} = 0.5^{10} \approx 9.8\cdot 10^{-4}$; with shortcuts $(1 - 0.5)^{10} = 0.5^{10} \approx 9.8\cdot 10^{-4}$. They are equal: when $f'$ is close to $-1$ the factor $1 + f'$ is as small as $f'$ and the shortcut does not help (apart from the sign). The shortcut works well if $f'$ is small and non-negative or only slightly negative.
+
+**(c)** From $(1 + f')^{20} < 10$ it follows that $1 + f' < 10^{1/20} \approx 1.1220$, that is $f' < 0.122$. Check: $1.122^{20} \approx 9.997$ (below $10$) and $1.123^{20} \approx 10.18$ (above).
+
+**(d)** With $f' = 1/50 = 0.02$: $(1.02)^{50} \approx 2.69$, against $2^{50} \approx 1.13\cdot 10^{15}$. The value $2.69$ is below $e \approx 2.718$, consistent with $1 + t \leq e^t$: $\prod(1 + t_b) \leq e^{\sum t_b} = e^{50\cdot 0.02} = e^{1}$. Scaling the branch by $1/B$ keeps the product bounded.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The residual stream as a sum of contributions">
+
+A stack of three one-variable blocks has linear branches $F_b(x) = a_b x$ with $a_1 = 0.5$, $a_2 = -0.2$, $a_3 = 0.1$ and input $x_0 = 2$.
+
+**(a)** Compute $x_1$, $x_2$, $x_3$ by applying $x_b = x_{b-1} + F_b(x_{b-1})$.
+
+**(b)** Check that $x_3 = x_0 + F_1(x_0) + F_2(x_1) + F_3(x_2)$ by computing the three contributions.
+
+**(c)** Compute $dx_3/dx_0$ with the chain rule, $\prod(1 + a_b)$, and compare it with $x_3/x_0$. Why do they coincide?
+
+<Hint>
+
+The branches are linear, so $f_b' = a_b$ at every point.
+
+</Hint>
+
+<Solution>
+
+**(a)** $x_1 = 2\cdot(1 + 0.5) = 3$, $x_2 = 3\cdot(1 - 0.2) = 2.4$, $x_3 = 2.4\cdot(1 + 0.1) = 2.64$.
+
+**(b)** The contributions are $F_1(x_0) = 0.5\cdot 2 = 1$, $F_2(x_1) = -0.2\cdot 3 = -0.6$, $F_3(x_2) = 0.1\cdot 2.4 = 0.24$. The sum is
+
+$$
+x_0 + 1 - 0.6 + 0.24 = 2 + 0.64 = 2.64 = x_3
+$$
+
+**(c)** $\prod(1 + a_b) = 1.5\cdot 0.8\cdot 1.1 = 1.32$ and $x_3/x_0 = 2.64/2 = 1.32$. They coincide because with linear branches $x_3 = \big[\prod(1 + a_b)\big]x_0$ is a linear function of $x_0$, so its derivative is the coefficient, equal to the ratio $x_3/x_0$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The gradient through residual blocks" starter={starter} solution={solution} tests={tests}>
+
+Write the function `residual_grad(x0, weights, beta)`. It pushes the vector `x0` through $B$ residual blocks $\mathbf{z}_l = \mathbf{z}_{l-1} + \beta\,\mathbf{W}_l\tanh(\mathbf{z}_{l-1})$ (the list `weights` holds the $B$ matrices $\mathbf{W}_l$) and returns the pair `(zs, grad)`: the list $[\mathbf{z}_0, \dots, \mathbf{z}_B]$ and the gradient of $s = \sum_i z_{B,i}$ with respect to `x0`.
+
+The forward part is already written. You have to complete the backward part, the line that carries the error $\boldsymbol{\delta}$ from block $l$ to block $l-1$:
+
+$$
+\boldsymbol{\delta}_{l-1} = \boldsymbol{\delta}_l + \beta\,\big(\mathbf{W}_l^{\top}\boldsymbol{\delta}_l\big)\odot\big(1 - \tanh^2\mathbf{z}_{l-1}\big)
+$$
+
+The first term $\boldsymbol{\delta}_l$ is the shortcut: if you forget it, you get the gradient of a network without shortcuts. Press *Run* to see the case of one block with a single neuron (the expected derivative is $1 + 0.3\,(1 - \tanh^2 0.5) \approx 1.2359$) and *Check* to run the tests.
+
+Then experiment: try $\beta = 0$ (every block is the identity and the gradient is $1$ everywhere) and compare the gradient of 30 blocks with $\beta = 0.2$ to what you would get by removing the shortcut.
+
+</CodeExercise>
+
+</ExerciseGroup>

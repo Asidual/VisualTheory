@@ -1,0 +1,52 @@
+slug: normalization
+level: intermediate
+readingMinutes: 32
+oneLiner:
+  it: "Riportare i valori dentro la rete a media 0 e deviazione standard 1: la BatchNorm lo fa su una colonna del batch, LayerNorm e RMSNorm su una riga di feature, e in inferenza la BatchNorm usa medie memorizzate."
+  en: "Bring the values inside the network back to mean 0 and standard deviation 1: BatchNorm does it on a column of the batch, LayerNorm and RMSNorm on a row of features, and at inference BatchNorm uses stored averages."
+prerequisites: [weight-init, sgd-minibatch, probability-information]
+knowledge:
+  it:
+    - "Media, varianza e deviazione standard di un insieme di numeri"
+    - "Mini-batch e dimensione del batch B (lezione 2.4)"
+    - "Il passaggio in avanti z = Wa e perché la scala dei segnali conta (lezione 2.7)"
+  en:
+    - "Mean, variance and standard deviation of a set of numbers"
+    - "Mini-batches and the batch size B (lesson 2.4)"
+    - "The forward pass z = Wa and why the scale of the signals matters (lesson 2.7)"
+lab: normalization
+videos:
+  - youtubeId: "tNIpEZLv_eg"
+    title: "Normalizing Activations in a Network (C2W3L04)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng scrive le formule di media e varianza di un mini-batch, normalizza e aggiunge i parametri imparabili γ e β, mostrando che possono anche annullare la normalizzazione: è la Formalizzazione di questa lezione."
+      en: "Andrew Ng writes down the mean and variance of a mini-batch, normalizes, and adds the learnable parameters γ and β, showing they can even undo the normalization: it is this lesson's Formalization."
+  - youtubeId: "5qefnAek8OA"
+    title: "Batch Norm At Test Time (C2W3L07)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega perché in fase di test non si possono usare le statistiche del batch e come si stimano media e varianza con una media mobile esponenziale sui mini-batch dell'addestramento: la parte «addestramento e inferenza»."
+      en: "Explains why batch statistics cannot be used at test time and how the mean and variance are estimated with an exponentially weighted average over the training mini-batches: the “training and inference” part."
+  - youtubeId: "P6sfmUTpUmc"
+    title: "Building makemore Part 3: Activations & Gradients, BatchNorm"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 2440
+    why:
+      it: "Dal minuto 40 costruisce una BatchNorm in codice, la inserisce in una rete e ne discute le conseguenze pratiche (statistiche correnti, esempi del batch accoppiati tra loro): la parte «Quando le cose vanno storte»."
+      en: "From minute 40 he builds a BatchNorm layer in code, plugs it into a network and discusses its practical consequences (running statistics, examples in a batch coupled to each other): the “When things go wrong” part."
+readings:
+  - title: "Dive into Deep Learning - Batch Normalization"
+    url: "https://d2l.ai/chapter_convolutional-modern/batch-norm.html"
+    kind: book
+  - title: "Batch Normalization: Accelerating Deep Network Training (Ioffe & Szegedy, 2015)"
+    url: "https://arxiv.org/abs/1502.03167"
+    kind: article
+  - title: "How Does Batch Normalization Help Optimization? (Santurkar et al., 2018)"
+    url: "https://arxiv.org/abs/1805.11604"
+    kind: article

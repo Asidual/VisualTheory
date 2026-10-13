@@ -1,0 +1,209 @@
+## Intuition
+
+In the gradient descent lesson the learning rate $\eta$ was a fixed number, chosen once and for all. With the exact gradient, on a smooth problem, that works: if $\eta$ is below the stability limit the point approaches the minimum and stops. With mini-batches (lesson 2.4) things change: every step uses an **estimate** of the gradient, computed on a few examples, and that estimate is disturbed by noise that does not vanish when you approach the minimum. Even at the bottom of the valley every step receives a small random kick, and the size of that kick is proportional to $\eta$.
+
+Think of walking in the fog with a trembling compass. With long steps you move fast but, once you have arrived, your steps make you hop around the destination without ever settling: the leftover distance depends on the step length. With short steps you settle precisely, but it takes forever to get there. A single $\eta$ has to do both jobs, and it cannot.
+
+The solution is to change $\eta$ during training. A **learning rate schedule** is a rule that assigns a value $\eta_t$ to every step $t$. There are three ideas:
+
+- **at the start, a short warmup**: begin with a tiny $\eta$ and raise it. The terrain around the initial weights can be very steep, and a large step there throws the parameters far away;
+- **in the middle, large steps**: they are needed to cover the distance to the region of the minimum quickly;
+- **at the end, a decay**: lower $\eta$ almost to zero, so the noise no longer makes the parameters hop around.
+
+In the preview at the top of the page move the warmup slider and watch the curve: it rises linearly and then falls along a cosine. The rest of the lesson explains why that shape makes sense. A schedule sits on top of any optimizer (lesson 2.5): it multiplies the step computed by SGD, Adam or anything else, and it is almost always tuned together with it.
+
+<Callout type="notation">
+
+- $t = 0, 1, \dots, T-1$ is the step index and $T$ the total number of steps; $\eta_t$ is the learning rate used at step $t$. Its maximum is $\eta_{\max}$, its minimum $\eta_{\min}$.
+- $W$ is the warmup length, in steps. After the warmup we use $s = t - W$ (steps elapsed since the end of the warmup) and $T' = T - W$ (length of the rest).
+- $\gamma \in (0, 1)$ is the decay factor and $S$ the interval, in steps, of the step-wise decays.
+- $\mathbf{g}_t$ is the gradient estimate at step $t$ (from a mini-batch of $B$ examples out of $N$), $\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)$ the true gradient and $\boldsymbol{\varepsilon}_t = \mathbf{g}_t - \nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)$ the noise.
+
+</Callout>
+
+## Formalization
+
+The update rule is the SGD one, but with a learning rate that depends on the step:
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta_t\,\mathbf{g}_t, \qquad \mathbf{g}_t = \nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t) + \boldsymbol{\varepsilon}_t
+$$
+
+The noise $\boldsymbol{\varepsilon}_t$ has zero mean and, for a mini-batch of $B$ randomly drawn examples, a variance that shrinks like $1/B$ (lesson 2.4). A schedule is the sequence $\eta_0, \eta_1, \dots, \eta_{T-1}$.
+
+### The schedules one by one
+
+**Linear warmup** raises $\eta$ from a small value to the peak in $W$ steps:
+
+$$
+\eta_t = \eta_{\max}\,\frac{t+1}{W} \qquad \text{for } t < W
+$$
+
+At $t = W - 1$ this gives $\eta_{\max}$. After the warmup, with $s = t - W$, there are four common choices:
+
+- **constant**: $\eta_t = \eta_{\max}$;
+- **step decay**: every $S$ steps $\eta$ is multiplied by $\gamma$,
+
+$$
+\eta_t = \eta_{\max}\,\gamma^{\lfloor s/S \rfloor}
+$$
+
+- **exponential decay**: the same idea without the steps,
+
+$$
+\eta_t = \eta_{\max}\,\gamma^{\,s/S}
+$$
+
+- **cosine annealing**: $\eta$ falls from the maximum to the minimum along half a cosine wave,
+
+$$
+\eta_t = \eta_{\min} + \tfrac{1}{2}\,(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi\,s}{T'}\right)
+$$
+
+For $s = 0$ the cosine equals $1$ and we get $\eta_{\max}$; for $s = T'/2$ it equals $0$ and $\eta$ is halfway, $(\eta_{\max} + \eta_{\min})/2$; for $s = T'$ it equals $-1$ and we reach $\eta_{\min}$. The curve is flat at both ends and steep in the middle. Unlike the others, the cosine requires knowing the total number of steps $T$ in advance.
+
+### A worked example
+
+Take $\eta_{\max} = 0.1$, $\eta_{\min} = 0$, $W = 4$ and $T = 24$, so $T' = 20$. During the warmup $\eta_t = 0.1\,(t+1)/4$:
+
+$$
+\eta_0 = 0.025, \qquad \eta_1 = 0.05, \qquad \eta_2 = 0.075, \qquad \eta_3 = 0.1
+$$
+
+At $t = 4$ we have $s = 0$ and $\eta_4 = 0.1$. Further on, for instance at $t = 9$ ($s = 5$):
+
+$$
+\eta_9 = 0.05\left(1 + \cos\frac{5\pi}{20}\right) = 0.05\,(1 + 0.7071) = 0.0854
+$$
+
+At $t = 14$ ($s = 10$) the cosine is $\cos(\pi/2) = 0$ and $\eta_{14} = 0.05$. At $t = 19$ ($s = 15$) we get $\cos(3\pi/4) = -0.7071$ and $\eta_{19} = 0.05\,(1 - 0.7071) = 0.0146$. At the last step, $t = 23$ ($s = 19$), $\cos(19\pi/20) = -0.9877$ and $\eta_{23} = 0.05\cdot 0.0123 = 0.000616$.
+
+<Callout type="mistake">
+
+**The cosine starts at the end of the warmup, not at $t = 0$.** Using $t$ instead of $s$ (and $T$ instead of $T'$) shifts the whole curve. With the numbers above, at $t = 9$ the wrong formula would give $0.05\,(1 + \cos(9\pi/24)) = 0.05\cdot 1.3827 = 0.0691$ instead of $0.0854$. When you compare your calculations with a library's, always check from which step the count restarts after the warmup.
+
+</Callout>
+
+## Derivation
+
+Here we answer three questions: why does a constant $\eta$ stop on a noise floor, and how high is that floor? What does a training run need in order to travel all the way to the minimum? And why does starting with a small $\eta$ help when the initial terrain is steep?
+
+### Step 1: a toy model with noise
+
+Consider a single parameter with parabolic loss $\mathcal{L}(\theta) = \tfrac{a}{2}\theta^2$, where $a > 0$ is the curvature. Instead of the exact gradient $a\theta_t$ we have the noisy estimate $g_t = a\theta_t + \sigma\xi_t$, where $\xi_t$ has mean $0$ and variance $1$, independent of the previous steps, and $\sigma$ is the noise strength (it shrinks as $B$ grows). The update becomes
+
+$$
+\theta_{t+1} = \theta_t - \eta_t\,(a\theta_t + \sigma\xi_t) = (1 - \eta_t a)\,\theta_t - \eta_t\sigma\,\xi_t
+$$
+
+The lab uses ten independent copies of this problem and shows their mean loss, so the curve is less jagged.
+
+### Step 2: the mean and the fluctuation
+
+Call $m_t = \mathbb{E}[\theta_t]$ the mean and $V_t = \mathrm{Var}[\theta_t]$ the variance. Since $\mathbb{E}[\xi_t] = 0$, the mean follows the noiseless rule:
+
+$$
+m_{t+1} = (1 - \eta_t a)\,m_t \quad\Longrightarrow\quad m_T = \theta_0 \prod_{t=0}^{T-1}(1 - \eta_t a) \approx \theta_0\,e^{-a\sum_t \eta_t}
+$$
+
+The last approximation uses $1 - x \approx e^{-x}$ for small $x$. The **distance travelled** therefore depends on the **area under the schedule**, $\sum_t \eta_t$. The variance, since $\xi_t$ is independent of $\theta_t$ (the cross term has mean zero), obeys
+
+$$
+V_{t+1} = (1 - \eta_t a)^2\,V_t + \eta_t^2\sigma^2
+$$
+
+and the mean loss is $\mathbb{E}[\mathcal{L}(\theta_t)] = \tfrac{a}{2}\,(m_t^2 + V_t)$: one part that depends on the distance travelled and one on the noise.
+
+### Step 3: the noise floor of a constant $\eta$
+
+With constant $\eta$, the variance settles on a value $V_\infty$ for which $V_{t+1} = V_t$:
+
+$$
+V_\infty = (1 - \eta a)^2 V_\infty + \eta^2\sigma^2 \quad\Longrightarrow\quad V_\infty\,\bigl(1 - (1 - \eta a)^2\bigr) = \eta^2\sigma^2
+$$
+
+Since $1 - (1 - \eta a)^2 = \eta a\,(2 - \eta a)$, we get (for $0 < \eta a < 2$, that is below the stability limit of lesson 2.2)
+
+$$
+V_\infty = \frac{\eta\,\sigma^2}{a\,(2 - \eta a)} \qquad\Longrightarrow\qquad \mathbb{E}[\mathcal{L}]_\infty = \frac{a}{2}\,V_\infty = \frac{\eta\,\sigma^2}{2\,(2 - \eta a)} \approx \frac{\eta\,\sigma^2}{4}
+$$
+
+where the last approximation holds for small $\eta a$. The floor is **proportional to $\eta$**. With the lab's values, $a = 0.1$ and $\sigma = 0.5$: for $\eta = 1$ the floor is $0.25/(2\cdot 1.9) = 0.0658$; for $\eta = 0.1$ it is $0.025/(2\cdot 1.99) = 0.00628$, about ten times lower.
+
+<Callout type="insight">
+
+The floor grows with $\sigma^2$, and $\sigma^2$ shrinks like $1/B$. With a batch four times larger, at the same $\eta$ the floor is about four times lower: this is one of the reasons why large batches allow a higher learning rate. Decaying $\eta$ and increasing $B$ are two ways of switching off the same noise.
+
+</Callout>
+
+### Step 4: the trade-off, and how a schedule resolves it
+
+Putting steps 2 and 3 together, the loss after $T$ steps is approximately
+
+$$
+\mathbb{E}[\mathcal{L}(\theta_T)] \;\approx\; \underbrace{\mathcal{L}(\theta_0)\,e^{-2a\sum_t \eta_t}}_{\text{distance not yet travelled}} \;+\; \underbrace{\frac{\eta_T\,\sigma^2}{2\,(2 - \eta_T a)}}_{\text{noise floor}}
+$$
+
+The first term wants a **large area** under the schedule; the second wants a **small $\eta$ at the end**. With a constant $\eta$ there is one number for both: large, and the floor is high; small, and the first term does not run out. A schedule separates the two jobs: a large $\eta$ at the start builds the area, a falling $\eta$ lowers the floor.
+
+<Callout type="deep-dive" title="The floor follows the learning rate with a delay">
+
+The floor $V_\infty(\eta)$ holds only if $\eta$ stays put long enough. If at some step $t_0$ the learning rate goes from $\eta_1$ to $\eta_2$ and then stays constant, the variance recursion is linear and can be solved exactly:
+
+$$
+V_t - V_\infty(\eta_2) = (1 - \eta_2 a)^{2(t - t_0)}\,\bigl(V_{t_0} - V_\infty(\eta_2)\bigr)
+$$
+
+The difference shrinks at every step by a factor $(1 - \eta_2 a)^2$, that is with a time constant of about $1/(2\eta_2 a)$ steps. With $a = 0.1$: $\eta_2 = 0.5$ gives about $10$ steps, $\eta_2 = 0.0625$ about $80$. So a very small learning rate has the lowest floor but reaches it slowly: if the schedule falls too fast, the variance stays above the theoretical floor of the moment. That is why the choice of $S$ and $\gamma$ is not free.
+
+</Callout>
+
+### Step 5: the lab's numbers (Easy and Medium scenarios)
+
+We use $a = 0.1$, $\sigma = 0.5$, $\theta_0 = 6$, hence $\mathcal{L}(\theta_0) = 0.05\cdot 36 = 1.8$ per parameter, and $T = 200$ steps.
+
+- **Constant $\eta = 1$**. The area is $200$, the first term is $1.8\,e^{-40}$, which is nothing: the run reaches the floor, $0.0658$, early and stays there. This is the dashed curve of the *Easy* scenario.
+- **Step decay, $\gamma = 0.5$, $S = 40$**. The values of $\eta$ are $1$, $0.5$, $0.25$, $0.125$, $0.0625$ and the corresponding floors are $0.0658$, $0.0320$, $0.0158$, $0.00786$, $0.00392$. The area is $40\cdot 1.9375 = 77.5$: the distance was covered long ago. The last level has a time constant of $80$ steps, more than the $40$ available, so it does not reach its floor: in the lab the final loss lies between about $0.002$ and $0.01$, depending on the noise.
+- **A constant $\eta$ that is too small, $0.1$**. The floor is $0.00628$, but the area is $0.1\cdot 200 = 20$ and the first term is $1.8\,e^{-2\cdot 0.1\cdot 20} = 1.8\cdot 0.0183 = 0.033$. The final loss is about $0.04$: worse than the decay, for the opposite reason to the previous case.
+- **Decaying too early, $S = 3$**. The total area is $3\,(1 + \tfrac12 + \tfrac14 + \cdots) = 6$ and the first term is $1.8\,e^{-2\cdot 0.1\cdot 6} = 1.8\cdot 0.301 = 0.54$. After a few steps $\eta$ is already tiny and the parameters stop moving.
+- **Cosine**, from $\eta_{\max} = 1$ to $0$ over $T' = 200$ steps. The area is about $\eta_{\max}T'/2 = 100$ (the average of $\tfrac12(1+\cos)$ is $\tfrac12$): the distance is covered; the floor follows $\eta_t$ toward zero. The final loss is about $0.01$ or less, against $0.066$ for a constant $\eta$.
+
+<Callout type="mistake">
+
+**More decay is not always better.** Decay lowers the floor, but it uses up the area: if $\eta$ drops before the parameters have arrived, training stops halfway and looks as if it had converged. With $S = 3$ the final loss is about $0.5$, against $0.066$ for a constant $\eta$: much *worse*. Decay is right when the area under the schedule is enough ($2a\sum_t\eta_t$ of a few units) and $\eta$ becomes small only at the end.
+
+</Callout>
+
+### Step 6: why warmup (Hard scenario)
+
+In the gradient descent lesson we saw that a step is stable only if $\eta < 2/\lambda$, where $\lambda$ is the curvature at the point where we are. So far $\lambda = a$ was constant. If the curvature changes, the limit changes with it. In the *Hard* scenario the loss is $\tfrac{a}{2}\theta^2 + \tfrac{b}{4}\theta^4$ with $a = b = 0.1$ and curvature $\lambda(\theta) = a + 3b\theta^2$:
+
+- near the minimum, $\lambda = 0.1$ and the limit is $2/0.1 = 20$: $\eta_{\max} = 1$ is perfectly safe;
+- at the starting point $\theta_0 = 6$, $\lambda = 0.1 + 3\cdot 0.1\cdot 36 = 10.9$ and the limit is $2/10.9 \approx 0.18$: $\eta_{\max} = 1$ is more than five times too large.
+
+Without noise, a step turns $\theta$ into $\theta\,(1 - \eta a - \eta b\theta^2)$. Without warmup, at the first step the factor is $1 - 0.1 - 3.6 = -2.7$: $\theta$ goes from $6$ to $-16.2$, farther than before, and at the next step the factor is even larger: the loss exceeds $10^6$ within two or three steps. With a warmup of $W = 20$ steps the first factor is $1 - 0.005 - 0.18 = 0.815$ and $\theta$ decreases; step after step $\theta$ shrinks, the curvature drops, and at every step $\eta_t$ stays below the limit $2/\lambda(\theta_t)$ (for instance at $t = 0$: $0.05 < 0.18$; at $t = 10$: $0.55 < 5.0$). At the end of the warmup $\theta \approx 0.32$ and the limit is $15$: $\eta = 1$ is no longer a problem.
+
+This is only a model. For real networks several causes of the warmup are cited, and the lesson does not prove them: the initial loss tends to have a high curvature around the random weights; the gradient noise is large relative to the signal in the first steps; and adaptive optimizers such as Adam (lesson 2.5) have unreliable estimates of the gradient statistics at the beginning. In all these cases the effect is the same as in the toy: starting with a small $\eta$ gives the parameters time to reach a region where $\eta_{\max}$ is safe.
+
+## When things go wrong
+
+**A warmup that is too short is not enough.** In the *Hard* scenario, with $W = 2$ the second step already uses $\eta = 1$, when $|\theta|$ has only fallen from $6$ to about $5.1$ (curvature $7.9$, limit $0.25$): it diverges. With $W = 3$ steps the toy is saved. In a real network the right length is found by trial, and it is usually much longer.
+
+**Warmup does not replace decay.** With warmup and then a constant $\eta$ the initial divergence disappears, but the noise floor remains (of the order of $0.05$ with $\eta = 1$ in the case with the quartic term; the quadratic estimate $0.066$ is an upper reference). Warmup and decay solve different problems, at the two ends of training.
+
+**A peak that is too high is not saved by the warmup.** With $\eta_{\max} = 2$ the loss diverges even with $W = 20$: when $\eta$ is large the noise can push a parameter beyond $|\theta| \approx 3$, where the limit $2/\lambda$ is already violated, and the next step throws it far away. If $\eta_{\max}$ is too high, it must be lowered.
+
+**The cosine needs to know $T$.** If you interrupt training halfway, $\eta$ is still large and the floor is high. Some variants (*warm restarts*, Loshchilov and Hutter) bring $\eta$ back to the maximum at regular intervals, to get good stopping points along the way.
+
+**There is no universal schedule.** Step, exponential and cosine behave similarly when well tuned: in the lab an exponential with $\gamma = 0.5$ and $S = 40$ gets below $0.015$ just like the cosine. The cosine is popular because it has one knob fewer ($\gamma$ and $S$), not because it is magically better.
+
+The [full lab](#lab) stages all this. **Easy** (*The noise floor*) compares a constant $\eta$ with step decay; **Medium** (*The cosine*) compares it with a constant one, a single step and an exponential; **Hard** (*The warmup*) starts from a steep loss where training explodes without warmup. The "New noise draw" button changes the seed: the outcomes of the guided prompts hold for every draw.
+
+## Summary
+
+- With noisy gradients, a constant $\eta$ brings the loss to a **floor** proportional to $\eta$: for a parabolic parameter it equals $\eta\sigma^2/\bigl(2(2 - \eta a)\bigr)$.
+- The distance travelled depends on the **area** under the schedule, $\sum_t \eta_t$: the deterministic term of the loss is multiplied by about $e^{-2a\sum_t \eta_t}$.
+- A **schedule** resolves the trade-off: a large $\eta$ at the start builds the area, a small $\eta$ at the end lowers the floor. Decaying too early, however, stops everything halfway.
+- The most common schedules are: linear warmup $\eta_t = \eta_{\max}(t+1)/W$, then constant, step ($\gamma^{\lfloor s/S\rfloor}$), exponential ($\gamma^{s/S}$) or cosine $\eta_{\min} + \tfrac12(\eta_{\max}-\eta_{\min})(1+\cos(\pi s/T'))$, with $s = t - W$ and $T' = T - W$.
+- **Warmup** protects the start: if the curvature is high in the first steps, the limit $2/\lambda$ is low and $\eta_{\max}$ exceeds it; starting gently gives the parameters time to reach a flatter region. It does not replace decay and does not save a peak that is too high.
+- The schedule combines with the optimizer (lesson 2.5) and with the batch size (lesson 2.4); proper weight initialization (lesson 2.7) and control of the gradients (lesson 2.8) complete the picture of a stable training run.

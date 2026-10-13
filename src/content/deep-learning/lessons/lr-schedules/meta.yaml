@@ -1,0 +1,44 @@
+slug: lr-schedules
+level: intermediate
+readingMinutes: 28
+oneLiner:
+  it: "Il learning rate non resta fisso: parti con un breve warmup, cammina veloce, poi riducilo per fermarti con precisione."
+  en: "The learning rate does not stay fixed: start with a short warmup, move fast, then lower it to settle with precision."
+prerequisites: [gradient-descent, sgd-minibatch, optimizers]
+knowledge:
+  it:
+    - "La regola di aggiornamento della discesa del gradiente e il limite di stabilità del learning rate (lezione 2.2)"
+    - "Il gradiente di un mini-batch è una stima rumorosa del gradiente vero (lezione 2.4)"
+    - "Coseno: cos 0 = 1, cos(π/2) = 0, cos π = −1"
+  en:
+    - "The gradient descent update rule and the stability limit of the learning rate (lesson 2.2)"
+    - "A mini-batch gradient is a noisy estimate of the true gradient (lesson 2.4)"
+    - "Cosine: cos 0 = 1, cos(π/2) = 0, cos π = −1"
+lab: lr-schedules
+videos:
+  - youtubeId: "QzulmoOg2JE"
+    title: "Learning Rate Decay (C2W2L09)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng spiega perché, con i mini-batch, un learning rate costante gira attorno al minimo senza posarsi e come il decadimento lo risolve."
+      en: "Andrew Ng explains why, with mini-batches, a constant learning rate wanders around the minimum without settling, and how decaying it fixes that."
+  - youtubeId: "l8pRSuU81PU"
+    title: "Let's reproduce GPT-2 (124M)"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 8466
+    why:
+      it: "Dal minuto 2:21:06 Karpathy implementa in poche righe di codice uno schedule con warmup lineare e decadimento a coseno per addestrare un vero modello linguistico."
+      en: "From 2:21:06 Karpathy implements, in a few lines of code, a schedule with linear warmup and cosine decay to train a real language model."
+readings:
+  - title: "Dive into Deep Learning - Learning Rate Scheduling"
+    url: "https://d2l.ai/chapter_optimization/lr-scheduler.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §8.3.1 Stochastic Gradient Descent"
+    url: "https://www.deeplearningbook.org/contents/optimization.html"
+    kind: book
+  - title: "Loshchilov & Hutter - SGDR: Stochastic Gradient Descent with Warm Restarts"
+    url: "https://arxiv.org/abs/1608.03983"
+    kind: article

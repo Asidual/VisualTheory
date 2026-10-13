@@ -1,0 +1,227 @@
+## Intuition
+
+Training a network means starting from some initial parameters $\boldsymbol{\theta}_0$ and improving them step by step with gradient descent (lesson 2.2). But where do you start? There are two obvious choices, and both are wrong.
+
+**Starting from zero (or from the same number everywhere).** It looks like the most neutral choice, and it is the worst. If all the neurons of a layer have the same weights, they compute the same value, contribute the same to the loss and receive the same gradient: after one step they are still identical, and after a thousand steps too. A hundred neurons that stay copies do the work of one. This is the problem of **symmetry**: to break the equality the weights must start **random**.
+
+**Starting from random numbers of any size.** Random is not enough. The signal crosses all the layers: each layer multiplies it by a matrix of weights, so, to a first approximation, by a factor that depends on the size of the weights. If that factor is $0.1$ and there are eight layers, the signal reaches the end multiplied by $0.1^8 = 10^{-8}$: it has vanished. If the factor is $10$, it arrives multiplied by $10^8$: it has exploded, or, with a function like $\tanh$, all the units get squeezed onto the two extremes (they **saturate**) and stop passing gradient. A power amplifies every small deviation from $1$.
+
+The remedy is to choose the size of the weights so that **each layer leaves the signal about the same size**. The Xavier (or Glorot) and He rules say exactly which. In the preview at the top of the page a six-layer $\tanh$ network starts with Xavier weights: move the gain $g$ that multiplies them and watch the activation histograms, layer by layer. For $g < 1$ the signal shrinks to a single bar at the centre, for $g > 1$ the side columns (saturated units) grow. The rest of the lesson explains *why* and gives the numbers.
+
+The problem has a twin: the same repeated factors also act on the gradients that flow back, which is the subject of lesson 2.8 on vanishing and exploding gradients. Here we deal with the forward pass and the starting point.
+
+<Callout type="notation">
+
+- As in lesson 1.3, layer $l$ computes $\mathbf{z}^{(l)} = \mathbf{W}^{(l)}\mathbf{a}^{(l-1)}$ and $\mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)})$, with $\mathbf{a}^{(0)} = \mathbf{x}$. In this lesson the biases start at zero (the usual choice, and it does not create symmetry, because the weights break it), so we omit them.
+- $n_{\text{in}} = n_{l-1}$ is the number of inputs of each neuron of layer $l$ (*fan-in*) and $n_{\text{out}} = n_l$ the number of neurons of the layer (*fan-out*). $W_{jk}$ denotes a single weight.
+- $\mathbb{E}[\cdot]$ and $\mathrm{Var}(\cdot)$ are mean and variance over the random draw of the weights and the inputs. We write $\sigma_w^2 = \mathrm{Var}(W_{jk})$ for the variance of one weight (its square root $\sigma_w$ is the standard deviation).
+- $\mathcal{N}(0, s^2)$ is the normal distribution with mean $0$ and **variance** $s^2$, that is standard deviation $s$. So $\mathcal{N}(0, 0.01^2)$ has standard deviation $0.01$ and variance $0.0001$.
+- For the activations we use the **second moment** $q^{(l)} = \mathbb{E}\bigl[(a^{(l)}_k)^2\bigr]$, the "average power" of the signal, and for the pre-activations the variance $v^{(l)} = \mathrm{Var}\bigl(z^{(l)}_j\bigr)$. The lab shows the standard deviation $\sigma_l$ of all the activations of layer $l$ (64 examples times 100 units); the input has standard deviation $1$. Mind the symbol: $\sigma(\cdot)$ with an argument is the activation, $\sigma_w$ or $\sigma_l$ with a subscript is a standard deviation.
+
+</Callout>
+
+## Formalization
+
+### The symmetry problem
+
+Take two neurons $j$ and $j'$ of the same layer $l$ with the same incoming weights (row $j$ of $\mathbf{W}^{(l)}$ equal to row $j'$) and the same outgoing weights (equal columns in $\mathbf{W}^{(l+1)}$). Then they produce the same activation, $a_j = a_{j'}$. Backpropagation (lesson 2.3) gives the gradient of an incoming weight as the product of two factors, with $\delta_j = \partial\mathcal{L}/\partial z_j$ the "error" of the neuron:
+
+$$
+\frac{\partial\mathcal{L}}{\partial W^{(l)}_{jk}} = \delta^{(l)}_j\,a^{(l-1)}_k, \qquad \delta^{(l)}_j = \sigma'\bigl(z^{(l)}_j\bigr)\sum_{i} W^{(l+1)}_{ij}\,\delta^{(l+1)}_i
+$$
+
+The first equality depends on $j$ only through $\delta^{(l)}_j$, and the second only through $z^{(l)}_j$ and column $j$ of $\mathbf{W}^{(l+1)}$. With equal incoming and outgoing weights, $\delta_j = \delta_{j'}$, so the two neurons receive the **same** gradient (and the same holds for their outgoing weights, whose gradient is $\delta^{(l+1)}_i\,a^{(l)}_j$). The step $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} - \eta\,\nabla_{\boldsymbol{\theta}}\mathcal{L}$ changes them by the same amount, and they stay equal forever. If *all* the weights of a network start equal (to a constant $c$), this happens for every pair of neurons of every layer: a layer with 100 neurons is worth just one.
+
+The case $c = 0$ is even worse. With no biases and $\sigma(0) = 0$ (as for $\tanh$ and ReLU), all-zero weights give all-zero activations, $\mathbf{a}^{(l)} = \mathbf{0}$. Then for $l \ge 2$ the gradient $\delta^{(l)}_j\,a^{(l-1)}_k$ is zero because $a^{(l-1)}_k = 0$; and for $l = 1$ it is zero because $\delta^{(1)}_j$ contains the weights of $\mathbf{W}^{(2)}$, which are zero. No gradient, no movement: the network learns nothing.
+
+The remedy is to **break the symmetry** with random weights: two different neurons have different gradients and specialize. What is left to decide is their **scale**.
+
+### The scale of the signal
+
+Fix the distribution of the weights: independent, with mean $0$ and variance $\sigma_w^2$. In the Derivation we show that, to a first approximation, each layer multiplies the variance of the signal by a constant factor $\kappa$:
+
+$$
+v^{(l)} = \kappa\,v^{(l-1)}, \qquad \kappa = n_{\text{in}}\,\sigma_w^2 \ \text{(linear, or } \tanh \text{ near zero)}, \qquad \kappa = \tfrac{1}{2}\,n_{\text{in}}\,\sigma_w^2 \ \text{(ReLU)}
+$$
+
+After $L$ layers the variance is multiplied by about $\kappa^L$, and the standard deviation by about $\kappa^{L/2}$. With $\kappa < 1$ it vanishes, with $\kappa > 1$ it explodes, and the only choice that does not depend on the depth is $\kappa = 1$.
+
+An example with the numbers of the lab: layers of $n_{\text{in}} = 100$ units, $\tanh$ activation (nearly linear around zero), input with variance $1$.
+
+- Weights $\mathcal{N}(0, 0.01^2)$: $\sigma_w^2 = 10^{-4}$, $\kappa = 100\cdot 10^{-4} = 0.01$. The standard deviation is multiplied by $\sqrt{0.01} = 0.1$ at every layer: $0.1,\ 0.01,\ 0.001,\ \dots,\ 10^{-8}$ after eight layers. The lab shows $0.101,\ 0.0100,\ 0.00097$ in the first three layers.
+- Weights $\mathcal{N}(0, 1)$: $\kappa = 100\cdot 1 = 100$, the standard deviation would be multiplied by $10$ at every layer. But $\tanh$ cannot exceed $1$ in absolute value: the signal is squeezed onto the two extremes and the lab shows about $78\%$ of the activations saturated in every layer.
+- Weights with $\sigma_w^2 = 1/100$: $\kappa = 1$. This is the Xavier rule for this case.
+
+### The initialization rules
+
+The three most common rules impose $\kappa = 1$ in slightly different ways. With $n_{\text{in}}$ inputs and $n_{\text{out}}$ outputs per neuron:
+
+- **LeCun**: $\sigma_w^2 = \dfrac{1}{n_{\text{in}}}$;
+- **Xavier / Glorot**: $\sigma_w^2 = \dfrac{2}{n_{\text{in}} + n_{\text{out}}}$, designed for activations that are nearly linear around zero, such as $\tanh$;
+- **He** (or *Kaiming*): $\sigma_w^2 = \dfrac{2}{n_{\text{in}}}$, designed for ReLU and similar.
+
+They are used with a normal $\mathcal{N}(0, \sigma_w^2)$ or with a uniform distribution $\mathcal{U}(-a, a)$, whose variance is $a^2/3$: to get the Xavier variance you need $a = \sqrt{6/(n_{\text{in}} + n_{\text{out}})}$.
+
+An example: a layer that maps $n_{\text{in}} = 256$ values to $n_{\text{out}} = 128$.
+
+- Xavier: $\sigma_w^2 = 2/384 \approx 0.00521$, standard deviation $\sigma_w \approx 0.0722$; in the uniform version $a = \sqrt{6/384} = 0.125$.
+- He: $\sigma_w^2 = 2/256 \approx 0.00781$, $\sigma_w \approx 0.0884$.
+- LeCun: $\sigma_w^2 = 1/256 \approx 0.00391$, $\sigma_w = 0.0625$.
+
+In the lab the layers are square ($n_{\text{in}} = n_{\text{out}} = 100$): Xavier gives $\sigma_w = 0.1$, He gives $\sigma_w = \sqrt{0.02} \approx 0.1414$, a factor $\sqrt{2}$ more.
+
+<Callout type="mistake">
+
+**"The smaller the weights, the safer the start."** This is false. With $\mathcal{N}(0, 0.01^2)$ and layers of 100 units the signal loses a factor of $10$ at every layer: with three layers the standard deviation is already $0.001$ and after eight it is of the order of $10^{-8}$, a number that no longer tells one example from another. The gradients too, which are born at the output and flow back through the same weights, become tiny. The right scale depends on the **number of inputs** of each neuron, it is not a fixed value like $0.01$: this is why the rules have $n_{\text{in}}$ in the denominator.
+
+</Callout>
+
+<Callout type="mistake">
+
+**"Initializing everything to zero is the neutral choice."** With zero (or constant) weights the neurons of a layer are indistinguishable and stay so forever; with zero weights and no biases nothing even moves, because all the gradients are zero. The biases can start at zero, the **weights** cannot.
+
+</Callout>
+
+## Derivation
+
+We derive the factor $\kappa$ and with it the Xavier and He rules. Assumptions: the weights $W_{jk}$ of a layer are independent of each other and of the inputs $a_k$, with mean $\mathbb{E}[W_{jk}] = 0$ and variance $\sigma_w^2$. We need to know nothing else about the inputs, neither that they are independent of each other nor that they have zero mean.
+
+### Step 1: the variance of a sum of products
+
+A neuron computes the sum of $n = n_{\text{in}}$ products, $z = \sum_{k=1}^{n} W_k\,a_k$. By linearity of expectation and because $W_k$ and $a_k$ are independent,
+
+$$
+\mathbb{E}[W_k a_k] = \mathbb{E}[W_k]\,\mathbb{E}[a_k] = 0 \quad\Longrightarrow\quad \mathbb{E}[z] = 0
+$$
+
+The products with different indices are also uncorrelated: for $j \ne k$, $\mathbb{E}[W_j a_j W_k a_k] = \mathbb{E}[W_j]\,\mathbb{E}[W_k]\,\mathbb{E}[a_j a_k] = 0$. The variance of a sum of uncorrelated terms is the sum of the variances, so
+
+$$
+\mathrm{Var}(z) = \sum_{k=1}^{n}\mathrm{Var}(W_k a_k)
+$$
+
+The variance of each term, since its mean is zero, is its second moment, which factorizes again by independence:
+
+$$
+\mathrm{Var}(W_k a_k) = \mathbb{E}\bigl[W_k^2\,a_k^2\bigr] = \mathbb{E}[W_k^2]\;\mathbb{E}[a_k^2] = \sigma_w^2\;\mathbb{E}[a_k^2]
+$$
+
+where $\mathbb{E}[W_k^2] = \mathrm{Var}(W_k) = \sigma_w^2$ because the mean is zero. If the $n$ inputs have the same second moment $q = \mathbb{E}[a_k^2]$ (in the lab they have the same distribution),
+
+$$
+\boxed{\ \mathrm{Var}(z) = n\,\sigma_w^2\,q\ }
+$$
+
+This is the form we will use: the variance of the pre-activation is $n_{\text{in}}\sigma_w^2$ times the "average power" of the inputs. A check with small numbers: $n = 4$ inputs with $q = 1$ and $\sigma_w^2 = 0.25$ give $\mathrm{Var}(z) = 4\cdot 0.25\cdot 1 = 1$.
+
+### Step 2: from one layer to the next
+
+Apply Step 1 to layer $l$, whose inputs are the activations $a^{(l-1)}_k$ with second moment $q^{(l-1)}$:
+
+$$
+v^{(l)} = n_{\text{in}}\,\sigma_w^2\,q^{(l-1)}
+$$
+
+To go on we need the link between $q^{(l-1)}$ and $v^{(l-1)}$, which depends on the activation.
+
+### Step 3: the linear case and $\tanh$ near zero (Xavier)
+
+If $\sigma$ is the identity, or if it is $\tanh$ with small pre-activations (where $\tanh z \approx z$), then $a = z$ and, since $\mathbb{E}[z] = 0$, $q^{(l-1)} = \mathbb{E}[z^2] = v^{(l-1)}$. Step 2 becomes
+
+$$
+v^{(l)} = \bigl(n_{\text{in}}\,\sigma_w^2\bigr)\,v^{(l-1)} \quad\Longrightarrow\quad v^{(L)} = \bigl(n_{\text{in}}\,\sigma_w^2\bigr)^L\,v^{(0)}, \qquad v^{(0)} = \mathbb{E}[x^2]
+$$
+
+The variance stays constant from one layer to the next if and only if the factor is $1$:
+
+$$
+n_{\text{in}}\,\sigma_w^2 = 1 \quad\Longleftrightarrow\quad \sigma_w^2 = \frac{1}{n_{\text{in}}}
+$$
+
+This is the LeCun rule. Glorot and Bengio noticed that the backward pass of the gradients also has an analogous factor, with $n_{\text{out}}$ in place of $n_{\text{in}}$ (see the box below): the two conditions $\sigma_w^2 = 1/n_{\text{in}}$ and $\sigma_w^2 = 1/n_{\text{out}}$ coincide only if $n_{\text{in}} = n_{\text{out}}$, and the compromise is $\sigma_w^2 = 2/(n_{\text{in}} + n_{\text{out}})$, the inverse of the average of the two sizes. For square layers, like the 100 × 100 ones of the lab, Xavier and LeCun coincide: $\sigma_w^2 = 1/100$.
+
+With $\tanh$ the condition is approximate: $\tanh z$ is always a little smaller than $z$ in absolute value, so the signal shrinks slowly. The lab shows it: with Xavier the standard deviation goes from $0.63$ in the first layer to $0.25$ in the eighth and $0.21$ in the tenth. It does not collapse and it does not saturate, unlike what happens with $\mathcal{N}(0, 0.01^2)$ or $\mathcal{N}(0, 1)$.
+
+### Step 4: ReLU (He)
+
+With $a = \max(0, z)$ the activations do not have zero mean, so we cannot identify $q$ with the variance of $a$: we need the second moment itself, which Step 1 has already isolated. Suppose $z$ has a distribution symmetric around $0$ (true for a sum of symmetric terms, and very close to a normal when $n_{\text{in}}$ is large). The negative part is zeroed and the positive part stays, which by symmetry is half of the contribution to $\mathbb{E}[z^2]$:
+
+$$
+q = \mathbb{E}\bigl[\max(0, z)^2\bigr] = \int_0^{\infty} z^2\,p(z)\,dz = \frac{1}{2}\int_{-\infty}^{\infty} z^2\,p(z)\,dz = \frac{1}{2}\,\mathrm{Var}(z)
+$$
+
+Substituting in Step 2:
+
+$$
+v^{(l)} = n_{\text{in}}\,\sigma_w^2\cdot\frac{1}{2}\,v^{(l-1)} = \Bigl(\tfrac{1}{2}\,n_{\text{in}}\,\sigma_w^2\Bigr)\,v^{(l-1)}
+$$
+
+The per-layer factor is $1$ if and only if
+
+$$
+\frac{1}{2}\,n_{\text{in}}\,\sigma_w^2 = 1 \quad\Longleftrightarrow\quad \boxed{\ \sigma_w^2 = \frac{2}{n_{\text{in}}}\ }
+$$
+
+This is the He rule: the $2$ compensates for the fact that ReLU zeroes half of the power of the signal. With Xavier weights ($\sigma_w^2 = 1/n_{\text{in}}$) the factor is instead $\tfrac12$ at every layer: after $L$ layers the second moment is $2^{-L}$ times that of the input and its square root, the "effective power", is $2^{-L/2}$. For $L = 10$ it is $2^{-5} = 1/32 \approx 0.031$.
+
+The numbers of the lab, with layers of 100 units and an input of second moment $1$ (the *Hard* scenario):
+
+- **He**: $\kappa = \tfrac12\cdot 100\cdot\tfrac{2}{100} = 1$ and $q = 1$ in every layer. The standard deviation, though, is smaller than the square root of $q$: in the first layer $z$ has variance $2$, the mean of the activations is $\sqrt{2/(2\pi)} \approx 0.564$ and so $\sigma = \sqrt{1 - 0.564^2} \approx 0.826$ (the lab shows $0.84$). Across the ten layers the standard deviation stays between $0.65$ and $0.88$.
+- **Xavier**: the effective power falls by a factor $\sqrt{1/2} \approx 0.71$ at every layer, so $0.25$ after four layers and $0.031$ after ten. The measured standard deviation is $0.215$ at the fourth layer and $0.020$ at the tenth: of the same order of magnitude, and a bit smaller because ReLU activations have a positive mean (the standard deviation removes the mean, the effective power does not) and because a single draw with 100 units fluctuates.
+- **$\mathcal{N}(0, 1)$**: $\kappa = \tfrac12\cdot 100\cdot 1 = 50$, the effective power is multiplied by $\sqrt{50} \approx 7.07$ at every layer and after ten it is about $7.07^{10} = 50^5 = 3.1\cdot 10^{8}$. The lab shows a standard deviation of $2\cdot 10^{8}$.
+
+### Step 5: when the scale is too large, tanh saturates
+
+If the variance $v$ of the pre-activation is large, $\tanh z$ is almost $\pm 1$ and the second moment $q$ stops near $1$, however much $v$ grows. With $\mathcal{N}(0, 1)$ weights and $n_{\text{in}} = 100$ the second moment of the saturated activations is about $0.92$ and Step 2 gives $v \approx 100\cdot 1\cdot 0.92 = 92$: the pre-activation has standard deviation about $9.6$ in every layer. An activation is saturated if $|\tanh z| > 0.99$, that is $|z| > \operatorname{artanh}(0.99) = 2.65$. For a normal with standard deviation $9.6$ the probability is $2\bigl(1 - \Phi(2.65/9.6)\bigr) \approx 0.78$: $78\%$ of the units, in every layer, as in the chart. The derivative of $\tanh$ in a saturated region is $1 - \tanh^2 z \approx 0$, and the gradient that gets through dies out (lesson 2.8).
+
+<Callout type="deep-dive" title="Why Glorot uses 2/(n_in + n_out): the backward pass">
+
+In the backward pass backpropagation (lesson 2.3) computes the error of a neuron of layer $l-1$ by summing the contributions of all the $n_{\text{out}}$ neurons of layer $l$ it is connected to:
+
+$$
+\delta^{(l-1)}_k = \sigma'\bigl(z^{(l-1)}_k\bigr)\sum_{j=1}^{n_{\text{out}}} W^{(l)}_{jk}\,\delta^{(l)}_j
+$$
+
+In the linear case ($\sigma' = 1$) it is a sum of $n_{\text{out}}$ products, exactly as in Step 1 but with $n_{\text{out}}$ terms. If the weights are independent of the errors $\delta^{(l)}_j$ and have mean $0$, the same computation gives
+
+$$
+\mathrm{Var}\bigl(\delta^{(l-1)}\bigr) = n_{\text{out}}\,\sigma_w^2\;\mathrm{Var}\bigl(\delta^{(l)}\bigr)
+$$
+
+To keep the gradients from growing or vanishing we would need $\sigma_w^2 = 1/n_{\text{out}}$; to keep the activations from growing or vanishing, $\sigma_w^2 = 1/n_{\text{in}}$. The two conditions coincide only for $n_{\text{in}} = n_{\text{out}}$. Glorot and Bengio choose the harmonic mean of the two required values:
+
+$$
+\frac{2}{\,n_{\text{in}} + n_{\text{out}}\,} = \frac{2\cdot\frac{1}{n_{\text{in}}}\cdot\frac{1}{n_{\text{out}}}}{\frac{1}{n_{\text{in}}} + \frac{1}{n_{\text{out}}}}
+$$
+
+For $n_{\text{in}} = 256$ and $n_{\text{out}} = 128$ the two requirements are $1/256 = 0.0039$ and $1/128 = 0.0078$, and the compromise is $2/384 = 0.0052$, between the two. The fact that gradients in the backward pass can vanish or explode is the subject of lesson 2.8.
+
+</Callout>
+
+<Callout type="insight">
+
+The initialization rules do not say "use small weights" but "choose the scale so that the per-layer factor $\kappa$ equals $1$". As a consequence, every choice of scale is a multiplier on another: $\mathcal{N}(0, 0.01^2)$ weights multiplied by $10$ are exactly the Xavier weights for a layer of 100 units, and Xavier weights multiplied by $\sqrt{2}$ are exactly the He ones. The lab has a "gain" slider precisely to check this.
+
+</Callout>
+
+## What to look for in the lab
+
+The lab builds a network with layers of 100 units, no biases, and runs it on 64 examples with $\mathcal{N}(0, 1)$ inputs. The same random numbers are used for every choice, so what changes on screen is only the scale of the weights. Each panel is a histogram of the activations of one layer, always on the same horizontal axis.
+
+**Easy** (*Xavier with tanh*). A wide bell in every layer, narrowing slowly. With $\mathcal{N}(0, 1)$ the two side columns appear: saturated units.
+
+**Medium** (*Weights too small or all equal*). With $\mathcal{N}(0, 0.01^2)$ every histogram is narrower than the previous one, until it becomes a single bar at the centre. With "Constant 0.1" the scale is right but the units are all identical: the "different units" reading drops to 1 out of 100. With "All zeros" there is no signal at all.
+
+**Hard** (*ReLU: you need He weights*). With Xavier the bars pile up towards zero layer after layer. With He they stay spread out. With $\mathcal{N}(0, 1)$ the right-hand column (values above 4) grows until it holds almost all the positive values.
+
+One limit to keep in mind: the initialization controls the signal only **at the start** of training. After the first steps the weights change, and other techniques keep the signal stable during training: normalization (lesson 3.4) and residual connections (lesson 3.5) make the network far less sensitive to the initial choice, but they do not make it irrelevant. How to proceed from this starting point, with mini-batches and optimizers, is the subject of lessons 2.4 and 2.5, and how to vary the learning rate over time that of 2.6.
+
+## Summary
+
+- The weights must start **random**: if they are equal (or zero), the neurons of a layer receive the same gradient and stay identical forever. The biases can start at zero.
+- The signal crosses $L$ layers and is multiplied by a per-layer factor $\kappa$: if $\kappa < 1$ it vanishes like $\kappa^{L/2}$, if $\kappa > 1$ it explodes (or, with $\tanh$, saturates). The goal is $\kappa = 1$.
+- The variance of a sum of $n$ products of zero-mean weights and independent inputs is $\mathrm{Var}(z) = n\,\sigma_w^2\,q$, with $q$ the second moment of the inputs.
+- For linear activations or $\tanh$ near zero: $\sigma_w^2 = 1/n_{\text{in}}$ (LeCun); Xavier/Glorot uses $2/(n_{\text{in}} + n_{\text{out}})$ as a compromise with the backward pass.
+- For ReLU, which zeroes half of the signal, $q = \tfrac12 \mathrm{Var}(z)$ and you need $\sigma_w^2 = 2/n_{\text{in}}$ (He). With Xavier weights, after $L$ layers the second moment is $2^{-L}$ times the input one.
+- With $\mathcal{N}(0, s^2)$ the standard deviation is $s$, not the variance. Small weights "to be safe" are not safe: the right scale depends on $n_{\text{in}}$.
+- The same reasoning, applied to the backward pass, is the subject of **vanishing and exploding gradients** (lesson 2.8). **Normalization** (lesson 3.4) and **residual connections** (lesson 3.5) reduce the dependence on the initial choice.

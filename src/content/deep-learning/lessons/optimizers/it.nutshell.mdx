@@ -1,0 +1,7 @@
+Nella lezione sulla discesa del gradiente la rete fa un piccolo passo nella direzione in cui l'errore scende più ripido, poi ricomincia da capo, senza ricordare nulla del passo prima. Funziona, ma in una valle lunga e stretta ogni passo la fa sbattere da una parete all'altra, e verso il fondo avanza pochissimo. Gli **ottimizzatori** (*optimizers*) sono varianti più furbe della stessa idea. Il **momentum** (*momentum*) ricorda la direzione presa finora e prosegue per inerzia; **Adam** decide anche quanto deve essere lungo il passo per ciascun numero della rete, in base a quanto è stato ripido finora.
+
+<Example title="il carrello nel corridoio">
+
+Spingi un carrello della spesa lungo un corridoio lungo, con il pavimento a canale (più basso al centro) e in leggera discesa in avanti. Se a ogni passo guardi solo come è inclinato il pavimento sotto le ruote, il carrello rimbalza da una parete all'altra e avanza a fatica. Se invece lo lasci andare per inerzia, le spinte laterali, che cambiano verso a ogni rimbalzo, si annullano a vicenda, mentre le piccole spinte in avanti, sempre nello stesso verso, si sommano: il carrello prende velocità lungo il corridoio. La rete fa lo stesso con i suoi numeri interni.
+
+</Example>

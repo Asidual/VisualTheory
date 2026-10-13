@@ -69,4 +69,44 @@ Ogni fase si è chiusa con **revisori indipendenti** (senza permesso di modifica
 - **13/13 esercizi eseguiti nel vero Pyodide**: prima solo l'esercizio della pilota era verificato nel browser.
 - Corretto un ultimo difetto: l'etichetta «gatto» tagliata nel piano dei vettori della self-attention.
 
+## Modulo 2, lezioni 2.4–2.8 (13 ottobre, 11 segnalazioni + 4 mie)
+**Integrazione**
+- 2.6: scorrimento orizzontale a 390 px per due liste di numeri scritte come un'unica formula KaTeX in linea: ora una formula per numero.
+
+**Matematica e contenuti**
+- 2.6: «poco meno del rapporto 5» per un rapporto di 5.21 (l'inglese diceva correttamente «poco più»).
+- 2.6: fondo di rumore del warmup citato come ≈ 0.066 (formula del caso quadratico) mentre nello scenario con il termine quartico il lab dà circa 0.05; corretti teoria ed esempio guidato.
+- 2.5: il test «i punti sono indipendenti» di Adam e Momentum controllava solo `history[0]` e non poteva fallire: ora controlla anche `history[1]` e una soluzione con aliasing viene respinta.
+- 2.5: l'indice di `g_k` era spostato di uno rispetto alla 2.4 senza dirlo: aggiunta la spiegazione nel callout di notazione.
+- 2.8: r_δ = 1.43·10⁻¹² invece di 1.42·10⁻¹²; «(18 a 30 strati)» ambiguo in italiano → «18 ordini di grandezza con 30 strati».
+
+**Laboratori e interfaccia**
+- 2.4: scorrimento orizzontale a 360 px per una lista di sei numeri in KaTeX.
+- 2.4: al learning rate minimo il badge diceva «rumore residuo» anche per il batch intero, che è solo lento: ora è «lento».
+- 2.8: il badge verde diceva «stesso ordine di grandezza» mentre il primo esempio guidato ha r ≈ 0.047: ora parla di due ordini di grandezza, tra le soglie 0.01 e 100.
+- 2.6: lettere greche nei sottotitoli in maiuscolo (η → H) e la parola inglese «afterwards» nella formula della pagina italiana; la formula ora va a capo su telefono.
+
+**Mia verifica finale**
+- 2.4 e 2.8: altri due sottotitoli in maiuscolo con lettere greche (θ_k, δ), riscritti a parole.
+- 2.8: su telefono il grafico a barre (larghezza minima 520 px in un riquadro scorrevole) nascondeva lo strato 3 e la barra del totale: ora si disegna alla larghezza misurata del contenitore.
+- 2.6 e 2.8: indici scritti col trattino basso nel testo semplice (η_max, η_t, r_δ) → ηₘₐₓ, ηₜ, rδ.
+- Le regole nuove sono finite nella checklist della skill (`reference/revisione.md`).
+
+## Lezione 1.5 e Modulo 3, lezioni 3.2–3.5 (13 ottobre, 15 segnalazioni + 1 mia)
+L'integrazione è passata al primo colpo, senza modifiche.
+
+**Matematica e contenuti**
+- 3.4: nell'esempio sul condizionamento l'hessiana era sbagliata di un fattore 2 (con la MSE del sito è 2·Cov): ora autovalori 2 e 200, η < 0.01, η* = 1/101, un passo con η = 0.5 dopo la standardizzazione.
+- 3.5: «mai per meno di 1» era falso (un blocco riduce l'errore fino al 2%); il simbolo r_δ era usato senza definirlo nel callout di notazione.
+- 3.2: un esempio guidato citava un valore che il readout non mostrava.
+
+**Laboratori e interfaccia**
+- 3.3: su telefono i numeri del readout andavano a capo a metà (etichette troppo lunghe); il badge verde prometteva un divario piccolo che non controllava; la legenda mostrava la curva di confronto anche quando non c'era; passo della didascalia diverso da quello del cursore.
+- 3.5: le frecce sul cursore β non cambiavano il valore mostrato; badge «simili» con rapporti 0.047 e 0.21, in contrasto con l'esempio guidato; un indice r_δ nel testo semplice; esponenti delle tacche nel font mono senza ⁰ e ⁴–⁹ (10⁰ sembrava 10°), ora disegnati con un tspan rialzato.
+- 3.4: lo stato di RMSNorm parlava di media; la riga del flusso confondeva il B corrente con quello dell'addestramento e sbagliava il singolare.
+- 1.5: su 360 px la formula andava a capo dentro ReLU(x − tᵢ).
+
+**Mia verifica finale**
+- Lo stesso difetto degli esponenti c'era nel grafico a barre della 2.8: corretto allo stesso modo (`exponentText` e tspan rialzato al posto dei caratteri in apice).
+
 Collegamenti: [[Metodo di sviluppo con agenti]] · [[Test e qualità]] · [[Lezioni apprese]]

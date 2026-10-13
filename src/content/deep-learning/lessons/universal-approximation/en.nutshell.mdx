@@ -1,0 +1,7 @@
+A single **ReLU** neuron does one very simple thing: a flat line that, at some point, bends upward. Add up many of these "corners", each one moved and scaled as you like, and you get a broken line, and with enough corners the broken line follows any continuous curve closely. This guarantee is called the **universal approximation theorem**. But it only says that a suitable network *exists*: it does not say how many neurons you need, nor how to find it.
+
+<Example title="the iron wire">
+
+You have to reproduce the outline of a hill with an iron wire that can only be bent at chosen points. With two or three bends you get an angular roof. Each extra bend lets the wire hug the hill more closely, and with enough bends you can no longer see the difference by eye. But the hill is curved and the wire only has straight pieces, so the difference never vanishes completely. Each bend is one neuron of the network. And if the hill had a vertical wall, the wire could never climb straight up: there would always be a sloping piece.
+
+</Example>

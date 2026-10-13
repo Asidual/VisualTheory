@@ -1,0 +1,7 @@
+Inside a network, the numbers passed from one layer to the next can have very different scales: some are in the thousands, others a few hundredths. That makes learning slow and unstable. **Normalization** puts the numbers back on a common scale: for a group of values it subtracts the average and divides by how much they vary, so the group ends up with average 0 and typical variation 1. The different techniques, BatchNorm, LayerNorm and RMSNorm, differ by one choice only: which **group** of values is used to compute the average and the variation.
+
+<Example title="the grades of two classes">
+
+Marta scored 85 in a class where grades run from 0 to 100; Luca scored 7.5 in a class where they run from 0 to 10. 85 is bigger than 7.5, but the comparison makes no sense. So you look at how far each one is above the average of their own class, measured in units of how much the grades vary in that class. Marta: the average is 70 and the grades vary by about 10 points, so she is 1.5 units above. Luca: the average is 6 and the grades vary by about 1 point, so he is 1.5 units above. Now the two grades can be compared. The class is the **group**; the network does the same with its numbers.
+
+</Example>

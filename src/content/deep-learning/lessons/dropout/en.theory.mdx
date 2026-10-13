@@ -1,0 +1,222 @@
+## Intuition
+
+In lesson 3.1 you saw that a very flexible model with little data learns the noise too: the training error drops almost to zero, the error on new data does not. A neural network is an extremely flexible model, and **dropout** is one of the simplest and most widely used defences. At every training step some hidden **units** (the neurons) are **switched off at random**, each with probability $p$, and the training step is done with the network that remains. At the next step a new mask is drawn.
+
+Why should this help? There are two ways to look at it, and they complete each other.
+
+- **No co-adaptation.** Without dropout a unit can lean on the others: it learns to fix the mistakes of a neighbour instead of being useful on its own, and together they build a fragile shortcut that works only on the data seen, for example «if the input is exactly this, answer exactly that». With dropout the neighbour may vanish at the next step, so every unit has to make a useful contribution with any subset of companions.
+- **An implicit ensemble.** Each mask selects a smaller network, made of the units that stay on. A network with $n$ droppable units contains $2^n$ such networks, and they all share the same weights. Training trains all of them together, each for very few steps, and the full network used at inference approximates their average (original paper: Srivastava et al., 2014).
+
+There is a practical consequence right away: dropout is applied **only during training** (*train mode*). At inference (*eval mode*) all units are switched on. But during training only a fraction $1-p$ of them was on on average, so the signals reaching the next layer have a different size: a change of scale is needed. This is the question this lesson answers, and it is also the first thing people get wrong when they implement dropout by hand.
+
+In the preview at the top of the page move $p$ and watch the network: at every step a new mask switches off some units (empty circles with a cross) and their connections (dashed). In the full lab a small network is really trained, in your browser, on 12 noisy points, and its loss curves with and without dropout are compared.
+
+<Callout type="notation">
+
+- $p$ is the probability of **dropping** each unit, with $0 \le p < 1$. Careful: the original paper and Andrew Ng's course use instead the probability of **keeping** the unit (*keep probability*), which here is $1-p$. PyTorch and this site use $p$ = probability of dropping.
+- $m^{(l)}_j \in \{0, 1\}$ is the mask of unit $j$ in layer $l$ ($1$ = on) and $\mathbf{m}^{(l)}$ the vector of the layer's masks. The symbol $\odot$ is the component-wise product.
+- $\mathbf{a}^{(l)}$ are the activations of layer $l$, as in lesson 1.3, and $\tilde{\mathbf{a}}^{(l)}$ the same after dropout. Dropout acts on the hidden layers $l = 1, \dots, L-1$, where $L$ is the number of weight layers.
+- $H$ is the width of a hidden layer (in the lab $H = 32$) and $t$ the training-step index.
+- $\mathcal{L}_{\mathrm{train}}$ and $\mathcal{L}_{\mathrm{val}}$ are the training and validation loss computed **with dropout off**, and $\sigma^2$ is the irreducible noise (lesson 3.1).
+
+</Callout>
+
+## Formalization
+
+Layer $l$ produces the activations $\mathbf{a}^{(l)}$ (lesson 1.3). With dropout, during training, before passing them to the next layer a random mask is drawn and we compute
+
+$$
+\begin{aligned}
+m^{(l)}_j &\sim \mathrm{Bernoulli}(1-p)\ \text{(independent)} \\
+\tilde{\mathbf{a}}^{(l)} &= \frac{1}{1-p}\,\mathbf{m}^{(l)} \odot \mathbf{a}^{(l)} \\
+\mathbf{z}^{(l+1)} &= \mathbf{W}^{(l+1)}\,\tilde{\mathbf{a}}^{(l)} + \mathbf{b}^{(l+1)}
+\end{aligned}
+$$
+
+that is, $m^{(l)}_j = 1$ with probability $1-p$ and $m^{(l)}_j = 0$ with probability $p$. The last step is the usual layer of lesson 1.3, receiving $\tilde{\mathbf{a}}^{(l)}$ instead of $\mathbf{a}^{(l)}$. The factor $1/(1-p)$ is the scaling of **inverted dropout**: it is applied during training, so at inference there is nothing to correct and the network is used as it is:
+
+$$
+\tilde{\mathbf{a}}^{(l)} = \mathbf{a}^{(l)}
+$$
+
+(inference: no mask, no scaling).
+
+The mask is new at every step $t$ and, in the standard implementation, for every example of the batch too. It is usually applied to hidden layers, not to the output; on the input it is sometimes used with a small $p$.
+
+An example with numbers. Take a layer with $\mathbf{a} = (1,\ 2,\ 0.5,\ 3)$ and $p = 0.5$, so $1/(1-p) = 2$, and suppose the draw gives $\mathbf{m} = (1,\ 0,\ 1,\ 0)$. Then
+
+$$
+\tilde{\mathbf{a}} = 2\,\mathbf{m} \odot \mathbf{a} = (2,\ 0,\ 1,\ 0)
+$$
+
+A neuron of the next layer with weights $\mathbf{w} = (0.5,\ -1,\ 2,\ 0.25)$ and bias $0.1$ computes, in training, $z = 0.5\cdot 2 + 2\cdot 1 + 0.1 = 3.1$. At inference (all units on, no scaling) it computes instead
+
+$$
+z = 0.5\cdot 1 - 1\cdot 2 + 2\cdot 0.5 + 0.25\cdot 3 + 0.1 = 0.35
+$$
+
+ The two values are very different, because a single draw is noisy. But the average of $z$ over all $2^4 = 16$ possible masks is exactly $0.35$: the derivation explains why.
+
+The backward pass follows the mask too: since $\tilde a_j = m_j\,a_j/(1-p)$,
+
+$$
+\frac{\partial \mathcal{L}}{\partial a^{(l)}_j} = \frac{m^{(l)}_j}{1-p}\,\frac{\partial \mathcal{L}}{\partial \tilde a^{(l)}_j}
+$$
+
+A switched-off unit gets gradient $0$: in that step the weights feeding it are not updated by that example.
+
+Dropout also changes *what* is minimized. It is no longer $\mathcal{L}(\boldsymbol{\theta})$ but the loss **averaged over the masks**,
+
+$$
+\mathcal{J}(\boldsymbol{\theta}) = \mathbb{E}_{\mathbf{m}}\big[\mathcal{L}(\boldsymbol{\theta};\,\mathbf{m})\big]
+$$
+
+of which every step uses an estimate with a single mask: it is extra noise on top of the one from mini-batches (lesson 2.4). This is why the loss measured during training with dropout on is higher and noisier than the one with all units on, and more steps are needed to converge.
+
+The lab uses a $1 \to 32 \to 32 \to 1$ network with ReLU activation and dropout on the two hidden layers. It trains it with Adam (lesson 2.5), $\eta = 0.02$, full batch, for 800 steps, on $N = 12$ points with noise $\sigma = 0.3$ (so $\sigma^2 = 0.09$), and it measures the validation loss on 200 new points.
+
+### Train mode and eval mode
+
+Libraries have two modes. In PyTorch `model.train()` switches the masks on and `model.eval()` switches them off: the same holds for normalization layers (lesson 3.4), which behave differently in the two modes. The layer is `nn.Dropout(p)` and `p` is the probability of **dropping**, as in this lesson.
+
+<Callout type="mistake">
+
+**Evaluating with dropout still on, or switching it off without the scaling.** These are two opposite mistakes with the same symptom: training and inference do not agree. In PyTorch, forgetting `model.eval()` leaves the masks active in validation and test: predictions become random and two calls on the same input give different results. If instead you write dropout by hand and forget the factor $1/(1-p)$ during training (or the factor $1-p$ on the weights at inference), every hidden layer with dropout receives, at inference, signals about $1/(1-p)$ times too large. In the *Medium* scenario of the lab, with $p = 0.5$, the validation loss goes from $0.12$ to $1.27$ if the scaling is forgotten.
+
+</Callout>
+
+## Derivation
+
+We answer four questions: (1) why exactly $1/(1-p)$? (2) what does dropout penalize, i.e. in what sense does it regularize? (3) in what sense is it an ensemble? (4) how do we read the numbers of the lab?
+
+### Step 1: the expected value of a masked unit
+
+The mask $m$ of a unit is $1$ with probability $1-p$ and $0$ with probability $p$, so $\mathbb{E}[m] = 1\cdot(1-p) + 0\cdot p = 1-p$. For a unit with activation $a$ (a fixed number at the moment the mask is drawn)
+
+$$
+\mathbb{E}[m\,a] = (1-p)\,a
+$$
+
+Without correction, the next neuron would see on average $(1-p)\,a$ in training and $a$ at inference: a difference of a factor $1/(1-p)$. With the scaling instead
+
+$$
+\mathbb{E}\!\left[\frac{m}{1-p}\,a\right] = \frac{1-p}{1-p}\,a = a
+$$
+
+A numerical example: $a = 3.2$ and $p = 0.2$. The unit is $0$ with probability $0.2$ and $3.2$ with probability $0.8$: the mean is $0.8\cdot 3.2 = 2.56 = (1-p)\,a$. With the scaling the possible values are $0$ and $3.2/0.8 = 4$, with the same probabilities, and the mean is $0.8\cdot 4 = 3.2 = a$.
+
+### Step 2: for the next layer the mean is exact
+
+Neuron $k$ of the next layer computes $z_k = \sum_j W_{kj}\,\tilde a_j + b_k$. The expected value is linear (and linearity does not need the masks to be independent), so
+
+$$
+\begin{aligned}
+\mathbb{E}[z_k] &= \sum_j W_{kj}\,\mathbb{E}[\tilde a_j] + b_k \\
+&= \sum_j W_{kj}\,a_j + b_k
+\end{aligned}
+$$
+
+which is exactly the value the same neuron computes at inference with all units on. In the example of the Formalization: the mean over 16 masks is $0.35$, the inference value.
+
+Without scaling the result would become $\mathbb{E}[z_k] = (1-p)\sum_j W_{kj}\,a_j + b_k$: the weight part at inference is $1/(1-p)$ times larger than the one seen in training (the bias, which is not switched off, does not change). With ReLU, which is homogeneous of degree one ($\mathrm{ReLU}(c\,z) = c\,\mathrm{ReLU}(z)$ for $c > 0$), and small biases, these factors compose across layers. In the lab dropout is on two layers: the output can come out up to $1/(1-p)^2$ times too large, that is $4$ times for $p = 0.5$ and $25$ times for $p = 0.8$. This is why the predictions in the *Medium* scenario are so far from the data.
+
+There is an equivalent-in-mean variant, the one of the original paper: no scaling in training, and at inference the weights going out of the layers with dropout are multiplied by $1-p$. Inverted dropout is the common choice today because it leaves the inference code unchanged.
+
+### Step 3: the variance dropout introduces
+
+The mean is not enough: dropout adds noise. The mask has variance $p(1-p)$ (it is a Bernoulli), so for a scaled unit
+
+$$
+\begin{aligned}
+\mathrm{Var}\!\left(\frac{m}{1-p}\,a\right) &= \frac{a^2}{(1-p)^2}\,p\,(1-p) \\
+&= a^2\,\frac{p}{1-p}
+\end{aligned}
+$$
+
+With $a = 3.2$ and $p = 0.2$: $10.24 \cdot 0.25 = 2.56$. You can check it from Step 1: the values $0$ and $4$ have mean square $0.8\cdot 16 = 12.8$, and $12.8 - 3.2^2 = 2.56$. The factor $p/(1-p)$ is $0.25$ for $p = 0.2$, $1$ for $p = 0.5$ and $4$ for $p = 0.8$: the noise grows fast with $p$, and it is the first reason why a $p$ that is too high hurts.
+
+### Step 4: dropout as regularization (linear model)
+
+To see *what* is penalized, we study the case where the computation can be done exactly: a linear model $\hat y = \sum_j w_j\,\tilde x_j$ with dropout on the features, $\tilde x_j = m_j x_j/(1-p)$. If $y$ is fixed, for any random variable $\hat y$ we have
+
+$$
+\mathbb{E}\big[(y - \hat y)^2\big] = \big(y - \mathbb{E}[\hat y]\big)^2 + \mathrm{Var}(\hat y)
+$$
+
+From Step 1 the mean is $\mathbb{E}[\hat y] = \mathbf{w}^{\top}\mathbf{x}$; with independent masks the variances add up and, from Step 3,
+
+$$
+\mathrm{Var}(\hat y) = \sum_j w_j^2\,x_j^2\,\frac{p}{1-p}
+$$
+
+Putting it together:
+
+$$
+\begin{aligned}
+\mathbb{E}\big[(y - \hat y)^2\big] &= \big(y - \mathbf{w}^{\top}\mathbf{x}\big)^2 \\
+&\quad + \frac{p}{1-p}\sum_j w_j^2\,x_j^2
+\end{aligned}
+$$
+
+The first term is the usual squared error. The second is an L2-type penalty (*ridge*, lesson 3.2), with a different weight for each feature because it depends on $x_j^2$: it costs more to have large weights on large features. A check with numbers: $\mathbf{x} = (1,\ 2)$, $\mathbf{w} = (1,\ 0.5)$, $y = 2.5$ and $p = 0.5$. The four masks, each with probability $1/4$, give $\hat y = 2\,(m_1 + m_2)$, that is $0$, $2$, $2$, $4$, with squared errors $6.25$, $0.25$, $0.25$, $2.25$: the mean is $9/4 = 2.25$. The formula gives
+
+$$
+(2.5 - 2)^2 + 1\cdot(1\cdot 1 + 0.25\cdot 4) = 0.25 + 2 = 2.25
+$$
+
+
+
+For a network with nonlinear units the computation is not exact, but the message remains: the noise of the masks costs more to solutions that depend on a few units with large weights, and forces them to spread the work. This is why dropout is a regularizer and combines well with the L2 penalty of lesson 3.2.
+
+### Step 5: the implicit ensemble and the weight-scaling rule
+
+With $n$ droppable units there are $2^n$ possible masks. In the lab $n = 2\cdot 32 = 64$, so $2^{64} \approx 1.8\cdot 10^{19}$ sub-networks, while training draws $800\cdot 12 = 9600$ masks: a fraction of about $5\cdot 10^{-16}$. No sub-network is trained thoroughly, but the weights are shared, so training one sub-network improves the others too.
+
+The prediction of the ensemble would be the average over the masks,
+
+$$
+\bar y(\mathbf{x}) = \mathbb{E}_{\mathbf{m}}\big[f(\mathbf{x};\mathbf{m})\big]
+$$
+
+impossible to compute with $2^n$ terms. The **weight scaling inference rule** approximates it by evaluating the full network once. For a linear model it is exact (Step 2). For a deep network with nonlinear activations it is an approximation that works well in practice.
+
+<Callout type="deep-dive" title="Why the scaling rule is only approximate">
+
+The expected value goes through a linear function but not through a nonlinear one: in general $\mathbb{E}[\sigma(z)] \neq \sigma(\mathbb{E}[z])$ (Jensen's inequality for convex functions). An example with ReLU: if the pre-activation $z$ is $-1$ or $3$ with probability $1/2$ each, then $\mathbb{E}[z] = 1$ and $\mathrm{ReLU}(\mathbb{E}[z]) = 1$, but $\mathbb{E}[\mathrm{ReLU}(z)] = 1.5$ (half of the time $0$, half of the time $3$). Inference with all units on computes the first number, while the ensemble would average the second. The difference is small when $z$ varies little from one mask to another, that is when $p$ is small or the layers are wide, and grows with $p$.
+
+</Callout>
+
+### Step 6: the numbers of the lab
+
+With the lab's fixed sample ($N = 12$, $\sigma^2 = 0.09$) the results after 800 steps, computed with dropout off, are these:
+
+- $p = 0$: $\mathcal{L}_{\mathrm{train}} \approx 0.004$ and $\mathcal{L}_{\mathrm{val}} \approx 0.46$, more than $5$ times the noise. The network has memorized the points, noise included: overfitting.
+- $p = 0.5$: $\mathcal{L}_{\mathrm{train}} \approx 0.07$ and $\mathcal{L}_{\mathrm{val}} \approx 0.12$. The gap falls from about $0.46$ to about $0.05$. The training loss *rises*: dropout does not help to estimate the seen data better, it prevents memorizing them.
+- $p = 0.8$: $\mathcal{L}_{\mathrm{train}} \approx 0.35$ and $\mathcal{L}_{\mathrm{val}} \approx 0.39$. On average only $(1-p)\,H = 6.4$ units out of $32$ per layer stay on and the noise of Step 3 is $p/(1-p) = 4$ times $a^2$: the network cannot even follow the training points (underfitting).
+
+The loss Adam minimizes, with dropout on, at $p = 0.5$ is about $0.14$, more than twice the one measured with all units on over the same points ($0.07$): with the right scaling the full network, which approximates the ensemble average, makes *fewer* errors than the average sub-network, as the convexity of the squared loss predicts. Without scaling (same $p = 0.5$) the two quantities split apart: about $0.11$ with dropout on, about $0.84$ with dropout off. This is the warning sign that the lab shows as «Training and inference disagree».
+
+A caveat: these are the results of a single sample of 12 points. Repeating the same experiment on 40 different samples (same network, same training), with $p = 0.5$ compared to $p = 0$ the training loss rises in all 40 cases and the gap shrinks in 35, but the validation loss is lower in only 26 out of 40. The median validation loss goes from $0.21$ to $0.18$, the worst case from $3.2$ to $0.50$: with little data dropout mostly serves to avoid the worst cases, those in which the network, unchecked, swings between two close points. The forgotten scaling, on the other hand, makes the validation loss more than twice as bad in 36 cases out of 40.
+
+## Dropout in practice
+
+**Typical values.** In fully connected layers one often starts from $p = 0.5$ in the hidden layers, the value proposed in the original paper, and from a much smaller $p$ (about $0.1$–$0.2$) on the input. Like any hyperparameter (lesson 3.1) it is chosen with validation: in the lab the best validation loss is found at intermediate values, and both $p = 0$ and $p = 0.8$ are worse.
+
+**Convolutional networks.** Neighbouring activations of a feature map are strongly correlated: switching off one pixel at a time removes little information, because the neighbours still contain it. This is why variants are used that switch off whole channels (*spatial dropout*) or contiguous blocks (*DropBlock*). Dropout can also interact badly with normalization (lesson 3.4): dropout changes the variance of the activations between training and inference, and normalization expects to see stable statistics.
+
+**Transformers.** In the original architecture ($P_{\text{drop}} = 0.1$ in the base model) dropout is applied to the output of every sub-layer (attention and feed-forward network) *before* it is added to the residual connection (lesson 3.5), and to the sum of the embeddings and the positional encoding; many implementations also apply it to the attention weights (*attention dropout*).
+
+**Large language models.** In the pretraining of several large language models dropout is absent or very small. A plausible explanation is that the data are huge and each example is seen about once, so the model has no chance to memorize and overfitting is a smaller risk, while a regularizer would slow training down; this is not a universal rule, though, and dropout (often with $p$ around $0.1$) remains common in fine-tuning, in models trained for several epochs and on small datasets.
+
+**Uncertainty.** Keeping dropout on at inference and averaging many predictions gives an estimate of the uncertainty (*Monte Carlo dropout*): this is a deliberate use, different from the mistake described above.
+
+**Cost.** Dropout makes training noisier, and more steps are needed to reach the same training loss. Together with early stopping (lesson 3.6) and the L2 penalty (lesson 3.2) it is part of the toolbox against overfitting.
+
+## Summary
+
+- **Dropout** switches off each hidden unit at random with probability $p$ at every training step: $\tilde{\mathbf{a}} = \mathbf{m} \odot \mathbf{a}/(1-p)$ with $m_j \sim \mathrm{Bernoulli}(1-p)$.
+- The factor $1/(1-p)$ (**inverted dropout**) keeps the expected value unchanged: $\mathbb{E}[\tilde a_j] = a_j$. This is why at inference the full network is used with no masks and no corrections; forgetting the scaling makes the activations about $1/(1-p)$ times too large per layer.
+- Dropout adds noise with variance $a^2\,p/(1-p)$ per unit. On a linear model it is equivalent to a data-weighted L2 penalty, $\tfrac{p}{1-p}\sum_j w_j^2 x_j^2$, and it is an implicit ensemble of $2^n$ sub-networks sharing weights.
+- It is handled with `model.train()` and `model.eval()`: evaluating with dropout on, or switching it off without the scaling, gives wrong predictions.
+- A $p$ that is too small does not regularize, one that is too large underfits: in the lab $p = 0$ memorizes the noise and $p = 0.8$ cannot even follow the points.
+- Today it is used in fully connected layers, in Transformers (on sub-layer outputs and on attention) and in fine-tuning; in the pretraining of many large language models it is often absent or very small. Related lessons: overfitting (3.1), L2 regularization (3.2), normalization (3.4), residual connections (3.5).

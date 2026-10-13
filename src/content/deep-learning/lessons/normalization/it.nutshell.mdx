@@ -1,0 +1,7 @@
+Dentro una rete, i numeri che passano da uno strato all'altro possono avere scale molto diverse: alcuni valgono migliaia, altri pochi centesimi. Così l'apprendimento diventa lento e instabile. La **normalizzazione** (*normalization*) rimette i numeri sulla stessa scala: per un gruppo di valori sottrae la media e divide per quanto variano, così il gruppo ha media 0 e variazione tipica 1. Le varie tecniche, BatchNorm, LayerNorm e RMSNorm, differiscono per una sola scelta: quale **gruppo** di valori usare per calcolare media e variazione.
+
+<Example title="i voti di due classi">
+
+Marta ha preso 85 in una classe dove i voti vanno da 0 a 100; Luca ha preso 7.5 in una classe dove vanno da 0 a 10. 85 è più alto di 7.5, ma il confronto non ha senso. Allora guardi quanto ciascuno sta sopra la media della propria classe, misurato in unità di quanto i voti variano in quella classe. Marta: la media è 70 e i voti variano di circa 10 punti, quindi sta 1.5 unità sopra. Luca: la media è 6 e i voti variano di circa 1 punto, quindi sta 1.5 unità sopra. Ora i due voti si possono confrontare. La classe è il **gruppo**; la rete fa lo stesso con i suoi numeri.
+
+</Example>

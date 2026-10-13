@@ -1,0 +1,278 @@
+import starter from './code/sgd.starter.py?raw';
+import solution from './code/sgd.solution.py?raw';
+import tests from './code/sgd.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A mini-batch of $B = 32$ examples, picked at random, is used to estimate the gradient $\nabla\mathcal{L}$ of the whole dataset. Which statement is correct?"
+  options={[
+    {
+      text: "The estimate is unbiased: on average, over the choice of the batch, it equals $\\nabla\\mathcal{L}$, but each single estimate is noisy.",
+      correct: true,
+      explanation: "Right: $\\mathbb{E}[\\mathbf{g}_k] = \\nabla\\mathcal{L}(\\boldsymbol{\\theta}_k)$ by linearity of expectation, because every example is equally likely to be picked. The difference $\\boldsymbol{\\xi}_k$ from one estimate to the next is the gradient noise."
+    },
+    {
+      text: "The estimate equals the exact gradient, as long as the 32 examples are chosen well.",
+      explanation: "No: unless the batch holds the whole dataset ($B = N$), the estimate changes from one sample to the next. Choosing the examples cleverly is impossible without already knowing the exact gradient."
+    },
+    {
+      text: "The estimate is biased toward the easiest examples, which is why SGD never converges to the minimum.",
+      explanation: "No: with uniform sampling no example is favored. SGD with constant $\\eta$ does not stop at the minimum for another reason: the noise, which does not vanish at the minimum and shrinks with $\\eta$ or $B$."
+    },
+    {
+      text: "The estimate has zero noise, but needs more epochs to converge.",
+      explanation: "No: the noise is there, and its variance is $\\operatorname{tr}\\boldsymbol{\\Sigma}/B$. It is not a matter of the number of epochs."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A dataset has $N = 1000$ examples and a mini-batch of $B = 300$ is used. How many iterations does an epoch have, and what do the batches look like?"
+  options={[
+    {
+      text: "3 iterations, and the last 100 examples are ignored.",
+      explanation: "Some libraries offer the option of dropping the incomplete last batch, but the standard definition loses no data: $\\lceil 1000/300 \\rceil = 4$."
+    },
+    {
+      text: "4 iterations: three batches of 300 examples and one of 100.",
+      correct: true,
+      explanation: "Right: $1000/300 \\approx 3.33$, rounded up gives $4$. The first three batches use $900$ examples, the last one the remaining $100$."
+    },
+    {
+      text: "4 iterations, each with 250 examples.",
+      explanation: "No: the batch size is $B = 300$ by construction. Only the last batch can be smaller."
+    },
+    {
+      text: "3.33 iterations.",
+      explanation: "A number of iterations is an integer. That is why we round up: the last, shorter iteration is there so that no data is lost."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="You go from $B = 16$ to $B = 64$, keeping $\eta$ and the dataset ($N = 1000$) unchanged. Which statements are correct? Select all the right ones."
+  options={[
+    {
+      text: "The size of the gradient noise is halved (the variance is divided by 4).",
+      correct: true,
+      explanation: "Correct: the variance is $\\operatorname{tr}\\boldsymbol{\\Sigma}/B$, so with $B$ four times larger it is divided by $4$, and the size (its square root) is divided by $2$."
+    },
+    {
+      text: "Each iteration costs about 4 times more, because it computes 4 times as many example gradients.",
+      correct: true,
+      explanation: "Correct: the cost of an iteration is proportional to $B$."
+    },
+    {
+      text: "An epoch has about 4 times fewer iterations.",
+      correct: true,
+      explanation: "Correct: $\\lceil 1000/16 \\rceil = 63$ against $\\lceil 1000/64 \\rceil = 16$. An epoch, however, always costs $N$ gradients."
+    },
+    {
+      text: "The gradient estimate becomes biased, because the batch is larger.",
+      explanation: "No: the estimate is unbiased for any $B$. The variance changes, not the mean."
+    },
+    {
+      text: "The final noise level of the loss, proportional to $\\eta/B$, increases.",
+      explanation: "No: it decreases. At equal $\\eta$, a larger $B$ lowers the noise level, which becomes $4$ times smaller."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A training run with constant $\eta$ and small $B$ stops improving: the loss circles around a value and no longer goes down. Which intervention lowers this value?"
+  options={[
+    {
+      text: "Lower $\\eta$, or increase $B$.",
+      correct: true,
+      explanation: "Right: the noise level is proportional to $\\eta/B$. With a smaller $\\eta$ the steps are less affected by the noise, with a larger $B$ the noise itself is smaller."
+    },
+    {
+      text: "Raise $\\eta$, to take longer steps and leave the area.",
+      explanation: "No: raising $\\eta$ increases the noise level, and beyond a certain value (lower with small $B$) the descent can even diverge."
+    },
+    {
+      text: "Reshuffle the examples more often.",
+      explanation: "No: shuffling changes which examples end up together in the batches, not the variance of the estimate."
+    },
+    {
+      text: "Keep the same $\\eta$ and $B$ for more iterations.",
+      explanation: "No: the level is a stationary balance between descent and noise. More iterations do not change it, because the transient is already over."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In the Hard scenario of the lab ($\eta = 0.6$) the full batch converges but pure SGD ($B = 1$) blows up. Which statements explain the phenomenon?"
+  options={[
+    {
+      text: "The average gradient has curvature $2$ and stays stable for $\\eta < 1$; a single example has its own curvature $2(x_i^2 + 1) \\ge 2$, often much larger.",
+      correct: true,
+      explanation: "Correct: for $x_i = 1$ the curvature is $4$ and $\\eta\\cdot 4 = 2.4$ exceeds the limit $2$ of lesson 2.2."
+    },
+    {
+      text: "With $B = 1$ each step responds to the loss of a single example, which with such a long $\\eta$ is overshot by a lot.",
+      correct: true,
+      explanation: "Correct: each step is a gradient descent step on that loss, and here it exceeds the stability limit. The opposite corrections of different examples compensate only on average, and not always in time."
+    },
+    {
+      text: "With large $B$ the average curvature of the batch approaches that of the dataset, and the stability limit rises toward $\\eta < 1$.",
+      correct: true,
+      explanation: "Correct: averaging many examples balances the extreme curvatures. In the lab with $B = 32$ and $\\eta = 0.6$ the path no longer blows up."
+    },
+    {
+      text: "The noise of SGD makes the gradient estimate biased toward large values.",
+      explanation: "No: the estimate stays unbiased. It is the variance, multiplied by $\\eta$, that pushes the point away."
+    },
+    {
+      text: "The full batch is stable only because it runs many more epochs.",
+      explanation: "No: the full batch makes a single update per epoch. Stability depends on the ratio between step and curvature, not on the number of epochs."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="How many iterations per epoch?">
+
+A dataset has $N = 10\,000$ examples and a mini-batch of $B = 64$ is used.
+
+**(a)** How many iterations does an epoch have?
+
+**(b)** How many examples does the last batch have?
+
+**(c)** How many iterations are needed for 5 epochs?
+
+**(d)** How many iterations per epoch with $B = 1$ and with $B = N$? How many example gradients does an epoch cost in each case?
+
+<Hint>
+
+The number of iterations is $\lceil N/B \rceil$. For the last batch, count how many examples are left after the full batches.
+
+</Hint>
+
+<Solution>
+
+**(a)** The ratio is $10\,000/64 = 156.25$. Rounding up:
+
+$$
+\left\lceil \frac{10\,000}{64} \right\rceil = 157
+$$
+
+**(b)** There are $156$ full batches, using $156\cdot 64 = 9984$ examples. That leaves $10\,000 - 9984 = 16$: the last batch has $16$ examples (the $157$th iteration).
+
+**(c)** The total is epochs $\times$ iterations per epoch: $5\cdot 157 = 785$ iterations.
+
+**(d)** With $B = 1$: $\lceil 10\,000/1 \rceil = 10\,000$ iterations per epoch. With $B = N$: $\lceil 10\,000/10\,000 \rceil = 1$. In every case an epoch reads all the examples once, so it costs $10\,000$ example gradients: only the number of updates it is split into changes ($1$, $157$ or $10\,000$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Unbiased, but noisy">
+
+At a point $\theta$ three examples have, with respect to one parameter, the gradients $\nabla\ell_1 = 2$, $\nabla\ell_2 = 4$, $\nabla\ell_3 = 9$. Mini-batches of $B = 2$ examples are used, drawn without replacement.
+
+**(a)** Compute the exact gradient $\nabla\mathcal{L}$.
+
+**(b)** List the three possible mini-batches and the gradient $g$ of each. Check that the average of the three is $\nabla\mathcal{L}$.
+
+**(c)** Compute the variance of the per-example gradients and that of the batch gradients (divide by the number of values). Compare the second with $\frac{\sigma^2}{B}\cdot\frac{N-B}{N-1}$.
+
+**(d)** By how much must $B$ be increased to halve the size of the noise (ignoring the correction $\frac{N-B}{N-1}$)?
+
+<Hint>
+
+The variance of values $v_1,\dots,v_m$ with mean $\bar v$ is $\frac{1}{m}\sum_j (v_j - \bar v)^2$. In (c) the result for the batches should agree with the formula.
+
+</Hint>
+
+<Solution>
+
+**(a)** The average of the three gradients is $\nabla\mathcal{L} = (2 + 4 + 9)/3 = 5$.
+
+**(b)** The possible batches are $\{1,2\}$, $\{1,3\}$ and $\{2,3\}$, with gradients
+
+$$
+g_{\{1,2\}} = \frac{2+4}{2} = 3,\qquad g_{\{1,3\}} = \frac{2+9}{2} = 5.5,\qquad g_{\{2,3\}} = \frac{4+9}{2} = 6.5
+$$
+
+The average is $(3 + 5.5 + 6.5)/3 = 15/3 = 5 = \nabla\mathcal{L}$: the estimate is unbiased, even though each single estimate ($3$, $5.5$ or $6.5$) is off.
+
+**(c)** The deviations of the per-example gradients from $5$ are $-3,\ -1,\ 4$, so
+
+$$
+\sigma^2 = \frac{9 + 1 + 16}{3} = \frac{26}{3} \approx 8.67
+$$
+
+The deviations of the batch gradients from $5$ are $-2,\ 0.5,\ 1.5$, so their variance is $\frac{4 + 0.25 + 2.25}{3} = \frac{6.5}{3} \approx 2.17$. The formula gives
+
+$$
+\frac{\sigma^2}{B}\cdot\frac{N-B}{N-1} = \frac{26/3}{2}\cdot\frac{3-2}{3-1} = \frac{13}{3}\cdot\frac{1}{2} = \frac{13}{6} \approx 2.17
+$$
+
+They agree. Without the correction (drawing with replacement) it would be $\sigma^2/B = 13/3 \approx 4.33$.
+
+**(d)** The variance scales as $1/B$, so the size (its root) as $1/\sqrt{B}$. To halve it we need $\sqrt{B'/B} = 2$, that is $B' = 4B$: the batch must be quadrupled.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The noise level on a parabola">
+
+Let $f(\Delta) = \frac{\lambda}{2}\Delta^2$ with $\lambda = 4$, and run SGD with $\eta = 0.1$. The gradient of a single example has variance $s^2 = 9$, so that of a mini-batch of $B = 9$ examples has variance $s^2/B = 1$.
+
+**(a)** Write the recursion for the variance $v_k = \mathbb{E}[\Delta_k^2]$ and find the stationary value $v$.
+
+**(b)** What is the average loss $\mathbb{E}[f]$ in the stationary state?
+
+**(c)** What happens to $v$ if $B$ goes from $9$ to $36$ (same $\eta$)?
+
+**(d)** And if $\eta$ falls to $0.05$ (with $B = 9$)? What is the ratio to case (a)?
+
+<Hint>
+
+The update is $\Delta_{k+1} = (1-\eta\lambda)\Delta_k - \eta\xi_k$. Squaring and taking the expected value, the cross term vanishes. Then impose $v_{k+1} = v_k = v$.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $\eta\lambda = 0.4$ the factor is $1 - \eta\lambda = 0.6$ and $\operatorname{Var}(\eta\xi_k) = \eta^2 s^2/B = 0.01\cdot 9/9 = 0.01$. The recursion is
+
+$$
+v_{k+1} = 0.6^2\,v_k + 0.01 = 0.36\,v_k + 0.01
+$$
+
+At the fixed point $v = 0.36\,v + 0.01$, that is $0.64\,v = 0.01$ and $v = 0.015625$. With the formula: $\dfrac{\eta s^2}{B\lambda(2-\eta\lambda)} = \dfrac{0.1\cdot 9}{9\cdot 4\cdot 1.6} = \dfrac{0.9}{57.6} = 0.015625$.
+
+**(b)** $\mathbb{E}[f] = \frac{\lambda}{2}v = 2\cdot 0.015625 = 0.03125$.
+
+**(c)** With $B = 36$: $v = \dfrac{0.1\cdot 9}{36\cdot 4\cdot 1.6} = \dfrac{0.9}{230.4} = 0.00390625$, exactly a quarter of before. At equal $\eta$ the stationary variance is proportional to $1/B$.
+
+**(d)** With $\eta = 0.05$ and $B = 9$: $v = \dfrac{0.05\cdot 9}{9\cdot 4\cdot 1.8} = \dfrac{0.45}{64.8} \approx 0.006944$. The ratio to case (a) is $0.006944/0.015625 \approx 0.444$: slightly less than half. It is not exactly $1/2$ because the factor $(2 - \eta\lambda)$ grows from $1.6$ to $1.8$ when $\eta$ falls; for $\eta\lambda \ll 1$ the ratio tends to $1/2$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="One epoch of mini-batch SGD" starter={starter} solution={solution} tests={tests}>
+
+Write two functions. `iterations_per_epoch(n, batch_size)` returns $\lceil N/B \rceil$ (mind the smaller final batch). `sgd_epoch(w, b, x, y, order, batch_size, lr)` runs **one epoch** of mini-batch SGD for the linear regression $y \approx w x + b$ with squared error: it walks through `order` (a permutation of the indices) in blocks of `batch_size`, and after each block updates $(w, b)$ with the rule $\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k$.
+
+The gradient estimated on the batch is $g_w = \text{mean}(2\,r\,x)$ and $g_b = \text{mean}(2\,r)$, where $r = w x + b - y$ are the errors of the examples in the batch. The loop over the batches is already set up: complete the body. Press *Run* to see the sample results and *Check* for the tests.
+
+Then experiment: change `batch_size` from `4` to `2` and to `1` in the sample call and see how the end point after one epoch changes. With which `batch_size` do you get the same result as full-batch gradient descent?
+
+</CodeExercise>
+
+</ExerciseGroup>

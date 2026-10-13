@@ -1,0 +1,156 @@
+## Intuition
+
+Take any function, say the outline of a hill, and ask: can a neural network draw it? In lesson 1.3 we saw that every hidden ReLU neuron adds at most one **kink** to the function the network computes. A ReLU neuron is a ramp: flat up to some point, then rising along a straight line. Multiply it by a weight and it gets steeper or shallower (or flips upside down); change its bias and you move the point where it starts to rise. Adding many ramps tuned this way gives a **broken line**, that is, a function made of straight pieces joined without jumps: like an iron wire bent at many points.
+
+With few kinks the broken line is a rough sketch; with many kinks it hugs the curve to imitate. The **universal approximation theorem** turns this idea into a guarantee: for every continuous function on a bounded interval, and for every error margin you choose, there is a network with a single (wide enough) hidden layer that stays within that margin everywhere. The theorem is not limited to ReLU: it holds for almost every activation used in practice.
+
+This is a promise of **existence**, and it must be read carefully. It does not say how many neurons you need (it could be a huge number), it does not say whether gradient descent will find the right weights, and it says nothing about new data. We devote a whole section to what the theorem does *not* guarantee.
+
+In the preview at the top of the page, move the slider for the number of neurons $m$: the solid line is the network, the dashed one is the curve to imitate, and the vertical segment marks the point where the error is largest. In the full lab you choose the curve (triangle, wave, step, or your own curve drawn by dragging points), show the pieces that add up, and watch the error go down (or not) as you add neurons.
+
+<Callout type="notation">
+
+- $g$ is the function to approximate (the *target*); $\hat y_m$ is the network with $m$ hidden neurons. As in lesson 1.3, with a scalar input $x$:
+  $\hat y_m(x) = c + \sum_{i=1}^{m} v_i\,\mathrm{ReLU}(w_i x + b_i)$, where $w_i$ and $b_i$ are the weight and bias of neuron $i$, $v_i$ are the weights of the last layer and $c$ is its bias.
+- $t_i = -b_i/w_i$ is the **knot** of neuron $i$: the point where the ramp bends. In the lab $w_i = 1$, so $b_i = -t_i$ and the neuron is $\mathrm{ReLU}(x - t_i)$.
+- The **sup norm** $\|g - \hat y_m\|_\infty = \max_{x}\,|g(x) - \hat y_m(x)|$ is the worst error over the whole interval. The lab also shows the mean squared error $\mathrm{MSE} = \tfrac{1}{N}\sum_{n=1}^{N}\bigl(g(x_n) - \hat y_m(x_n)\bigr)^2$ over $N = 401$ evenly spaced points $x_n$.
+- $\varepsilon > 0$ is the error margin you pick; $K$ is the (bounded and closed) set on which we approximate.
+
+</Callout>
+
+## Formalization
+
+### A network with a single hidden layer
+
+For a scalar input and a scalar output, the network of lesson 1.3 with $m$ hidden ReLU neurons is
+
+$$
+\hat y_m(x) = c + \sum_{i=1}^{m} v_i\,\mathrm{ReLU}(w_i x + b_i), \qquad \mathrm{ReLU}(z) = \max(0, z)
+$$
+
+If $w_i > 0$ the neuron is $0$ for $x < t_i$ and $w_i(x - t_i)$ for $x \ge t_i$: a ramp with its knot at $t_i$ and slope $w_i$ (if $w_i < 0$ the ramp faces left). We fix $w_i = 1$, as in the lab: each neuron is $\mathrm{ReLU}(x - t_i)$, equal to $0$ up to the knot and rising with slope $1$ afterwards; the weight $v_i$ turns it into a ramp of slope $v_i$.
+
+A fact we use everywhere follows: $\hat y_m$ is continuous and piecewise linear, and it can change slope only at the knots. To the left of the first knot all the ramps are $0$, so $\hat y_m$ is the constant $c$; past the knot $t_i$, the slope grows by $v_i$. Hence
+
+$$
+\text{slope of } \hat y_m \text{ at } x \;=\; \sum_{i\,:\,t_i < x} v_i
+$$
+
+<Callout type="insight">
+
+**Weights are slope changes.** To build a broken line by hand you do not need to solve any system: write down the slope of each piece, and the weight of the neuron sitting at each knot is the slope after the knot minus the slope before it. In the lab, least squares finds these weights on its own.
+
+</Callout>
+
+### The triangle with three ReLUs
+
+Take the triangle $\Lambda(x)$ with corners at $x = -1$, $x = 0$ (height $1$) and $x = 1$, equal to $0$ outside $[-1, 1]$. Its slopes are $0$, then $+1$ (between $-1$ and $0$), then $-1$ (between $0$ and $1$), then $0$ again. The slope changes at the three knots are $+1$, $-2$ and $+1$, so
+
+$$
+\Lambda(x) = \mathrm{ReLU}(x + 1) - 2\,\mathrm{ReLU}(x) + \mathrm{ReLU}(x - 1)
+$$
+
+Let us check at seven points: for $x = -2$ and $x = -1$ all three ReLUs are $0$, giving $0$. For $x = -0.5$: $0.5 - 0 + 0 = 0.5$. For $x = 0$: $1 - 0 + 0 = 1$. For $x = 0.5$: $1.5 - 2\cdot 0.5 + 0 = 0.5$. For $x = 1$: $2 - 2 + 0 = 0$. For $x = 2$: $3 - 4 + 1 = 0$. The values $0$, $0$, $0.5$, $1$, $0.5$, $0$, $0$ are those of the triangle.
+
+Three neurons are really needed, and three are enough: $\Lambda$ has three kinks (at $-1$, $0$ and $1$), each neuron brings at most one, so with fewer than three you cannot do it; with three, each in the right place, the construction above is exact. In the lab the knots of $m$ neurons are evenly spaced in $[-2, 2]$: for $m = 3$ they sit at $-1$, $0$ and $1$ and the error is zero. For $m = 4$ they sit at $-1.2$, $-0.4$, $0.4$ and $1.2$: none coincides with a kink of the triangle and the maximum error rises to about $0.30$, even though there are more neurons. For $m = 7$ the knots (every $0.5$) include $-1$, $0$ and $1$, and the network is exact again, with the four extra weights equal to $0$. What matters is not how many neurons you have, but where the kinks are.
+
+### The theorem
+
+**Universal approximation theorem.** Let $\sigma$ be a continuous, non-polynomial function (ReLU is), let $K \subset \mathbb{R}^d$ be a closed and bounded (*compact*) set and $g : K \to \mathbb{R}$ a continuous function. For every $\varepsilon > 0$ there exist an integer $m$, numbers $c$ and $v_1, \dots, v_m$, vectors $\mathbf{w}_1, \dots, \mathbf{w}_m \in \mathbb{R}^d$ and numbers $b_1, \dots, b_m$ such that
+
+$$
+\max_{\mathbf{x} \in K}\ \Bigl|\, g(\mathbf{x}) - \Bigl(c + \sum_{i=1}^{m} v_i\,\sigma(\mathbf{w}_i^{\top}\mathbf{x} + b_i)\Bigr)\Bigr| < \varepsilon
+$$
+
+In words: networks with a single hidden layer are **dense** in the continuous functions on $K$, in the sup norm. The history of the result: Cybenko (1989) proved it for sigmoids; Hornik, Stinchcombe and White (1989) and then Hornik (1991) for any bounded, non-constant activation; Leshno, Lin, Pinkus and Schocken (1993) showed that it is enough for $\sigma$ not to be a polynomial. In the next sections we prove the case we need, ReLU with one input.
+
+<Callout type="deep-dive" title="Why non-polynomial is necessary">
+
+If $\sigma$ were a polynomial of degree $k$, every $\sigma(\mathbf{w}^{\top}\mathbf{x} + b)$ would be a polynomial of degree at most $k$ in $\mathbf{x}$, and so would the sum $c + \sum_i v_i\,\sigma(\cdot)$, however large $m$ is. The polynomials of degree at most $k$ form a closed set inside the continuous functions: they cannot get as close as you like to $x^{k+1}$ or to $|x|$. So the network approximates everything only if the activation "escapes" the polynomials, as ReLU, sigmoid and tanh do. A network with a linear activation, for instance, stays a linear function (lesson 1.3).
+
+</Callout>
+
+## Derivation
+
+We prove the theorem in the simplest case, $d = 1$ and $\sigma = \mathrm{ReLU}$, and then we measure how fast the error falls and why with a step it does not go to zero.
+
+### Step 1: weights are slope changes
+
+Let $p$ be a continuous, piecewise linear function on $[a, b]$, with knots $a < u_1 < \dots < u_{N-1} < b$ and slopes $s_0, s_1, \dots, s_{N-1}$ (the slope $s_k$ holds on the piece that follows the knot $u_k$, with $u_0 = a$). We claim that
+
+$$
+p(x) = p(a) + s_0\,\mathrm{ReLU}(x - a) + \sum_{k=1}^{N-1} (s_k - s_{k-1})\,\mathrm{ReLU}(x - u_k) \qquad \text{for } x \in [a, b]
+$$
+
+Indeed the right-hand side is continuous, equals $p(a)$ at $x = a$, and is piecewise linear with knots at the points $u_k$. At a point $x$ of piece $k$ (that is, with $u_k < x < u_{k+1}$) the ramps already "switched on" are those with index from $0$ to $k$, and the slope of the right-hand side is the telescoping sum
+
+$$
+s_0 + (s_1 - s_0) + (s_2 - s_1) + \dots + (s_k - s_{k-1}) = s_k
+$$
+
+which is the slope of $p$. Two continuous functions with the same initial value and the same slope on every piece coincide. So **a broken line with $N - 1$ interior knots is a network with $N$ ReLU neurons** (one more for the initial slope $s_0$) **and output bias $c = p(a)$**.
+
+### Step 2: every continuous function can be approximated
+
+Let $g$ be continuous on $[a, b]$ and $\varepsilon > 0$. A continuous function on a closed interval is *uniformly continuous*: there is a $\delta > 0$ such that $|g(x) - g(y)| < \varepsilon$ whenever $|x - y| < \delta$. Divide $[a, b]$ into cells of width smaller than $\delta$, with endpoints $a = u_0 < u_1 < \dots < u_N = b$, and let $p$ be the broken line through the points $\bigl(u_k, g(u_k)\bigr)$ (the **linear interpolant** of $g$).
+
+Take an $x$ in the cell $[u_k, u_{k+1}]$. There $p(x) = \lambda\,g(u_k) + (1 - \lambda)\,g(u_{k+1})$ for some $\lambda \in [0, 1]$, so
+
+$$
+|g(x) - p(x)| = \bigl|\lambda\,(g(x) - g(u_k)) + (1 - \lambda)\,(g(x) - g(u_{k+1}))\bigr| \le \lambda\,\varepsilon + (1 - \lambda)\,\varepsilon = \varepsilon
+$$
+
+(both $x - u_k$ and $u_{k+1} - x$ are smaller than $\delta$). By step 1, $p$ is a network with $N$ neurons. This proves the theorem for ReLU in one variable, and the proof is constructive: it also tells you where to put the knots. In more dimensions the proof is more elaborate (Cybenko uses an argument from functional analysis; Leshno and coauthors reduce it to the case $d = 1$) but the statement does not change.
+
+### Step 3: how fast the error falls
+
+If $g$ has a bounded second derivative, $|g''| \le M$, the classical interpolation error formula gives, on a cell of width $h$,
+
+$$
+|g(x) - p(x)| \le \frac{M}{8}\,h^2
+$$
+
+(the error equals $\tfrac{1}{2}\,g''(\xi)\,(x - u_k)(x - u_{k+1})$ for some $\xi$ in the cell, and the product $|(x - u_k)(x - u_{k+1})|$ is at most $h^2/4$). If you double the number of neurons you halve $h$, and the error is divided by about $4$: the error of a broken line on a smooth curve falls like $1/m^2$. In the lab, for the wave $g(x) = \sin\bigl(\pi(x+1)/2\bigr)$ (here $M = \pi^2/4 \approx 2.47$), the maximum error with $m = 6$, $12$, $24$ neurons is about $0.198$, $0.062$ and $0.0177$: each doubling divides it by $3.2$ and then $3.5$. That is a bit less than $4$ because the lab's network is flat before the first knot, and the largest error falls right near the left edge (at $x \approx -1.7$ for $m = 12$), where the network cannot tilt.
+
+### Step 4: the step cannot be approximated uniformly
+
+Let $s(x) = 0$ for $x < 0$ and $s(x) = 1$ for $x \ge 0$, and let $h$ be any continuous function (a ReLU network always is). Call $E$ the maximum of $|s - h|$. For $x < 0$ we have $|h(x)| \le E$, and by continuity, letting $x$ tend to $0$ from the left, $|h(0)| \le E$. At $x = 0$ we have $|h(0) - 1| \le E$. Then
+
+$$
+1 = |h(0) + (1 - h(0))| \le |h(0)| + |1 - h(0)| \le 2E \quad\Longrightarrow\quad E \ge \tfrac{1}{2}
+$$
+
+**No continuous function gets closer to the step than $1/2$ in the sup norm**, however many neurons you use. In the lab the maximum error with the step stays between $0.50$ and $0.59$ for every $m$ from $2$ to $40$ (with a single neuron it is $0.80$). It is not a flaw of ReLU: a sigmoid, however steep, is continuous and suffers the same limit. The theorem is about *continuous* functions; the step is not one.
+
+The mean squared error, on the other hand, does fall. A ramp that rises from $0$ to $1$ over a stretch of width $w$ centered on the jump is wrong only inside the stretch, where the error goes from $0$ up to $1/2$ and back down to $0$ (to the right of the jump: $1$ minus the ramp); the integral of the squared error is $w/12$, and dividing by the length $4$ of the interval gives $\mathrm{MSE} = w/48$. With $m = 40$ neurons the knots are $w = 4/41 \approx 0.0976$ apart, so $\mathrm{MSE} \approx 0.0020$ (least squares does slightly better: $0.00186$). More neurons, narrower ramp, smaller MSE, but the maximum error stays $\ge 1/2$. The price is that the weights grow: the ramp slope is $1/w$, and the largest weight in the lab goes from $1.19$ with $m = 5$ to $13.6$ with $m = 40$.
+
+## What the theorem does not say
+
+<Callout type="mistake">
+
+**Reading the theorem as "a one-layer network can learn anything".** The theorem states *existence*; three things are left out.
+
+- **How many neurons.** No bound on $m$. With the grid construction of step 2, in $d$ dimensions you need on the order of $(1/\varepsilon)^d$ cells: for $\varepsilon = 0.1$ that is $10$ in one dimension but $10^{10}$ in ten; for general classes of functions this exponential growth cannot be avoided entirely.
+- **Finding the weights.** The theorem does not say that gradient descent finds them. In the lab we place the knots ourselves and solve a least-squares problem, which has a unique and easy solution; in a real network $w_i$ and $b_i$ are learned too, the loss is not convex and there is no guarantee.
+- **Generalizing.** The theorem is about the function $g$ known on all of $K$. With a finite number of examples a wide enough network can also learn the noise (lesson 3.1), and outside $K$ it says nothing.
+
+</Callout>
+
+A note on discontinuous functions: in the sup norm the theorem does not cover them, as the step shows, but with other measures of the error (for example the mean squared error) it holds for far more general functions (Hornik, 1991). For a classifier, where what counts is how many examples are wrong and not the worst point on the boundary, it is the more natural measure.
+
+## Why more layers
+
+If one layer is enough, why are networks deep? Because "enough" does not mean "enough efficiently". Take the **tent** $T(x) = 2\,\mathrm{ReLU}(x) - 4\,\mathrm{ReLU}(x - \tfrac{1}{2})$ on $[0, 1]$: it rises from $0$ to $1$ at $x = \tfrac{1}{2}$ and falls back to $0$, using two neurons. Apply it several times in a row, as successive layers: $T_k = T \circ T \circ \dots \circ T$ ($k$ times). Each application folds the interval in half and doubles the straight pieces: $T_k$ has $2^k$ pieces, and is computed with $2k$ neurons in $k$ layers. For $k = 3$ that is $8$ pieces and $6$ neurons; for $k = 10$ it is $1024$ pieces and $20$ neurons.
+
+A network with **a single** layer of $m$ neurons has at most $m + 1$ straight pieces. To reproduce $T_k$ it needs at least $2^k - 1$ neurons: $7$ for $k = 3$, $1023$ for $k = 10$. What a deep network does with $2k$ neurons, a one-layer network can do only with a number of neurons exponential in $k$ (Telgarsky, 2016). It is the same gesture as in lesson 1.4: each layer folds space, and the folds compose instead of adding up. It is not a theorem about all functions, but a precise family in which depth saves an enormous number of neurons.
+
+## Summary
+
+- A ReLU neuron is a **ramp** with one knot; a network with one hidden layer is the sum of $m$ weighted ramps plus a constant: a continuous, piecewise linear function with at most $m$ kinks. The weight of each neuron is the **slope change** at its knot.
+- The triangle with corners at $-1$, $0$ and $1$ is $\mathrm{ReLU}(x+1) - 2\,\mathrm{ReLU}(x) + \mathrm{ReLU}(x-1)$: three kinks, three neurons, not one fewer and not one more. With the knots in the wrong places, more neurons does not mean a smaller error.
+- **Universal approximation theorem** (Cybenko 1989, Hornik 1991, Leshno et al. 1993): with a continuous, non-polynomial activation, networks with a single hidden layer approximate every continuous function on a compact set with an arbitrarily small maximum error.
+- For ReLU in one variable the proof is piecewise linear interpolation; for a smooth curve the error falls like $1/m^2$ (about $\div 3$ or $4$ at every doubling of the neurons in the lab).
+- A ReLU network is continuous: in the sup norm a jump cannot be approximated better than $1/2$, while the mean squared error can fall (with ever larger weights).
+- The theorem does **not** say how many neurons are needed (in the worst case, a number exponential in $d$), nor whether gradient descent finds the weights, nor how the network behaves on new data.
+- Depth does not enlarge the set of approximable functions but makes it efficient: a deep network with $2k$ neurons makes $2^k$ pieces, a one-layer network needs $2^k - 1$.
+- Next: how the weights are found (lessons 2.2 and 2.3), and why such a flexible network can also learn the noise (lesson 3.1).

@@ -1,0 +1,7 @@
+In una rete molto profonda l'informazione deve attraversare decine di strati, e ogni strato rischia di deformarla o di spegnerla. Le **connessioni residue** (*residual connections*) aggiungono a ogni blocco una **scorciatoia** (*skip connection*): l'ingresso viene copiato e sommato all'uscita, così il blocco deve solo imparare una *correzione* da aggiungere a ciò che già c'è. Se non serve nessuna correzione, basta non fare nulla. E il segnale d'errore che torna indietro durante l'addestramento ha una strada diretta fino ai primi strati, senza dover passare per ogni blocco.
+
+<Example title="la fotocopia con le correzioni">
+
+Devi migliorare un tema scritto da un compagno. Puoi riscriverlo da capo, e se ripeti la riscrittura dieci volte, errore dopo errore, il testo originale si perde. Oppure puoi tenere la copia e segnarci sopra solo le correzioni con la penna rossa. Se un paragrafo va già bene, non scrivi niente e il paragrafo resta com'è. La rete fa lo stesso: ogni blocco aggiunge la sua correzione alla copia che passa di mano in mano, e anche dopo molti passaggi il testo di partenza è ancora lì.
+
+</Example>

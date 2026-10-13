@@ -1,0 +1,52 @@
+slug: sgd-minibatch
+level: intermediate
+readingMinutes: 25
+oneLiner:
+  it: "Per fare un passo non serve leggere tutti i dati: un piccolo campione dà una stima rumorosa ma onesta del gradiente, e permette di aggiornare molte volte di più."
+  en: "To take a step you do not need to read all the data: a small sample gives a noisy but honest estimate of the gradient, and lets you update far more often."
+prerequisites: [gradient-descent, loss-functions]
+knowledge:
+  it:
+    - "La regola di aggiornamento θ ← θ − η∇ℒ e il ruolo del learning rate (lezione 2.2)"
+    - "La loss come media degli errori su tutti gli esempi di addestramento (lezione 2.1)"
+    - "Media e varianza di una grandezza casuale, a livello intuitivo"
+  en:
+    - "The update rule θ ← θ − η∇ℒ and the role of the learning rate (lesson 2.2)"
+    - "The loss as the average of the errors over all the training examples (lesson 2.1)"
+    - "Mean and variance of a random quantity, at an intuitive level"
+lab: sgd-minibatch
+videos:
+  - youtubeId: "4qJaSmvhxi8"
+    title: "Mini Batch Gradient Descent (C2W2L01)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng spiega perché con dataset enormi conviene dividere i dati in mini-batch e aggiornare i pesi dopo ciascuno, e che cosa si intende per epoca."
+      en: "Andrew Ng explains why, with huge datasets, it pays to split the data into mini-batches and update the weights after each one, and what an epoch is."
+  - youtubeId: "-_4Zi8fCZO4"
+    title: "Understanding Mini-Batch Gradient Dexcent (C2W2L02)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Il seguito: come si comporta la loss con batch intero, mini-batch e SGD puro (B = 1), e come scegliere la dimensione del batch tra i due estremi."
+      en: "The follow-up: how the loss behaves with full batch, mini-batch and pure SGD (B = 1), and how to pick the batch size between the two extremes."
+  - youtubeId: "vMh0zPT0tLI"
+    title: "Stochastic Gradient Descent, Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Un esempio numerico lento sul perché usare solo una parte dei dati a ogni passo accelera l'addestramento quando i dati sono tanti."
+      en: "A slow numerical example of why using only part of the data at each step speeds up training when there is a lot of data."
+readings:
+  - title: "Dive into Deep Learning - Minibatch Stochastic Gradient Descent"
+    url: "https://d2l.ai/chapter_optimization/minibatch-sgd.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §8.1.3 Batch and Minibatch Algorithms"
+    url: "https://www.deeplearningbook.org/contents/optimization.html"
+    kind: book
+  - title: "Bottou, Curtis, Nocedal - Optimization Methods for Large-Scale Machine Learning"
+    url: "https://arxiv.org/abs/1606.04838"
+    kind: article

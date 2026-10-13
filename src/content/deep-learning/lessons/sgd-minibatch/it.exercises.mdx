@@ -1,0 +1,278 @@
+import starter from './code/sgd.starter.py?raw';
+import solution from './code/sgd.solution.py?raw';
+import tests from './code/sgd.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un mini-batch di $B = 32$ esempi, scelti a caso, serve a stimare il gradiente $\nabla\mathcal{L}$ dell'intero dataset. Quale affermazione è corretta?"
+  options={[
+    {
+      text: "La stima è non distorta: in media, sulla scelta del batch, coincide con $\\nabla\\mathcal{L}$, ma ogni singola stima è rumorosa.",
+      correct: true,
+      explanation: "Giusto: $\\mathbb{E}[\\mathbf{g}_k] = \\nabla\\mathcal{L}(\\boldsymbol{\\theta}_k)$ per la linearità del valore atteso, perché ogni esempio ha la stessa probabilità di essere scelto. Lo scarto $\\boldsymbol{\\xi}_k$ da una stima all'altra è il rumore del gradiente."
+    },
+    {
+      text: "La stima coincide con il gradiente esatto, purché i 32 esempi siano scelti bene.",
+      explanation: "No: a meno che il batch contenga tutto il dataset ($B = N$), la stima cambia da un campione all'altro. Scegliere gli esempi in modo furbo non è possibile senza conoscere già il gradiente esatto."
+    },
+    {
+      text: "La stima è distorta verso gli esempi più facili, per questo l'SGD non converge mai al minimo.",
+      explanation: "No: con la scelta uniforme nessun esempio è favorito. L'SGD con $\\eta$ costante non si ferma sul minimo per un altro motivo: il rumore, che non si annulla nel minimo, e si riduce con $\\eta$ o con $B$."
+    },
+    {
+      text: "La stima ha rumore nullo, ma richiede più epoche per convergere.",
+      explanation: "No: il rumore c'è, e vale $\\operatorname{tr}\\boldsymbol{\\Sigma}/B$ in varianza. Non è un problema di numero di epoche."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un dataset ha $N = 1000$ esempi e si usa un mini-batch di $B = 300$. Quante iterazioni ha un'epoca, e come sono fatti i batch?"
+  options={[
+    {
+      text: "3 iterazioni, e gli ultimi 100 esempi vengono ignorati.",
+      explanation: "Qualche libreria offre l'opzione di scartare l'ultimo batch incompleto, ma la definizione standard non perde dati: $\\lceil 1000/300 \\rceil = 4$."
+    },
+    {
+      text: "4 iterazioni: tre batch da 300 esempi e uno da 100.",
+      correct: true,
+      explanation: "Giusto: $1000/300 \\approx 3.33$, arrotondato per eccesso dà $4$. I primi tre batch usano $900$ esempi, l'ultimo i $100$ rimasti."
+    },
+    {
+      text: "4 iterazioni, ciascuna con 250 esempi.",
+      explanation: "No: la dimensione del batch è $B = 300$ per costruzione. Solo l'ultimo batch può essere più piccolo."
+    },
+    {
+      text: "3.33 iterazioni.",
+      explanation: "Un numero di iterazioni è intero. Per questo si arrotonda per eccesso: l'ultima iterazione, più corta, serve a non perdere dati."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Passi da $B = 16$ a $B = 64$, lasciando invariati $\eta$ e il dataset ($N = 1000$). Quali affermazioni sono corrette? Seleziona tutte quelle giuste."
+  options={[
+    {
+      text: "L'ampiezza del rumore del gradiente si dimezza (la varianza si divide per 4).",
+      correct: true,
+      explanation: "Corretto: la varianza vale $\\operatorname{tr}\\boldsymbol{\\Sigma}/B$, quindi con $B$ quattro volte più grande si divide per $4$, e l'ampiezza (la sua radice quadrata) si divide per $2$."
+    },
+    {
+      text: "Ogni iterazione costa circa 4 volte di più, perché calcola 4 volte più gradienti di esempio.",
+      correct: true,
+      explanation: "Corretto: il costo di un'iterazione è proporzionale a $B$."
+    },
+    {
+      text: "Un'epoca ha circa 4 volte meno iterazioni.",
+      correct: true,
+      explanation: "Corretto: $\\lceil 1000/16 \\rceil = 63$ contro $\\lceil 1000/64 \\rceil = 16$. L'epoca, invece, costa sempre $N$ gradienti."
+    },
+    {
+      text: "La stima del gradiente diventa distorta, perché il batch è più grande.",
+      explanation: "No: la stima è non distorta per qualunque $B$. Cambia la varianza, non la media."
+    },
+    {
+      text: "Il livello di rumore finale della loss, proporzionale a $\\eta/B$, aumenta.",
+      explanation: "No: diminuisce. A parità di $\\eta$, un $B$ più grande abbassa il livello di rumore, che diventa $4$ volte più piccolo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un addestramento con $\eta$ costante e $B$ piccolo smette di migliorare: la loss gira attorno a un valore e non scende più. Quale intervento abbassa questo valore?"
+  options={[
+    {
+      text: "Abbassare $\\eta$, oppure aumentare $B$.",
+      correct: true,
+      explanation: "Giusto: il livello di rumore è proporzionale a $\\eta/B$. Con $\\eta$ più piccolo i passi sono meno influenzati dal rumore, con $B$ più grande il rumore stesso è più piccolo."
+    },
+    {
+      text: "Alzare $\\eta$, per fare passi più lunghi e uscire dalla zona.",
+      explanation: "No: alzare $\\eta$ aumenta il livello di rumore, e oltre un certo valore (che con $B$ piccolo è più basso) la discesa può addirittura divergere."
+    },
+    {
+      text: "Rimescolare gli esempi più spesso.",
+      explanation: "No: il mescolamento cambia quali esempi finiscono insieme nei batch, non la varianza della stima."
+    },
+    {
+      text: "Continuare con gli stessi $\\eta$ e $B$ per più iterazioni.",
+      explanation: "No: il livello è un equilibrio stazionario tra la discesa e il rumore. Più iterazioni non lo cambiano, perché il transitorio è già finito."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Nello scenario Difficile del laboratorio ($\eta = 0.6$) il batch intero converge ma l'SGD puro ($B = 1$) esplode. Quali affermazioni spiegano il fenomeno?"
+  options={[
+    {
+      text: "Il gradiente medio ha curvatura $2$ e resta stabile per $\\eta < 1$; un singolo esempio ha una curvatura propria $2(x_i^2 + 1) \\ge 2$, spesso molto più grande.",
+      correct: true,
+      explanation: "Corretto: per $x_i = 1$ la curvatura è $4$ e $\\eta\\cdot 4 = 2.4$ supera il limite $2$ della lezione 2.2."
+    },
+    {
+      text: "Con $B = 1$ ogni passo risponde alla perdita di un solo esempio, che con un $\\eta$ così lungo viene scavalcata di molto.",
+      correct: true,
+      explanation: "Corretto: ogni passo è un passo di discesa del gradiente su quella perdita, e qui supera il limite di stabilità. Le correzioni opposte di esempi diversi si compensano solo in media, e non sempre in tempo."
+    },
+    {
+      text: "Con $B$ grande la curvatura media del batch si avvicina a quella del dataset, e il limite di stabilità sale verso $\\eta < 1$.",
+      correct: true,
+      explanation: "Corretto: mediando molti esempi le curvature estreme si bilanciano. Nel laboratorio con $B = 32$ e $\\eta = 0.6$ il percorso non esplode più."
+    },
+    {
+      text: "Il rumore dell'SGD rende la stima del gradiente distorta verso valori grandi.",
+      explanation: "No: la stima resta non distorta. È la varianza, moltiplicata per $\\eta$, a spingere il punto lontano."
+    },
+    {
+      text: "Il batch intero è stabile solo perché fa molte più epoche.",
+      explanation: "No: il batch intero fa un solo aggiornamento per epoca. La stabilità dipende dal rapporto tra passo e curvatura, non dal numero di epoche."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Quante iterazioni per epoca?">
+
+Un dataset ha $N = 10\,000$ esempi e si usa un mini-batch di $B = 64$.
+
+**(a)** Quante iterazioni ha un'epoca?
+
+**(b)** Quanti esempi ha l'ultimo batch?
+
+**(c)** Quante iterazioni servono per 5 epoche?
+
+**(d)** Quante iterazioni per epoca con $B = 1$ e con $B = N$? Quanti gradienti di esempio costa un'epoca in ciascun caso?
+
+<Hint>
+
+Il numero di iterazioni è $\lceil N/B \rceil$. Per l'ultimo batch conta quanti esempi restano dopo i batch pieni.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il rapporto è $10\,000/64 = 156.25$. Arrotondando per eccesso:
+
+$$
+\left\lceil \frac{10\,000}{64} \right\rceil = 157
+$$
+
+**(b)** I batch pieni sono $156$ e usano $156\cdot 64 = 9984$ esempi. Ne restano $10\,000 - 9984 = 16$: l'ultimo batch ha $16$ esempi (la $157$-esima iterazione).
+
+**(c)** Il totale è epoche $\times$ iterazioni per epoca: $5\cdot 157 = 785$ iterazioni.
+
+**(d)** Con $B = 1$: $\lceil 10\,000/1 \rceil = 10\,000$ iterazioni per epoca. Con $B = N$: $\lceil 10\,000/10\,000 \rceil = 1$. In ogni caso un'epoca legge tutti gli esempi una volta, quindi costa $10\,000$ gradienti di esempio: cambia solo in quanti aggiornamenti è spezzata ($1$, $157$ o $10\,000$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Non distorto, ma con rumore">
+
+In un punto $\theta$ tre esempi hanno, rispetto a un parametro, i gradienti $\nabla\ell_1 = 2$, $\nabla\ell_2 = 4$, $\nabla\ell_3 = 9$. Si usano mini-batch di $B = 2$ esempi, pescati senza reinserimento.
+
+**(a)** Calcola il gradiente esatto $\nabla\mathcal{L}$.
+
+**(b)** Elenca i tre mini-batch possibili e il gradiente $g$ di ciascuno. Verifica che la media dei tre è $\nabla\mathcal{L}$.
+
+**(c)** Calcola la varianza dei gradienti per esempio e quella dei gradienti di batch (dividi per il numero di valori). Confronta la seconda con $\frac{\sigma^2}{B}\cdot\frac{N-B}{N-1}$.
+
+**(d)** Di quanto bisogna aumentare $B$ per dimezzare l'ampiezza del rumore (trascurando la correzione $\frac{N-B}{N-1}$)?
+
+<Hint>
+
+La varianza di valori $v_1,\dots,v_m$ con media $\bar v$ è $\frac{1}{m}\sum_j (v_j - \bar v)^2$. In (c) il risultato per i batch dovrebbe tornare con la formula.
+
+</Hint>
+
+<Solution>
+
+**(a)** La media dei tre gradienti è $\nabla\mathcal{L} = (2 + 4 + 9)/3 = 5$.
+
+**(b)** I batch possibili sono $\{1,2\}$, $\{1,3\}$ e $\{2,3\}$, con gradienti
+
+$$
+g_{\{1,2\}} = \frac{2+4}{2} = 3,\qquad g_{\{1,3\}} = \frac{2+9}{2} = 5.5,\qquad g_{\{2,3\}} = \frac{4+9}{2} = 6.5
+$$
+
+La media è $(3 + 5.5 + 6.5)/3 = 15/3 = 5 = \nabla\mathcal{L}$: la stima è non distorta, anche se ogni singola stima ($3$, $5.5$ o $6.5$) sbaglia.
+
+**(c)** Gli scarti dei gradienti per esempio da $5$ sono $-3,\ -1,\ 4$, quindi
+
+$$
+\sigma^2 = \frac{9 + 1 + 16}{3} = \frac{26}{3} \approx 8.67
+$$
+
+Gli scarti dei gradienti di batch da $5$ sono $-2,\ 0.5,\ 1.5$, quindi la loro varianza è $\frac{4 + 0.25 + 2.25}{3} = \frac{6.5}{3} \approx 2.17$. La formula dà
+
+$$
+\frac{\sigma^2}{B}\cdot\frac{N-B}{N-1} = \frac{26/3}{2}\cdot\frac{3-2}{3-1} = \frac{13}{3}\cdot\frac{1}{2} = \frac{13}{6} \approx 2.17
+$$
+
+Coincide. Senza la correzione (pescando con reinserimento) sarebbe $\sigma^2/B = 13/3 \approx 4.33$.
+
+**(d)** La varianza scala come $1/B$, quindi l'ampiezza (la radice) come $1/\sqrt{B}$. Per dimezzarla serve $\sqrt{B'/B} = 2$, cioè $B' = 4B$: il batch va quadruplicato.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il livello di rumore su una parabola">
+
+Sia $f(\Delta) = \frac{\lambda}{2}\Delta^2$ con $\lambda = 4$, e si faccia SGD con $\eta = 0.1$. Il gradiente di un singolo esempio ha varianza $s^2 = 9$, quindi quello di un mini-batch di $B = 9$ esempi ha varianza $s^2/B = 1$.
+
+**(a)** Scrivi la ricorsione della varianza $v_k = \mathbb{E}[\Delta_k^2]$ e ricava il valore stazionario $v$.
+
+**(b)** Quanto vale la loss media $\mathbb{E}[f]$ nello stato stazionario?
+
+**(c)** Cosa succede a $v$ se $B$ passa da $9$ a $36$ (stesso $\eta$)?
+
+**(d)** E se $\eta$ scende a $0.05$ (con $B = 9$)? Quanto vale il rapporto con il caso (a)?
+
+<Hint>
+
+L'aggiornamento è $\Delta_{k+1} = (1-\eta\lambda)\Delta_k - \eta\xi_k$. Elevando al quadrato e prendendo il valore atteso, il doppio prodotto sparisce. Poi imponi $v_{k+1} = v_k = v$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $\eta\lambda = 0.4$ il fattore è $1 - \eta\lambda = 0.6$ e $\operatorname{Var}(\eta\xi_k) = \eta^2 s^2/B = 0.01\cdot 9/9 = 0.01$. La ricorsione è
+
+$$
+v_{k+1} = 0.6^2\,v_k + 0.01 = 0.36\,v_k + 0.01
+$$
+
+Al punto fisso $v = 0.36\,v + 0.01$, cioè $0.64\,v = 0.01$ e $v = 0.015625$. Con la formula: $\dfrac{\eta s^2}{B\lambda(2-\eta\lambda)} = \dfrac{0.1\cdot 9}{9\cdot 4\cdot 1.6} = \dfrac{0.9}{57.6} = 0.015625$.
+
+**(b)** $\mathbb{E}[f] = \frac{\lambda}{2}v = 2\cdot 0.015625 = 0.03125$.
+
+**(c)** Con $B = 36$: $v = \dfrac{0.1\cdot 9}{36\cdot 4\cdot 1.6} = \dfrac{0.9}{230.4} = 0.00390625$, esattamente un quarto di prima. A parità di $\eta$ la varianza stazionaria è proporzionale a $1/B$.
+
+**(d)** Con $\eta = 0.05$ e $B = 9$: $v = \dfrac{0.05\cdot 9}{9\cdot 4\cdot 1.8} = \dfrac{0.45}{64.8} \approx 0.006944$. Il rapporto con il caso (a) è $0.006944/0.015625 \approx 0.444$: poco meno della metà. Non è esattamente $1/2$ perché il fattore $(2 - \eta\lambda)$ cresce da $1.6$ a $1.8$ quando $\eta$ cala; per $\eta\lambda \ll 1$ il rapporto tende a $1/2$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Un'epoca di mini-batch SGD" starter={starter} solution={solution} tests={tests}>
+
+Scrivi due funzioni. `iterations_per_epoch(n, batch_size)` restituisce $\lceil N/B \rceil$ (attenzione al batch finale più piccolo). `sgd_epoch(w, b, x, y, order, batch_size, lr)` esegue **un'epoca** di mini-batch SGD per la regressione lineare $y \approx w x + b$ con errore quadratico: scorre `order` (una permutazione degli indici) a blocchi di `batch_size`, e dopo ogni blocco aggiorna $(w, b)$ con la regola $\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k$.
+
+Il gradiente stimato sul batch è $g_w = \text{media}(2\,r\,x)$ e $g_b = \text{media}(2\,r)$, dove $r = w x + b - y$ sono gli errori degli esempi del batch. Il ciclo sui batch è già impostato: completa il corpo. Premi *Esegui* per vedere i risultati di prova e *Verifica* per i test.
+
+Poi sperimenta: cambia `batch_size` da `4` a `2` e a `1` nella chiamata di prova e osserva come cambia il punto d'arrivo dopo un'epoca. Con quale `batch_size` ottieni lo stesso risultato della discesa del gradiente a batch intero?
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,317 @@
+import momentumStarter from './code/momentum.starter.py?raw';
+import momentumSolution from './code/momentum.solution.py?raw';
+import momentumTests from './code/momentum.tests.py?raw';
+import adamStarter from './code/adam.starter.py?raw';
+import adamSolution from './code/adam.solution.py?raw';
+import adamTests from './code/adam.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="The gradient is constant and equals $g = 0.5$. With Momentum $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ and $\beta = 0.9$, what value does the velocity $v_k$ tend to?"
+  options={[
+    {
+      text: "$0.5$, the value of the gradient.",
+      explanation: "No: that would be true with $\\beta = 0$ (plain descent). With $\\beta > 0$ every new gradient adds to a part of the past ones, so the velocity exceeds the gradient."
+    },
+    {
+      text: "$5$, that is $g/(1 - \\beta)$.",
+      correct: true,
+      explanation: "Right: in steady state $v = \\beta v + g$, so $v(1 - \\beta) = g$ and $v = g/(1-\\beta) = 0.5/0.1 = 5$. The steady-state step is ten times that of plain descent."
+    },
+    {
+      text: "$0.45$, that is $\\beta g$.",
+      explanation: "No: $\\beta g$ is only the contribution of past gradients in one step. In steady state $v = \\beta v + g$, and the velocity also includes the gradient that has just arrived and its history: $v = g/(1-\\beta)$."
+    },
+    {
+      text: "It grows without bound, because every step adds something.",
+      explanation: "No: old contributions decay like $\\beta^{k-j}$, and the sum $1 + \\beta + \\beta^2 + \\dots$ converges to $1/(1-\\beta) = 10$ because $\\beta < 1$. The velocity settles."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What is the difference between classic Momentum and Nesterov?"
+  options={[
+    {
+      text: "Nesterov computes the gradient at the look-ahead point $\\boldsymbol{\\theta} - \\eta\\beta\\mathbf{v}$ instead of at $\\boldsymbol{\\theta}$.",
+      correct: true,
+      explanation: "Right: the velocity is updated in the same way, but the gradient is measured where inertia is about to take the parameters. If it is about to overshoot the minimum, the look-ahead gradient already points back and brakes sooner."
+    },
+    {
+      text: "Nesterov divides the gradient by the root of the moving average of its squares.",
+      explanation: "No: that is the normalization of RMSProp and Adam. Nesterov still has a single $\\eta$ for all coordinates."
+    },
+    {
+      text: "Nesterov has no coefficient $\\beta$.",
+      explanation: "No: it has the same $\\beta$ as Momentum, and with $\\beta = 0$ both become SGD."
+    },
+    {
+      text: "Nesterov uses the gradient on the whole dataset, Momentum on a mini-batch.",
+      explanation: "No: both work with any gradient estimate. The difference is where it is evaluated, not on which data."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about Adam are correct? Select all the correct ones."
+  options={[
+    {
+      text: "The moving averages start from zero, so in the first steps they are too small: dividing by $1 - \\beta^k$ corrects them.",
+      correct: true,
+      explanation: "Correct: for instance $\\mathbb{E}[\\mathbf{m}_k] = (1 - \\beta_1^k)\\boldsymbol{\\mu}$, so $\\mathbf{m}_k$ underestimates the mean of the gradient by that factor, and dividing removes the bias."
+    },
+    {
+      text: "The step of every coordinate is about $\\eta$, whatever the scale of its gradient.",
+      correct: true,
+      explanation: "Correct: the ratio $\\hat{m}/\\sqrt{\\hat{s}}$ is invariant if you multiply the gradient by a constant, and is about $\\pm 1$ when the sign is stable. At the first step the step is exactly $\\eta$."
+    },
+    {
+      text: "The division by $\\sqrt{\\hat{\\mathbf{s}}_k}$ is done coordinate by coordinate.",
+      correct: true,
+      explanation: "Correct: every parameter has its own typical gradient size, and therefore its own step. This is what lets it handle different scales."
+    },
+    {
+      text: "With constant $\\eta$ it converges exactly to the minimum of any function.",
+      explanation: "No: the step stays of order $\\eta$ even near the minimum (the gradient and its typical size shrink together), so with constant $\\eta$ it jitters in a neighborhood. This is why $\\eta$ is decreased over time (lesson 2.6)."
+    },
+    {
+      text: "You can use the same $\\eta$ as SGD without changing anything.",
+      explanation: "No: SGD's step is $\\eta$ times the gradient, Adam's is about $\\eta$ in parameter units. In the lab, $0.05$ is a good $\\eta$ for Adam and makes SGD, Momentum and Nesterov diverge on the banana valley."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What is the difference between Adam with L2 regularization and AdamW?"
+  options={[
+    {
+      text: "In AdamW the term $\\lambda_{\\mathrm{wd}}\\boldsymbol{\\theta}$ does not go through the normalization: every weight is shrunk by the same factor $1 - \\eta\\lambda_{\\mathrm{wd}}$.",
+      correct: true,
+      explanation: "Right: in Adam with L2 the term $\\lambda_{\\mathrm{wd}}\\boldsymbol{\\theta}$ enters the gradient and is divided by $\\sqrt{\\hat{\\mathbf{s}}_k}$, so the effect of the decay depends on each weight's gradient history. Outside the fraction it depends only on $\\eta$ and $\\lambda_{\\mathrm{wd}}$."
+    },
+    {
+      text: "AdamW has no bias correction.",
+      explanation: "No: AdamW keeps $\\hat{\\mathbf{m}}_k$ and $\\hat{\\mathbf{s}}_k$ identical to Adam. Only where the decay is applied changes."
+    },
+    {
+      text: "AdamW uses Nesterov momentum in place of the moving average of the gradient.",
+      explanation: "No: the moving average $\\mathbf{m}_k$ stays Adam's. (A variant called NAdam uses a Nesterov-like idea, but it is not AdamW.)"
+    },
+    {
+      text: "AdamW removes the need for a learning rate.",
+      explanation: "No: AdamW's step is still $\\eta$ times the normalized fraction, plus the decay $\\eta\\lambda_{\\mathrm{wd}}\\boldsymbol{\\theta}$. The learning rate is very much needed."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Momentum with $\beta = 0.8$ runs on a parabola of curvature $\lambda = 25$. For which values of $\eta$ does it converge? Select all the correct ones."
+  options={[
+    {
+      text: "$\\eta = 0.05$",
+      correct: true,
+      explanation: "It converges: $\\eta\\lambda = 1.25 < 2(1 + \\beta) = 3.6$."
+    },
+    {
+      text: "$\\eta = 0.10$",
+      correct: true,
+      explanation: "It converges: $\\eta\\lambda = 2.5 < 3.6$. It is beyond the $2/\\lambda = 0.08$ limit of plain descent, but inertia widens the range by a factor $1 + \\beta$."
+    },
+    {
+      text: "$\\eta = 0.14$",
+      correct: true,
+      explanation: "It converges, although barely: $\\eta\\lambda = 3.5 < 3.6$. The limit is $\\eta < 3.6/25 = 0.144$."
+    },
+    {
+      text: "$\\eta = 0.15$",
+      explanation: "It diverges: $\\eta\\lambda = 3.75 > 3.6$. The polynomial $z^2 - (1.8 - 3.75)z + 0.8$ has a root of modulus $1.36$."
+    },
+    {
+      text: "$\\eta = 0.20$",
+      explanation: "It diverges: $\\eta\\lambda = 5 > 3.6$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In the lab's *Hard* scenario you start exactly at $y = 0$, on the ridge of the saddle $f = \tfrac12 x^2 + \tfrac14 y^4 - \tfrac12 y^2$. Why does none of the five optimizers leave the saddle?"
+  options={[
+    {
+      text: "Because the derivative of $f$ with respect to $y$ is zero at every point of the line $y = 0$: all gradients, velocities and averages have a zero $y$ component.",
+      correct: true,
+      explanation: "Right: $\\partial f/\\partial y = y^3 - y = 0$ for $y = 0$, and the step never creates a $y$ component. Inertia amplifies an existing push and normalization enlarges it, but $0$ times any factor is still $0$."
+    },
+    {
+      text: "Because Adam and RMSProp diverge on saddles.",
+      explanation: "No: starting from $y = 10^{-4}$ in the lab they leave the saddle (before SGD). The problem here is that there is no component to amplify."
+    },
+    {
+      text: "Because the learning rate is too small.",
+      explanation: "No: no $\\eta$ changes anything, because the $y$ component of the step is $\\eta\\cdot 0 = 0$ (and the same for the averages)."
+    },
+    {
+      text: "Because the saddle is a local minimum.",
+      explanation: "No: along $y$ the function decreases moving away from the saddle. The gradient is zero, but it is not a minimum."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Two Adam steps by hand">
+
+Consider $f(x, y) = x^2 + 25\,y^2$, whose gradient is $(2x,\ 50y)$. Perform two Adam steps from $\boldsymbol{\theta}_0 = (1,\ 1)$ with $\eta = 0.1$, $\beta_1 = 0.9$, $\beta_2 = 0.999$ (neglect $\varepsilon$, which is tiny here).
+
+**(a)** First step: compute $\mathbf{g}_1$, $\mathbf{m}_1$, $\mathbf{s}_1$, the corrected versions $\hat{\mathbf{m}}_1$ and $\hat{\mathbf{s}}_1$, and $\boldsymbol{\theta}_1$.
+
+**(b)** Second step: compute $\mathbf{g}_2$, $\mathbf{m}_2$, $\mathbf{s}_2$, $\hat{\mathbf{m}}_2$, $\hat{\mathbf{s}}_2$ and $\boldsymbol{\theta}_2$ (4 decimal places).
+
+**(c)** What do you notice about the two steps, given that the gradients of the two coordinates differ by a factor of 25? What would an SGD step with $\eta = 0.1$ do instead?
+
+**(d)** How long would the first step have been without the bias correction?
+
+<Hint>
+
+Use $1 - \beta_1 = 0.1$, $1 - \beta_2 = 0.001$ at the first step; at the second, $1 - \beta_1^2 = 0.19$ and $1 - \beta_2^2 = 0.001999$. All operations are coordinate by coordinate.
+
+</Hint>
+
+<Solution>
+
+**(a)** At $\boldsymbol{\theta}_0 = (1, 1)$ the gradient is $\mathbf{g}_1 = (2,\ 50)$. With $\mathbf{m}_0 = \mathbf{s}_0 = \mathbf{0}$:
+
+$$
+\mathbf{m}_1 = 0.1\cdot(2,\ 50) = (0.2,\ 5), \qquad \mathbf{s}_1 = 0.001\cdot(4,\ 2500) = (0.004,\ 2.5)
+$$
+
+The corrections divide by $1 - 0.9 = 0.1$ and by $1 - 0.999 = 0.001$:
+
+$$
+\hat{\mathbf{m}}_1 = (2,\ 50), \qquad \hat{\mathbf{s}}_1 = (4,\ 2500), \qquad \sqrt{\hat{\mathbf{s}}_1} = (2,\ 50)
+$$
+
+The step is $\eta\,\hat{\mathbf{m}}_1/\sqrt{\hat{\mathbf{s}}_1} = 0.1\cdot(1,\ 1) = (0.1,\ 0.1)$, so $\boldsymbol{\theta}_1 = (0.9,\ 0.9)$.
+
+**(b)** At $\boldsymbol{\theta}_1 = (0.9, 0.9)$ the gradient is $\mathbf{g}_2 = (1.8,\ 45)$ and its squares are $(3.24,\ 2025)$.
+
+$$
+\mathbf{m}_2 = 0.9\cdot(0.2,\ 5) + 0.1\cdot(1.8,\ 45) = (0.18 + 0.18,\ 4.5 + 4.5) = (0.36,\ 9)
+$$
+
+$$
+\mathbf{s}_2 = 0.999\cdot(0.004,\ 2.5) + 0.001\cdot(3.24,\ 2025) = (0.003996 + 0.00324,\ 2.4975 + 2.025) = (0.007236,\ 4.5225)
+$$
+
+The corrections divide by $1 - 0.9^2 = 0.19$ and by $1 - 0.999^2 = 0.001999$:
+
+$$
+\hat{\mathbf{m}}_2 = (1.8947,\ 47.3684), \qquad \hat{\mathbf{s}}_2 = (3.6198,\ 2262.38), \qquad \sqrt{\hat{\mathbf{s}}_2} = (1.9026,\ 47.5645)
+$$
+
+The ratios are $1.8947/1.9026 = 0.9959$ and $47.3684/47.5645 = 0.9959$, so the step is $0.1\cdot 0.9959 = 0.0996$ in each coordinate and
+
+$$
+\boldsymbol{\theta}_2 = (0.9 - 0.0996,\ 0.9 - 0.0996) = (0.8004,\ 0.8004)
+$$
+
+**(c)** The two coordinates take the same step (0.1, then about 0.0996), even though the gradient of $y$ is 25 times that of $x$: normalization cancels the scale. With SGD and $\eta = 0.1$ the first step would be $0.1\cdot(2,\ 50) = (0.2,\ 5)$, so $\boldsymbol{\theta}_1 = (0.8,\ -4)$: the $y$ coordinate has already blown up, because for $\lambda_y = 50$ the stability limit is $2/50 = 0.04$.
+
+**(d)** Without the correction we would use $\mathbf{m}_1 = (0.2,\ 5)$ and $\sqrt{\mathbf{s}_1} = (0.0632,\ 1.5811)$. The ratios are $0.2/0.0632 = 3.162$ and $5/1.5811 = 3.162$, so the step would be $0.316$ in each coordinate instead of $0.1$: $3.16$ times too long, that is $(1 - \beta_1)/\sqrt{1 - \beta_2}$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Momentum and Nesterov by hand">
+
+Consider $f(x) = x^2$ (so $g = 2x$) with $\eta = 0.1$, $\beta = 0.5$ and $x_0 = 1$.
+
+**(a)** Compute three Momentum steps and compare them with those of plain descent.
+
+**(b)** Compute two Nesterov steps. What is the look-ahead point at the second step?
+
+**(c)** If the gradient were constant and equal to $2$, what value would the Momentum velocity with $\beta = 0.5$ tend to? And how large would the step $\eta v$ be?
+
+<Hint>
+
+Momentum first updates $v_k = \beta v_{k-1} + g_k$ with $g_k = 2x_{k-1}$, then $x_k = x_{k-1} - \eta v_k$. In Nesterov the gradient is computed at $x_{k-1} - \eta\beta v_{k-1}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Momentum, with $v_0 = 0$:
+
+- $k = 1$: $g_1 = 2$, $v_1 = 0.5\cdot 0 + 2 = 2$, $x_1 = 1 - 0.1\cdot 2 = 0.8$.
+- $k = 2$: $g_2 = 1.6$, $v_2 = 0.5\cdot 2 + 1.6 = 2.6$, $x_2 = 0.8 - 0.26 = 0.54$.
+- $k = 3$: $g_3 = 1.08$, $v_3 = 0.5\cdot 2.6 + 1.08 = 2.38$, $x_3 = 0.54 - 0.238 = 0.302$.
+
+Plain descent multiplies $x$ by $1 - 2\eta = 0.8$ at every step: $0.8,\ 0.64,\ 0.512$. Momentum is already ahead: $0.302 < 0.512$.
+
+**(b)** Nesterov. At the first step $v_0 = 0$, the look-ahead point is $x_0 = 1$, so $g_1 = 2$, $v_1 = 2$, $x_1 = 0.8$ (same as Momentum). At the second step the look-ahead point is
+$x_1 - \eta\beta v_1 = 0.8 - 0.1\cdot 0.5\cdot 2 = 0.7$, where the gradient is $g_2 = 1.4$ (against $1.6$ at $x_1$). Then $v_2 = 0.5\cdot 2 + 1.4 = 2.4$ and $x_2 = 0.8 - 0.1\cdot 2.4 = 0.56$. With $\beta = 0.5$, at the second step Nesterov is slightly behind Momentum ($0.56$ against $0.54$): the look-ahead gradient is smaller, because the look-ahead point is closer to the minimum. The advantage shows up when there is a risk of overshooting, as in the $\beta = 0.9$ example of the theory.
+
+**(c)** In steady state $v = \beta v + g$, so $v = g/(1 - \beta) = 2/0.5 = 4$. The step is $\eta v = 0.1\cdot 4 = 0.4$, twice the step $\eta g = 0.2$ of plain descent: the factor is $1/(1 - \beta) = 2$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The stability condition of Momentum">
+
+Consider the parabola $f(\theta) = \tfrac{\lambda}{2}\theta^2$ with $\lambda = 4$, and Momentum with $\beta = 0.5$.
+
+**(a)** Write the characteristic polynomial $z^2 - (1 + \beta - \eta\lambda)z + \beta$ and find the largest $\eta$ for which Momentum converges. Compare it with the $2/\lambda$ limit of plain descent.
+
+**(b)** For $\eta = 0.5$ compute the roots and their modulus. What happens to plain descent with this $\eta$?
+
+**(c)** For $\eta = 0.8$ compute the roots. Does Momentum converge?
+
+<Hint>
+
+The stability limit is $\eta\lambda < 2(1 + \beta)$. For the roots use the quadratic formula: if the discriminant is negative the roots are complex conjugates and their modulus is $\sqrt{\beta}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The polynomial is $z^2 - (1.5 - 4\eta)\,z + 0.5$. Momentum converges if and only if $0 < \eta\lambda < 2(1 + \beta)$, that is $0 < 4\eta < 3$, so $\eta < 0.75$. Plain descent's limit is $2/\lambda = 0.5$: with inertia the range widens by a factor $1 + \beta = 1.5$.
+
+**(b)** With $\eta = 0.5$ the coefficient is $1.5 - 2 = -0.5$ and the polynomial is $z^2 + 0.5\,z + 0.5$. The discriminant is $0.25 - 2 = -1.75 < 0$: the roots are complex conjugates, $z = -0.25 \pm 0.661\,i$, with modulus $\sqrt{0.25^2 + 0.661^2} = \sqrt{0.5} = 0.707 < 1$. Momentum converges, contracting by $0.707$ per step. Plain descent with $\eta = 0.5 = 2/\lambda$ is exactly at the limit: the factor is $1 - 0.5\cdot 4 = -1$ and the point bounces between $+\theta_0$ and $-\theta_0$ forever.
+
+**(c)** With $\eta = 0.8$ the coefficient is $1.5 - 3.2 = -1.7$ and the polynomial is $z^2 + 1.7\,z + 0.5$. The discriminant is $2.89 - 2 = 0.89 > 0$, the roots are $z = (-1.7 \pm 0.943)/2$, that is $-0.378$ and $-1.322$. One root has modulus greater than $1$: Momentum **diverges**. It was predictable, because $\eta\lambda = 3.2 > 3 = 2(1 + \beta)$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement Momentum" starter={momentumStarter} solution={momentumSolution} tests={momentumTests}>
+
+Write the function `momentum_descent(grad, x0, lr, beta, steps)`. It receives the function `grad` which, given a point `x` (a NumPy array), returns the gradient at that point, the starting point `x0`, the learning rate `lr`, the inertia coefficient `beta` and the number of steps `steps`. It must return the **list of all visited points**: `steps + 1` NumPy arrays.
+
+The loop is already set up, with the velocity `v` initialized to zero: you have to write the two lines that update `v` according to $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ and `x` according to $\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k$. Press *Run* to see the trial path on $f(x) = x^2$ (compare it with the numbers in the theory: $0.8,\ 0.46,\ 0.062,\ -0.3086$) and *Check* to run the tests.
+
+Then experiment: change `beta` from `0.9` to `0` (do you get plain descent back?), to `0.99` (what happens to the oscillations?) and try `lr=1.0` with `beta=0.5`.
+
+</CodeExercise>
+
+<CodeExercise title="Implement Adam" starter={adamStarter} solution={adamSolution} tests={adamTests}>
+
+Write the function `adam(grad, x0, lr, steps, beta1, beta2, eps)`. As before, it receives the function `grad`, the starting point `x0` and the learning rate `lr`; the coefficients `beta1`, `beta2` and `eps` have the standard values. It must return the **list of all visited points**: `steps + 1` NumPy arrays.
+
+The loop is already set up, with `m` and `s` initialized to zero and the step number `k` starting at 1. You have to write: the update of `m` and `s`, the bias correction (dividing by `1 - beta1 ** k` and by `1 - beta2 ** k`) and the update of `x`. Press *Run* to see the two trial steps (they are those of the by-hand exercise: you should get about $(0.9,\ 0.9)$ and then $(0.8004,\ 0.8004)$) and *Check* to run the tests.
+
+Then experiment: remove the bias correction and see how long the first step is (it should become $3.16$ times longer); multiply the gradient by `1000` and notice that the path does not change.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,9 @@
+Un modello molto flessibile può usare numeri enormi per inseguire ogni stranezza dei dati, rumore compreso, e poi sbagliare sui dati nuovi. La **regolarizzazione** (*regularization*) è un rimedio semplice: si aggiunge all'errore una **penalità** (*penalty*), una tassa sui pesi grandi. Il modello cerca un compromesso tra sbagliare poco e tenere i pesi piccoli.
+
+Il tipo di tassa conta. Con la penalità sul quadrato (**L2**) tutti i pesi si riducono un po', ma nessuno sparisce. Con quella sul valore assoluto (**L1**) i pesi poco utili finiscono esattamente a zero, e il modello usa solo le feature che contano davvero.
+
+<Example title="la valigia da viaggio">
+
+La compagnia aerea fa pagare ogni chilo della tua valigia. Senza tassa metti dentro tutto «per sicurezza». Con una tassa che cresce in fretta sugli oggetti pesanti alleggerisci un po' ogni cosa: scarpe più leggere, meno vestiti pesanti, ma di tutto un po'. Con una tassa fissa per ogni chilo, qualunque sia l'oggetto, rinunci del tutto alle cose poco utili e lasci a casa l'asciugacapelli e le scarpe di scorta. La valigia (il modello) diventa più leggera e più semplice. L'altezza della tariffa è la **forza** della regolarizzazione: se è troppo alta parti senza nemmeno il necessario.
+
+</Example>

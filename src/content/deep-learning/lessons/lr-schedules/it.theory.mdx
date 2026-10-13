@@ -1,0 +1,209 @@
+## Intuizione
+
+Nella lezione sulla discesa del gradiente il learning rate $\eta$ era un numero fisso, scelto una volta per tutte. Con il gradiente esatto, su un problema liscio, funziona: se $\eta$ è sotto il limite di stabilità il punto si avvicina al minimo e si ferma. Con i mini-batch (lezione 2.4) le cose cambiano: ogni passo usa una **stima** del gradiente, calcolata su pochi esempi, e quella stima è disturbata da un rumore che non scompare quando ci si avvicina al minimo. Anche nel fondo della valle ogni passo riceve una piccola spinta casuale, e la lunghezza di quella spinta è proporzionale a $\eta$.
+
+Pensa a camminare nella nebbia con una bussola che trema. Se fai passi lunghi, vai veloce ma, quando sei arrivato, i tuoi passi ti fanno saltellare attorno al punto d'arrivo senza mai posarti: la distanza residua dipende dalla lunghezza del passo. Se fai passi piccoli ti posi con precisione, ma ci metti un'eternità ad arrivare. Un solo $\eta$ deve fare entrambe le cose, e non può.
+
+La soluzione è cambiare $\eta$ durante l'addestramento. Un **programma del learning rate** (*learning rate schedule*) è una regola che assegna un valore $\eta_t$ a ogni passo $t$. Le idee sono tre:
+
+- **all'inizio, un breve warmup** (*warmup*): si parte con $\eta$ minuscolo e lo si fa salire. Il terreno vicino ai pesi iniziali può essere molto ripido, e un passo grande lì lancia i parametri lontano;
+- **a metà, passi grandi**: servono per percorrere in fretta la distanza fino alla zona del minimo;
+- **alla fine, un decadimento** (*decay*): si riduce $\eta$ fino quasi a zero, così il rumore non fa più saltellare i parametri.
+
+Nell'anteprima in cima alla pagina muovi lo slider del warmup e guarda la curva: sale linearmente e poi scende lungo un coseno. Il resto della lezione spiega perché quella forma ha senso. Lo schedule si applica sopra qualunque ottimizzatore (lezione 2.5): moltiplica il passo calcolato da SGD, da Adam o da qualsiasi altro, e lo si regola quasi sempre insieme a lui.
+
+<Callout type="notation">
+
+- $t = 0, 1, \dots, T-1$ è l'indice del passo e $T$ il numero totale di passi; $\eta_t$ è il learning rate usato nel passo $t$. Il suo valore massimo è $\eta_{\max}$, il minimo $\eta_{\min}$.
+- $W$ è la durata del warmup, in passi. Dopo il warmup si usa $s = t - W$ (passi trascorsi dalla fine del warmup) e $T' = T - W$ (durata del resto).
+- $\gamma \in (0, 1)$ è il fattore di decadimento e $S$ l'intervallo in passi dei decadimenti a gradini.
+- $\mathbf{g}_t$ è la stima del gradiente al passo $t$ (da un mini-batch di $B$ esempi su $N$), $\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)$ il gradiente vero e $\boldsymbol{\varepsilon}_t = \mathbf{g}_t - \nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t)$ il rumore.
+
+</Callout>
+
+## Formalizzazione
+
+La regola di aggiornamento è quella dell'SGD, ma con un learning rate che dipende dal passo:
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta_t\,\mathbf{g}_t, \qquad \mathbf{g}_t = \nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_t) + \boldsymbol{\varepsilon}_t
+$$
+
+Il rumore $\boldsymbol{\varepsilon}_t$ ha media zero e, per un mini-batch di $B$ esempi presi a caso, una varianza che scende come $1/B$ (lezione 2.4). Uno schedule è la successione $\eta_0, \eta_1, \dots, \eta_{T-1}$.
+
+### Gli schedule uno per uno
+
+Il **warmup lineare** (*linear warmup*) fa salire $\eta$ da un valore piccolo fino al picco in $W$ passi:
+
+$$
+\eta_t = \eta_{\max}\,\frac{t+1}{W} \qquad \text{per } t < W
+$$
+
+Per $t = W - 1$ si ottiene $\eta_{\max}$. Dopo il warmup, con $s = t - W$, ci sono quattro scelte comuni:
+
+- **costante**: $\eta_t = \eta_{\max}$;
+- **a gradini** (*step decay*): ogni $S$ passi $\eta$ viene moltiplicato per $\gamma$,
+
+$$
+\eta_t = \eta_{\max}\,\gamma^{\lfloor s/S \rfloor}
+$$
+
+- **esponenziale** (*exponential decay*): la stessa idea, ma senza gradini,
+
+$$
+\eta_t = \eta_{\max}\,\gamma^{\,s/S}
+$$
+
+- **a coseno** (*cosine annealing*): $\eta$ scende dal massimo al minimo lungo mezza onda di coseno,
+
+$$
+\eta_t = \eta_{\min} + \tfrac{1}{2}\,(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi\,s}{T'}\right)
+$$
+
+Per $s = 0$ il coseno vale $1$ e si ha $\eta_{\max}$; per $s = T'/2$ vale $0$ e $\eta$ è a metà strada, $(\eta_{\max} + \eta_{\min})/2$; per $s = T'$ vale $-1$ e si arriva a $\eta_{\min}$. La curva è piatta agli estremi e ripida al centro. A differenza degli altri, il coseno richiede di conoscere in anticipo il numero totale di passi $T$.
+
+### Un esempio con numeri
+
+Prendiamo $\eta_{\max} = 0.1$, $\eta_{\min} = 0$, $W = 4$ e $T = 24$, quindi $T' = 20$. Nel warmup $\eta_t = 0.1\,(t+1)/4$:
+
+$$
+\eta_0 = 0.025, \qquad \eta_1 = 0.05, \qquad \eta_2 = 0.075, \qquad \eta_3 = 0.1
+$$
+
+A $t = 4$ si ha $s = 0$ e $\eta_4 = 0.1$. Più avanti, per esempio a $t = 9$ ($s = 5$):
+
+$$
+\eta_9 = 0.05\left(1 + \cos\frac{5\pi}{20}\right) = 0.05\,(1 + 0.7071) = 0.0854
+$$
+
+A $t = 14$ ($s = 10$) il coseno vale $\cos(\pi/2) = 0$ e $\eta_{14} = 0.05$. A $t = 19$ ($s = 15$) si ha $\cos(3\pi/4) = -0.7071$ e $\eta_{19} = 0.05\,(1 - 0.7071) = 0.0146$. All'ultimo passo, $t = 23$ ($s = 19$), $\cos(19\pi/20) = -0.9877$ e $\eta_{23} = 0.05\cdot 0.0123 = 0.000616$.
+
+<Callout type="mistake">
+
+**Il coseno parte alla fine del warmup, non da $t = 0$.** Usare $t$ al posto di $s$ (e $T$ al posto di $T'$) sposta tutta la curva. Con i numeri qui sopra, a $t = 9$ la formula sbagliata darebbe $0.05\,(1 + \cos(9\pi/24)) = 0.05\cdot 1.3827 = 0.0691$ invece di $0.0854$. Quando confronti i tuoi calcoli con quelli di una libreria, controlla sempre da quale passo parte il conteggio dopo il warmup.
+
+</Callout>
+
+## Derivazione
+
+Qui rispondiamo a tre domande: perché $\eta$ costante si ferma su un fondo rumoroso e a quanto sta quel fondo? Di che cosa ha bisogno un addestramento per arrivare fino al minimo? E perché partire con $\eta$ piccolo aiuta quando il terreno iniziale è ripido?
+
+### Passo 1: un modello giocattolo con rumore
+
+Consideriamo un solo parametro con loss parabolica $\mathcal{L}(\theta) = \tfrac{a}{2}\theta^2$, con $a > 0$ la curvatura. Al posto del gradiente esatto $a\theta_t$ abbiamo la stima rumorosa $g_t = a\theta_t + \sigma\xi_t$, dove $\xi_t$ ha media $0$ e varianza $1$, indipendente dai passi precedenti, e $\sigma$ è l'intensità del rumore (scende con $B$). L'aggiornamento diventa
+
+$$
+\theta_{t+1} = \theta_t - \eta_t\,(a\theta_t + \sigma\xi_t) = (1 - \eta_t a)\,\theta_t - \eta_t\sigma\,\xi_t
+$$
+
+Il laboratorio usa dieci copie indipendenti di questo problema e ne mostra la loss media, così la curva è meno irregolare.
+
+### Passo 2: la media e la fluttuazione
+
+Chiamiamo $m_t = \mathbb{E}[\theta_t]$ la media e $V_t = \mathrm{Var}[\theta_t]$ la varianza. Poiché $\mathbb{E}[\xi_t] = 0$, la media segue la regola senza rumore:
+
+$$
+m_{t+1} = (1 - \eta_t a)\,m_t \quad\Longrightarrow\quad m_T = \theta_0 \prod_{t=0}^{T-1}(1 - \eta_t a) \approx \theta_0\,e^{-a\sum_t \eta_t}
+$$
+
+L'ultima approssimazione usa $1 - x \approx e^{-x}$ per $x$ piccolo. La **strada percorsa** dipende dunque dall'**area sotto lo schedule**, $\sum_t \eta_t$. La varianza, poiché $\xi_t$ è indipendente da $\theta_t$ (il prodotto incrociato ha media zero), obbedisce a
+
+$$
+V_{t+1} = (1 - \eta_t a)^2\,V_t + \eta_t^2\sigma^2
+$$
+
+e la loss media è $\mathbb{E}[\mathcal{L}(\theta_t)] = \tfrac{a}{2}\,(m_t^2 + V_t)$: una parte che dipende dalla strada percorsa e una dal rumore.
+
+### Passo 3: il fondo rumoroso di un $\eta$ costante
+
+Con $\eta$ costante, la varianza si stabilizza su un valore $V_\infty$ per cui $V_{t+1} = V_t$:
+
+$$
+V_\infty = (1 - \eta a)^2 V_\infty + \eta^2\sigma^2 \quad\Longrightarrow\quad V_\infty\,\bigl(1 - (1 - \eta a)^2\bigr) = \eta^2\sigma^2
+$$
+
+Poiché $1 - (1 - \eta a)^2 = \eta a\,(2 - \eta a)$, si ottiene (per $0 < \eta a < 2$, cioè sotto il limite di stabilità della lezione 2.2)
+
+$$
+V_\infty = \frac{\eta\,\sigma^2}{a\,(2 - \eta a)} \qquad\Longrightarrow\qquad \mathbb{E}[\mathcal{L}]_\infty = \frac{a}{2}\,V_\infty = \frac{\eta\,\sigma^2}{2\,(2 - \eta a)} \approx \frac{\eta\,\sigma^2}{4}
+$$
+
+dove l'ultima approssimazione vale per $\eta a$ piccolo. Il fondo è **proporzionale a $\eta$**. Con i valori del laboratorio, $a = 0.1$ e $\sigma = 0.5$: per $\eta = 1$ il fondo è $0.25/(2\cdot 1.9) = 0.0658$; per $\eta = 0.1$ è $0.025/(2\cdot 1.99) = 0.00628$, circa dieci volte meno.
+
+<Callout type="insight">
+
+Il fondo cresce con $\sigma^2$, e $\sigma^2$ scende come $1/B$. Con un batch quattro volte più grande, a parità di $\eta$ il fondo è circa quattro volte più basso: è uno dei motivi per cui con batch grandi si può usare un learning rate più alto. Il decadimento di $\eta$ e l'aumento di $B$ sono due modi di spegnere lo stesso rumore.
+
+</Callout>
+
+### Passo 4: il compromesso e come lo scioglie lo schedule
+
+Mettendo insieme i passi 2 e 3, la loss dopo $T$ passi è approssimativamente
+
+$$
+\mathbb{E}[\mathcal{L}(\theta_T)] \;\approx\; \underbrace{\mathcal{L}(\theta_0)\,e^{-2a\sum_t \eta_t}}_{\text{strada non percorsa}} \;+\; \underbrace{\frac{\eta_T\,\sigma^2}{2\,(2 - \eta_T a)}}_{\text{fondo rumoroso}}
+$$
+
+Il primo termine vuole una **grande area** sotto lo schedule; il secondo vuole un $\eta$ **piccolo alla fine**. Con $\eta$ costante c'è un solo numero per entrambi: grande, e il fondo è alto; piccolo, e il primo termine non si esaurisce. Uno schedule separa i due compiti: $\eta$ grande all'inizio costruisce l'area, $\eta$ che scende abbassa il fondo.
+
+<Callout type="deep-dive" title="Il fondo segue il learning rate con un ritardo">
+
+Il fondo $V_\infty(\eta)$ vale solo se $\eta$ resta fermo abbastanza a lungo. Se a un certo passo $t_0$ il learning rate passa da $\eta_1$ a $\eta_2$ e poi resta costante, la ricorrenza della varianza è lineare e si risolve esattamente:
+
+$$
+V_t - V_\infty(\eta_2) = (1 - \eta_2 a)^{2(t - t_0)}\,\bigl(V_{t_0} - V_\infty(\eta_2)\bigr)
+$$
+
+La differenza si riduce a ogni passo di un fattore $(1 - \eta_2 a)^2$, cioè con una costante di tempo di circa $1/(2\eta_2 a)$ passi. Con $a = 0.1$: $\eta_2 = 0.5$ dà circa $10$ passi, $\eta_2 = 0.0625$ circa $80$. Quindi un learning rate molto piccolo ha il fondo più basso ma ci arriva lentamente: se lo schedule scende troppo in fretta, la varianza resta più alta del fondo teorico del momento. Per questo la scelta di $S$ e di $\gamma$ non è libera.
+
+</Callout>
+
+### Passo 5: i numeri del laboratorio (scenari Facile e Medio)
+
+Usiamo $a = 0.1$, $\sigma = 0.5$, $\theta_0 = 6$, quindi $\mathcal{L}(\theta_0) = 0.05\cdot 36 = 1.8$ per parametro, e $T = 200$ passi.
+
+- **$\eta$ costante $= 1$**. L'area è $200$, il primo termine vale $1.8\,e^{-40}$, cioè niente: si arriva presto al fondo, $0.0658$, e si resta lì. È la curva tratteggiata dello scenario *Facile*.
+- **A gradini, $\gamma = 0.5$, $S = 40$**. I valori di $\eta$ sono $1$, $0.5$, $0.25$, $0.125$, $0.0625$ e i fondi corrispondenti sono $0.0658$, $0.0320$, $0.0158$, $0.00786$, $0.00392$. L'area è $40\cdot 1.9375 = 77.5$: la strada è percorsa da molto tempo. L'ultimo livello ha costante di tempo $80$ passi, più dei $40$ a disposizione, quindi non raggiunge il suo fondo: nel laboratorio la loss finale sta tra circa $0.002$ e $0.01$, a seconda del rumore.
+- **$\eta$ costante troppo piccolo, $0.1$**. Il fondo è $0.00628$, ma l'area è $0.1\cdot 200 = 20$ e il primo termine vale $1.8\,e^{-2\cdot 0.1\cdot 20} = 1.8\cdot 0.0183 = 0.033$. La loss finale è circa $0.04$: peggio del decadimento, per motivi opposti al caso precedente.
+- **Decadimento troppo presto, $S = 3$**. L'area totale è $3\,(1 + \tfrac12 + \tfrac14 + \cdots) = 6$ e il primo termine vale $1.8\,e^{-2\cdot 0.1\cdot 6} = 1.8\cdot 0.301 = 0.54$. Dopo pochi passi $\eta$ è già minuscolo e i parametri non si muovono più.
+- **Coseno**, da $\eta_{\max} = 1$ a $0$ in $T' = 200$ passi. L'area è circa $\eta_{\max}T'/2 = 100$ (il valore medio di $\tfrac12(1+\cos)$ è $\tfrac12$): la strada è percorsa; il fondo segue $\eta_t$ verso zero. La loss finale è circa $0.01$ o meno, contro $0.066$ di $\eta$ costante.
+
+<Callout type="mistake">
+
+**Più decadimento non è sempre meglio.** Il decadimento abbassa il fondo, ma consuma l'area: se $\eta$ scende prima che i parametri siano arrivati, l'addestramento si ferma a metà strada e sembra convergere. Con $S = 3$ la loss finale è circa $0.5$, contro $0.066$ di $\eta$ costante: molto *peggiore*. Il decadimento è giusto quando l'area sotto lo schedule basta ($2a\sum_t\eta_t$ di alcune unità) e $\eta$ arriva piccolo solo alla fine.
+
+</Callout>
+
+### Passo 6: perché il warmup (scenario Difficile)
+
+Nella lezione sulla discesa del gradiente abbiamo visto che un passo è stabile solo se $\eta < 2/\lambda$, con $\lambda$ la curvatura nel punto dove ci troviamo. Finora $\lambda = a$ era costante. Se invece la curvatura cambia, il limite cambia con lei. Nello scenario *Difficile* la loss è $\tfrac{a}{2}\theta^2 + \tfrac{b}{4}\theta^4$ con $a = b = 0.1$ e curvatura $\lambda(\theta) = a + 3b\theta^2$:
+
+- vicino al minimo, $\lambda = 0.1$ e il limite è $2/0.1 = 20$: $\eta_{\max} = 1$ è sicurissimo;
+- al punto di partenza $\theta_0 = 6$, $\lambda = 0.1 + 3\cdot 0.1\cdot 36 = 10.9$ e il limite è $2/10.9 \approx 0.18$: $\eta_{\max} = 1$ è oltre cinque volte troppo grande.
+
+Senza rumore, un passo trasforma $\theta$ in $\theta\,(1 - \eta a - \eta b\theta^2)$. Senza warmup, al primo passo il fattore è $1 - 0.1 - 3.6 = -2.7$: $\theta$ passa da $6$ a $-16.2$, più lontano di prima, e al passo dopo il fattore è ancora più grande: la loss supera $10^6$ in due o tre passi. Con un warmup di $W = 20$ passi il primo fattore è $1 - 0.005 - 0.18 = 0.815$ e $\theta$ scende; passo dopo passo $\theta$ si riduce, la curvatura cala, e a ogni passo $\eta_t$ resta sotto il limite $2/\lambda(\theta_t)$ (per esempio a $t = 0$: $0.05 < 0.18$; a $t = 10$: $0.55 < 5.0$). Al termine del warmup $\theta \approx 0.32$ e il limite è $15$: $\eta = 1$ non dà più problemi.
+
+È solo un modello. In una rete vera si citano più cause del warmup, e la lezione non le dimostra: la loss iniziale tende ad avere curvatura alta attorno ai pesi casuali; il rumore del gradiente è grande rispetto al segnale nei primi passi; e gli ottimizzatori adattivi come Adam (lezione 2.5) hanno all'inizio stime poco affidabili delle statistiche del gradiente. In tutti questi casi l'effetto è lo stesso del giocattolo: partire con $\eta$ piccolo dà ai parametri il tempo di arrivare in una zona dove $\eta_{\max}$ è sicuro.
+
+## Quando le cose vanno storte
+
+**Il warmup troppo corto non basta.** Nello scenario *Difficile*, con $W = 2$ il secondo passo usa già $\eta = 1$, quando $|\theta|$ è sceso solo da $6$ a circa $5.1$ (curvatura $7.9$, limite $0.25$): diverge. Con $W = 3$ passi il giocattolo si salva. In una rete vera la durata giusta si trova per prove, ed è in genere molto più lunga.
+
+**Il warmup non sostituisce il decadimento.** Con warmup e poi $\eta$ costante la divergenza iniziale sparisce, ma il fondo rumoroso resta (dell’ordine di $0.05$ con $\eta = 1$ nel caso con termine quartico; la stima quadratica $0.066$ è un riferimento superiore). Warmup e decadimento risolvono problemi diversi, ai due estremi dell'addestramento.
+
+**Un picco troppo alto non si salva con il warmup.** Con $\eta_{\max} = 2$ anche con $W = 20$ la loss diverge: quando $\eta$ è grande il rumore può spingere un parametro oltre $|\theta| \approx 3$, dove il limite $2/\lambda$ è già violato, e il passo successivo lo lancia lontano. Se $\eta_{\max}$ è troppo alto va abbassato.
+
+**Il coseno ha bisogno di conoscere $T$.** Se interrompi l'addestramento a metà, $\eta$ è ancora grande e il fondo è alto. Alcune varianti (*warm restarts*, Loshchilov e Hutter) riportano $\eta$ al massimo a intervalli regolari, in modo da avere buoni punti di arresto lungo la strada.
+
+**Non c'è uno schedule universale.** A gradini, esponenziale e coseno si comportano in modo simile se ben regolati: nel laboratorio un esponenziale con $\gamma = 0.5$ e $S = 40$ arriva sotto $0.015$ come il coseno. Il coseno è popolare perché ha una manopola in meno ($\gamma$ e $S$), non perché sia magicamente migliore.
+
+Il [laboratorio completo](#lab) mette in scena tutto questo. **Facile** (*Il fondo rumoroso*) confronta $\eta$ costante e decadimento a gradini; **Medio** (*Il coseno*) lo confronta con costante, un solo gradino ed esponenziale; **Difficile** (*Il warmup*) parte da una loss ripida dove senza warmup l'addestramento esplode. Il pulsante «Nuova estrazione del rumore» cambia il seme: gli esiti dei prompt guidati valgono per tutte le estrazioni.
+
+## Riepilogo
+
+- Con gradienti rumorosi, un $\eta$ costante porta la loss a un **fondo** proporzionale a $\eta$: per un parametro parabolico vale $\eta\sigma^2/\bigl(2(2 - \eta a)\bigr)$.
+- La strada percorsa dipende dall'**area** sotto lo schedule, $\sum_t \eta_t$: il termine deterministico della loss si moltiplica per circa $e^{-2a\sum_t \eta_t}$.
+- Uno **schedule** scioglie il compromesso: $\eta$ grande all'inizio costruisce l'area, $\eta$ piccolo alla fine abbassa il fondo. Il decadimento troppo precoce, però, ferma tutto a metà strada.
+- Gli schedule più usati sono: warmup lineare $\eta_t = \eta_{\max}(t+1)/W$, poi costante, a gradini ($\gamma^{\lfloor s/S\rfloor}$), esponenziale ($\gamma^{s/S}$) o a coseno $\eta_{\min} + \tfrac12(\eta_{\max}-\eta_{\min})(1+\cos(\pi s/T'))$, con $s = t - W$ e $T' = T - W$.
+- Il **warmup** protegge dall'inizio: se la curvatura è alta nei primi passi, il limite $2/\lambda$ è basso e $\eta_{\max}$ lo supera; partire piano lascia ai parametri il tempo di arrivare in una zona più piatta. Non sostituisce il decadimento e non salva un picco troppo alto.
+- Lo schedule si combina con l'ottimizzatore (lezione 2.5) e con la dimensione del batch (lezione 2.4); la corretta inizializzazione dei pesi (lezione 2.7) e il controllo dei gradienti (lezione 2.8) completano il quadro di un addestramento stabile.

@@ -43,9 +43,9 @@ Prima di lanciare altri agenti per capitolo conviene chiudere i punti che riguar
 
 ## SP3: seconda ondata (27 lezioni)
 - ✅ **Modulo 0, matematica** (5, pubblicato il 13/10 con la skill `scrivi-lezione`): vettori e matrici, prodotto scalare, derivate e regola della catena, gradiente, probabilità e informazione.
-- **Modulo 1**: 1.5 approssimazione universale.
-- **Modulo 2**: 2.4 SGD e mini-batch, 2.5 ottimizzatori (gara su Rosenbrock), 2.6 schedule del learning rate, 2.7 inizializzazione dei pesi, 2.8 gradienti che svaniscono o esplodono.
-- **Modulo 3**: 3.2 L1/L2, 3.3 dropout, 3.4 normalizzazione, 3.5 connessioni residue.
+- ✅ **Modulo 1**: 1.5 approssimazione universale (13/10).
+- ✅ **Modulo 2** (5, pubblicato il 13/10 con la skill `scrivi-lezione`): 2.4 SGD e mini-batch, 2.5 ottimizzatori (gara su Rosenbrock), 2.6 schedule del learning rate, 2.7 inizializzazione dei pesi, 2.8 gradienti che svaniscono o esplodono.
+- ✅ **Modulo 3** (13/10): 3.2 L1/L2, 3.3 dropout, 3.4 normalizzazione, 3.5 connessioni residue.
 - **Modulo 4**: 4.2 padding, stride e campo recettivo; 4.3 pooling; 4.4 MNIST nel browser (CNN precalcolata e mappe delle feature).
 - **Modulo 5**: 5.1 RNN, 5.2 LSTM e GRU.
 - **Modulo 6**: 6.2 tokenizzazione BPE.

@@ -1,0 +1,248 @@
+import starter from './code/dropout.starter.py?raw';
+import solution from './code/dropout.solution.py?raw';
+import tests from './code/dropout.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Durante l'addestramento con dropout invertito le unità rimaste accese vengono moltiplicate per $1/(1-p)$. Perché?"
+  options={[
+    {
+      text: "Per compensare il fatto che le unità spente non ricevono gradiente: senza il fattore la rete imparerebbe più lentamente.",
+      explanation: "No: la scalatura riguarda i valori del passo in avanti, non la velocità di apprendimento. Il fattore compare anche nel gradiente, ma è una conseguenza della scalatura, non il suo scopo."
+    },
+    {
+      text: "Per mantenere invariato il valore atteso dell'attivazione, così in inferenza si può usare la rete completa senza correzioni.",
+      correct: true,
+      explanation: "Giusto: $\\mathbb{E}[m\\,a/(1-p)] = a$, quindi in media lo strato successivo vede in addestramento gli stessi valori che vedrà in inferenza con tutte le unità accese."
+    },
+    {
+      text: "Per aumentare la forza della regolarizzazione: più grande è il fattore, più il modello è vincolato.",
+      explanation: "No: la forza della regolarizzazione dipende da $p$. Il fattore $1/(1-p)$ non è un parametro libero, è fissato da $p$ per tenere invariata la media."
+    },
+    {
+      text: "Per far sì che le maschere sommino sempre a $1$.",
+      explanation: "No: le maschere sono indipendenti e il numero di unità accese cambia da una estrazione all'altra. Solo il suo valore atteso è $(1-p)H$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Hai addestrato una rete con dropout invertito e $p = 0.3$. Come la usi per predire su dati nuovi?"
+  options={[
+    {
+      text: "Con il dropout ancora attivo, perché la rete ha imparato così.",
+      explanation: "No: con le maschere attive ogni predizione è casuale e due chiamate sullo stesso ingresso danno risultati diversi. (Tenerlo acceso e mediare molte predizioni è una tecnica a sé, il Monte Carlo dropout, usata per stimare l'incertezza.)"
+    },
+    {
+      text: "Con tutte le unità accese e senza altre correzioni.",
+      correct: true,
+      explanation: "Giusto: la scalatura $1/(1-p)$ è già stata applicata in addestramento, quindi in inferenza $\\tilde{\\mathbf{a}} = \\mathbf{a}$."
+    },
+    {
+      text: "Con tutte le unità accese, ma moltiplicando i pesi per $1-p = 0.7$.",
+      explanation: "No, non con il dropout invertito: si correggerebbe due volte. La moltiplicazione dei pesi per $1-p$ in inferenza serve nella variante storica, quella senza scalatura in addestramento."
+    },
+    {
+      text: "Spegnendo sempre le stesse unità, scelte una volta per tutte, in proporzione $30\\%$.",
+      explanation: "No: una rete con il $30\\%$ delle unità tolte in modo fisso è una sola delle sotto-reti, non l'ensemble, e le sue predizioni sarebbero peggiori."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul dropout sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "La loss di addestramento misurata con il dropout acceso è in genere più alta di quella misurata sugli stessi dati con il dropout spento.",
+      correct: true,
+      explanation: "Corretto: con il dropout acceso ogni predizione usa una sotto-rete casuale e rumorosa. Nel laboratorio, a $p = 0.5$, è circa $0.14$ contro $0.07$."
+    },
+    {
+      text: "Una rete con $n$ unità spegnibili contiene $2^n$ sotto-reti che condividono gli stessi pesi.",
+      correct: true,
+      explanation: "Corretto: ogni maschera in $\\{0, 1\\}^n$ definisce una sotto-rete diversa. Nel laboratorio $n = 64$ e $2^{64} \\approx 1.8\\cdot 10^{19}$."
+    },
+    {
+      text: "Con $p$ troppo alta la rete va in underfitting: non riesce a imparare nemmeno i dati di addestramento.",
+      correct: true,
+      explanation: "Corretto: a $p = 0.8$ restano accese in media $6.4$ unità su $32$ e il rumore $p/(1-p) = 4$ volte $a^2$ è alto. Nel laboratorio la loss di addestramento resta intorno a $0.35$, ben oltre il rumore $\\sigma^2 = 0.09$."
+    },
+    {
+      text: "Più $p$ è alta, meglio la rete generalizza: conviene scegliere $p$ vicina a $1$.",
+      explanation: "No: oltre un certo valore il dropout toglie troppa capacità. Esiste un compromesso, come per la capacità del modello nella lezione 3.1."
+    },
+    {
+      text: "Il dropout riduce il numero di parametri del modello finale.",
+      explanation: "No: in inferenza si usa la rete completa con tutti i suoi parametri. Il dropout cambia come si addestra, non quanti parametri ci sono."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con $p = 0.8$ una rete ha $\mathcal{L}_{\mathrm{train}} = 0.35$ e $\mathcal{L}_{\mathrm{val}} = 0.39$, mentre il rumore irriducibile è $\sigma^2 = 0.09$. Che cosa suggeriscono questi numeri?"
+  options={[
+    {
+      text: "Overfitting: conviene aumentare $p$ ancora.",
+      explanation: "No: l'overfitting ha un gap grande tra le due loss, qui il gap è solo circa $0.03$."
+    },
+    {
+      text: "Tutto bene: le due loss sono vicine, quindi la rete generalizza.",
+      explanation: "No: sono vicine, ma entrambe sono molto sopra il rumore $0.09$. Una buona rete dovrebbe arrivare vicino a $\\sigma^2$ almeno sui dati di addestramento."
+    },
+    {
+      text: "Underfitting: $p$ è troppo alta e conviene ridurla, per esempio a $0.5$.",
+      correct: true,
+      explanation: "Giusto: la rete non riesce nemmeno a seguire i punti di addestramento ($0.35 > 1.5\\,\\sigma^2$). Nel laboratorio, riducendo $p$ da $0.8$ a $0.5$, la loss di addestramento scende a circa $0.07$ e quella di validazione a circa $0.12$."
+    },
+    {
+      text: "Non si può dire nulla senza i dati di test.",
+      explanation: "No: il diagnostico viene dalle curve di addestramento e validazione. Il test set serve solo alla fine, per riportare un numero onesto (lezione 3.1)."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Media e varianza di una unità con maschera">
+
+Un'unità ha attivazione $a = 3.2$ e il dropout ha $p = 0.2$.
+
+**(a)** Quali valori assume l'uscita dell'unità senza scalatura, e con quali probabilità? Quanto vale la sua media?
+
+**(b)** Ripeti con la scalatura $1/(1-p)$: valori, probabilità e media.
+
+**(c)** Calcola la varianza dell'uscita scalata dalla definizione e confrontala con $a^2\,\dfrac{p}{1-p}$.
+
+**(d)** Quanto vale il fattore $1/(1-p)$ per $p = 0.5$ e per $p = 0.8$, e quanto vale $p/(1-p)$?
+
+<Hint>
+
+La maschera vale $1$ con probabilità $1-p$ e $0$ con probabilità $p$. La varianza è $\mathbb{E}[x^2] - (\mathbb{E}[x])^2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** L'uscita vale $0$ con probabilità $p = 0.2$ e $3.2$ con probabilità $1-p = 0.8$. La media è $0.8\cdot 3.2 = 2.56$, cioè $(1-p)\,a$: più piccola dell'attivazione originale, di un fattore $0.8$.
+
+**(b)** Con la scalatura i valori sono $0$ e $3.2/(1-0.2) = 4$, con le stesse probabilità $0.2$ e $0.8$. La media è $0.8\cdot 4 = 3.2 = a$: il valore atteso è quello originale. È la risposta alla domanda «perché $1/(1-p)$»: è il numero per cui la media torna uguale ad $a$.
+
+**(c)** La media quadratica è $\mathbb{E}[x^2] = 0.8\cdot 4^2 = 12.8$, quindi la varianza è
+
+$$
+\mathrm{Var} = 12.8 - 3.2^2 = 12.8 - 10.24 = 2.56
+$$
+
+La formula dà
+
+$$
+a^2\,\frac{p}{1-p} = 10.24\cdot\frac{0.2}{0.8} = 10.24\cdot 0.25 = 2.56
+$$
+
+e i due risultati coincidono.
+
+**(d)** Per $p = 0.5$: $1/(1-p) = 2$ e $p/(1-p) = 1$. Per $p = 0.8$: $1/(1-p) = 5$ e $p/(1-p) = 4$. La varianza relativa $\mathrm{Var}/a^2$ passa da $0.25$ a $1$ a $4$: più $p$ è alta, più la singola estrazione è rumorosa.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un neurone con tre ingressi">
+
+Un neurone riceve tre attivazioni $\mathbf{a} = (2,\ 4,\ 1)$ con pesi $\mathbf{w} = (1,\ -0.5,\ 2)$ e bias $0$. Il dropout ha $p = 0.2$ e le tre maschere sono indipendenti.
+
+**(a)** Calcola $z = \mathbf{w}^{\top}\mathbf{a}$ in inferenza (tutte le unità accese).
+
+**(b)** Calcola il valore atteso di $z$ in addestramento **con** la scalatura $1/(1-p)$ e **senza** scalatura.
+
+**(c)** Calcola la varianza di $z$ in addestramento con la scalatura.
+
+**(d)** Senza scalatura, per quale fattore è «troppo grande» $z$ in inferenza rispetto alla media vista in addestramento? E se la stessa cosa succedesse in due strati consecutivi con attivazioni ReLU e bias nulli?
+
+<Hint>
+
+Per la media usa la linearità: $\mathbb{E}[z] = \sum_j w_j\,\mathbb{E}[\tilde a_j]$. Per la varianza, con maschere indipendenti, $\mathrm{Var}(z) = \sum_j w_j^2\,\mathrm{Var}(\tilde a_j)$ e $\mathrm{Var}(\tilde a_j) = a_j^2\,p/(1-p)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = 1\cdot 2 - 0.5\cdot 4 + 2\cdot 1 = 2 - 2 + 2 = 2$.
+
+**(b)** Con la scalatura $\mathbb{E}[\tilde a_j] = a_j$, quindi $\mathbb{E}[z] = \sum_j w_j a_j = 2$: lo stesso valore dell'inferenza. Senza scalatura $\mathbb{E}[\tilde a_j] = (1-p)\,a_j = 0.8\,a_j$, quindi $\mathbb{E}[z] = 0.8\cdot 2 = 1.6$.
+
+**(c)** I termini $w_j a_j$ valgono $2$, $-2$ e $2$, con quadrati $4$, $4$ e $4$. Con il fattore $p/(1-p) = 0.25$:
+
+$$
+\mathrm{Var}(z) = 0.25\,(4 + 4 + 4) = 3, \qquad \text{deviazione standard } \sqrt{3} \approx 1.73
+$$
+
+La singola estrazione può quindi cadere lontano dalla media $2$: è il rumore regolarizzante del dropout. (Si può controllare con le $2^3 = 8$ maschere possibili.)
+
+**(d)** In inferenza $z = 2$, in addestramento senza scalatura la media è $1.6$: il rapporto è $2/1.6 = 1.25 = 1/(1-p)$. In due strati consecutivi, con ReLU (omogenea) e bias nulli, i due fattori si moltiplicano: $1.25^2 = 1.5625$, cioè le attivazioni dell'uscita sono circa il $56\%$ più grandi di quelle viste in addestramento. Per $p = 0.5$ il fattore sarebbe $4$ e per $p = 0.8$ sarebbe $25$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il dropout su un modello lineare">
+
+Un modello lineare ha due feature $\mathbf{x} = (2,\ 1)$, pesi $\mathbf{w} = (1,\ 1)$ e il bersaglio è $y = 2$. Si applica il dropout invertito alle due feature con $p = 0.5$.
+
+**(a)** Elenca le quattro maschere possibili con le loro probabilità, la predizione $\hat y$ e l'errore quadratico $(y - \hat y)^2$ di ciascuna.
+
+**(b)** Calcola l'errore quadratico atteso.
+
+**(c)** Verifica il risultato con la formula
+
+$$
+\big(y - \mathbf{w}^{\top}\mathbf{x}\big)^2 + \frac{p}{1-p}\sum_j w_j^2 x_j^2
+$$
+
+
+**(d)** Quale parte dell'errore atteso è la «penalità» introdotta dal dropout?
+
+<Hint>
+
+Con $p = 0.5$ ogni maschera ha probabilità $1/4$ e $\hat y = \dfrac{w_1 m_1 x_1 + w_2 m_2 x_2}{1-p}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $1/(1-p) = 2$ si ha $\hat y = 2\,(m_1\cdot 2 + m_2\cdot 1) = 4\,m_1 + 2\,m_2$, e ogni maschera ha probabilità $1/4$:
+
+- $(m_1, m_2) = (0, 0)$: $\hat y = 0$, errore $(2-0)^2 = 4$
+- $(0, 1)$: $\hat y = 2$, errore $0$
+- $(1, 0)$: $\hat y = 4$, errore $(2-4)^2 = 4$
+- $(1, 1)$: $\hat y = 6$, errore $(2-6)^2 = 16$
+
+**(b)** La media degli errori è $(4 + 0 + 4 + 16)/4 = 24/4 = 6$.
+
+**(c)** Qui $\mathbf{w}^{\top}\mathbf{x} = 3$, quindi $(y - \mathbf{w}^{\top}\mathbf{x})^2 = (2-3)^2 = 1$. La penalità è $\dfrac{0.5}{0.5}\,(1\cdot 4 + 1\cdot 1) = 5$. La somma è $1 + 5 = 6$, come in (b).
+
+**(d)** La penalità è il termine $\dfrac{p}{1-p}\sum_j w_j^2 x_j^2 = 5$: è la varianza di $\hat y$ dovuta alle maschere. Nota che $\hat y$ ha media $3$ (l'errore del modello «medio» è solo $1$) e che quasi tutto l'errore atteso, $5$ su $6$, viene dal rumore delle maschere: per ridurlo servono pesi più piccoli, soprattutto sulle feature grandi, ed è questo il senso in cui il dropout è un regolarizzatore.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il dropout invertito" starter={starter} solution={solution} tests={tests}>
+
+Scrivi due funzioni. `dropout_forward(a, p, rng, training=True)` riceve le attivazioni `a` (array NumPy), la probabilità `p` di spegnere ogni unità e un generatore `rng` (`np.random.default_rng`). Deve restituire la coppia `(out, mask)`: `mask` ha la forma di `a` e vale `0` sulle unità spente e `1/(1 - p)` su quelle accese, e `out = a * mask`. Con `training=False` non si spegne nulla (maschera tutta `1`, `out` è una copia di `a`). `a` non va modificato, e un `p` fuori da $[0, 1)$ deve sollevare `ValueError`. `dropout_backward(dout, mask)` restituisce il gradiente rispetto ad `a`.
+
+Il codice è già impostato: devi scrivere le righe segnate TODO. Estrai prima `keep = rng.random(a.shape) >= p` (ogni unità resta accesa con probabilità $1-p$) e poi costruisci la maschera scalata. Premi *Esegui* per vedere una maschera di prova e *Verifica* per lanciare i test.
+
+Poi sperimenta: calcola la media di `out` su molte righe uguali a `a` e verifica che torni vicina ad `a`; prova a togliere il fattore `1/(1 - p)` e guarda che cosa cambia.
+
+</CodeExercise>
+
+</ExerciseGroup>

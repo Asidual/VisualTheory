@@ -1,0 +1,200 @@
+## Intuizione
+
+Nella lezione 2.2 la discesa del gradiente faceva un passo dopo aver calcolato la pendenza di $\mathcal{L}$, come se la pendenza fosse un'informazione gratuita. In una rete vera non lo è. La loss è la media degli errori su tutti gli $N$ esempi di addestramento (lezione 2.1), quindi il suo gradiente è la media di $N$ gradienti, e per calcolarlo bisogna far passare nella rete l'intero dataset. Con milioni di esempi un solo passo costerebbe minuti, e per addestrare una rete ne servono decine di migliaia.
+
+L'idea è fidarsi di un campione. Un sondaggio non intervista tutti gli elettori: ne interroga qualche centinaio scelti a caso e ne ricava una stima. Allo stesso modo, a ogni passo peschi a caso $B$ esempi, un **mini-batch** (*mini-batch*), calcoli il gradiente solo su quelli e lo usi al posto del gradiente vero. Questa stima ha due proprietà che governano tutta la lezione:
+
+- è **onesta**: poiché gli esempi sono scelti a caso, in media la stima coincide con il gradiente esatto. Non ha un errore sistematico, solo un errore casuale (si dice che è *non distorta*, *unbiased*);
+- è **rumorosa**: ogni campione è diverso dagli altri, quindi la direzione stimata balla attorno a quella giusta. Più esempi usi, meno balla, ma più costa.
+
+La dimensione del batch $B$ è dunque una manopola tra due estremi. Con $B = N$ ottieni la discesa del gradiente della lezione 2.2: un solo aggiornamento, perfettamente informato e molto costoso. Con $B = 1$ ottieni l'**SGD puro** (*stochastic gradient descent*): ogni esempio produce un aggiornamento subito, ma ciascuno è molto disturbato. In mezzo sta la pratica quotidiana. Quando la rete ha visto una volta tutti gli esempi si dice che è passata **un'epoca** (*epoch*): è l'unità di misura naturale di "quanto si è addestrato".
+
+Nell'anteprima in cima alla pagina cambia $B$ e guarda tre percorsi che partono dallo stesso punto con lo stesso $\eta$: il batch intero scende dritto, gli altri due ballano. Il resto della lezione spiega *quanto* ballano e perché, e che cosa ci si guadagna in cambio. Il rumore non sparisce vicino al minimo: nella lezione 2.6 vedrai come spegnerlo gradualmente facendo calare $\eta$, e nella 2.5 come gli ottimizzatori lo filtrano.
+
+<Callout type="notation">
+
+- $N$ è il numero di esempi di addestramento; $\ell_i(\boldsymbol{\theta})$ è la perdita del solo esempio $i$, e $\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\ell_i(\boldsymbol{\theta})$ è la loss complessiva (lezione 2.1).
+- $B$ è la **dimensione del batch** (*batch size*), con $1 \le B \le N$. $\mathcal{B}_k$ è l'insieme degli indici degli esempi scelti all'iterazione $k$, e ha $B$ elementi.
+- $k$ conta le **iterazioni**, cioè gli aggiornamenti di $\boldsymbol{\theta}$: è l'indice $t$ della lezione 2.2 con un altro nome, perché qui $t$ non serve. $\boldsymbol{\theta}_k$ sono i parametri dopo $k$ aggiornamenti.
+- $\mathbf{g}_k$ è la **stima del gradiente** calcolata sul mini-batch; $\nabla\mathcal{L}(\boldsymbol{\theta}_k)$ è il gradiente esatto. Il loro scarto $\boldsymbol{\xi}_k = \mathbf{g}_k - \nabla\mathcal{L}(\boldsymbol{\theta}_k)$ è il **rumore del gradiente** (*gradient noise*).
+- $\lceil a \rceil$ è l'arrotondamento per eccesso: $\lceil 2.1 \rceil = 3$.
+
+</Callout>
+
+## Formalizzazione
+
+### La stima del gradiente e la regola di aggiornamento
+
+Il gradiente esatto è la media dei gradienti dei singoli esempi; la stima su un mini-batch è la media sui soli esempi scelti:
+
+$$
+\nabla\mathcal{L}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\nabla\ell_i(\boldsymbol{\theta}), \qquad
+\mathbf{g}_k = \frac{1}{B}\sum_{i\in\mathcal{B}_k}\nabla\ell_i(\boldsymbol{\theta}_k)
+$$
+
+La regola di aggiornamento è quella di sempre, con $\mathbf{g}_k$ al posto del gradiente vero:
+
+$$
+\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k
+$$
+
+Tre casi hanno un nome. Con $B = N$ si ha la discesa del gradiente a **batch intero** (*full batch*) della lezione 2.2. Con $B = 1$ si ha l'**SGD puro**. Con $1 < B < N$ si ha la discesa a **mini-batch**, che è ciò che quasi tutti intendono, nella pratica, quando dicono "SGD".
+
+Un esempio con numeri piccoli. Prendiamo la regressione lineare del laboratorio, con perdita per esempio $\ell_i = (w x_i + b - y_i)^2$ e parametri $\boldsymbol{\theta} = (w, b)$. Il gradiente di un esempio è $\nabla\ell_i = 2\,(w x_i + b - y_i)\,(x_i,\ 1)$. Quattro punti $(x_i, y_i)$: $(-1,-1)$, $(0,1)$, $(1,1)$, $(2,4)$, e partenza $\boldsymbol{\theta}_0 = (0, 0)$. Con $w = b = 0$ gli errori $w x_i + b - y_i$ valgono $1,\ -1,\ -1,\ -4$ e i quattro gradienti sono
+
+$$
+\nabla\ell_1 = (-2,\ 2),\quad \nabla\ell_2 = (0,\ -2),\quad \nabla\ell_3 = (-2,\ -2),\quad \nabla\ell_4 = (-16,\ -8)
+$$
+
+Il gradiente esatto è la loro media, $\nabla\mathcal{L} = (-5,\ -2.5)$. Un mini-batch di $B = 2$ con gli esempi $\{1, 4\}$ dà invece $\mathbf{g}_0 = \big(\tfrac{-2-16}{2},\ \tfrac{2-8}{2}\big) = (-9,\ -3)$: non è il gradiente esatto, ma punta nello stesso senso generale (entrambe le componenti sono negative). Con $\eta = 0.1$ il passo porta a $\boldsymbol{\theta}_1 = (0.9,\ 0.3)$ invece di $(0.5,\ 0.25)$: un po' sbagliato, ma nella direzione giusta e senza aver letto tutti i dati.
+
+### Iterazioni ed epoche
+
+All'inizio di ogni epoca si mescolano gli indici $1,\dots,N$ e li si taglia in blocchi consecutivi di $B$ esempi; l'ultimo blocco è più piccolo se $B$ non divide $N$. Ogni esempio compare così esattamente una volta per epoca (si pesca *senza reinserimento*, *without replacement*), e le iterazioni di un'epoca sono
+
+$$
+\text{iterazioni per epoca} = \left\lceil \frac{N}{B} \right\rceil, \qquad \text{iterazioni totali} = \text{epoche} \times \left\lceil \frac{N}{B} \right\rceil
+$$
+
+Esempio: $N = 50\,000$ e $B = 128$. Il rapporto è $50\,000/128 = 390.625$, quindi un'epoca ha $391$ iterazioni: $390$ batch da $128$ esempi (cioè $49\,920$) e uno finale da $80$. Trenta epoche sono $30 \cdot 391 = 11\,730$ aggiornamenti. Nel laboratorio $N = 100$:
+
+$$
+\begin{array}{c|cccc}
+B & 1 & 4 & 16 & 100 \\ \hline
+\lceil 100/B \rceil & 100 & 25 & 7 & 1
+\end{array}
+$$
+
+Il costo di un'iterazione è proporzionale a $B$ (si calcolano $B$ gradienti di esempio), quindi **un'epoca costa sempre $N$ gradienti, qualunque sia $B$**. Ciò che cambia è in quanti aggiornamenti si spezza quel lavoro: uno solo, ben informato, con $B = N$; $N$ aggiornamenti molto disturbati con $B = 1$.
+
+<Callout type="mistake">
+
+**Iterazione ed epoca non sono la stessa cosa.** "Ho addestrato per 1000 iterazioni" non dice quanti dati la rete ha visto. Con $N = 60\,000$ e $B = 32$, 1000 iterazioni leggono $32\,000$ esempi: poco più di mezza epoca ($\approx 0.53$). Con $B = 512$ la stessa cifra sono $512\,000$ esempi, cioè $\approx 8.5$ epoche. Quando confronti due addestramenti con batch diversi, fallo per epoca (o per esempi visti), non per iterazione. Nel laboratorio il pulsante "Per epoca" fa proprio questo.
+
+</Callout>
+
+In pratica $B$ si sceglie tra $32$ e qualche centinaio, quasi sempre una potenza di due perché le schede grafiche ne sfruttano meglio la memoria, e il limite superiore lo decide la memoria disponibile: tutto il mini-batch (con le attivazioni intermedie) deve starci.
+
+## Derivazione
+
+Quattro domande: (1) la stima $\mathbf{g}_k$ è giusta in media? (2) quanto è rumorosa? (3) che cosa fa il rumore alla discesa? (4) dove si ferma la discesa, se il rumore non sparisce?
+
+### Passo 1: il gradiente del mini-batch è non distorto
+
+Sia $I$ un indice scelto uniformemente tra $1,\dots,N$. Il suo valore atteso è
+
+$$
+\mathbb{E}\big[\nabla\ell_I(\boldsymbol{\theta})\big] = \sum_{i=1}^{N}\frac{1}{N}\,\nabla\ell_i(\boldsymbol{\theta}) = \nabla\mathcal{L}(\boldsymbol{\theta})
+$$
+
+Un mini-batch ha $B$ indici $I_1,\dots,I_B$. Ognuno, preso da solo, è uniforme su $\{1,\dots,N\}$, sia che si peschi con reinserimento sia che si peschi senza (la prima, la seconda, … posizione di una permutazione casuale sono tutte uniformi). Per la linearità del valore atteso, che non richiede indipendenza,
+
+$$
+\mathbb{E}[\mathbf{g}] = \frac{1}{B}\sum_{j=1}^{B}\mathbb{E}\big[\nabla\ell_{I_j}(\boldsymbol{\theta})\big] = \nabla\mathcal{L}(\boldsymbol{\theta})
+$$
+
+Possiamo quindi scrivere $\mathbf{g}_k = \nabla\mathcal{L}(\boldsymbol{\theta}_k) + \boldsymbol{\xi}_k$ con $\mathbb{E}[\boldsymbol{\xi}_k] = \mathbf{0}$, dove l'attesa è sulla scelta del batch, a $\boldsymbol{\theta}_k$ fissato. Verifica sull'esempio dei quattro punti: i sei possibili batch di $B = 2$ danno i gradienti
+
+$$
+\{1,2\}\!:(-1,\,0),\ \ \{1,3\}\!:(-2,\,0),\ \ \{1,4\}\!:(-9,\,-3),\ \ \{2,3\}\!:(-1,\,-2),\ \ \{2,4\}\!:(-8,\,-5),\ \ \{3,4\}\!:(-9,\,-5)
+$$
+
+e la loro media è $\big(\tfrac{-30}{6},\ \tfrac{-15}{6}\big) = (-5,\ -2.5)$, esattamente il gradiente completo.
+
+### Passo 2: la varianza scala come $1/B$
+
+Il rumore di un singolo esempio è quanto $\nabla\ell_i$ si discosta dalla media. Lo riassume la matrice di covarianza dei gradienti per esempio
+
+$$
+\boldsymbol{\Sigma}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\big(\nabla\ell_i - \nabla\mathcal{L}\big)\big(\nabla\ell_i - \nabla\mathcal{L}\big)^{\top},
+\qquad \operatorname{tr}\boldsymbol{\Sigma} = \frac{1}{N}\sum_{i=1}^{N}\big\|\nabla\ell_i - \nabla\mathcal{L}\big\|^2
+$$
+
+La media di $B$ estrazioni *indipendenti* (con reinserimento) ha covarianza $\boldsymbol{\Sigma}/B$: è la regola per la varianza della media di variabili indipendenti. Quindi
+
+$$
+\mathbb{E}\|\boldsymbol{\xi}\|^2 = \frac{\operatorname{tr}\boldsymbol{\Sigma}}{B}
+$$
+
+Se invece si pesca senza reinserimento, come in un'epoca mescolata, il risultato si moltiplica per la correzione di popolazione finita $\frac{N-B}{N-1}$: vale $1$ per $B = 1$ e $0$ per $B = N$ (con l'intero dataset non c'è alcun rumore). Sull'esempio dei quattro punti: $\operatorname{tr}\boldsymbol{\Sigma} = 53.75$. Per $B = 2$ con reinserimento sarebbe $53.75/2 = 26.875$; senza reinserimento diventa $26.875\cdot\frac{2}{3} \approx 17.92$. I sei batch del passo 1 hanno scarti quadratici dal gradiente esatto $22.25$, $15.25$, $16.25$, $16.25$, $15.25$, $22.25$, con media $107.5/6 \approx 17.92$: coincide.
+
+<Callout type="insight">
+
+L'ampiezza tipica del rumore è $\sqrt{\operatorname{tr}\boldsymbol{\Sigma}/B}$, cioè **proporzionale a $1/\sqrt{B}$**. Per dimezzarla bisogna quadruplicare $B$, e quindi il costo di ogni iterazione; per dividerla per dieci serve un batch cento volte più grande. I rendimenti sono decrescenti: i primi esempi del batch tolgono molto rumore, gli ultimi pochissimo.
+
+</Callout>
+
+### Passo 3: un passo scende in media, ma con un costo di rumore
+
+Usiamo il lemma di discesa della lezione 2.2 (nel riquadro sulla convergenza): se il gradiente di $\mathcal{L}$ è $L$-Lipschitz, $\mathcal{L}(\mathbf{b}) \le \mathcal{L}(\mathbf{a}) + \nabla\mathcal{L}(\mathbf{a})^{\top}(\mathbf{b}-\mathbf{a}) + \frac{L}{2}\|\mathbf{b}-\mathbf{a}\|^2$. Con $\mathbf{a} = \boldsymbol{\theta}_k$ e $\mathbf{b} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k$:
+
+$$
+\mathcal{L}(\boldsymbol{\theta}_{k+1}) \le \mathcal{L}(\boldsymbol{\theta}_k) - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_k)^{\top}\mathbf{g}_k + \frac{L\eta^2}{2}\|\mathbf{g}_k\|^2
+$$
+
+Prendiamo il valore atteso rispetto alla scelta del batch. Per il passo 1, $\mathbb{E}[\mathbf{g}_k] = \nabla\mathcal{L}$, quindi il termine lineare diventa $-\eta\|\nabla\mathcal{L}\|^2$. Per un vettore casuale $\mathbb{E}\|\mathbf{g}\|^2 = \|\mathbb{E}\mathbf{g}\|^2 + \mathbb{E}\|\mathbf{g} - \mathbb{E}\mathbf{g}\|^2$, e per il passo 2 il secondo addendo è $\operatorname{tr}\boldsymbol{\Sigma}/B$ (o meno, senza reinserimento):
+
+$$
+\mathbb{E}\big[\mathcal{L}(\boldsymbol{\theta}_{k+1})\big] \le \mathcal{L}(\boldsymbol{\theta}_k) - \eta\Big(1 - \frac{L\eta}{2}\Big)\|\nabla\mathcal{L}(\boldsymbol{\theta}_k)\|^2 + \frac{L\eta^2}{2}\cdot\frac{\operatorname{tr}\boldsymbol{\Sigma}}{B}
+$$
+
+Il secondo termine è la discesa, e come nella lezione 2.2 è proporzionale a $\|\nabla\mathcal{L}\|^2$. Il terzo è una **penalità di rumore**: positiva, proporzionale a $\eta^2/B$ e, soprattutto, **indipendente dal gradiente**. Lontano dal minimo $\|\nabla\mathcal{L}\|^2$ è grande e la discesa vince. Avvicinandosi al minimo il gradiente tende a zero, la discesa si spegne, ma la penalità resta: a un certo punto le due si bilanciano e la loss smette di scendere. È il **livello di rumore** (*noise floor*), e ci dice anche come abbassarlo: riducendo $\eta$ (la penalità cala col quadrato, la discesa solo linearmente) oppure aumentando $B$.
+
+### Passo 4: dove si ferma, su una parabola
+
+Per una stima quantitativa studiamo il caso modello della lezione 2.2, la parabola $f(\Delta) = \frac{\lambda}{2}\Delta^2$ con $\Delta$ distanza dal minimo, e supponiamo che il rumore del gradiente sia a media nulla, indipendente da un passo all'altro e con varianza costante $s^2/B$ (dove $s^2$ è la varianza del gradiente di un singolo esempio). L'aggiornamento è
+
+$$
+\Delta_{k+1} = (1 - \eta\lambda)\,\Delta_k - \eta\,\xi_k, \qquad \mathbb{E}[\xi_k] = 0,\quad \operatorname{Var}(\xi_k) = \frac{s^2}{B}
+$$
+
+Prendiamo la varianza $v_k = \mathbb{E}[\Delta_k^2]$. Poiché $\xi_k$ è indipendente da $\Delta_k$ e ha media nulla, il doppio prodotto sparisce e
+
+$$
+v_{k+1} = (1 - \eta\lambda)^2\,v_k + \frac{\eta^2 s^2}{B}
+$$
+
+Se $|1 - \eta\lambda| < 1$, cioè $0 < \eta < 2/\lambda$ come nella lezione 2.2, $v_k$ converge al punto fisso $v$ che soddisfa $v = (1-\eta\lambda)^2 v + \eta^2 s^2/B$. Raccogliendo $v$ e usando $1 - (1-\eta\lambda)^2 = \eta\lambda(2 - \eta\lambda)$:
+
+$$
+v = \frac{\eta\, s^2}{B\,\lambda\,(2 - \eta\lambda)}, \qquad \mathbb{E}\big[f(\Delta)\big] = \frac{\lambda}{2}\,v = \frac{\eta\, s^2}{2B\,(2 - \eta\lambda)} \;\approx\; \frac{\eta\, s^2}{4B} \quad\text{per }\eta\lambda\ll 1
+$$
+
+Il risultato è il cuore della lezione: **con $\eta$ costante l'SGD non converge al minimo, ma a una nuvola attorno ad esso, il cui "spessore" è proporzionale a $\eta/B$**. Il transitorio, invece, decade come nella discesa del gradiente, cioè come $(1-\eta\lambda)^{2k}$: il rumore non rallenta la discesa, mette solo un pavimento sotto la loss. Per convergere davvero bisogna far tendere $\eta$ a zero (lezione 2.6) oppure $B$ a $N$.
+
+Un controllo numerico con $\lambda = 2$, $s^2 = 4$, $B = 4$ e $\eta = 0.1$: la ricorsione è $v = 0.8^2 v + 0.01 \cdot 4/4$, cioè $0.36\,v = 0.01$ e $v \approx 0.0278$; la formula dà $0.1\cdot 4/(4\cdot 2\cdot 1.8) = 0.4/14.4 \approx 0.0278$.
+
+### Passo 5: i numeri del laboratorio
+
+Nel laboratorio gli ingressi $x_i$ sono standardizzati (media $0$, varianza $1$), quindi la Hessiana di $\mathcal{L}$ è $2\mathbf{I}$: curvatura $\lambda = 2$ in entrambe le direzioni, curve di livello circolari e $\mathcal{L}(\boldsymbol{\theta}) - \mathcal{L}^{*} = \|\boldsymbol{\theta} - \boldsymbol{\theta}^{*}\|^2$ (con $\mathcal{L}^{*}$ il minimo). Nel minimo, il gradiente dell'esempio $i$ è $2 r_i\,(x_i, 1)$ con $r_i$ l'errore dell'esempio, la cui varianza è circa $\mathcal{L}^{*}$. Poiché $\mathbb{E}[x^2] = 1$, ogni componente ha varianza $s^2 \approx 4\mathcal{L}^{*}$. Sostituendo nel passo 4 e sommando le due componenti ($w$ e $b$):
+
+$$
+\mathcal{L} - \mathcal{L}^{*} \;\approx\; 2\cdot\frac{\eta\cdot 4\mathcal{L}^{*}}{2B\,(2 - 2\eta)} \;=\; \frac{2\,\eta\,\mathcal{L}^{*}}{B\,(1 - \eta)}
+$$
+
+I dati del laboratorio hanno $\mathcal{L}^{*} \approx 0.619$. Per lo scenario *Medio* ($\eta = 0.2$, $B = 4$) la formula dà $2\cdot 0.2\cdot 0.619/(4\cdot 0.8) \approx 0.077$; misurando lo scarto medio su 40 mescolamenti diversi si trova $\approx 0.080$. Per $B = 16$ la formula dà $0.019$ e la misura $0.020$. È una stima, non un'identità: sbaglia al più di un fattore due nei casi provati ($\eta = 0.1$ e $B = 1$: formula $0.14$, misura $0.17$; $\eta = 0.05$ e $B = 4$: formula $0.016$, misura $0.008$). Trascura la correzione $\frac{N-B}{N-1}$ del passo 2, quindi sovrastima il rumore quando $B$ è una frazione non piccola di $N$; e vale solo per $\eta$ abbastanza piccolo da stare lontano dal limite di stabilità, discusso qui sotto.
+
+Un'altra conseguenza si vede nello scenario *Difficile*. Anche se il gradiente medio è perfettamente stabile ($\eta < 1$ per la curvatura $2$), un singolo esempio $i$ ha una curvatura propria $2(x_i^2 + 1)$: per $x_i = 1$ vale $4$, e il passo $\eta\cdot 4$ supera il limite $2$ della lezione 2.2 appena $\eta > 0.5$; per l'esempio più estremo dei dati, $|x_i| \approx 2.84$, vale $\approx 18$ e basta $\eta > 0.11$. Con $B = 1$ ogni passo si comporta come la discesa sulla perdita di un solo esempio. Non c'è una soglia netta (dipende da quali esempi capitano), ma con $\eta = 0.6$ l'esplosione è sistematica: 5 mescolamenti su 5, in 20 iterazioni con il primo. Con $B$ grande la curvatura media del batch si avvicina a quella del dataset, $2$, e il limite risale verso $\eta < 1$: il batch intero converge con lo stesso $\eta$.
+
+## Il rumore: nemico e alleato
+
+**Il costo.** Il livello di rumore $\propto \eta/B$ è il motivo per cui si fa decadere $\eta$ durante l'addestramento (lezione 2.6) e per cui, con $\eta$ alto e $B$ piccolo, la discesa può esplodere (scenario *Difficile*).
+
+**Il guadagno, a parità di calcolo.** Confrontiamo le tre varianti dopo un'epoca, cioè dopo aver letto $N = 100$ esempi, con $\eta = 0.1$ e partenza a $\mathcal{L} - \mathcal{L}^{*} = 4.81$. Il batch intero ha fatto *un* aggiornamento: lo scarto è ancora $\approx 3.1$. Il mini-batch con $B = 16$ ne ha fatti $7$ ed è già a $\approx 0.19$, e l'SGD puro ne ha fatti $100$ ed è a $\approx 0.23$ (valori medi su 20 mescolamenti). Nelle fasi iniziali, quando il gradiente è grande rispetto al rumore, avere molti aggiornamenti approssimati batte avere pochi aggiornamenti esatti. Più avanti il rumore diventa il collo di bottiglia e conviene ridurlo: aumentando $B$ o diminuendo $\eta$. Per questo si vedono addestramenti con $\eta$ che cala.
+
+**Altri effetti, più sfumati.** Il rumore aiuta a uscire dai punti di sella e dai plateau (lezione 2.2): una perturbazione casuale basta a rompere l'equilibrio. Molti lavori osservano anche che batch molto grandi, a parità di epoche, possono generalizzare peggio, e interpretano il rumore come una forma di regolarizzazione implicita; il risultato dipende però da come si regolano $\eta$ e il resto, quindi è una tendenza e non una legge.
+
+<Callout type="deep-dive" title="La regola di scala lineare">
+
+Dal passo 4 il livello di rumore dipende da $\eta$ e $B$ solo attraverso il rapporto $\eta/B$. Se si moltiplica il batch per $c$ e si moltiplica anche $\eta$ per $c$, il rapporto non cambia, e con esso (in questo modello) il livello di rumore. Nel costo: $c$ volte più esempi per iterazione, ma $c$ volte meno iterazioni per epoca, quindi lo stesso lavoro per epoca. In pratica ci si può permettere batch più grandi (e quindi più parallelismo sulle schede grafiche) senza cambiare il comportamento dell'addestramento. Questa **regola di scala lineare** (*linear scaling rule*) è un'euristica empirica, usata per esempio da Goyal e colleghi (2017) per addestrare una rete sul dataset ImageNet con batch da migliaia di esempi: funziona entro certi limiti, ed è di solito accompagnata da un periodo iniziale in cui $\eta$ cresce gradualmente (*warmup*, lezione 2.6). Oltre un certo $B$ il modello smette di valere: il rumore non è più il fattore che limita la velocità.
+
+</Callout>
+
+## Riepilogo
+
+- La loss è una media su $N$ esempi, e il suo gradiente costa $N$ gradienti. Con $\mathbf{g}_k = \frac{1}{B}\sum_{i\in\mathcal{B}_k}\nabla\ell_i(\boldsymbol{\theta}_k)$ lo si stima su $B$ esempi e si aggiorna $\boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k - \eta\,\mathbf{g}_k$.
+- $B = N$ è la discesa a batch intero, $B = 1$ è l'SGD puro, in mezzo c'è il mini-batch. Un'epoca è un passaggio su tutti i dati e ha $\lceil N/B\rceil$ iterazioni; costa sempre $N$ gradienti.
+- La stima è **non distorta** ($\mathbb{E}[\mathbf{g}_k] = \nabla\mathcal{L}$) ma **rumorosa**: la varianza vale $\operatorname{tr}\boldsymbol{\Sigma}/B$, quindi l'ampiezza del rumore scala come $1/\sqrt{B}$.
+- Il rumore mette un pavimento alla loss, proporzionale a $\eta/B$: l'SGD con $\eta$ costante non converge al minimo ma gira attorno ad esso. Si abbassa riducendo $\eta$ o aumentando $B$.
+- A parità di calcolo, molti aggiornamenti rumorosi battono pochi aggiornamenti esatti nelle fasi iniziali; con $\eta$ alto e $B$ piccolo il rumore può invece far divergere la discesa anche dove il batch intero converge.
+- Il rumore si può filtrare con la memoria della direzione (**ottimizzatori**, lezione 2.5) e spegnere facendo calare $\eta$ (**learning rate schedule**, lezione 2.6).

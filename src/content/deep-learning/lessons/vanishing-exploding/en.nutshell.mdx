@@ -1,0 +1,7 @@
+A deep network learns by sending the error back from the output to the first layers, and at every layer it crosses the signal is multiplied by a number. If that number is smaller than 1, the signal fades along the way: these are **vanishing gradients**, and the first layers receive almost nothing to learn from. If it is larger than 1, the signal gets bigger at every step: these are **exploding gradients**, and a single update can wreck the network. The more layers there are, the more the multiplication piles up.
+
+<Example title="the whisper game">
+
+Twenty people stand in a line playing the whisper game, but the message starts at the last one and has to travel back to the first. If everyone repeats it at half the volume, after only ten passes it is about a thousand times quieter: the first person cannot tell what to correct. If instead everyone shouts it a bit louder than the one before, the first person receives a roar. The game only works if the volume stays about the same. In the network, the message is the error, each person is a layer and the volume is the number the signal is multiplied by.
+
+</Example>

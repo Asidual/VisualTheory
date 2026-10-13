@@ -1,0 +1,261 @@
+import starter from './code/resgrad.starter.py?raw';
+import solution from './code/resgrad.solution.py?raw';
+import tests from './code/resgrad.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un blocco residuo calcola $y = x + f(x)$ e, in un certo punto, $f'(x) = 0.2$. Quanto vale $dy/dx$ in quel punto?"
+  options={[
+    {
+      text: "$0.2$",
+      explanation: "No: $0.2$ sarebbe la derivata di uno strato senza scorciatoia, $y = f(x)$. Qui la somma con $x$ aggiunge la derivata di $x$, che vale $1$."
+    },
+    {
+      text: "$1.2$",
+      correct: true,
+      explanation: "Giusto: $\\frac{d}{dx}\\big(x + f(x)\\big) = 1 + f'(x) = 1.2$. Il fattore $1$ è la strada diretta della scorciatoia, $0.2$ è il contributo del ramo."
+    },
+    {
+      text: "$1$",
+      explanation: "No: $1$ sarebbe la derivata della sola scorciatoia. Il ramo $f$ contribuisce comunque con $f'(x) = 0.2$, e le due derivate si sommano."
+    },
+    {
+      text: "$0.8$",
+      explanation: "No: $0.8 = 1 - 0.2$ è la derivata di $x - f(x)$. Il segno della scorciatoia è un più, quindi $1 + 0.2$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché il «problema del degrado» osservato da He e colleghi non è overfitting?"
+  options={[
+    {
+      text: "Perché la rete più profonda ha meno parametri di quella meno profonda.",
+      explanation: "No: la rete più profonda ha più parametri, non meno. E comunque il numero di parametri non decide se si tratta di overfitting."
+    },
+    {
+      text: "Perché a peggiorare è anche l'errore di addestramento: la rete più profonda non riesce nemmeno ad adattarsi ai dati di addestramento quanto quella meno profonda.",
+      correct: true,
+      explanation: "Giusto: l'overfitting fa scendere l'errore di addestramento e salire quello di validazione (lezione 3.1). Qui sale anche l'errore di addestramento, quindi è l'ottimizzazione a fallire, anche se una soluzione migliore esisterebbe (basterebbe copiare la rete poco profonda e far calcolare l'identità agli strati in più)."
+    },
+    {
+      text: "Perché le reti semplici non possono andare in overfitting.",
+      explanation: "No: anche le reti semplici possono andare in overfitting. Il punto è che questo fenomeno è un'altra cosa."
+    },
+    {
+      text: "Perché l'errore di validazione della rete più profonda scende.",
+      explanation: "No: in quel confronto l'errore peggiora anche in validazione, e il segnale decisivo è l'errore di addestramento, che sale."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sulle connessioni residue sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Se $F(\\mathbf{x}) = \\mathbf{0}$ il blocco è la funzione identità, quindi aggiungere un blocco non può peggiorare la rete in partenza.",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{y} = \\mathbf{x} + \\mathbf{0} = \\mathbf{x}$. È il «punto di partenza gratuito» di un blocco residuo, per esempio con pesi nulli."
+    },
+    {
+      text: "Per telescopia, l'errore di ogni strato contiene per intero l'errore $\\boldsymbol{\\delta}^{(L-1)}$ che arriva dall'uscita.",
+      correct: true,
+      explanation: "Corretto: $\\boldsymbol{\\delta}^{(m)} = \\boldsymbol{\\delta}^{(L-1)} + \\sum_{l>m}\\mathbf{u}^{(l)}$. Il primo termine non è moltiplicato per nessuna matrice."
+    },
+    {
+      text: "Rendono impossibile l'esplosione del gradiente.",
+      explanation: "No: se il ramo è forte (per esempio ReLU, scala di He e $\\beta = 1$) la norma dell'errore si moltiplica per circa $\\sqrt{2}$ a ogni blocco e il gradiente esplode."
+    },
+    {
+      text: "Con una scorciatoia pura, $F(\\mathbf{x})$ deve avere la stessa dimensione di $\\mathbf{x}$; altrimenti serve una proiezione sulla scorciatoia.",
+      correct: true,
+      explanation: "Corretto: la somma $\\mathbf{x} + F(\\mathbf{x})$ è definita solo per vettori della stessa dimensione. Quando la dimensione cambia si usa $\\mathbf{W}_s\\mathbf{x} + F(\\mathbf{x})$."
+    },
+    {
+      text: "Eliminano la necessità di scegliere una buona scala dei pesi iniziali.",
+      explanation: "No: la scala conta ancora, soprattutto quella del ramo. Nel laboratorio $\\beta = 1$ con la ReLU porta a una norma totale di $4.5\\cdot 10^{8}$, $\\beta = 0.3$ a $4\\cdot 10^{2}$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel laboratorio, con la ReLU, $L = 20$ e $\beta = 1$, la rete con le scorciatoie ha una norma totale del gradiente di circa $4.5\cdot 10^{8}$, contro $2\cdot 10^{2}$ della rete semplice. Qual è la spiegazione?"
+  options={[
+    {
+      text: "Ogni blocco moltiplica in media il quadrato della norma dell'errore per $1 + \\beta^2\\rho^2 \\approx 2$: il termine diretto resta e il ramo ne aggiunge altrettanto, quindi la norma cresce in modo esponenziale con i blocchi.",
+      correct: true,
+      explanation: "Giusto: con la scala di He $\\rho \\approx 1$, quindi con $\\beta = 1$ il fattore per blocco è circa $\\sqrt{2}$. Su $18$ blocchi sono $2^{9} = 512$ in teoria, e il laboratorio misura circa settemila per l'errore."
+    },
+    {
+      text: "La scorciatoia moltiplica il gradiente per $2$ una sola volta, all'inizio.",
+      explanation: "No: la scorciatoia non moltiplica per nulla, e il fattore $\\sqrt{2}$ si applica a *ogni* blocco. Una sola moltiplicazione per $2$ non spiegherebbe sei ordini di grandezza."
+    },
+    {
+      text: "I pesi della rete con le scorciatoie sono stati inizializzati peggio.",
+      explanation: "No: i pesi sono gli stessi, con lo stesso seme. L'unica differenza è il termine sommato $\\mathbf{z}^{(l-1)}$."
+    },
+    {
+      text: "La derivata della ReLU vale $2$ per $z > 0$.",
+      explanation: "No: la derivata della ReLU vale $1$ per $z > 0$ e $0$ per $z < 0$. Il $2$ viene dalla varianza dei pesi di He, che compensa la metà di neuroni spenti."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché in un blocco pre-attivazione $\mathbf{y} = \mathbf{x} + F\big(\varphi(\mathbf{x})\big)$ la derivata lungo la scorciatoia è esattamente $\mathbf{I}$?"
+  options={[
+    {
+      text: "Perché i pesi del ramo sono sempre nulli.",
+      explanation: "No: i pesi del ramo non sono nulli, e anche se lo fossero questo non spiegherebbe la derivata lungo la scorciatoia."
+    },
+    {
+      text: "Perché sulla scorciatoia non c'è nessuna funzione: attivazione e normalizzazione stanno dentro il ramo, e la derivata di $\\mathbf{x}$ rispetto a sé stesso è $\\mathbf{I}$.",
+      correct: true,
+      explanation: "Giusto: nella forma originale $\\varphi(\\mathbf{x} + F(\\mathbf{x}))$ la derivata lungo la scorciatoia include il fattore $\\varphi'$, che può essere minore di $1$ (o $0$ per la ReLU), e a ogni blocco spegne una parte del segnale."
+    },
+    {
+      text: "Perché la derivata di una somma è sempre la matrice identità.",
+      explanation: "No: la derivata di una somma è la somma delle derivate, $\\mathbf{I} + \\partial F/\\partial\\mathbf{x}$ in questo caso. È l'identità solo per il termine della scorciatoia."
+    },
+    {
+      text: "Perché la normalizzazione porta la norma di $\\mathbf{x}$ a $1$.",
+      explanation: "No: la normalizzazione agisce sul ramo e non sul valore della scorciatoia, e comunque una norma uguale a $1$ non implicherebbe una derivata uguale a $\\mathbf{I}$."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="La derivata di un blocco residuo">
+
+Considera il blocco $y = x + f(x)$ con $f(x) = 0.3\tanh(x)$, calcolato nel punto $x = 0.5$.
+
+**(a)** Scrivi $dy/dx$ in funzione di $x$.
+
+**(b)** Calcola $dy/dx$ in $x = 0.5$ e confrontala con la derivata del solo ramo $f(x)$.
+
+**(c)** Metti due blocchi uguali in serie, $x_1 = x_0 + f(x_0)$ e $x_2 = x_1 + f(x_1)$ con $x_0 = 0.5$. Calcola $dx_2/dx_0$ con la regola della catena e confrontala con quella di due strati senza scorciatoie, $0.3\tanh\big(0.3\tanh(x_0)\big)$.
+
+<Hint>
+
+La derivata di $\tanh$ è $1 - \tanh^2$. Per (c) ti servono $x_1$ e poi $f'(x_1)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Poiché $f'(x) = 0.3\,(1 - \tanh^2 x)$,
+
+$$
+\frac{dy}{dx} = 1 + f'(x) = 1 + 0.3\,\big(1 - \tanh^2 x\big)
+$$
+
+**(b)** Con $\tanh 0.5 \approx 0.4621$ si ha $\tanh^2 0.5 \approx 0.2136$ e $1 - 0.2136 = 0.7864$, quindi $f'(0.5) = 0.3\cdot 0.7864 \approx 0.2359$ e
+
+$$
+\frac{dy}{dx}\Big|_{x=0.5} = 1 + 0.2359 = 1.2359
+$$
+
+La derivata del solo ramo è $0.2359$: la scorciatoia aggiunge $1$ e porta la derivata del blocco sopra $1$.
+
+**(c)** Il primo blocco dà $x_1 = 0.5 + 0.3\cdot 0.4621 = 0.6386$. Con $\tanh 0.6386 \approx 0.5640$, $f'(x_1) = 0.3\,(1 - 0.5640^2) = 0.3\cdot 0.6819 \approx 0.2046$. Per la regola della catena
+
+$$
+\frac{dx_2}{dx_0} = \big(1 + f'(x_0)\big)\big(1 + f'(x_1)\big) = 1.2359\cdot 1.2046 \approx 1.489
+$$
+
+Due strati senza scorciatoie: l'uscita del primo è $0.3\tanh 0.5 \approx 0.1386$, la derivata del secondo è $0.3\,(1 - \tanh^2 0.1386) \approx 0.2943$, e il prodotto $0.2359\cdot 0.2943 \approx 0.0694$. Con le scorciatoie la derivata è circa $21$ volte più grande ($1.489/0.0694 \approx 21.4$), e dopo altri blocchi la distanza continua a crescere.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il prodotto lungo la catena">
+
+Considera una pila di blocchi a una variabile, ciascuno con la stessa derivata $f'$ del ramo.
+
+**(a)** Per $B = 10$ blocchi e $f' = 0.1$, calcola il prodotto senza scorciatoie $\prod f'$ e con scorciatoie $\prod(1 + f')$.
+
+**(b)** Ripeti con $f' = -0.5$. Che cosa osservi?
+
+**(c)** Con $f' > 0$ costante, qual è il massimo valore di $f'$ per cui, con $B = 20$ blocchi, il prodotto $\prod(1 + f')$ resta sotto $10$?
+
+**(d)** Con $B = 50$ blocchi e $f' = 1$ il prodotto vale $2^{50}$. Quanto vale se il ramo è scalato di $\beta = 1/50$, cioè $f' = 1/50$?
+
+<Hint>
+
+Per (c) devi risolvere $(1 + f')^{20} < 10$: prendi la radice ventesima.
+
+</Hint>
+
+<Solution>
+
+**(a)** Senza scorciatoie $0.1^{10} = 10^{-10}$. Con scorciatoie $1.1^{10} \approx 2.594$. Il gradiente senza scorciatoie è sparito, quello con scorciatoie è di ordine $1$.
+
+**(b)** Senza scorciatoie $(-0.5)^{10} = 0.5^{10} \approx 9.8\cdot 10^{-4}$; con scorciatoie $(1 - 0.5)^{10} = 0.5^{10} \approx 9.8\cdot 10^{-4}$. Sono uguali: quando $f'$ è vicino a $-1$ il fattore $1 + f'$ è piccolo quanto $f'$ e la scorciatoia non aiuta (a parte il segno). La scorciatoia funziona bene se $f'$ è piccolo e non negativo o poco negativo.
+
+**(c)** Da $(1 + f')^{20} < 10$ segue $1 + f' < 10^{1/20} \approx 1.1220$, cioè $f' < 0.122$. Verifica: $1.122^{20} \approx 9.997$ (sotto $10$) e $1.123^{20} \approx 10.18$ (sopra).
+
+**(d)** Con $f' = 1/50 = 0.02$: $(1.02)^{50} \approx 2.69$, contro $2^{50} \approx 1.13\cdot 10^{15}$. Il valore $2.69$ è sotto $e \approx 2.718$, in accordo con $1 + t \leq e^t$: $\prod(1 + t_b) \leq e^{\sum t_b} = e^{50\cdot 0.02} = e^{1}$. Scalare il ramo di $1/B$ tiene il prodotto limitato.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il flusso residuo come somma di contributi">
+
+Una pila di tre blocchi a una variabile ha rami lineari $F_b(x) = a_b x$ con $a_1 = 0.5$, $a_2 = -0.2$, $a_3 = 0.1$ e ingresso $x_0 = 2$.
+
+**(a)** Calcola $x_1$, $x_2$, $x_3$ applicando $x_b = x_{b-1} + F_b(x_{b-1})$.
+
+**(b)** Verifica che $x_3 = x_0 + F_1(x_0) + F_2(x_1) + F_3(x_2)$ calcolando i tre contributi.
+
+**(c)** Calcola $dx_3/dx_0$ con la regola della catena, $\prod(1 + a_b)$, e confrontala con $x_3/x_0$. Perché coincidono?
+
+<Hint>
+
+I rami sono lineari, quindi $f_b' = a_b$ in ogni punto.
+
+</Hint>
+
+<Solution>
+
+**(a)** $x_1 = 2\cdot(1 + 0.5) = 3$, $x_2 = 3\cdot(1 - 0.2) = 2.4$, $x_3 = 2.4\cdot(1 + 0.1) = 2.64$.
+
+**(b)** I contributi sono $F_1(x_0) = 0.5\cdot 2 = 1$, $F_2(x_1) = -0.2\cdot 3 = -0.6$, $F_3(x_2) = 0.1\cdot 2.4 = 0.24$. La somma è
+
+$$
+x_0 + 1 - 0.6 + 0.24 = 2 + 0.64 = 2.64 = x_3
+$$
+
+**(c)** $\prod(1 + a_b) = 1.5\cdot 0.8\cdot 1.1 = 1.32$ e $x_3/x_0 = 2.64/2 = 1.32$. Coincidono perché con rami lineari $x_3 = \big[\prod(1 + a_b)\big]x_0$ è una funzione lineare di $x_0$, quindi la sua derivata è il coefficiente, uguale al rapporto $x_3/x_0$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Il gradiente attraverso blocchi residui" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `residual_grad(x0, weights, beta)`. Propaga il vettore `x0` attraverso $B$ blocchi residui $\mathbf{z}_l = \mathbf{z}_{l-1} + \beta\,\mathbf{W}_l\tanh(\mathbf{z}_{l-1})$ (la lista `weights` contiene le $B$ matrici $\mathbf{W}_l$) e restituisce la coppia `(zs, grad)`: la lista $[\mathbf{z}_0, \dots, \mathbf{z}_B]$ e il gradiente di $s = \sum_i z_{B,i}$ rispetto a `x0`.
+
+La parte in avanti è già scritta. Devi completare la parte all'indietro, cioè la riga che porta l'errore $\boldsymbol{\delta}$ dal blocco $l$ al blocco $l-1$:
+
+$$
+\boldsymbol{\delta}_{l-1} = \boldsymbol{\delta}_l + \beta\,\big(\mathbf{W}_l^{\top}\boldsymbol{\delta}_l\big)\odot\big(1 - \tanh^2\mathbf{z}_{l-1}\big)
+$$
+
+Il primo termine $\boldsymbol{\delta}_l$ è la scorciatoia: se lo dimentichi, ottieni il gradiente di una rete senza scorciatoie. Premi *Esegui* per vedere il caso di un blocco con un solo neurone (la derivata attesa è $1 + 0.3\,(1 - \tanh^2 0.5) \approx 1.2359$) e *Verifica* per lanciare i test.
+
+Poi sperimenta: prova $\beta = 0$ (ogni blocco è l'identità e il gradiente vale $1$ ovunque) e confronta il gradiente di 30 blocchi con $\beta = 0.2$ con quello che otterresti togliendo la scorciatoia.
+
+</CodeExercise>
+
+</ExerciseGroup>

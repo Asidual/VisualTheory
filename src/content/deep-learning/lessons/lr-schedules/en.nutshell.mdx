@@ -1,0 +1,7 @@
+Every training step moves a network's internal numbers by some amount, the **learning rate**. A fixed value is wrong for the whole journey: at the start you want long steps, to cover a lot of ground; at the end you want short steps, because the data disturbs every step and a long step only makes you stagger around the right spot. That is why the learning rate is changed over time, following a **learning rate schedule**: it often begins with a few tiny steps of *warmup*, then moves fast, and finally slows down almost to a stop.
+
+<Example title="parking the car">
+
+You arrive in a new city. On the ring road you drive fast, because you have many kilometers to cover; turning into the right street you slow down; for the last few meters you crawl so you can slide into the spot without touching the other cars. If you always crawled it would take hours; if you always drove fast you would never manage to stop in the spot, and every little bump would send you swerving. If the road is unknown or icy, you take the first few meters gently, until you understand how the car responds. The speed is the learning rate, and the way you change it during the trip is the schedule.
+
+</Example>

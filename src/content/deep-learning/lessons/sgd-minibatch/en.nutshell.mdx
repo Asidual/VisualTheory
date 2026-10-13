@@ -1,0 +1,7 @@
+A neural network learns by correcting its internal numbers according to its mistakes on the training examples. With millions of examples, checking all of them before each small correction is painfully slow. The idea of **stochastic gradient descent** (SGD) is smarter: look only at a small group of examples picked at random, a **mini-batch**, and correct right away. The estimate is a bit noisy, but on average it points the right way, and in the same time you can correct many more times. When the network has seen every example once, one **epoch** has passed.
+
+<Example title="the teacher and the tests">
+
+A teacher has 1,000 class tests and wants to find out which topics to explain better. She could mark them all and then change the lesson: a single adjustment after a huge amount of work. She prefers to mark 10 at a time and tweak the lesson after each small pile. Each pile gives an imperfect picture (it may hold the ten best students) but on average it tells the truth. So the lesson improves a hundred times instead of once. When she has marked every test once, one epoch has passed. The pile is the network's mini-batch: the smaller it is, the noisier the picture but the more often she corrects.
+
+</Example>

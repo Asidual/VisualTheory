@@ -1,0 +1,7 @@
+Una rete neurale con tanti neuroni può imparare a memoria gli esempi di addestramento, rumore compreso, e poi sbagliare sui dati nuovi. Il **dropout** (letteralmente «abbandono») è un rimedio sorprendentemente semplice: a ogni passo di addestramento si **spengono a caso** alcuni neuroni, come se non esistessero. Nessun neurone può più contare su un compagno preciso, perché al passo dopo quello potrebbe sparire, e la rete impara risposte più robuste. Nell'uso vero (l'**inferenza**, *inference*) tornano accesi tutti, con una piccola correzione di scala che tiene conto del fatto che in addestramento ne erano accesi meno.
+
+<Example title="la squadra senza capitano">
+
+Una squadra di sei colleghi prepara un progetto, ma ogni mattina due di loro, scelti a caso, restano a casa. Se uno solo sapesse fare tutto, il giorno in cui è assente il lavoro si fermerebbe: così tutti imparano un po' di tutto e nessuno diventa indispensabile. Il giorno della presentazione ci sono tutti e sei, e il progetto regge meglio proprio perché ognuno ha dovuto imparare a cavarsela senza gli altri. Gli assenti scelti a caso sono i neuroni spenti, le mattine sono i passi di addestramento.
+
+</Example>

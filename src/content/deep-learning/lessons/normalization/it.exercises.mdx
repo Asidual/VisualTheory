@@ -1,0 +1,325 @@
+import starter from './code/norm.starter.py?raw';
+import solution from './code/norm.solution.py?raw';
+import tests from './code/norm.tests.py?raw';
+import runningStarter from './code/running.starter.py?raw';
+import runningSolution from './code/running.solution.py?raw';
+import runningTests from './code/running.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un batch di $B$ esempi con $d$ feature è una matrice $B\times d$ (un esempio per riga). Quali valori condividono la stessa media e la stessa varianza nella BatchNorm?"
+  options={[
+    {
+      text: "Tutti i $d$ valori di una riga, cioè le feature di un solo esempio.",
+      explanation: "No: questo è il gruppo della LayerNorm e della RMSNorm. La BatchNorm non guarda dentro un esempio, guarda come una stessa feature varia tra gli esempi."
+    },
+    {
+      text: "I $B$ valori di una colonna, cioè una stessa feature su tutti gli esempi del batch.",
+      correct: true,
+      explanation: "Giusto: ogni feature $j$ ha la propria media $\\mu_j$ e la propria varianza $\\sigma_j^2$, calcolate sui $B$ esempi. Per questo la BatchNorm ha bisogno di un batch e, in inferenza, di medie memorizzate."
+    },
+    {
+      text: "Tutti i $B\\cdot d$ valori della matrice, con una sola media e una sola varianza.",
+      explanation: "No: una sola media per tutta la matrice non porterebbe le feature alla stessa scala. Se una colonna ha valori da $1$ a $5$ e un'altra da $10$ a $30$, con una sola media restano ancora scale molto diverse."
+    },
+    {
+      text: "Nessun gruppo: ogni valore viene normalizzato da solo.",
+      explanation: "No: un singolo valore ha varianza zero. La normalizzazione ha senso solo su un gruppo di valori."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sulla LayerNorm sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "L'uscita di un esempio non dipende dagli altri esempi del batch.",
+      correct: true,
+      explanation: "Corretto: media e varianza si calcolano sulla riga dell'esempio, quindi gli altri esempi non entrano nel calcolo."
+    },
+    {
+      text: "Si comporta allo stesso modo in addestramento e in inferenza.",
+      correct: true,
+      explanation: "Corretto: non ci sono statistiche del batch da sostituire con medie memorizzate, quindi non c'è differenza tra le due modalità."
+    },
+    {
+      text: "Funziona anche con un batch di un solo esempio.",
+      correct: true,
+      explanation: "Corretto: il gruppo è formato dalle $d$ feature dell'esempio, e $d$ non dipende da $B$."
+    },
+    {
+      text: "Tiene medie e varianze correnti aggiornate con il coefficiente $\\alpha$.",
+      explanation: "No: le medie correnti servono alla BatchNorm, che in inferenza non ha un batch. La LayerNorm non ne ha bisogno."
+    },
+    {
+      text: "Normalizza ogni feature sull'intero batch.",
+      explanation: "No: questo è il gruppo della BatchNorm. La LayerNorm normalizza ogni riga."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una BatchNorm in modalità addestramento riceve un batch di un solo esempio ($B = 1$), con $\gamma = 1$ e $\beta = 0.5$. Che cosa restituisce, per ogni feature?"
+  options={[
+    {
+      text: "Lo stesso valore dell'ingresso, perché con un solo valore non c'è nulla da normalizzare.",
+      explanation: "No: la formula viene comunque applicata. Con un solo valore la media coincide con il valore stesso, quindi $x-\\mu = 0$ e l'ingresso sparisce."
+    },
+    {
+      text: "$0.5$: la varianza è $0$, quindi $\\hat{x} = 0$ e $y = \\gamma\\cdot 0 + \\beta = \\beta$.",
+      correct: true,
+      explanation: "Giusto: $\\hat{x} = (x-\\mu)/\\sqrt{0+\\varepsilon} = 0$. L'uscita vale $\\beta$ qualunque sia l'ingresso, e la rete non può imparare nulla da quel batch."
+    },
+    {
+      text: "Non è definita: la formula divide per zero.",
+      explanation: "No: sotto la radice c'è $\\sigma^2+\\varepsilon$ con $\\varepsilon > 0$, quindi il denominatore non è zero. (Alcune librerie rifiutano esplicitamente un batch da un solo valore per canale, ma è un controllo, non una divisione per zero.)"
+    },
+    {
+      text: "$1.5$ oppure $-0.5$, cioè $\\beta\\pm\\gamma$.",
+      explanation: "No: $\\beta\\pm\\gamma$ è il risultato con $B = 2$, quando i due valori finiscono ai due lati della media. Con un solo valore c'è un solo punto, sulla media."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quale differenza distingue la RMSNorm dalla LayerNorm?"
+  options={[
+    {
+      text: "La RMSNorm non sottrae la media della riga, quindi in generale l'uscita non ha media $0$.",
+      correct: true,
+      explanation: "Giusto: divide $x$ per $\\sqrt{\\sigma^2+\\mu^2+\\varepsilon}$ senza togliere $\\mu$. Per $[2, 4, 6, 8]$ l'uscita ha media $0.913$; coincide con la LayerNorm solo se $\\mu = 0$."
+    },
+    {
+      text: "La RMSNorm calcola le statistiche sul batch invece che sulla riga.",
+      explanation: "No: come la LayerNorm, la RMSNorm usa la riga di un solo esempio. Il batch non c'entra."
+    },
+    {
+      text: "La RMSNorm usa in inferenza le medie correnti.",
+      explanation: "No: non ha statistiche da memorizzare. Addestramento e inferenza sono identici."
+    },
+    {
+      text: "La RMSNorm ha lo spostamento $\\beta$ ma non la scala $\\gamma$.",
+      explanation: "No, è il contrario: la RMSNorm ha la scala $\\gamma$ e non ha $\\beta$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché in inferenza la BatchNorm usa medie e varianze correnti invece delle statistiche del batch?"
+  options={[
+    {
+      text: "Perché l'uscita di un esempio non deve dipendere dagli altri esempi che capitano nel batch, e deve poter funzionare con un esempio solo.",
+      correct: true,
+      explanation: "Giusto: con le statistiche del batch lo stesso esempio darebbe uscite diverse a seconda dei vicini, e con $B = 1$ restituirebbe $\\beta$. Le medie correnti sono numeri fissi, quindi l'uscita è deterministica."
+    },
+    {
+      text: "Perché le statistiche del batch sono sempre sbagliate.",
+      explanation: "No: in addestramento sono la scelta giusta e fanno parte del metodo. Sono rumorose, non sbagliate, ed è proprio il rumore a rendere necessarie stime più stabili per l'uso."
+    },
+    {
+      text: "Perché in inferenza i parametri $\\gamma$ e $\\beta$ non servono più.",
+      explanation: "No: $\\gamma$ e $\\beta$ restano in uso, sono parametri imparati. In inferenza cambia solo da dove arrivano media e varianza."
+    },
+    {
+      text: "Perché le medie correnti sono più veloci da calcolare delle statistiche del batch.",
+      explanation: "È un effetto collaterale utile (le medie fisse si possono anche fondere nello strato precedente), ma non è la ragione: la ragione è la dipendenza dagli altri esempi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quale affermazione su perché la BatchNorm aiuta l'addestramento è la più corretta?"
+  options={[
+    {
+      text: "La spiegazione originale (internal covariate shift) è discussa: lavori successivi indicano un paesaggio della loss più liscio, ma non c'è una spiegazione unica condivisa.",
+      correct: true,
+      explanation: "Giusto: Santurkar e colleghi (2018) mostrano che l'effetto non richiede una riduzione dello shift e che la BatchNorm rende più lisci loss e gradienti. Gli effetti osservati (learning rate più alti, minore dipendenza dall'inizializzazione) sono invece solidi."
+    },
+    {
+      text: "È dimostrato che la BatchNorm elimina l'internal covariate shift, ed è questa l'unica causa del beneficio.",
+      explanation: "No: è la spiegazione dell'articolo originale, ma esperimenti successivi non la confermano come causa unica o principale."
+    },
+    {
+      text: "Aiuta soltanto perché aggiunge i parametri $\\gamma$ e $\\beta$ alla rete.",
+      explanation: "No: due parametri per feature non spiegano l'effetto. Sono una scala e uno spostamento: a stabilizzare i segnali è la standardizzazione che li precede."
+    },
+    {
+      text: "Aiuta soltanto perché porta la media a zero.",
+      explanation: "No: la sola sottrazione della media non basta, e la RMSNorm, che non la sottrae, funziona bene lo stesso nei modelli grandi. Conta molto anche la divisione per la deviazione standard."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Normalizzare a mano un batch di 4 valori">
+
+Una feature assume i valori $2$, $4$, $6$ e $8$ nei quattro esempi di un batch ($B = 4$). Applica la BatchNorm; puoi trascurare $\varepsilon$.
+
+**(a)** Calcola la media e la varianza (con il fattore $1/B$).
+
+**(b)** Calcola i quattro valori normalizzati $\hat{x}_i$ e verifica che la loro media sia $0$ e che la somma dei loro quadrati sia $B$.
+
+**(c)** Con $\gamma = 2$ e $\beta = 1$ calcola le quattro uscite $y_i$. Quali sono la loro media e la loro varianza?
+
+**(d)** Rifai (b) usando la varianza con il fattore $1/(B-1)$. Che cosa cambia?
+
+<Hint>
+
+Per (a): $\mu$ è la somma divisa per $4$; poi sottrai $\mu$ da ogni valore, eleva al quadrato e fai la media. Per (b) i valori $x_i-\mu$ sono $-3$, $-1$, $1$ e $3$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La media è $\mu = (2+4+6+8)/4 = 5$. Gli scarti sono $-3$, $-1$, $1$ e $3$, e la varianza è
+
+$$
+\sigma^2 = \frac{(-3)^2+(-1)^2+1^2+3^2}{4} = \frac{9+1+1+9}{4} = 5
+$$
+
+**(b)** La deviazione standard è $\sigma = \sqrt{5} \approx 2.236$. Dividendo gli scarti per $\sigma$:
+
+$$
+\hat{x}_i = \frac{x_i-5}{2.236}: \quad -1.342,\ -0.447,\ 0.447,\ 1.342
+$$
+
+Per esempio $-3/2.236 = -1.342$ e $-1/2.236 = -0.447$. La media è $0$ perché i valori sono a coppie opposte. I quadrati sono $1.8$, $0.2$, $0.2$ e $1.8$, e la loro somma è $4 = B$: la varianza dei $\hat{x}_i$ vale $4/4 = 1$ (con $\varepsilon = 10^{-5}$ vale $0.999998$).
+
+**(c)** $y_i = 2\hat{x}_i + 1$ dà $-1.683$, $0.106$, $1.894$ e $3.683$. La loro somma è $4$, quindi la media è $1 = \beta$; la varianza è $\gamma^2\cdot 1 = 4$, cioè deviazione standard $\gamma = 2$.
+
+**(d)** La varianza con $1/(B-1)$ è $20/3 \approx 6.667$ e $\sigma \approx 2.582$. I valori normalizzati diventano $-1.162$, $-0.387$, $0.387$ e $1.162$. La media è ancora $0$, ma la somma dei quadrati è $(9+1+1+9)/6.667 = 3$, quindi la varianza (con il fattore $1/B$) vale $3/4 = 0.75$, non $1$. Per questo la BatchNorm usa il fattore $1/B$ nel passaggio in avanti: è quello che dà varianza esattamente $1$ ai valori normalizzati.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="RMSNorm dello stesso vettore">
+
+Considera ancora il vettore $[2, 4, 6, 8]$, ma ora come le quattro feature di un solo esempio ($d = 4$). Trascura $\varepsilon$.
+
+**(a)** Calcola la media dei quadrati e la sua radice, il valore $\mathrm{rms}$.
+
+**(b)** Calcola l'uscita della RMSNorm con $\gamma = 1$.
+
+**(c)** Qual è la media dell'uscita? E la radice del suo valore quadratico medio?
+
+**(d)** Confronta con l'uscita della LayerNorm sullo stesso vettore. Verifica l'identità $\mathrm{rms}^2 = \sigma^2 + \mu^2$.
+
+**(e)** Trova un vettore per cui RMSNorm e LayerNorm coincidono.
+
+<Hint>
+
+La LayerNorm sullo stesso vettore è il calcolo dell'esercizio precedente: cambia solo il significato dell'asse (qui il gruppo è la riga). Per (e) pensa a quando la RMSNorm non toglie nulla che la LayerNorm toglierebbe.
+
+</Hint>
+
+<Solution>
+
+**(a)** La media dei quadrati è $(4+16+36+64)/4 = 120/4 = 30$, quindi $\mathrm{rms} = \sqrt{30} \approx 5.477$.
+
+**(b)** Dividendo ogni valore per $5.477$:
+
+$$
+y_i = \frac{x_i}{5.477}: \quad 0.365,\ 0.730,\ 1.095,\ 1.461
+$$
+
+**(c)** La media dell'uscita è $(0.365+0.730+1.095+1.461)/4 \approx 0.913$, che non è zero: la RMSNorm non toglie la media. La media dei quadrati dell'uscita è $30/30 = 1$, quindi la radice vale $1$. La deviazione standard è $\sqrt{1-0.913^2} \approx 0.408$.
+
+**(d)** La LayerNorm dà gli stessi valori dell'esercizio precedente, $-1.342$, $-0.447$, $0.447$ e $1.342$, con media $0$ e deviazione standard $1$. L'identità: $\sigma^2 = 5$ e $\mu^2 = 25$, quindi $\sigma^2+\mu^2 = 30 = \mathrm{rms}^2$. La RMSNorm divide per $\sqrt{30}$, la LayerNorm per $\sqrt{5}$: la prima è più grande perché include l'offset $\mu$.
+
+**(e)** Coincidono quando $\mu = 0$, perché allora la LayerNorm non sottrae nulla e $\sigma^2 = \mathrm{rms}^2$. Per esempio $[-3, -1, 1, 3]$ ha media $0$ e varianza $5$: tutte e due le normalizzazioni danno $-1.342$, $-0.447$, $0.447$ e $1.342$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Le medie correnti">
+
+Una BatchNorm aggiorna la media corrente con $\hat{\mu}_t = (1-\alpha)\hat{\mu}_{t-1} + \alpha\,\mu_{\mathcal{B}_t}$, con $\alpha = 0.1$ e $\hat{\mu}_0 = 0$. Supponi che ogni mini-batch abbia esattamente media $10$ per una certa feature.
+
+**(a)** Calcola $\hat{\mu}_1$, $\hat{\mu}_2$ e $\hat{\mu}_3$.
+
+**(b)** Ricava una formula per $\hat{\mu}_t$ in funzione di $t$.
+
+**(c)** Dopo quanti mini-batch la media corrente raggiunge almeno $9$, cioè il $90\%$ del valore vero?
+
+<Hint>
+
+Ogni passo lascia al vecchio valore il peso $0.9$. Per (b) guarda la distanza dal valore vero, $10-\hat{\mu}_t$: come si trasforma a ogni passo?
+
+</Hint>
+
+<Solution>
+
+**(a)** $\hat{\mu}_1 = 0.9\cdot 0 + 0.1\cdot 10 = 1$. $\hat{\mu}_2 = 0.9\cdot 1 + 1 = 1.9$. $\hat{\mu}_3 = 0.9\cdot 1.9 + 1 = 2.71$.
+
+**(b)** La distanza dal valore vero $d_t = 10-\hat{\mu}_t$ si trasforma così: $d_t = 10 - 0.9\hat{\mu}_{t-1} - 1 = 0.9\,(10-\hat{\mu}_{t-1}) = 0.9\,d_{t-1}$. Quindi $d_t = 0.9^t\,d_0 = 10\cdot 0.9^t$ e
+
+$$
+\hat{\mu}_t = 10\,(1-0.9^t)
+$$
+
+Controllo: per $t = 3$, $10\,(1-0.729) = 2.71$.
+
+**(c)** Serve $10\,(1-0.9^t) \ge 9$, cioè $0.9^t \le 0.1$. Passando ai logaritmi (con $\ln 0.9 < 0$ la disuguaglianza si inverte): $t \ge \ln 0.1/\ln 0.9 = 2.303/0.1054 \approx 21.85$. Il primo intero è $t = 22$. Verifica: $0.9^{21} \approx 0.109$ dà $8.91$ (ancora sotto $9$) e $0.9^{22} \approx 0.0985$ dà $9.015$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un batch di soli due esempi">
+
+Un batch ha $B = 2$ esempi e la feature vale $a = 3$ nel primo e $b = 7$ nel secondo. Usa $\gamma = 2$, $\beta = 1$ e trascura $\varepsilon$.
+
+**(a)** Calcola media, varianza, i valori normalizzati e le uscite.
+
+**(b)** Ripeti con $a = 0$ e $b = 100$.
+
+**(c)** Che cosa ti dicono i due risultati? E che cosa succede con $B = 1$ e $x = 3$?
+
+<Hint>
+
+Con due valori la media sta a metà strada e gli scarti sono uno l'opposto dell'altro.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mu = (3+7)/2 = 5$, gli scarti sono $-2$ e $+2$ e $\sigma^2 = (4+4)/2 = 4$, $\sigma = 2$. I valori normalizzati sono $\hat{x} = -2/2 = -1$ e $+2/2 = +1$. Le uscite sono $y = 2\cdot(-1)+1 = -1$ e $y = 2\cdot 1+1 = 3$.
+
+**(b)** $\mu = 50$, gli scarti sono $-50$ e $+50$, $\sigma^2 = 2500$, $\sigma = 50$, quindi di nuovo $\hat{x} = \mp 1$ e le uscite sono ancora $-1$ e $3$.
+
+**(c)** Le uscite sono le stesse per due coppie molto diverse (distanti $4$ oppure $100$): con $B = 2$ la BatchNorm conserva solo quale valore è il maggiore e perde la distanza tra i due. In generale le uscite sono $\beta-\gamma$ e $\beta+\gamma$. Con $B = 1$ e $x = 3$ si ha $\mu = 3$, $\sigma^2 = 0$, $\hat{x} = 0$ e $y = \beta = 1$: non resta nulla dell'ingresso.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Una funzione, due normalizzazioni" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `normalize(x, axis, gamma, beta, eps)`. Riceve una matrice `x` di forma $(B, d)$ con un esempio per riga e restituisce la matrice normalizzata lungo l'**asse** indicato: media e varianza vengono calcolate su quell'asse (varianza con il fattore $1/n$, quella di `x.var()` senza `ddof`), poi $\hat{x} = (x-\mu)/\sqrt{\sigma^2+\varepsilon}$ e infine $y = \gamma\hat{x}+\beta$.
+
+Con `axis=0` ottieni la BatchNorm (una colonna alla volta), con `axis=1` la LayerNorm (una riga alla volta): la differenza è tutta qui. Usa `keepdims=True` per poter sottrarre e dividere senza errori di forma, e non modificare `x` (niente `x -= media`). Premi *Esegui* per vedere $[2, 4, 6, 8]$ normalizzato e *Verifica* per i test.
+
+Poi sperimenta: normalizza la matrice con righe $[1, 10]$, $[3, 20]$ e $[5, 30]$ con i due assi e ritrova i risultati della Formalizzazione.
+
+</CodeExercise>
+
+<CodeExercise title="Le statistiche correnti" starter={runningStarter} solution={runningSolution} tests={runningTests}>
+
+Scrivi la funzione `update_running(run_mean, run_var, x, alpha)`. Riceve le medie e le varianze correnti (vettori di $d$ valori) e un mini-batch `x` di forma $(B, d)$ con $B \ge 2$, e restituisce la coppia `(nuova_media, nuova_varianza)` secondo $\hat{\mu}_t = (1-\alpha)\hat{\mu}_{t-1} + \alpha\,\mu_{\mathcal{B}_t}$, e lo stesso per la varianza.
+
+Le righe che calcolano la media e la varianza del batch sono già scritte: la varianza usa `ddof=1`, cioè il fattore $1/(B-1)$, come fa PyTorch per le statistiche correnti. Devi scrivere le due righe che combinano vecchio e nuovo. Attenzione a due cose: il peso del batch nuovo è $\alpha$ (non $1-\alpha$), e la funzione **non deve modificare** gli array che riceve (niente `*=` o `+=` su `run_mean` e `run_var`). Poi sperimenta: ripeti l'aggiornamento su uno stesso batch e guarda le stime avvicinarsi ai valori del batch; prova $\alpha = 0.5$ e $\alpha = 0.01$.
+
+</CodeExercise>
+
+</ExerciseGroup>

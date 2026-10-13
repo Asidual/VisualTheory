@@ -1,0 +1,52 @@
+slug: residual-connections
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Un blocco residuo calcola x + F(x): la derivata è 1 + F′(x) e non F′(x), quindi il gradiente ha una strada diretta verso i primi strati e una rete molto profonda resta addestrabile."
+  en: "A residual block computes x + F(x): its derivative is 1 + F′(x) rather than F′(x), so the gradient has a direct road to the first layers and a very deep network stays trainable."
+prerequisites: [vanishing-exploding, backpropagation, normalization]
+knowledge:
+  it:
+    - "La ricorrenza della backpropagation: l'errore di uno strato si ottiene da quello successivo con la trasposta dei pesi e la derivata dell'attivazione"
+    - "Il gradiente di uno strato come prodotto di molti fattori, uno per strato (lezione sui gradienti che svaniscono)"
+    - "La regola della catena per la composizione di funzioni e la derivata di una somma"
+  en:
+    - "The backpropagation recurrence: the error of a layer comes from the next one through the transposed weights and the derivative of the activation"
+    - "The gradient of a layer as a product of many factors, one per layer (lesson on vanishing gradients)"
+    - "The chain rule for composed functions and the derivative of a sum"
+lab: residual-connections
+videos:
+  - youtubeId: "GWt6Fu05voI"
+    title: "[Classic] Deep Residual Learning for Image Recognition (Paper Explained)"
+    channel: "Yannic Kilcher"
+    lang: en
+    start: 0
+    why:
+      it: "Una lettura guidata dell'articolo di He et al. (2015): il problema del degrado (una rete più profonda addestra peggio), l'idea di imparare il residuo F(x) = H(x) − x e i risultati con reti da decine a centinaia di strati."
+      en: "A guided reading of He et al. (2015): the degradation problem (a deeper network trains worse), the idea of learning the residual F(x) = H(x) − x, and the results with networks of tens to hundreds of layers."
+  - youtubeId: "ZILIbUvp5lk"
+    title: "C4W2L03 Resnets"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng definisce il blocco residuo e la scorciatoia (skip connection) che somma l'ingresso all'uscita di un paio di strati, e mostra come i blocchi si impilano in una rete profonda."
+      en: "Andrew Ng defines the residual block and the shortcut (skip connection) that adds the input to the output of a couple of layers, and shows how blocks stack into a deep network."
+  - youtubeId: "RYth6EbBUqM"
+    title: "C4W2L04 Why ResNets Work"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Il seguito: perché un blocco residuo può imparare facilmente la funzione identità, quindi aggiungere blocchi non peggiora la rete: è l'idea del «punto di partenza gratuito» di questa lezione."
+      en: "The follow-up: why a residual block can easily learn the identity function, so adding blocks does not hurt the network: the “free starting point” idea of this lesson."
+readings:
+  - title: "He, Zhang, Ren, Sun - Deep Residual Learning for Image Recognition (2015)"
+    url: "https://arxiv.org/abs/1512.03385"
+    kind: article
+  - title: "Li, Xu, Taylor, Studer, Goldstein - Visualizing the Loss Landscape of Neural Nets (2018)"
+    url: "https://arxiv.org/abs/1712.09913"
+    kind: article
+  - title: "Dive into Deep Learning - Residual Networks (ResNet) and ResNeXt"
+    url: "https://d2l.ai/chapter_convolutional-modern/resnet.html"
+    kind: book

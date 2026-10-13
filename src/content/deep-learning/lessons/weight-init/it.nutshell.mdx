@@ -1,0 +1,7 @@
+Prima di imparare, una rete deve partire da qualche parte: i suoi numeri interni, i **pesi** (*weights*), hanno bisogno di un valore iniziale. Non può essere lo stesso per tutti: se ogni neurone parte uguale, fa lo stesso calcolo e riceve lo stesso correttivo, quindi restano per sempre copie l'uno dell'altro. I valori devono essere casuali, e anche della grandezza giusta: il segnale attraversa tanti strati, e a ogni strato viene moltiplicato per un fattore legato a quella grandezza. Questa lezione spiega come scegliere l'**inizializzazione** (*initialization*) perché il segnale non si spenga né esploda.
+
+<Example title="la catena di amplificatori">
+
+Dieci amplificatori in fila, ognuno con una manopola. Se ogni manopola dimezza il volume, dopo dieci amplificatori resta circa un millesimo del suono di partenza: silenzio. Se ognuno lo raddoppia, il suono diventa circa mille volte più forte e gracchia. Solo con manopole vicine a «uguale all'ingresso» il suono arriva in fondo chiaro. La rete è la stessa catena: i pesi iniziali sono le manopole.
+
+</Example>

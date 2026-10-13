@@ -1,0 +1,288 @@
+## Intuition
+
+In lesson 2.2 the point went downhill with the simplest possible rule: at every step look at the gradient *where you are* and move the opposite way. It is a rule without memory. On a long, narrow valley it works badly: the gradient is almost perpendicular to the floor, so it points at the nearest wall, the point bounces from wall to wall and moves along the floor in tiny steps. A small $\eta$, right for the steep walls, is too timid for the flat floor; a large $\eta$, right for the floor, makes the bounces explode. In this lesson we see four ways to add a little memory to the rule, and one way to fix a flaw of it.
+
+- **Inertia** (*momentum*). Picture a heavy ball rolling in the valley. It does not change direction at every gradient: it has a **velocity** that accumulates past gradients. The sideways bounces, which flip sign at every step, cancel each other out; the push along the floor, always in the same direction, adds up and the ball speeds up. The price is that inertia can carry it past the minimum.
+- **Looking ahead** (*Nesterov*). Same ball, but you measure the gradient not where you are, but where the inertia is about to take you. If you are about to overshoot the floor, you see it in advance and brake sooner.
+- **One step per coordinate** (*RMSProp*). In networks the parameters have very different gradient scales. Instead of a single $\eta$ for all of them, divide each parameter's gradient by its recent typical size: steep coordinates take shorter steps, flat ones longer steps.
+- **Everything together** (*Adam*). Inertia plus a step per coordinate, with a correction for the fact that the averages start from zero. It is the most widely used default optimizer for large networks.
+- **A touch-up** (*AdamW*). Weight decay should be applied outside Adam's normalization, not inside it.
+
+In the preview at the top of the page five optimizers start from the same point of the valley: move $\beta$ and watch the Momentum and Nesterov runs change. Everything that follows also holds when the gradient is the noisy estimate $\mathbf{g}_k$ computed on a mini-batch (lesson 2.4): the rule does not change, only what we feed into it. In the lab we use the exact gradient, so the differences between the racers come only from the update rule.
+
+<Callout type="notation">
+
+- $k$ is the step index, from $1$ on (lesson 2.2 used $t$): $\boldsymbol{\theta}_k$ are the parameters after $k$ steps and $\boldsymbol{\theta}_0$ the starting ones.
+- $\mathbf{g}_k$ is the gradient estimate at step $k$. For classic descent it is $\nabla_{\boldsymbol{\theta}}\mathcal{L}(\boldsymbol{\theta}_{k-1})$; with mini-batches it is a noisy estimate of that gradient. Mind the index: here it is shifted by one compared with lesson 2.4, because steps are counted from 1 (needed for the bias correction $1-\beta^k$), so $\mathbf{g}_k$ is the gradient computed at $\boldsymbol{\theta}_{k-1}$.
+- $\eta$ is the learning rate. $\mathbf{v}_k$ is the momentum **velocity** and $\beta \in [0, 1)$ its inertia coefficient.
+- $\mathbf{m}_k$ and $\mathbf{s}_k$ are the moving average of the gradient and that of its square; $\beta_1, \beta_2 \in [0, 1)$ are their coefficients ($\rho$ is RMSProp's); $\varepsilon$ is a tiny number ($10^{-8}$) that avoids division by zero.
+- Powers, roots and divisions between vectors are **coordinate by coordinate**: $\mathbf{g}^{\odot 2}$ is the vector of the squares of the components of $\mathbf{g}$.
+- $\lambda$ is the curvature of a parabola (as in lesson 2.2); the weight decay coefficient is called $\lambda_{\mathrm{wd}}$ instead.
+
+</Callout>
+
+## Formalization
+
+All the optimizers in this lesson share the same structure: they receive the gradient $\mathbf{g}_k$, update a small state (a velocity, some moving averages) that starts from zero, and produce the new parameters.
+
+### SGD
+
+This is the starting point, the rule of lesson 2.2:
+
+$$
+\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{g}_k
+$$
+
+### Momentum
+
+The state is the velocity $\mathbf{v}_k$, with $\mathbf{v}_0 = \mathbf{0}$:
+
+$$
+\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k, \qquad \boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k
+$$
+
+The coefficient $\beta$ sets the inertia ($1 - \beta$ behaves like a friction): the typical value is $0.9$, and with $\beta = 0$ you get exactly SGD. A worked example in one variable: $f(x) = x^2$, so $g = 2x$, with $\eta = 0.1$, $\beta = 0.9$ and $x_0 = 1$.
+
+- $k = 1$: $g_1 = 2$, $v_1 = 0.9\cdot 0 + 2 = 2$, $x_1 = 1 - 0.1\cdot 2 = 0.8$.
+- $k = 2$: $g_2 = 1.6$, $v_2 = 0.9\cdot 2 + 1.6 = 3.4$, $x_2 = 0.8 - 0.34 = 0.46$.
+- $k = 3$: $g_3 = 0.92$, $v_3 = 0.9\cdot 3.4 + 0.92 = 3.98$, $x_3 = 0.46 - 0.398 = 0.062$.
+- $k = 4$: $g_4 = 0.124$, $v_4 = 0.9\cdot 3.98 + 0.124 = 3.706$, $x_4 = 0.062 - 0.3706 = -0.3086$.
+
+Plain descent with the same $\eta$ would have given $0.8,\ 0.64,\ 0.512,\ 0.4096$. Momentum is much faster at the start ($0.062$ against $0.512$ at the third step) but by the fourth it has already overshot the minimum ($-0.3086$): inertia does not stop on a dime. Then it will come back, with ever smaller oscillations.
+
+<Callout type="mistake">
+
+**A higher $\beta$ is not always better.** With a constant gradient the velocity tends to $\mathbf{g}/(1 - \beta)$: with $\beta = 0.9$ the steady-state step is **ten** times that of plain descent, with $\beta = 0.99$ a hundred times. More inertia means more speed, but also more room to overshoot the minimum and oscillate. In the *Easy* scenario of the lab, with $\beta = 0.95$ Momentum does not even settle within 100 steps, while with $\beta = 0.8$ it gets there in 40.
+
+</Callout>
+
+### Nesterov
+
+Same velocity, but the gradient is evaluated at the **look-ahead point** $\boldsymbol{\theta}_{k-1} - \eta\beta\,\mathbf{v}_{k-1}$, where inertia alone would take the parameters:
+
+$$
+\mathbf{g}_k = \nabla_{\boldsymbol{\theta}}\mathcal{L}\big(\boldsymbol{\theta}_{k-1} - \eta\beta\,\mathbf{v}_{k-1}\big), \qquad \mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k, \qquad \boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k
+$$
+
+The same example with Nesterov. At the first step $v_0 = 0$ and the look-ahead point coincides with $x_0$, so $x_1 = 0.8$ and $v_1 = 2$. At the second step the look-ahead point is $0.8 - 0.1\cdot 0.9\cdot 2 = 0.62$, where the gradient is $1.24$ (instead of $1.6$): $v_2 = 0.9\cdot 2 + 1.24 = 3.04$ and $x_2 = 0.8 - 0.304 = 0.496$. Going on gives $x_3 = 0.17792$ and $x_4 = -0.0866816$. At the fourth step Nesterov is at distance $0.087$ from the minimum, classic momentum at $0.309$: it felt earlier that it was about to overshoot.
+
+### RMSProp
+
+The state is the moving average of the squared gradients, $\mathbf{s}_k$, with $\mathbf{s}_0 = \mathbf{0}$ and a decay coefficient $\rho$ (the classic value is $0.9$):
+
+$$
+\mathbf{s}_k = \rho\,\mathbf{s}_{k-1} + (1 - \rho)\,\mathbf{g}_k^{\odot 2}, \qquad \boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\frac{\mathbf{g}_k}{\sqrt{\mathbf{s}_k} + \varepsilon}
+$$
+
+The root of $\mathbf{s}_k$ is the recent typical size of the gradient, coordinate by coordinate (the root of the mean of the squares: hence the name, *root mean square*). Dividing by it means that every coordinate moves, roughly, by $\eta$ per step, whatever the scale of its gradient.
+
+### Adam
+
+Adam keeps two moving averages, that of the gradient ($\mathbf{m}_k$, the inertia) and that of its square ($\mathbf{s}_k$, the size), both starting from zero, and **corrects** them before using them:
+
+$$
+\begin{aligned}
+\mathbf{m}_k &= \beta_1\,\mathbf{m}_{k-1} + (1 - \beta_1)\,\mathbf{g}_k, & \hat{\mathbf{m}}_k &= \frac{\mathbf{m}_k}{1 - \beta_1^{\,k}} \\[4pt]
+\mathbf{s}_k &= \beta_2\,\mathbf{s}_{k-1} + (1 - \beta_2)\,\mathbf{g}_k^{\odot 2}, & \hat{\mathbf{s}}_k &= \frac{\mathbf{s}_k}{1 - \beta_2^{\,k}}
+\end{aligned}
+$$
+
+$$
+\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\frac{\hat{\mathbf{m}}_k}{\sqrt{\hat{\mathbf{s}}_k} + \varepsilon}
+$$
+
+The standard values are $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\varepsilon = 10^{-8}$. Mind the difference from momentum: $\mathbf{m}_k$ is an **average** (the weights $(1-\beta_1)\beta_1^{k-j}$ add up to about 1), while $\mathbf{v}_k$ is a **sum** (the weights $\beta^{k-j}$ add up to $1/(1-\beta)$). This is why Adam's $\eta$ does not have the same scale as momentum's.
+
+The first step is special. With $k = 1$ the correction gives $\hat{\mathbf{m}}_1 = \mathbf{g}_1$ and $\hat{\mathbf{s}}_1 = \mathbf{g}_1^{\odot 2}$, so the step is $\eta\,\mathbf{g}_1/(|\mathbf{g}_1| + \varepsilon) \approx \eta\,\mathrm{sign}(\mathbf{g}_1)$: every coordinate moves by exactly $\eta$, however large or small its gradient is.
+
+<Callout type="mistake">
+
+**Adam is not "the best", and its $\eta$ is not SGD's.** SGD's step is $\eta$ times the gradient; RMSProp's and Adam's is about $\eta$ in parameter units. Using the same number for all of them, say $0.05$, means very different things: this is why the lab has two $\eta$ sliders. And in the lab's valley (*Easy* scenario) SGD with a well-chosen $\eta$ arrives in 75 steps, **before** Adam (87) and RMSProp (96): on a well-conditioned parabola normalization is not needed. Adam shines where gradient scales differ a lot or are noisy, not everywhere.
+
+</Callout>
+
+### AdamW
+
+Weight decay keeps the parameters small; as L2 regularization (lesson 3.2) it amounts to adding $\lambda_{\mathrm{wd}}\,\boldsymbol{\theta}$ to the gradient. If this is done inside Adam, that term also goes through the normalization and is divided by $\sqrt{\hat{\mathbf{s}}_k}$: weights with large gradients are decayed little, those with small gradients a lot. **AdamW** (*decoupled weight decay*) applies it outside:
+
+$$
+\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\left(\frac{\hat{\mathbf{m}}_k}{\sqrt{\hat{\mathbf{s}}_k} + \varepsilon} + \lambda_{\mathrm{wd}}\,\boldsymbol{\theta}_{k-1}\right)
+$$
+
+where $\mathbf{g}_k$ is the loss gradient alone. Now every parameter is shrunk by the same factor $1 - \eta\lambda_{\mathrm{wd}}$ at every step, regardless of the history of its gradients. It is the standard variant for training Transformers.
+
+## Derivation
+
+Here we answer four questions: (1) why momentum damps the bounces and speeds up along the floor; (2) how much faster it can be, and up to which $\eta$ it holds; (3) why Nesterov has a tighter stability limit; (4) why Adam has the bias correction and what the normalization really does.
+
+### Step 1: momentum is a weighted sum of past gradients
+
+Unrolling the recursion $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ with $\mathbf{v}_0 = \mathbf{0}$ gives
+
+$$
+\mathbf{v}_k = \mathbf{g}_k + \beta\,\mathbf{g}_{k-1} + \beta^2\,\mathbf{g}_{k-2} + \dots + \beta^{k-1}\,\mathbf{g}_1 = \sum_{j=1}^{k}\beta^{k-j}\,\mathbf{g}_j
+$$
+
+(by induction: $\mathbf{v}_1 = \mathbf{g}_1$, and multiplying by $\beta$ and adding $\mathbf{g}_{k+1}$ takes you from $k$ to $k+1$). Recent gradients weigh more, old ones decay like $\beta^{k-j}$. Two extreme cases show why this works against zig-zag.
+
+- **Coherent direction.** If the gradient is constant, $\mathbf{g}_j = \mathbf{g}$, the sum is a geometric series: $\mathbf{v}_k = \mathbf{g}\,(1 - \beta^k)/(1 - \beta) \to \mathbf{g}/(1 - \beta)$. With $\beta = 0.9$ the step grows by a factor $10$.
+- **Direction that flips.** If the gradient changes sign at every step, $\mathbf{g}_j = (-1)^j\mathbf{c}$, the terms cancel in pairs: $|\mathbf{v}_k| \to |\mathbf{c}|/(1 + \beta)$, that is $0.53\,|\mathbf{c}|$ for $\beta = 0.9$. The step does not grow, it shrinks.
+
+On the valley the two situations coexist: along the floor the gradient always has the same sign (factor $\approx 10$), across the walls it flips at every bounce (factor $\approx 0.5$). The ratio between the two, $(1+\beta)/(1-\beta) = 19$ for $\beta = 0.9$, is the advantage of momentum.
+
+### Step 2: momentum on a parabola
+
+To quantify it we study the model case of lesson 2.2, the parabola $f(\theta) = \tfrac{\lambda}{2}\theta^2$ with gradient $g = \lambda\theta$. The rule becomes $v_k = \beta v_{k-1} + \lambda\theta_{k-1}$ and $\theta_k = \theta_{k-1} - \eta v_k$. Let us eliminate the velocity: from the second, $v_k = (\theta_{k-1} - \theta_k)/\eta$, and likewise $v_{k-1} = (\theta_{k-2} - \theta_{k-1})/\eta$. Substituting in the first and multiplying by $\eta$:
+
+$$
+\theta_{k-1} - \theta_k = \beta\,(\theta_{k-2} - \theta_{k-1}) + \eta\lambda\,\theta_{k-1}
+\quad\Longrightarrow\quad
+\theta_k = (1 + \beta - \eta\lambda)\,\theta_{k-1} - \beta\,\theta_{k-2}
+$$
+
+This is a two-step linear recurrence. It is solved by looking for solutions of the form $\theta_k = z^k$: substituting and dividing by $z^{k-2}$ gives the **characteristic polynomial**
+
+$$
+z^2 - (1 + \beta - \eta\lambda)\,z + \beta = 0
+$$
+
+The two roots $z_1, z_2$ give the general solution $\theta_k = c_1 z_1^k + c_2 z_2^k$, so $\theta_k \to 0$ if and only if $|z_1| < 1$ and $|z_2| < 1$. Three consequences.
+
+**(a) The product of the roots is $\beta$.** Vieta's formula says $z_1 z_2 = \beta$. If the roots are complex conjugates they have the same modulus, so $|z_1| = |z_2| = \sqrt{\beta}$: the distance from the minimum shrinks by $\sqrt{\beta}$ at every step, **whatever $\eta$ and $\lambda$ are**, as long as we stay in this regime (the points oscillate around the minimum).
+
+**(b) When they are complex.** The discriminant is negative if $(1 + \beta - \eta\lambda)^2 < 4\beta$, that is $|1 + \beta - \eta\lambda| < 2\sqrt{\beta}$, that is
+
+$$
+(1 - \sqrt{\beta})^2 < \eta\lambda < (1 + \sqrt{\beta})^2
+$$
+
+(because $1 + \beta \mp 2\sqrt{\beta} = (1 \mp \sqrt{\beta})^2$).
+
+**(c) The stability limit.** For any $\lambda > 0$ momentum converges if and only if
+
+$$
+0 < \eta\lambda < 2\,(1 + \beta)
+$$
+
+With real roots, the polynomial $p(z) = z^2 - (1 + \beta - \eta\lambda)z + \beta$ is a parabola with vertex at $(1 + \beta - \eta\lambda)/2$ and has both roots in $(-1, 1)$ if and only if $p(1) > 0$ and $p(-1) > 0$ (the vertex is then automatically in $(-1, 1)$). Now $p(1) = \eta\lambda$ and $p(-1) = 2(1 + \beta) - \eta\lambda$, which gives the condition. With complex roots $\beta < 1$ is enough, and the interval in (b) is contained in that of (c) because $(1 + \sqrt{\beta})^2 \le 2(1 + \beta)$, that is $2\sqrt{\beta} \le 1 + \beta$. For $\beta = 0$ we recover $0 < \eta\lambda < 2$ from lesson 2.2: inertia **widens** the allowed range of $\eta$ by a factor $1 + \beta$.
+
+A check with the lab's numbers (*Easy* scenario): curvatures $\lambda = 1$ and $\lambda = 25$, $\eta = 0.05$, $\beta = 0.8$. For $\lambda = 1$ the polynomial is $z^2 - 1.75\,z + 0.8$, with discriminant $1.75^2 - 3.2 = -0.1375 < 0$; for $\lambda = 25$ it is $z^2 - 0.55\,z + 0.8$, with discriminant $0.55^2 - 3.2 = -2.8975 < 0$. In both cases the roots are complex with modulus $\sqrt{0.8} = 0.894$. Plain descent with the same $\eta$ would have factors $1 - 0.05 = 0.95$ and $1 - 1.25 = -0.25$: the slow direction, the flat one, shrinks only by $0.95$ per step, against momentum's $0.894$.
+
+### Step 3: the optimal choice of $\eta$ and $\beta$
+
+The valley has two curvatures, $\lambda_{\min}$ and $\lambda_{\max}$. Momentum handles them well if **both** fall in the interval of (b), because then the contraction factor is $\sqrt{\beta}$ in both directions: $(1 - \sqrt{\beta})^2 \le \eta\lambda_{\min}$ and $\eta\lambda_{\max} \le (1 + \sqrt{\beta})^2$. An $\eta$ satisfying both exists only if $\kappa \le \big((1 + \sqrt{\beta})/(1 - \sqrt{\beta})\big)^2$ (just divide the second by the first); the smallest $\beta$, that is the strongest contraction, is obtained when equality holds:
+
+$$
+\kappa = \frac{\lambda_{\max}}{\lambda_{\min}} = \left(\frac{1 + \sqrt{\beta}}{1 - \sqrt{\beta}}\right)^{2}
+\quad\Longrightarrow\quad
+\sqrt{\beta^{*}} = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}
+$$
+
+Once $\beta^*$ is known, the first equality gives $\eta^* = (1 - \sqrt{\beta^*})^2/\lambda_{\min}$, and with $1 - \sqrt{\beta^*} = 2/(\sqrt{\kappa} + 1)$ we get $\eta^* = 4/(\sqrt{\lambda_{\min}} + \sqrt{\lambda_{\max}})^2$. For the lab's valley, $\lambda_{\min} = 1$, $\lambda_{\max} = 25$, $\kappa = 25$:
+
+$$
+\sqrt{\beta^{*}} = \frac{5 - 1}{5 + 1} = \frac{2}{3}, \qquad \beta^{*} = \frac{4}{9} \approx 0.444, \qquad \eta^{*} = \frac{4}{(1 + 5)^2} = \frac{1}{9} \approx 0.111
+$$
+
+Every direction shrinks by $2/3$ per step. Plain descent, with its best $\eta$ $2/(\lambda_{\min} + \lambda_{\max}) = 2/26$, has $\rho = (\kappa - 1)/(\kappa + 1) = 24/26 = 12/13 \approx 0.923$. The number of steps needed for a given precision is in the ratio of the logarithms: $\ln(2/3)/\ln(12/13) \approx 5.07$, that is about $\sqrt{\kappa} = 5$ times fewer steps for momentum (the exact count adds a few, because double roots bring in a factor linear in $k$). In general
+
+$$
+\rho_{\mathrm{GD}} = \frac{\kappa - 1}{\kappa + 1} \approx 1 - \frac{2}{\kappa}, \qquad \sqrt{\beta^{*}} = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1} \approx 1 - \frac{2}{\sqrt{\kappa}}
+$$
+
+and the steps needed scale like $\kappa$ for SGD but like $\sqrt{\kappa}$ for momentum: with $\kappa = 10^4$, about $100$ times fewer steps. In the lab the pair $\eta = 0.111$, $\beta = 0.44$ is one of the guided examples.
+
+<Callout type="insight">
+
+Momentum does not make the floor less flat: it makes the **relaxation time** proportional to $\sqrt{\kappa}$ instead of $\kappa$. In real networks you do not know $\lambda_{\min}$ and $\lambda_{\max}$, so $\beta = 0.9$ is a sensible starting value and you tune $\eta$ accordingly: with a high $\beta$ the steady-state step is $1/(1-\beta)$ times longer.
+
+</Callout>
+
+### Step 4: Nesterov and its stability limit
+
+We study Nesterov on the same parabola, with $g = \lambda\cdot(\text{look-ahead point})$. Let $c = 1 - \eta\lambda$. The velocity is
+$v_k = \beta v_{k-1} + \lambda(\theta_{k-1} - \eta\beta v_{k-1}) = \lambda\theta_{k-1} + \beta c\, v_{k-1}$, and the parameter $\theta_k = \theta_{k-1} - \eta v_k = c\,\theta_{k-1} - \eta\beta c\, v_{k-1}$. The vector $(\theta_k, v_k)$ is obtained from $(\theta_{k-1}, v_{k-1})$ with the matrix
+
+$$
+\mathbf{M} = \begin{pmatrix} c & -\eta\beta c \\ \lambda & \beta c \end{pmatrix}, \qquad \operatorname{tr}\mathbf{M} = c\,(1 + \beta), \qquad \det\mathbf{M} = \beta c^2 + \eta\beta\lambda c = \beta c
+$$
+
+(in the last step $c + \eta\lambda = 1$). The characteristic polynomial is $p(z) = z^2 - c(1 + \beta)z + \beta c$. As before we need $p(1) > 0$ and $p(-1) > 0$:
+
+$$
+p(1) = 1 - c(1 + \beta) + \beta c = 1 - c = \eta\lambda > 0, \qquad p(-1) = 1 + c(1 + \beta) + \beta c = 1 + c\,(1 + 2\beta) > 0
+$$
+
+The second gives $c > -1/(1 + 2\beta)$, that is $\eta\lambda < 1 + \frac{1}{1 + 2\beta}$. Nesterov's limit is therefore
+
+$$
+\eta < \frac{2\,(1 + \beta)}{(1 + 2\beta)\,\lambda}
+$$
+
+For $\beta = 0.8$ and $\lambda = 25$ it is $3.6/65 \approx 0.0554$, against $2(1 + \beta)/\lambda = 0.144$ for classic momentum and $2/\lambda = 0.08$ for SGD. The lab shows it: with $\eta = 0.08$ SGD bounces forever, Momentum arrives and Nesterov diverges. The look-ahead point reacts sooner, but in exchange it is more sensitive to a large $\eta$. Its theoretical advantage lies elsewhere: for convex, smooth functions, with a coefficient $\beta$ that grows towards $1$ in a suitable way (Nesterov, 1983), the loss error falls like $\mathcal{O}(1/k^2)$ instead of the $\mathcal{O}(1/k)$ of plain descent, which is the optimal rate for that class of functions; no analogous guarantee holds for classic momentum.
+
+### Step 5: dividing by the size of the gradient (RMSProp)
+
+Multiply the gradient of one coordinate by a constant $a > 0$ (another scale, another unit of measure): $g_k \to a g_k$. Then $s_k \to a^2 s_k$ and $\sqrt{s_k} \to a\sqrt{s_k}$, so the step $\eta\,g_k/(\sqrt{s_k} + \varepsilon)$ does not change (if $\varepsilon$ is negligible). Normalization makes every coordinate **indifferent to the scale of its own gradient**: just what is needed when parameters have gradients of different orders of magnitude.
+
+The step is also bounded. Since $s_k = \rho\,s_{k-1} + (1-\rho)\,g_k^2 \ge (1-\rho)\,g_k^2$, we have $\sqrt{s_k} \ge \sqrt{1-\rho}\,|g_k|$ and therefore
+
+$$
+\left|\eta\,\frac{g_k}{\sqrt{s_k}}\right| \le \frac{\eta}{\sqrt{1 - \rho}}
+$$
+
+which for $\rho = 0.9$ is $3.16\,\eta$ (equality holds at the first step, when $s_1 = (1-\rho)g_1^2$). Near the minimum, though, the gradient tends to zero **and so does its typical size**: the ratio $g_k/\sqrt{s_k}$ stays of order one and the step of order $\eta$. With constant $\eta$, RMSProp does not stop: it jitters in a neighborhood of the minimum of radius of the order of $\eta$. In the lab's banana valley, with $\eta = 0.05$, it fails to settle below a loss of $10^{-3}$ within 200 steps. Remedies: decrease $\eta$ over time (lesson 2.6), or add inertia, which by averaging signs damps the bounces, and that is Adam's choice.
+
+### Step 6: Adam's bias correction
+
+Moving averages start from zero, so in the first steps they are too small. Let us quantify it for $\mathbf{m}_k$, assuming the gradient always has the same mean $\boldsymbol{\mu}$. Unrolling as in step 1, with $\mathbf{m}_0 = \mathbf{0}$:
+
+$$
+\mathbf{m}_k = (1 - \beta_1)\sum_{j=1}^{k}\beta_1^{\,k-j}\,\mathbf{g}_j
+\quad\Longrightarrow\quad
+\mathbb{E}[\mathbf{m}_k] = (1 - \beta_1)\,\frac{1 - \beta_1^{\,k}}{1 - \beta_1}\,\boldsymbol{\mu} = (1 - \beta_1^{\,k})\,\boldsymbol{\mu}
+$$
+
+The estimate is systematically smaller by a factor $1 - \beta_1^k$, so dividing by it gives $\hat{\mathbf{m}}_k$ with mean $\boldsymbol{\mu}$. The same holds for $\mathbf{s}_k$ with $\beta_2$ and $\mathbb{E}[\mathbf{g}^{\odot 2}]$. The factors are, for $\beta_1 = 0.9$ and $\beta_2 = 0.999$:
+
+- $k = 1$: $1 - \beta_1 = 0.1$ and $1 - \beta_2 = 0.001$;
+- $k = 100$: $1 - \beta_1^{100} \approx 1.000$ but $1 - \beta_2^{100} \approx 0.095$;
+- $k = 1000$: $1 - \beta_2^{1000} \approx 0.632$.
+
+For $\beta_1$ the correction fades within a few tens of steps, for $\beta_2 = 0.999$ it takes thousands. What would happen without it? At the first step, with $\mathbf{m}_1 = 0.1\,\mathbf{g}_1$ and $\mathbf{s}_1 = 0.001\,\mathbf{g}_1^{\odot 2}$, the step would be $\eta\cdot 0.1\,g_1/(\sqrt{0.001}\,|g_1|) = 3.16\,\eta$, that is $3.16$ times too long. With the correction it is exactly $\eta$. If only $\mathbf{m}$ were corrected and not $\mathbf{s}$, the error would be even worse, $31.6$ times, because the root of $0.001$ is small.
+
+In summary: Adam's step is the inertia $\hat{\mathbf{m}}_k$ (average of the gradient) divided by the size $\sqrt{\hat{\mathbf{s}}_k}$ (root of the average of the squares). If the gradient always has the same sign the ratio is about $\pm 1$ and the step about $\eta$; if the sign flips at every step, $\hat{\mathbf{m}}_k$ cancels while $\hat{\mathbf{s}}_k$ does not, and the step shrinks. A constant sign is rewarded, noise is damped.
+
+### Step 7: why AdamW
+
+Take a weight whose loss gradient is almost zero, $g \approx 0$. With L2 regularization inside Adam the effective gradient is $g_k + \lambda_{\mathrm{wd}}\theta_{k-1} \approx \lambda_{\mathrm{wd}}\theta_{k-1}$: since normalization cancels the scale, $\hat{m}_k/\sqrt{\hat{s}_k} \approx \mathrm{sign}(\theta)$ and the weight is reduced by about $\eta$ per step **independently of $\lambda_{\mathrm{wd}}$ and of how large it is** (as long as $\lambda_{\mathrm{wd}}|\theta|$ stays much larger than $\varepsilon$). Conversely, a weight with a large loss gradient has a large $\sqrt{\hat{s}_k}$, and the decay $\lambda_{\mathrm{wd}}\theta/\sqrt{\hat{s}_k}$ almost vanishes. The effect of $\lambda_{\mathrm{wd}}$ is therefore inconsistent from one weight to another. In AdamW the term $\eta\lambda_{\mathrm{wd}}\,\boldsymbol{\theta}_{k-1}$ sits outside the fraction, so it multiplies all weights by $1 - \eta\lambda_{\mathrm{wd}}$ at every step (with $\eta = 10^{-3}$ and $\lambda_{\mathrm{wd}} = 0.01$ the factor is $0.99999$) and $\lambda_{\mathrm{wd}}$ alone sets the strength of the decay.
+
+<Callout type="deep-dive" title="Two conventions for momentum">
+
+Many texts, including Goodfellow et al.'s *Deep Learning*, write momentum with $\eta$ inside the velocity: $\mathbf{u}_k = \beta\,\mathbf{u}_{k-1} - \eta\,\mathbf{g}_k$ and $\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} + \mathbf{u}_k$. It is the same thing as the form used here, with $\mathbf{u}_k = -\eta\,\mathbf{v}_k$: multiplying $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$ by $-\eta$ gives $\mathbf{u}_k = \beta\,\mathbf{u}_{k-1} - \eta\,\mathbf{g}_k$, and $\boldsymbol{\theta}_k = \boldsymbol{\theta}_{k-1} - \eta\,\mathbf{v}_k = \boldsymbol{\theta}_{k-1} + \mathbf{u}_k$. The two forms coincide as long as $\eta$ is constant; if instead $\eta$ changes during training (lesson 2.6) they are no longer equivalent, because in the second the old gradients keep the $\eta$ of their time. PyTorch uses the form of this lesson.
+
+</Callout>
+
+## In the lab
+
+The lab makes the five optimizers race from the same point on the same surface; each has a color, a dash pattern and a marker shape. The **first** to arrive is the one that brings the loss within $10^{-3}$ of the minimum and stays there until the end of the race.
+
+- **Easy: the elongated valley** $f = \tfrac12(x^2 + 25y^2)$, with $\eta = 0.05$ and $\beta = 0.8$. They arrive in this order: Nesterov (step 24), Momentum (40), SGD (75), Adam (87), RMSProp (96): inertia beats SGD, normalization does not. The guided examples revisit $\beta = 0$ (all equal to SGD), the $2/\lambda$ limit, the optimal pair $\eta = 0.111$, $\beta = 0.44$ and the excess of inertia.
+- **Medium: the banana valley** $f = (1-x)^2 + 10(y - x^2)^2$, a version of the Rosenbrock function (the classic one has 100 in place of 10 and is much harder): the floor is the parabola $y = x^2$. Nesterov (60), Momentum (81) and Adam (107) arrive; SGD is still far away after 200 steps and RMSProp jitters. Without the gradient average ($\beta_1 = 0$) Adam loses its edge.
+- **Hard: the saddle** $f = \tfrac12 x^2 + \tfrac14 y^4 - \tfrac12 y^2$. We start almost on the ridge of the saddle ($y_0 = 10^{-4}$), where the gradient along $y$ is tiny. For SGD the distance from the saddle grows only by a factor $1 + \eta$ per step: going from $10^{-4}$ to $1$ takes $\ln(10^4)/\ln(1.05) \approx 189$ steps to leave the saddle (SGD reaches the minimum at step 215, while the lab's budget is 120). Momentum amplifies the push, normalization takes it at once to size $\eta$: Adam (60), Nesterov (67), Momentum (99), RMSProp (110) arrive. If you start exactly at $y = 0$ the gradient along $y$ is zero everywhere and **nobody** leaves the saddle: neither inertia nor Adam invents a push that is not there.
+
+<Callout type="mistake">
+
+**Comparing optimizers with the same $\eta$ makes no sense.** In the *Medium* scenario an $\eta$ of 0.006 for SGD, Momentum and Nesterov and of 0.05 for RMSProp and Adam works; swapping them blows up the first group or makes the second one very slow. Each optimizer has its own $\eta$ scale, and the race is "fair" only if each one has its own well-chosen $\eta$, as in the lab's sliders.
+
+</Callout>
+
+## Summary
+
+- **Momentum** adds a velocity $\mathbf{v}_k = \beta\,\mathbf{v}_{k-1} + \mathbf{g}_k$: coherent gradients add up (steady-state step $\eta/(1-\beta)$ times the gradient), those that flip sign cancel. On a parabola it converges if and only if $0 < \eta\lambda < 2(1+\beta)$ and, with the optimal choice, it reduces the relaxation time from $\kappa$ to $\sqrt{\kappa}$.
+- **Nesterov** evaluates the gradient at the look-ahead point $\boldsymbol{\theta}_{k-1} - \eta\beta\mathbf{v}_{k-1}$: it brakes before overshooting, but has a tighter stability limit, $2(1+\beta)/((1+2\beta)\lambda)$.
+- **RMSProp** divides the gradient by $\sqrt{\mathbf{s}_k}$, the root of the moving average of its squares: every coordinate moves by about $\eta$ per step, whatever the scale of its gradient. With constant $\eta$ it never fully stops.
+- **Adam** joins inertia ($\hat{\mathbf{m}}_k$) and normalization ($\sqrt{\hat{\mathbf{s}}_k}$) with the **bias correction** $1/(1-\beta^k)$: without it the first step would be $3.16$ times too long. Standard values $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\varepsilon = 10^{-8}$.
+- **AdamW** applies weight decay outside the normalization, as $-\eta\lambda_{\mathrm{wd}}\boldsymbol{\theta}_{k-1}$, so every weight decays by the same factor.
+- No optimizer always wins: on a well-conditioned parabola SGD is competitive, on narrow valleys and saddles inertia and normalization help a lot, and Adam's $\eta$ is not SGD's.
+- With constant $\eta$ RMSProp and Adam jitter around the minimum: lowering $\eta$ over time is the subject of lesson 2.6 (*learning rate schedules*). How to initialize the weights and why gradients can vanish are lessons 2.7 and 2.8.

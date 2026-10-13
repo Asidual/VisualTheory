@@ -1,0 +1,7 @@
+Before learning, a network has to start somewhere: its internal numbers, the **weights**, need an initial value. It cannot be the same for all of them: if every neuron starts out equal, it does the same computation and gets the same correction, so they stay copies of one another forever. The values must be random, and also of the right size: the signal crosses many layers, and at each layer it is multiplied by a factor tied to that size. This lesson explains how to choose the **initialization** so that the signal neither dies out nor blows up.
+
+<Example title="the chain of amplifiers">
+
+Ten amplifiers in a row, each with a knob. If every knob halves the volume, after ten amplifiers about a thousandth of the original sound is left: silence. If each one doubles it, the sound becomes about a thousand times louder and crackles. Only with knobs close to "same as the input" does the sound arrive clear at the end. The network is the same chain: the initial weights are the knobs.
+
+</Example>

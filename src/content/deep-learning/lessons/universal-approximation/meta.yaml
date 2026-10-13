@@ -1,0 +1,44 @@
+slug: universal-approximation
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Sommando abbastanza rampe ReLU, una rete con un solo strato nascosto si avvicina quanto vuoi a qualunque curva continua: il teorema lo garantisce, ma non dice quanti neuroni servano."
+  en: "By adding enough ReLU ramps, a network with a single hidden layer gets as close as you like to any continuous curve: the theorem guarantees it, but does not say how many neurons are needed."
+prerequisites: [mlp, activation-functions, space-warping]
+knowledge:
+  it:
+    - "Funzione lineare a tratti: pendenza di ogni tratto e punti di piega"
+    - "Rete con uno strato nascosto e attivazione ReLU, scritta come somma di neuroni (1.3)"
+    - "Massimo di una funzione su un intervallo e idea di continuità"
+  en:
+    - "Piecewise linear function: slope of each piece and kink points"
+    - "A network with one hidden layer and ReLU activation, written as a sum of neurons (1.3)"
+    - "Maximum of a function on an interval and the idea of continuity"
+lab: universal-approximation
+videos:
+  - youtubeId: "0QczhVg5HaI"
+    title: "Why Neural Networks can learn (almost) anything"
+    channel: "Emergent Garden"
+    lang: en
+    start: 0
+    why:
+      it: "Presenta le reti come macchine che approssimano funzioni e mostra, con una visualizzazione, come aggiungere neuroni permetta di seguire curve sempre più complicate: l'idea del teorema di approssimazione universale."
+      en: "Presents networks as function-approximating machines and shows, with a visualization, how adding neurons lets them follow ever more complicated curves: the idea behind the universal approximation theorem."
+  - youtubeId: "CqOfi41LfDw"
+    title: "The Essential Main Ideas of Neural Networks"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce passo per passo una curva a partire da funzioni di attivazione piegate, moltiplicate per un peso e sommate: lo stesso meccanismo delle rampe ReLU di questa lezione, con un'attivazione diversa."
+      en: "Builds a curve step by step from bent activation functions that are scaled by a weight and added together: the same mechanism as the ReLU ramps of this lesson, with a different activation."
+readings:
+  - title: "Michael Nielsen, Neural Networks and Deep Learning, chapter 4: A visual proof that neural nets can compute any function"
+    url: "http://neuralnetworksanddeeplearning.com/chap4.html"
+    kind: book
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §6.4.1 Universal Approximation Properties and Depth"
+    url: "https://www.deeplearningbook.org/contents/mlp.html"
+    kind: book
+  - title: "Matus Telgarsky, Benefits of depth in neural networks (2016)"
+    url: "https://arxiv.org/abs/1602.04485"
+    kind: article

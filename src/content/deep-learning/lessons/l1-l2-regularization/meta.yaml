@@ -1,0 +1,54 @@
+slug: l1-l2-regularization
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Aggiungere alla loss una tassa sui pesi grandi tiene a freno il sovra-adattamento: la tassa L2 li riduce tutti, la tassa L1 ne azzera esattamente alcuni."
+  en: "Adding a tax on large weights to the loss tames overfitting: the L2 tax shrinks every weight, the L1 tax sets some of them exactly to zero."
+prerequisites: [overfitting, loss-functions, gradient-descent]
+knowledge:
+  it:
+    - "Il sovra-adattamento: perché un modello flessibile segue anche il rumore (lezione 3.1)"
+    - "Gradiente di una somma di termini e una discesa del gradiente completa (lezione 2.2)"
+    - "Valore assoluto e quadrato di un numero; norma di un vettore"
+    - "Curve di livello di una funzione di due variabili (si usano nel laboratorio)"
+  en:
+    - "Overfitting: why a flexible model also follows the noise (lesson 3.1)"
+    - "The gradient of a sum of terms and a full gradient descent run (lesson 2.2)"
+    - "Absolute value and square of a number; norm of a vector"
+    - "Level curves of a function of two variables (used in the lab)"
+lab: l1-l2-regularization
+videos:
+  - youtubeId: "Q81RR3yKn30"
+    title: "Regularization Part 1: Ridge (L2) Regression"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra con una retta e pochi punti come la penalità sui quadrati dei pesi riduce la pendenza e allontana l'overfitting: la ridge (L2) di questa lezione. Usa la somma dei quadrati senza media, quindi il suo λ ha una scala diversa dal nostro."
+      en: "Shows with a line and a few points how a penalty on the squared weights reduces the slope and fights overfitting: the ridge (L2) of this lesson. It uses the plain sum of squares, so its λ has a different scale from ours."
+  - youtubeId: "NGf0voTMlcs"
+    title: "Regularization Part 2: Lasso (L1) Regression"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega la penalità sul valore assoluto e perché, a differenza della ridge, può portare i pesi esattamente a zero, eliminando le feature inutili: la sparsità del laboratorio."
+      en: "Explains the penalty on the absolute value and why, unlike ridge, it can bring weights exactly to zero, discarding useless features: the sparsity seen in the lab."
+  - youtubeId: "1dKRdX9bfIo"
+    title: "Regularization Part 3: Elastic Net Regression"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Combina le due penalità e spiega perché la rete elastica gestisce meglio le feature correlate (le «gemelle» dello scenario Difficile)."
+      en: "Combines the two penalties and explains why the elastic net copes better with correlated features (the «twins» of the Hard scenario)."
+readings:
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), §7.1 Parameter Norm Penalties"
+    url: "https://www.deeplearningbook.org/contents/regularization.html"
+    kind: book
+  - title: "Dive into Deep Learning - Weight Decay"
+    url: "https://d2l.ai/chapter_linear-regression/weight-decay.html"
+    kind: book
+  - title: "The Elements of Statistical Learning (Hastie, Tibshirani, Friedman), §3.4 Shrinkage Methods"
+    url: "https://hastie.su.domains/ElemStatLearn/"
+    kind: book

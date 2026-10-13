@@ -1,0 +1,52 @@
+slug: weight-init
+level: intermediate
+readingMinutes: 28
+oneLiner:
+  it: "Prima di imparare, i pesi devono partire da valori casuali e della scala giusta: troppo piccoli spengono il segnale, troppo grandi lo fanno esplodere, tutti uguali non lo lasciano differenziare."
+  en: "Before learning, the weights must start from random values of the right scale: too small and the signal dies out, too large and it blows up, all equal and the units can never differ."
+prerequisites: [mlp, activation-functions, probability-information]
+knowledge:
+  it:
+    - "Il forward pass di una rete multistrato: z = Wa e a = σ(z), strato dopo strato"
+    - "Le forme di tanh (saturazione ai due estremi) e ReLU (zero per gli ingressi negativi)"
+    - "Media e varianza di una variabile casuale, e la distribuzione normale N(0, s²)"
+  en:
+    - "The forward pass of a multilayer network: z = Wa and a = σ(z), layer after layer"
+    - "The shapes of tanh (saturation at both ends) and ReLU (zero for negative inputs)"
+    - "Mean and variance of a random variable, and the normal distribution N(0, s²)"
+lab: weight-init
+videos:
+  - youtubeId: "P6sfmUTpUmc"
+    title: "Building makemore Part 3: Activations & Gradients, BatchNorm"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Nella prima parte guarda gli istogrammi delle attivazioni tanh strato per strato, vede le unità saturare e ricava la scala di inizializzazione (Kaiming); poi passa alla BatchNorm, che vedremo nella lezione 3.4."
+      en: "In the first part he looks at layer-by-layer tanh activation histograms, watches the units saturate and derives the initialization scale (Kaiming); then he moves on to BatchNorm, covered in lesson 3.4."
+  - youtubeId: "s2coXdufOzE"
+    title: "Weight Initialization in a Deep Network (C2W1L11)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng parte da un singolo neurone con n ingressi e arriva alle regole 1/n, 2/n (ReLU) e Xavier per tanh: lo stesso ragionamento della Derivazione, in pochi minuti."
+      en: "Andrew Ng starts from a single neuron with n inputs and reaches the 1/n, 2/n (ReLU) and Xavier-for-tanh rules: the same reasoning as the Derivation, in a few minutes."
+  - youtubeId: "qhXZsFVxGKo"
+    title: "Vanishing/Exploding Gradients (C2W1L10)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra con una rete lineare profonda perché un fattore per strato appena sopra o sotto 1 diventa enorme o minuscolo con la profondità: l'idea di base del problema che qui si risolve."
+      en: "Shows with a deep linear network why a per-layer factor slightly above or below 1 becomes huge or tiny with depth: the basic idea of the problem solved here."
+readings:
+  - title: "Dive into Deep Learning - Numerical Stability and Initialization"
+    url: "https://d2l.ai/chapter_multilayer-perceptrons/numerical-stability-and-init.html"
+    kind: book
+  - title: "Understanding the difficulty of training deep feedforward neural networks (Glorot & Bengio, 2010)"
+    url: "https://proceedings.mlr.press/v9/glorot10a.html"
+    kind: article
+  - title: "Delving Deep into Rectifiers (He et al., 2015)"
+    url: "https://arxiv.org/abs/1502.01852"
+    kind: article

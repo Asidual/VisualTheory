@@ -1,0 +1,267 @@
+import starter from './code/init.starter.py?raw';
+import solution from './code/init.solution.py?raw';
+import tests from './code/init.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Tutti i pesi di una rete multistrato (senza bias) partono dallo stesso valore costante $c \neq 0$. Che cosa succede durante l'addestramento con la discesa del gradiente?"
+  options={[
+    {
+      text: "I neuroni di ogni strato ricevono sempre lo stesso gradiente e restano identici: lo strato vale come un solo neurone.",
+      correct: true,
+      explanation: "Giusto: neuroni con gli stessi pesi in ingresso e in uscita calcolano lo stesso valore e hanno lo stesso errore $\\delta$, quindi il passo $-\\eta\\nabla\\mathcal{L}$ li cambia dello stesso valore, a ogni passo. L'uguaglianza non si rompe mai."
+    },
+    {
+      text: "Imparano comunque funzioni diverse, perché ricevono esempi diversi.",
+      explanation: "No: tutti i neuroni dello strato vedono gli stessi esempi. Quello che li distingue è solo il loro vettore di pesi, e qui è identico per tutti."
+    },
+    {
+      text: "Tutti i gradienti sono nulli e la rete non si muove.",
+      explanation: "Questo succede solo con $c = 0$ (e senza bias). Con $c \\neq 0$ i gradienti sono in generale diversi da zero: la rete si muove, ma resta simmetrica."
+    },
+    {
+      text: "La rete converge più in fretta, perché ha meno parametri liberi.",
+      explanation: "No: i parametri sono gli stessi, ma muovendosi tutti insieme equivalgono a pochi. La rete diventa meno espressiva (uno strato da 100 neuroni vale come uno solo), non più veloce."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Uno strato ReLU ha $n_{\text{in}} = 512$ ingressi per neurone. Quale varianza dei pesi indica l'inizializzazione di He?"
+  options={[
+    {
+      text: "$1/512 \\approx 0.00195$",
+      explanation: "È la regola di LeCun (e di Xavier per uno strato quadrato). Per ReLU è metà di quello che serve: il segnale perderebbe metà del suo momento secondo a ogni strato."
+    },
+    {
+      text: "$2/512 \\approx 0.0039$, cioè $\\sigma_w = 0.0625$",
+      correct: true,
+      explanation: "Giusto: He impone $\\tfrac12 n_{\\text{in}}\\sigma_w^2 = 1$, quindi $\\sigma_w^2 = 2/n_{\\text{in}} = 2/512 = 0.00390625$ e $\\sigma_w = \\sqrt{0.00390625} = 0.0625$."
+    },
+    {
+      text: "$0.01$, un valore fisso adatto a ogni strato",
+      explanation: "No: la scala giusta dipende dal numero di ingressi. Con 512 ingressi la varianza $0.01$ darebbe un fattore $\\tfrac12\\cdot 512\\cdot 0.01 = 2.56$ per strato sul momento secondo, e il segnale esploderebbe."
+    },
+    {
+      text: "$4/512 \\approx 0.0078$",
+      explanation: "È il doppio di quello che serve: il fattore per strato sarebbe $\\tfrac12\\cdot 512\\cdot\\tfrac{4}{512} = 2$ e il segnale crescerebbe di un fattore $\\sqrt{2}$ a ogni strato."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una rete con strati da 100 unità e attivazione $\tanh$ ha pesi $\mathcal{N}(0, 0.01^2)$. Di quanto cambia, circa, la deviazione standard del segnale da uno strato al successivo?"
+  options={[
+    {
+      text: "Si moltiplica per circa $0.1$.",
+      correct: true,
+      explanation: "Giusto: $\\sigma_w^2 = 10^{-4}$, quindi il fattore sulla varianza è $\\kappa = 100\\cdot 10^{-4} = 0.01$ e quello sulla deviazione standard è $\\sqrt{0.01} = 0.1$. Dopo otto strati si arriva a circa $10^{-8}$."
+    },
+    {
+      text: "Si moltiplica per circa $0.01$.",
+      explanation: "È il fattore sulla **varianza**, non sulla deviazione standard. La deviazione standard è la radice quadrata: $\\sqrt{0.01} = 0.1$."
+    },
+    {
+      text: "Resta circa uguale, perché $\\tanh$ è quasi lineare vicino a zero.",
+      explanation: "Che $\\tanh$ sia quasi lineare vicino a zero spiega perché vale la formula lineare, non che il fattore sia $1$: qui $n_{\\text{in}}\\sigma_w^2 = 0.01$, molto lontano da $1$."
+    },
+    {
+      text: "Si moltiplica per circa $10$.",
+      explanation: "Sarebbe il fattore con pesi $\\mathcal{N}(0, 1)$ ($\\sqrt{100\\cdot 1} = 10$), dove però $\\tanh$ satura. Con $\\mathcal{N}(0, 0.01^2)$ i pesi sono cento volte più piccoli."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una rete a dieci strati con attivazione ReLU ha pesi di Xavier e strati quadrati. Che cosa succede al momento secondo $q$ delle attivazioni da uno strato al successivo?"
+  options={[
+    {
+      text: "Si dimezza a ogni strato: dopo dieci strati è circa $1/1024$ di quello dell'ingresso.",
+      correct: true,
+      explanation: "Giusto: $q^{(l)} = \\tfrac12\\,n_{\\text{in}}\\sigma_w^2\\,q^{(l-1)} = \\tfrac12\\,q^{(l-1)}$ perché con Xavier $n_{\\text{in}}\\sigma_w^2 = 1$. Dopo dieci strati $2^{-10} = 1/1024$, cioè $1/32$ sulla radice."
+    },
+    {
+      text: "Resta costante: Xavier è fatta per mantenere il segnale.",
+      explanation: "Xavier mantiene il segnale per attivazioni lineari o $\\tanh$ vicino a zero. ReLU azzera metà dei valori e dimezza il momento secondo: serve il doppio della varianza (He)."
+    },
+    {
+      text: "Raddoppia a ogni strato, perché ReLU lascia passare solo i valori positivi.",
+      explanation: "No: azzerare i valori negativi toglie potenza al segnale, non ne aggiunge. Per simmetria ne toglie esattamente metà."
+    },
+    {
+      text: "Dipende solo dal numero di strati, non dai pesi.",
+      explanation: "No: il fattore per strato dipende da $n_{\\text{in}}\\sigma_w^2$, cioè dalla scala dei pesi. La profondità fa solo da esponente."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sull'inizializzazione sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Per lo stesso $n_{\\text{in}}$, la varianza di He è il doppio di quella di LeCun.",
+      correct: true,
+      explanation: "Corretto: $2/n_{\\text{in}}$ contro $1/n_{\\text{in}}$. Il $2$ compensa l'azzeramento di metà dei valori da parte di ReLU."
+    },
+    {
+      text: "Per uno strato da 100 unità, i pesi $\\mathcal{N}(0, 0.01^2)$ moltiplicati per $10$ coincidono con quelli di Xavier.",
+      correct: true,
+      explanation: "Corretto: la deviazione standard diventa $0.1 = \\sqrt{2/(100+100)}$. Quello che conta è la scala dei pesi, non il nome dell'inizializzazione."
+    },
+    {
+      text: "Anche con He, circa metà delle uscite di uno strato ReLU è esattamente zero.",
+      correct: true,
+      explanation: "Corretto: se la preattivazione è simmetrica attorno a zero, la metà negativa viene azzerata. He non cambia questa quota, mantiene la grandezza della parte positiva."
+    },
+    {
+      text: "Se si usa He, la rete si addestra bene qualunque siano profondità, learning rate e dati.",
+      explanation: "No: l'inizializzazione controlla il segnale all'inizio dell'addestramento. Il resto (learning rate, ottimizzatore, normalizzazione, dati) conta comunque."
+    },
+    {
+      text: "Xavier è pensata per ReLU e He per $\\tanh$.",
+      explanation: "È il contrario: Xavier assume attivazioni quasi lineari vicino a zero (come $\\tanh$), He tiene conto dell'azzeramento di ReLU."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Ricavare la varianza di He">
+
+Uno strato ReLU ha $n$ ingressi $a_1, \dots, a_n$ con momento secondo $\mathbb{E}[a_k^2] = q$. I pesi $W_1, \dots, W_n$ sono indipendenti tra loro e dagli ingressi, con $\mathbb{E}[W_k] = 0$ e $\mathrm{Var}(W_k) = \sigma_w^2$. La preattivazione è $z = \sum_{k=1}^{n} W_k a_k$.
+
+**(a)** Mostra che $\mathbb{E}[z] = 0$ e che $\mathrm{Var}(z) = n\,\sigma_w^2\,q$.
+
+**(b)** Supponi che $z$ abbia una distribuzione simmetrica attorno a $0$ e sia $a' = \max(0, z)$ l'uscita dello strato. Mostra che $\mathbb{E}[a'^2] = \tfrac12\,\mathrm{Var}(z)$.
+
+**(c)** Imponi che lo strato successivo riceva ingressi con lo stesso momento secondo $q$ e ricava $\sigma_w^2$.
+
+**(d)** Calcola $\sigma_w^2$ e $\sigma_w$ per $n = 512$.
+
+<Hint>
+
+Per (a) la media di ogni prodotto è nulla perché $W_k$ ha media zero e ne è indipendente; i prodotti con indici diversi sono incorrelati per lo stesso motivo. Per (b) scrivi $\mathbb{E}[z^2]$ come un integrale su tutta la retta e usa la simmetria per dividerlo in due metà uguali.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per l'indipendenza di $W_k$ e $a_k$, $\mathbb{E}[W_k a_k] = \mathbb{E}[W_k]\,\mathbb{E}[a_k] = 0$, quindi per la linearità $\mathbb{E}[z] = 0$. Per $j \neq k$ i prodotti sono incorrelati: $\mathbb{E}[W_j a_j W_k a_k] = \mathbb{E}[W_j]\,\mathbb{E}[W_k]\,\mathbb{E}[a_j a_k] = 0$. La varianza di una somma di termini incorrelati è la somma delle varianze, e ogni termine ha media zero, quindi la sua varianza è il momento secondo:
+
+$$
+\mathrm{Var}(z) = \sum_{k=1}^{n}\mathbb{E}\bigl[W_k^2\,a_k^2\bigr] = \sum_{k=1}^{n}\mathbb{E}[W_k^2]\,\mathbb{E}[a_k^2] = n\,\sigma_w^2\,q
+$$
+
+dove $\mathbb{E}[W_k^2] = \mathrm{Var}(W_k) + \mathbb{E}[W_k]^2 = \sigma_w^2$.
+
+**(b)** Sia $p$ la densità di $z$, simmetrica: $p(-t) = p(t)$. Allora, poiché $\mathbb{E}[z] = 0$, $\mathbb{E}[z^2] = \mathrm{Var}(z)$ e
+
+$$
+\mathbb{E}[z^2] = \int_{-\infty}^{\infty} t^2\,p(t)\,dt = 2\int_{0}^{\infty} t^2\,p(t)\,dt
+$$
+
+perché l'integrando è pari. L'uscita è $a' = z$ per $z > 0$ e $a' = 0$ altrimenti, quindi
+
+$$
+\mathbb{E}[a'^2] = \int_{0}^{\infty} t^2\,p(t)\,dt = \frac{1}{2}\,\mathbb{E}[z^2] = \frac{1}{2}\,\mathrm{Var}(z)
+$$
+
+**(c)** Mettendo insieme (a) e (b), il momento secondo dell'uscita è
+
+$$
+\mathbb{E}[a'^2] = \frac{1}{2}\,n\,\sigma_w^2\,q
+$$
+
+Vogliamo $\mathbb{E}[a'^2] = q$, cioè $\tfrac12 n\sigma_w^2 = 1$:
+
+$$
+\sigma_w^2 = \frac{2}{n}
+$$
+
+**(d)** Per $n = 512$: $\sigma_w^2 = 2/512 = 1/256 = 0.00390625$ e $\sigma_w = \sqrt{0.00390625} = 0.0625$. Con i pesi di LeCun/Xavier ($\sigma_w^2 = 1/512$) il momento secondo si dimezzerebbe a ogni strato.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La simmetria in numeri">
+
+Una rete ha ingresso $\mathbf{x} = (1,\ 2)$, due neuroni nascosti $h_j = \tanh(\mathbf{w}_j\cdot\mathbf{x})$ per $j = 1, 2$ e un'uscita $\hat{y} = v_1 h_1 + v_2 h_2$. Tutti i pesi partono uguali: $\mathbf{w}_1 = \mathbf{w}_2 = (0.5,\ 0.5)$ e $v_1 = v_2 = 1$. Il bersaglio è $y = 1$ e la perdita $\mathcal{L} = \tfrac12(\hat{y} - y)^2$.
+
+**(a)** Calcola $h_1$, $h_2$, $\hat{y}$ e $\mathcal{L}$.
+
+**(b)** Calcola $\partial\mathcal{L}/\partial v_j$ e il gradiente $\partial\mathcal{L}/\partial\mathbf{w}_j$ per $j = 1, 2$. Sono uguali?
+
+**(c)** Esegui un passo di discesa del gradiente con $\eta = 0.1$. I due neuroni sono ancora uguali? Quanto vale la nuova perdita?
+
+<Hint>
+
+Con $e = \hat{y} - y$: $\partial\mathcal{L}/\partial v_j = e\,h_j$ e $\partial\mathcal{L}/\partial\mathbf{w}_j = e\,v_j\,(1 - h_j^2)\,\mathbf{x}$, perché la derivata di $\tanh$ è $1 - \tanh^2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La somma pesata è $z_j = 0.5\cdot 1 + 0.5\cdot 2 = 1.5$ per entrambi, quindi $h_1 = h_2 = \tanh(1.5) \approx 0.9051$. L'uscita è $\hat{y} = 1\cdot 0.9051 + 1\cdot 0.9051 \approx 1.8103$, l'errore $e = \hat{y} - y \approx 0.8103$ e la perdita $\mathcal{L} = \tfrac12\,0.8103^2 \approx 0.3283$.
+
+**(b)** Per i pesi di uscita: $\partial\mathcal{L}/\partial v_j = e\,h_j \approx 0.8103\cdot 0.9051 \approx 0.7334$, uguale per $j = 1, 2$. Per i pesi in ingresso serve $1 - h_j^2 = 1 - 0.9051^2 \approx 0.1807$, quindi il fattore di errore del neurone è $\delta_j = e\,v_j\,(1 - h_j^2) \approx 0.8103\cdot 1\cdot 0.1807 \approx 0.1464$ e
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{w}_j} = \delta_j\,\mathbf{x} \approx 0.1464\cdot(1,\ 2) = (0.1464,\ 0.2929) \quad\text{per } j = 1, 2
+$$
+
+I gradienti dei due neuroni sono **identici**: dipendono da $j$ solo attraverso $h_j$ e $v_j$, che sono uguali.
+
+**(c)** Con $\eta = 0.1$: $\mathbf{w}_j \leftarrow (0.5,\ 0.5) - 0.1\cdot(0.1464,\ 0.2929) \approx (0.4854,\ 0.4707)$ per entrambi, e $v_j \leftarrow 1 - 0.1\cdot 0.7334 \approx 0.9267$ per entrambi. I neuroni sono **ancora uguali**, perché hanno ricevuto lo stesso aggiornamento. La nuova somma pesata è $z = 0.4854 + 2\cdot 0.4707 \approx 1.4268$, quindi $h = \tanh(1.4268) \approx 0.8910$, $\hat{y} = 2\cdot 0.9267\cdot 0.8910 \approx 1.6513$ e la perdita scende a $\mathcal{L} = \tfrac12(0.6513)^2 \approx 0.2121$. La perdita diminuisce, ma i due neuroni restano copie l'uno dell'altro: lo stesso vale a ogni passo successivo.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Le scale per uno strato 784 → 256">
+
+Uno strato trasforma $n_{\text{in}} = 784$ valori in $n_{\text{out}} = 256$.
+
+**(a)** Calcola varianza e deviazione standard dei pesi secondo LeCun, Xavier e He.
+
+**(b)** Calcola il limite $a$ della distribuzione uniforme $\mathcal{U}(-a, a)$ che ha la varianza di Xavier.
+
+**(c)** Una rete lineare ha 784 ingressi per ogni strato e pesi $\mathcal{N}(0, 0.01^2)$. Di che fattore si moltiplica la deviazione standard del segnale a ogni strato? Dopo quanti strati scende sotto $5\cdot 10^{-5}$, partendo da deviazione standard $1$?
+
+<Hint>
+
+Il fattore sulla varianza è $n_{\text{in}}\sigma_w^2$; quello sulla deviazione standard ne è la radice. Per (b) ricorda che $\mathcal{U}(-a, a)$ ha varianza $a^2/3$.
+
+</Hint>
+
+<Solution>
+
+**(a)** LeCun: $\sigma_w^2 = 1/784 \approx 0.001276$, $\sigma_w = 1/28 \approx 0.0357$. Xavier: $\sigma_w^2 = 2/(784 + 256) = 2/1040 \approx 0.001923$, $\sigma_w \approx 0.0439$. He: $\sigma_w^2 = 2/784 \approx 0.002551$, $\sigma_w \approx 0.0505$ (cioè $\sqrt{2}$ volte LeCun).
+
+**(b)** Si impone $a^2/3 = 2/1040$, da cui $a^2 = 6/1040$ e $a = \sqrt{6/1040} \approx 0.0760$.
+
+**(c)** Il fattore sulla varianza è $\kappa = n_{\text{in}}\sigma_w^2 = 784\cdot 10^{-4} = 0.0784$, quindi sulla deviazione standard è $\sqrt{0.0784} = 0.28$. Dopo $l$ strati la deviazione standard è $0.28^l$. Servono $0.28^l < 5\cdot 10^{-5}$: $0.28^7 \approx 1.35\cdot 10^{-4}$ è ancora sopra, $0.28^8 \approx 3.78\cdot 10^{-5}$ è sotto. Con i logaritmi: $l > \ln(5\cdot 10^{-5})/\ln(0.28) \approx (-9.90)/(-1.273) \approx 7.8$, quindi $l = 8$ strati.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Scale di inizializzazione" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `weight_std(method, n_in, n_out)`: restituisce la **deviazione standard** $\sigma_w$ dei pesi di uno strato che trasforma `n_in` valori in `n_out` valori, per i tre metodi `"lecun"` (varianza $1/n_{\text{in}}$), `"xavier"` (varianza $2/(n_{\text{in}} + n_{\text{out}})$) e `"he"` (varianza $2/n_{\text{in}}$). Le formule danno la varianza: ricordati la radice quadrata.
+
+Il resto del programma è già scritto: `init_weights` genera la matrice dei pesi $\mathcal{N}(0, \sigma_w^2)$ e `relu_rms_per_layer` fa passare un ingresso casuale attraverso 20 strati ReLU da 256 unità, stampando la radice del momento secondo delle attivazioni. Premi *Esegui*, poi *Verifica*.
+
+Poi sperimenta: confronta `"xavier"` e `"he"` strato per strato e verifica a occhio che con Xavier il segnale si dimezza in momento secondo a ogni strato (al ventesimo strato la radice vale circa $2^{-10} \approx 0.001$), mentre con He resta intorno a $1$.
+
+</CodeExercise>
+
+</ExerciseGroup>

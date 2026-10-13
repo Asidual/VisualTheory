@@ -1,0 +1,306 @@
+import wdStarter from './code/wd.starter.py?raw';
+import wdSolution from './code/wd.solution.py?raw';
+import wdTests from './code/wd.tests.py?raw';
+import lassoStarter from './code/lasso.starter.py?raw';
+import lassoSolution from './code/lasso.solution.py?raw';
+import lassoTests from './code/lasso.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A weight has $c = 0.4$ (the value preferred by the loss, that is the one without a penalty) and the penalty has strength $\lambda = 0.5$. What values do L1 and L2 give for this weight, in the case of a single feature with variance 1?"
+  options={[
+    {
+      text: "L1: $0$. L2: about $0.27$.",
+      correct: true,
+      explanation: "Right: with L1 the soft-threshold gives $S(0.4, 0.5) = 0$, because $|0.4| \\le 0.5$; with L2 the weight is $0.4/(1 + 0.5) \\approx 0.27$, shrunk but not zero."
+    },
+    {
+      text: "L1: $-0.1$. L2: about $0.27$.",
+      explanation: "No: soft-thresholding subtracts $\\lambda$ from the absolute value but stops at zero, it never flips the sign of the weight. $0.4 - 0.5$ would be a weight of opposite sign, which the loss does not want."
+    },
+    {
+      text: "L1: about $0.27$. L2: $0$.",
+      explanation: "It is the other way round: L1 is the one that can give exact zeros, because its slope at zero, $\\lambda$, resists any weaker push. With L2 the slope at zero is null and the weight only shrinks."
+    },
+    {
+      text: "Both give $0$, because $0.4 < 0.5$.",
+      explanation: "No: the comparison $|c| \\le \\lambda$ holds only for L1. For L2 the weight is $c/(1+\\lambda)$, which is zero only when $c = 0$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Weight decay is used with $\eta = 0.1$ and $\lambda = 0.5$. At some point the loss is flat ($\nabla\mathcal{L} = 0$) and the weight is $\theta = 2$. What is it after one descent step?"
+  options={[
+    {
+      text: "$1.9$",
+      correct: true,
+      explanation: "Right: the weight is multiplied by $1 - \\eta\\lambda = 0.95$, so $0.95\\cdot 2 = 1.9$."
+    },
+    {
+      text: "$1.0$",
+      explanation: "This comes from multiplying by $1 - \\lambda = 0.5$, forgetting the learning rate: the penalty enters the step multiplied by $\\eta$."
+    },
+    {
+      text: "$1.95$",
+      explanation: "That would be an L1 step: it subtracts a fixed amount $\\eta\\lambda = 0.05$. L2 decay subtracts a proportion, $5\\%$ of the weight, that is $0.1$."
+    },
+    {
+      text: "$2$: with a zero gradient the weight does not move.",
+      explanation: "The gradient of the loss alone is zero, but that of the regularized loss is not: it is $\\lambda\\theta = 1$, and the weight goes down anyway."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In the geometric view the penalty is a constraint: the loss is minimized while staying inside a region centered at the origin. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The L1 region is a diamond with its corners on the coordinate axes, and contact at a corner gives a weight that is exactly zero.",
+      correct: true,
+      explanation: "Correct: at the corners of the diamond one coordinate is zero. The loss ellipse, growing from its center, has a good chance of touching the diamond right there."
+    },
+    {
+      text: "With L2 the contact generally happens at a point with both coordinates nonzero.",
+      correct: true,
+      explanation: "Correct: the circle has no special points. A null coordinate would require contact exactly on the axis, which happens only in special cases."
+    },
+    {
+      text: "Increasing $\\lambda$ shrinks the allowed region, down to the origin.",
+      correct: true,
+      explanation: "Correct: the more you pay, the closer to zero the weights are kept. For L1 the region becomes a point from $\\lambda = \\max_j|b_j|$ on."
+    },
+    {
+      text: "With L2 a weight becomes zero as soon as the derivative of the loss with respect to it is small enough.",
+      explanation: "No: that is the property of L1. With L2 the penalty has zero slope at zero, so even a tiny derivative of the loss moves the weight away from zero."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Two features are nearly identical (correlation 0.96) and both have a real effect on the response. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "Least squares without a penalty gives unstable weights: small changes in the data move weight from one feature to the other.",
+      correct: true,
+      explanation: "Correct: the matrix $\\mathbf{C}$ is nearly singular and the direction 'difference between the two weights' is determined almost only by noise."
+    },
+    {
+      text: "Ridge splits the weight between the two features, because it almost completely cancels the 'difference' direction.",
+      correct: true,
+      explanation: "Correct: the factor $\\mu/(\\mu+\\lambda)$ is small exactly for the small eigenvalue, the one of the difference."
+    },
+    {
+      text: "The lasso keeps one and zeroes the other, and which one depends on small differences in the data.",
+      correct: true,
+      explanation: "Correct: in the worked example the feature with a slightly larger $b$ wins. Another sample could choose the other one."
+    },
+    {
+      text: "If the lasso zeroes one of the two, that feature has no effect on the response.",
+      explanation: "No: the effect is shared with the remaining twin, which absorbs its weight. The zero only says that the feature is redundant, not useless."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You train a network with Adam and add $\lambda\boldsymbol{\theta}$ to the gradient of the loss. Why is this not equivalent to the weight decay of this lesson with Adam, and what is used instead?"
+  options={[
+    {
+      text: "The term $\\lambda\\boldsymbol{\\theta}$ goes through Adam's normalization and is divided by $\\sqrt{\\hat{\\mathbf{s}}}$: weights with large gradients decay little and the others a lot. AdamW is used, which applies the decay outside the normalization.",
+      correct: true,
+      explanation: "Right: in AdamW every weight is multiplied by the same factor $1 - \\eta\\lambda_{\\mathrm{wd}}$, regardless of the history of its gradients (lesson 2.5)."
+    },
+    {
+      text: "With Adam the term $\\lambda\\boldsymbol{\\theta}$ is always null, because Adam uses the moving average of the gradients. SGD with momentum is used.",
+      explanation: "No: the term is not null, it is just transformed by the normalization. Changing optimizer is not necessary: it is enough to apply the decay separately."
+    },
+    {
+      text: "Adam is not compatible with any form of regularization and must be used without.",
+      explanation: "No: AdamW is the standard variant for training Transformers and includes a weight decay."
+    },
+    {
+      text: "They are in fact equivalent: $\\lambda\\boldsymbol{\\theta}$ in the gradient and decoupled decay give the same weights with any optimizer.",
+      explanation: "The equivalence holds for plain gradient descent (Step 2 of the lesson), not for optimizers that rescale the gradient for each weight."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Reading ridge as a MAP estimate with Gaussian noise of variance $\sigma^2$ and a prior $\mathcal{N}(0, \tau^2)$ on the weights, we find $\lambda = \sigma^2/(N\tau^2)$. If you double the number of examples $N$ and keep $\sigma^2$ and the prior unchanged, how does the equivalent $\lambda$ change?"
+  options={[
+    {
+      text: "It is halved.",
+      correct: true,
+      explanation: "Right: $N$ is in the denominator. With more data the likelihood weighs more and the prior, that is the penalty, matters less."
+    },
+    {
+      text: "It doubles.",
+      explanation: "No: that would be true if $N$ were in the numerator. With more examples you need less regularization, not more."
+    },
+    {
+      text: "It does not change: $\\lambda$ depends only on $\\sigma^2$ and $\\tau^2$.",
+      explanation: "No: the loss $\\mathcal{L}$ is an average over $N$ examples, while the prior does not grow with $N$; this is why $N$ appears in the formula."
+    },
+    {
+      text: "It becomes four times larger.",
+      explanation: "No: $\\lambda$ depends on $N$ through an inverse linear relation, not a quadratic one."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="One weight-decay step">
+
+The loss is $\mathcal{L}(\theta) = (\theta - 3)^2$, with a single weight. Use gradient descent with $\eta = 0.1$ and an L2 penalty $\tfrac{\lambda}{2}\theta^2$ with $\lambda = 0.5$, starting from $\theta_0 = 2$.
+
+**(a)** Compute the gradient of $\mathcal{J} = \mathcal{L} + \tfrac{\lambda}{2}\theta^2$ at $\theta_0$ and the value $\theta_1$. Check the result with the form $\theta_1 = (1 - \eta\lambda)\theta_0 - \eta\mathcal{L}'(\theta_0)$ and compare it with the step without a penalty.
+
+**(b)** At which point $\theta^{*}$ does the algorithm stop? Compare it with the minimum of the loss alone.
+
+**(c)** If the loss were flat ($\nabla\mathcal{L} = 0$), after how many steps would the weight fall below half of the initial value?
+
+<Hint>
+
+The derivative of the loss is $2(\theta - 3)$. For (b) the stopping point is where the gradient of $\mathcal{J}$ vanishes. For (c) at each step the weight is multiplied by the same number.
+
+</Hint>
+
+<Solution>
+
+**(a)** The derivative of the loss is $\mathcal{L}'(\theta) = 2(\theta - 3)$, so $\mathcal{L}'(2) = -2$. The gradient of $\mathcal{J}$ is $\mathcal{L}'(\theta) + \lambda\theta$, that is at $\theta_0 = 2$:
+
+$$
+\mathcal{J}'(2) = -2 + 0.5\cdot 2 = -1
+$$
+
+So $\theta_1 = 2 - 0.1\cdot(-1) = 2.1$. With the weight-decay form: $\theta_1 = (1 - 0.1\cdot 0.5)\cdot 2 - 0.1\cdot(-2) = 1.9 + 0.2 = 2.1$, the same. Without a penalty the step would be $2 - 0.1\cdot(-2) = 2.2$: the penalty slows down the approach to $3$.
+
+**(b)** The algorithm stops where $\mathcal{J}'(\theta) = 0$:
+
+$$
+2(\theta - 3) + 0.5\,\theta = 0 \iff 2.5\,\theta = 6 \iff \theta^{*} = 2.4
+$$
+
+The minimum of the loss alone is $\theta = 3$. The penalized weight is closer to zero. It is also the fixed point of Step 2 of the lesson: $\theta^{*} = \dfrac{\mu}{\mu+\lambda}\,\hat\theta = \dfrac{2}{2.5}\cdot 3 = 2.4$, with $\mu = 2$ (the curvature of $(\theta-3)^2$).
+
+**(c)** With $\nabla\mathcal{L} = 0$ the step is $\theta_{t+1} = 0.95\,\theta_t$, so $\theta_t = 0.95^{\,t}\theta_0$. We ask for $0.95^{\,t} < 0.5$, that is (the logarithm of $0.95$ is negative and the inequality flips)
+
+$$
+t > \frac{\ln 0.5}{\ln 0.95} = \frac{-0.6931}{-0.0513} \approx 13.5
+$$
+
+The first valid integer is $t = 14$. Check: $0.95^{13} \approx 0.513$ (still above $0.5$) and $0.95^{14} \approx 0.488$ (below).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Ridge and lasso on three weights">
+
+Three uncorrelated, standardized features have, without a penalty, the weights $\hat\theta_1 = 3$, $\hat\theta_2 = 0.8$, $\hat\theta_3 = -0.3$. Use $\lambda = 0.5$.
+
+**(a)** Compute the ridge weights, $\hat\theta_j/(1+\lambda)$.
+
+**(b)** Compute the lasso weights, with the soft-threshold $S(\hat\theta_j, \lambda)$.
+
+**(c)** From which value of $\lambda$ on does the lasso zero the second weight? And from which all of them?
+
+**(d)** Which of the two penalties reduces the largest weight more in absolute value? And which reduces the small weights more in proportion?
+
+<Hint>
+
+For the lasso compare each $|\hat\theta_j|$ with $\lambda$: if it does not exceed it, the result is zero. For (c) look for the $\lambda$ at which $|\hat\theta_j| - \lambda$ becomes zero.
+
+</Hint>
+
+<Solution>
+
+**(a)** Divide by $1 + 0.5 = 1.5$:
+
+$$
+\theta^{\mathrm{ridge}} = \left(\frac{3}{1.5},\ \frac{0.8}{1.5},\ \frac{-0.3}{1.5}\right) = (2,\ 0.533,\ -0.2)
+$$
+
+**(b)** Subtract $0.5$ from the absolute value, stopping at zero: $S(3, 0.5) = 2.5$; $S(0.8, 0.5) = 0.3$; for the third $|-0.3| = 0.3 \le 0.5$, so $S(-0.3, 0.5) = 0$.
+
+$$
+\theta^{\mathrm{lasso}} = (2.5,\ 0.3,\ 0)
+$$
+
+**(c)** The second weight is zero when $\lambda \ge |\hat\theta_2| = 0.8$, the third when $\lambda \ge 0.3$ and the first when $\lambda \ge 3$. All weights are zero from $\lambda = \max_j|\hat\theta_j| = 3$ on.
+
+**(d)** The largest weight goes from $3$ to $2$ with ridge (it loses $1$) and from $3$ to $2.5$ with the lasso (it loses $0.5$): in absolute value ridge reduces it more, because it removes a proportion ($1/3$ of the weight). In proportion, the lasso reduces the small weights more: the second loses about $62\%$ of its value ($0.8\to 0.3$) against the $33\%$ of ridge ($0.8\to 0.533$), and the third loses it entirely ($-0.3\to 0$) against a third ($-0.3\to -0.2$). The lasso removes an amount, so it weighs more on small weights.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="From the prior to the value of lambda">
+
+A linear model has Gaussian noise with variance $\sigma^2 = 2$ and is trained on $N = 50$ examples. Recall that, for the MAP estimate with the loss $\mathcal{L}$ of this lesson, ridge corresponds to $\lambda = \sigma^2/(N\tau^2)$ for a Gaussian prior with standard deviation $\tau$, and the lasso to $\lambda = \sigma^2/(N b)$ for a Laplace prior with parameter $b$.
+
+**(a)** The Gaussian prior has standard deviation $\tau = 0.2$. What is $\lambda$?
+
+**(b)** With the same prior and $N = 200$ examples, what is $\lambda$? What does it mean?
+
+**(c)** Which parameter $b$ of a Laplace prior gives the same $\lambda$ as (a) for the lasso?
+
+<Hint>
+
+In (a) the numbers are: $\tau^2 = 0.04$ and $N\tau^2 = 2$. For (c) solve $\sigma^2/(Nb) = \lambda$ for $b$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\tau^2 = 0.2^2 = 0.04$, so
+
+$$
+\lambda = \frac{\sigma^2}{N\tau^2} = \frac{2}{50\cdot 0.04} = \frac{2}{2} = 1
+$$
+
+**(b)** With $N = 200$: $\lambda = \dfrac{2}{200\cdot 0.04} = \dfrac{2}{8} = 0.25$. With four times the data a quarter of the penalty is needed: the likelihood weighs more, and the prior idea about the weights matters less.
+
+**(c)** We want $\dfrac{\sigma^2}{Nb} = 1$ with $\sigma^2 = 2$ and $N = 50$:
+
+$$
+b = \frac{\sigma^2}{N\lambda} = \frac{2}{50\cdot 1} = 0.04
+$$
+
+A Laplace prior with $b = 0.04$ gives the same $\lambda = 1$ as the Gaussian prior with $\tau = 0.2$, but with a different shape: a sharp peak at zero and longer tails.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Gradient descent with weight decay" starter={wdStarter} solution={wdSolution} tests={wdTests}>
+
+Write the function `weight_decay_gd(grad_loss, theta0, eta, lam, steps)`. It receives the function `grad_loss` that, given `theta` (a NumPy array), returns the gradient of the **loss alone**, the starting point `theta0`, the learning rate `eta`, the strength `lam` of the L2 penalty and the number of steps. It must return the **list of all points**, from `theta0` to the last one: `steps + 1` NumPy arrays.
+
+The loop is already set up: you have to write the line that applies the step $\boldsymbol{\theta}_{t+1} = (1 - \eta\lambda)\,\boldsymbol{\theta}_t - \eta\,\nabla\mathcal{L}(\boldsymbol{\theta}_t)$. Press *Run* to see the first steps of the same example as the first pen-and-paper exercise ($\mathcal{L}(\theta) = (\theta - 3)^2$, $\theta_0 = 2$), then *Check*.
+
+Then experiment: set `lam` to `0` and you get plain gradient descent; with `lam = 0.5` and many steps the weight stops at `2.4`, not at `3`.
+
+</CodeExercise>
+
+<CodeExercise title="Soft-thresholding and coordinate-descent lasso" starter={lassoStarter} solution={lassoSolution} tests={lassoTests}>
+
+Write two functions. `soft_threshold(c, t)` computes $S(c, t) = \operatorname{sign}(c)\max(|c| - t,\ 0)$ element by element, without modifying the input. `lasso_cd(C, b, lam, sweeps)` solves the lasso with the **coordinate descent** of Step 4: at every pass (*sweep*), for each weight $j$, it computes $c_j = b_j - \sum_{k\neq j} C_{jk}\theta_k$ and sets $\theta_j \leftarrow S(c_j, \lambda)$, immediately using the freshly updated values.
+
+The name `th` in the code is the weight vector $\boldsymbol{\theta}$. Press *Run* to compare, with uncorrelated features, the weights $(1.95,\ 1.10)$ before and after $\lambda = 1$, then *Check*.
+
+Then experiment with the twins: `C = [[1, 0.9], [0.9, 1]]`, `b = [1.0, 1.2]` and `lam = 0.5` give $(0,\ 0.7)$: the lasso zeroes one twin. Try `lam = 0` (the least-squares solution) and `lam = 1.2` (everything zero).
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,224 @@
+import starter from './code/relunet.starter.py?raw';
+import solution from './code/relunet.solution.py?raw';
+import tests from './code/relunet.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="What does the universal approximation theorem guarantee for a network with a single hidden layer and ReLU activation?"
+  options={[
+    {
+      text: "For every continuous function on a closed and bounded set and every $\\varepsilon > 0$ there exist a number of neurons and weights for which the maximum error is smaller than $\\varepsilon$.",
+      correct: true,
+      explanation: "Right: it is a statement of existence, in the sup norm, for continuous functions on a compact set. It does not say how many neurons are needed or how to find the weights."
+    },
+    {
+      text: "With few neurons, say $10$, the network approximates any continuous function.",
+      explanation: "No: the number of neurons depends on the function and on $\\varepsilon$, and can be huge. The theorem puts no bound on $m$."
+    },
+    {
+      text: "Gradient descent always finds the weights that approximate the function.",
+      explanation: "No: the theorem says the weights exist, not that training finds them. A network's loss is not convex and the algorithm can stop elsewhere."
+    },
+    {
+      text: "The approximating network also works well on new, unseen data.",
+      explanation: "No: the theorem is about the function known on the whole set, not about a finite sample of examples. Generalization is a different problem (lesson 3.1)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="A network with $10$ hidden ReLU neurons, a scalar input and a linear output computes $\hat y_{10}(x)$. Which statements are correct?"
+  options={[
+    {
+      text: "$\\hat y_{10}$ is a continuous function.",
+      correct: true,
+      explanation: "Correct: it is a sum of continuous functions (ReLU of linear functions), so it cannot have jumps."
+    },
+    {
+      text: "$\\hat y_{10}$ has at most $10$ kinks.",
+      correct: true,
+      explanation: "Correct: each ReLU neuron is piecewise linear with a single kink, and a sum can change slope only at the kinks of its terms."
+    },
+    {
+      text: "$\\hat y_{10}$ is made of at most $11$ straight pieces.",
+      correct: true,
+      explanation: "Correct: $10$ kinks split the line into at most $11$ pieces."
+    },
+    {
+      text: "With well-chosen weights $\\hat y_{10}$ can reproduce a step exactly.",
+      explanation: "No: a step has a jump and $\\hat y_{10}$ is continuous. You can only approach the step with a very steep ramp, never equal it."
+    },
+    {
+      text: "$\\hat y_{10}$ has $20$ kinks, two per neuron.",
+      explanation: "No: a ReLU neuron has a single kink, at the point where its argument is zero."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A step (value $0$ for $x < 0$, value $1$ for $x \ge 0$) is approximated by ever wider ReLU networks. What happens as $m$ grows?"
+  options={[
+    {
+      text: "The mean squared error tends to $0$, but the maximum error stays at least $1/2$.",
+      correct: true,
+      explanation: "Right: the network approaches the step with an ever narrower ramp (MSE about $w/48$ for a ramp of width $w$), but a continuous function cannot be close to both $0$ and $1$ at the same point: at the jump the error is at least $1/2$."
+    },
+    {
+      text: "Both the mean squared error and the maximum error tend to $0$.",
+      explanation: "No: the maximum error cannot fall below $1/2$, because the network is continuous and the step is not."
+    },
+    {
+      text: "Neither error falls: ReLU cannot make steps.",
+      explanation: "No: the mean squared error does fall, because the wrong region (the ramp) becomes narrower and narrower."
+    },
+    {
+      text: "With a very steep sigmoid instead of ReLU the maximum error would go to $0$.",
+      explanation: "No: the sigmoid is continuous too, however steep. The same $1/2$ limit on the maximum applies."
+    }
+  ]}
+/>
+
+<Quiz
+  question="If a network with a single hidden layer is enough for the theorem, why are networks built with many layers?"
+  options={[
+    {
+      text: "Because some functions need, with a single layer, a number of neurons enormously larger than with several layers.",
+      correct: true,
+      explanation: "Right: the tent $T_k$ composed $k$ times has $2^k$ pieces and is computed with $2k$ neurons in $k$ layers, while a single layer needs at least $2^k - 1$. \"Exists\" does not mean \"is efficient\"."
+    },
+    {
+      text: "Because the theorem only holds for networks with at least two layers.",
+      explanation: "No: the theorem is precisely about the case of one hidden layer."
+    },
+    {
+      text: "Because with more layers you can approximate discontinuous functions in the sup norm as well.",
+      explanation: "No: a deep ReLU network is still continuous, so the $1/2$ limit on the step still holds."
+    },
+    {
+      text: "Because gradient descent does not work on a network with a single layer.",
+      explanation: "No: gradient descent applies to any network. The issue is efficiency (how many neurons are needed), not the algorithm."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="How many ReLUs for a triangle?">
+
+Consider the triangle $\Lambda(x)$ with corners at $x = -1$, $x = 0$ and $x = 1$, height $1$ at $x = 0$ and equal to $0$ outside $[-1, 1]$.
+
+**(a)** Write the slopes of $\Lambda$ on its four pieces and the slope changes at the three corners. With these, write $\Lambda$ as a sum of three ReLUs.
+
+**(b)** Check the formula by evaluating it at $x = -0.5$, $x = 0.5$ and $x = 2$.
+
+**(c)** Why are two ReLUs not enough? And how does the formula change for a triangle of height $2$ with corners at $-0.5$, $0$ and $0.5$?
+
+<Hint>
+
+The weight of each neuron is the slope change at its knot: slope after minus slope before. For (c) count the kinks.
+
+</Hint>
+
+<Solution>
+
+**(a)** The slopes are $0$ (for $x < -1$), $+1$ (between $-1$ and $0$), $-1$ (between $0$ and $1$), $0$ (for $x > 1$). The changes are $1 - 0 = +1$ at $x = -1$, $-1 - 1 = -2$ at $x = 0$, $0 - (-1) = +1$ at $x = 1$. So
+
+$$
+\Lambda(x) = \mathrm{ReLU}(x + 1) - 2\,\mathrm{ReLU}(x) + \mathrm{ReLU}(x - 1)
+$$
+
+**(b)** At $x = -0.5$: $0.5 - 2\cdot 0 + 0 = 0.5$. At $x = 0.5$: $1.5 - 2\cdot 0.5 + 0 = 0.5$. At $x = 2$: $3 - 2\cdot 2 + 1 = 0$. These are the values of the triangle ($\Lambda(\pm 0.5) = 0.5$, $\Lambda(2) = 0$).
+
+**(c)** $\Lambda$ has three kinks, at $-1$, $0$ and $1$. Each ReLU neuron has a single kink, and a sum of piecewise linear functions can change slope only at the kinks of its terms: with two neurons the network has at most two kinks, so it cannot be $\Lambda$. For the triangle of height $2$ with corners at $-0.5$, $0$ and $0.5$ the slopes are $0$, $+4$, $-4$, $0$ (a rise of $2$ over $0.5$), the changes are $+4$, $-8$, $+4$ and
+
+$$
+4\,\mathrm{ReLU}(x + 0.5) - 8\,\mathrm{ReLU}(x) + 4\,\mathrm{ReLU}(x - 0.5)
+$$
+
+Check: at $x = 0$ it equals $4\cdot 0.5 = 2$; at $x = 0.5$ it equals $4 - 4 + 0 = 0$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="From points to weights">
+
+A network with one hidden ReLU layer must reproduce on $[0, 4]$ the broken line through the points $(0, 0)$, $(1, 2)$, $(2, 1)$, $(3, 1)$ and $(4, 3)$.
+
+**(a)** Compute the slope of each of the four pieces.
+
+**(b)** Write the network in the form $c + \sum_i v_i\,\mathrm{ReLU}(x - t_i)$ with knots $t_i = 0, 1, 2, 3$: what are $c$ and the weights $v_i$?
+
+**(c)** Check the result at $x = 2$ and at $x = 4$. How many neurons are needed, and why is one "extra" compared with the interior knots?
+
+<Hint>
+
+Use the formula of step 1 of the derivation: $c = p(a)$, the first weight is the initial slope, the others are differences of consecutive slopes.
+
+</Hint>
+
+<Solution>
+
+**(a)** The slopes are $(2 - 0)/1 = 2$ on $[0, 1]$, $(1 - 2)/1 = -1$ on $[1, 2]$, $(1 - 1)/1 = 0$ on $[2, 3]$, $(3 - 1)/1 = 2$ on $[3, 4]$.
+
+**(b)** The output bias is $c = p(0) = 0$. The first weight is the initial slope, $v_1 = 2$ (knot $0$). Then the changes: $v_2 = -1 - 2 = -3$ (knot $1$), $v_3 = 0 - (-1) = 1$ (knot $2$), $v_4 = 2 - 0 = 2$ (knot $3$):
+
+$$
+p(x) = 2\,\mathrm{ReLU}(x) - 3\,\mathrm{ReLU}(x - 1) + \mathrm{ReLU}(x - 2) + 2\,\mathrm{ReLU}(x - 3)
+$$
+
+**(c)** At $x = 2$: $2\cdot 2 - 3\cdot 1 + 0 + 0 = 1$ ✓. At $x = 4$: $2\cdot 4 - 3\cdot 3 + 2 + 2\cdot 1 = 8 - 9 + 2 + 2 = 3$ ✓. We need $4$ neurons: the interior knots are $3$ (at $1$, $2$ and $3$), and the fourth neuron, with its knot at the left end $0$, provides the initial slope $2$ (without it the network would be flat up to the first knot, as in the lab).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The step and the 1/2 limit">
+
+Let $s(x) = 0$ for $x < 0$ and $s(x) = 1$ for $x \ge 0$, and let $h$ be a continuous function, for example a ReLU network.
+
+**(a)** Call $E$ the maximum of $|s(x) - h(x)|$ over an interval that contains $0$ in its interior. Prove that $E \ge 1/2$.
+
+**(b)** A ramp $r_w$ equals $0$ for $x \le -w/2$, $1$ for $x \ge w/2$, and is linear in between. Compute the integral of $\bigl(s(x) - r_w(x)\bigr)^2$ and the mean squared error over an interval of length $4$.
+
+**(c)** For $w = 4/41$ (the $m = 40$ case of the lab), what is the result of (b)? Why does the maximum of $|s - r_w|$ stay at $1/2$?
+
+<Hint>
+
+For (a) use $h(0)$: compare it with $0$ (limit from the left) and with $1$. For (b) the error is symmetric about the jump: compute the integral from $0$ to $w/2$ and double it.
+
+</Hint>
+
+<Solution>
+
+**(a)** For every $x < 0$ we have $|h(x) - 0| \le E$; by continuity, letting $x$ tend to $0$ from the left, $|h(0)| \le E$. At $x = 0$ we have $|h(0) - 1| \le E$. So $1 = |h(0) + (1 - h(0))| \le |h(0)| + |1 - h(0)| \le 2E$, that is $E \ge 1/2$.
+
+**(b)** For $0 \le x \le w/2$ the ramp is $r_w(x) = \tfrac{1}{2} + x/w$ and $s = 1$, so the error is $1 - r_w = \tfrac{1}{2} - x/w$. With $u = x/w$:
+
+$$
+\int_0^{w/2}\Bigl(\tfrac{1}{2} - \tfrac{x}{w}\Bigr)^2 dx = w\int_0^{1/2}\Bigl(\tfrac{1}{2} - u\Bigr)^2 du = w\cdot\frac{(1/2)^3}{3} = \frac{w}{24}
+$$
+
+For $-w/2 \le x < 0$ the computation is identical by symmetry ($s = 0$ and the error is $r_w$, which goes from $0$ to $1/2$). The total integral is $2\cdot w/24 = w/12$, and the mean squared error over length $4$ is $\dfrac{w/12}{4} = \dfrac{w}{48}$.
+
+**(c)** With $w = 4/41 \approx 0.0976$: $\mathrm{MSE} = \dfrac{4/41}{48} = \dfrac{1}{492} \approx 0.00203$. (The lab's least squares, which can also choose the weights of all the other neurons, gets $0.00186$, slightly better.) The maximum of $|s - r_w|$ stays at $1/2$ because at $x = 0$ the ramp equals $1/2$ for every $w$, while the step equals $1$ at $0$ and $0$ just before: this is the argument of (a).
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Build and fit a network of ReLU ramps" starter={starter} solution={solution} tests={tests}>
+
+Write three functions. `design_matrix(x, knots)` builds the matrix of ramps: one row per point, a column of $1$ (the bias $c$) and then one column $\mathrm{ReLU}(x - t_i)$ for each knot. `fit_relu_net(x, y, knots)` finds $c$ and the weights $v_i$ by least squares (exactly what the lab does). `predict` computes the network output. The weights must follow the order of the knots as given, and the arguments must not be modified. Press *Run* to see the weights of the triangle and *Check* to run the tests.
+
+</CodeExercise>
+
+</ExerciseGroup>
