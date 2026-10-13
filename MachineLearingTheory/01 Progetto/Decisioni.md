@@ -42,4 +42,11 @@ Registro delle scelte prese, con il motivo. Le decisioni D1–D7 vengono dalle d
 - **Mappa delle ancore tra lingue**: cambiando lingua da una sottosezione della teoria si arriva alla sottosezione corrispondente.
 - **Quarto esempio guidato (η = 0.5)** nella lezione pilota: il cursore logaritmico non riesce a impostare esattamente 0.5.
 
+## Identità visiva (redesign del 13 ottobre 2026)
+- **Quaderno di giorno, Lavagna di notte**: cambiano solo i colori, font e struttura restano uguali. Token nuovi: `--text-2`, `--kicker`, `--accent-hover`, `--stamp`, `--rule-line`, `--margin-line`, `--rule-2`; `--radius: 2px` (niente pillole).
+- **Rigatura solo su home e lezioni** (`ruled` su `BaseLayout`), mai dietro i grafici: `.lab` ha sfondo pieno.
+- **Instrument Serif solo da 28px in su**: `h3`/`h4` usano Source Serif 4 in grassetto.
+- **Testo della hero** proposto dal design («da toccare con mano»); `site.tagline` resta come meta description.
+- «Come funzionano i lab» porta per ora al laboratorio della prima lezione (`#lab`): non esiste ancora una pagina dedicata.
+
 Collegamenti: [[Cronologia]] · [[Revisioni e correzioni]]

@@ -25,6 +25,10 @@ describe('areas.yaml', () => {
     expect(new Set(areas.map((a) => a.id)).size).toBe(areas.length);
   });
 
+  it('numbers the areas 1, 2, 3… in file order', () => {
+    expect(areas.map((a) => a.order)).toEqual(areas.map((_, i) => i + 1));
+  });
+
   it('gives every active area a modules.yaml whose `area` matches its id', () => {
     for (const area of areas.filter((a) => a.status === 'active')) {
       const path = join(contentRoot, area.id, 'modules.yaml');

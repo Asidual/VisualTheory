@@ -1,13 +1,16 @@
 ---
 import { t, type Lang } from '../../i18n';
+import { notationPath, withBase } from '../../lib/paths';
 
 type Props = { lang: Lang };
 
 const { lang } = Astro.props;
+const notation = withBase(notationPath(lang));
 ---
 
 <footer class="site-footer">
   <div class="container">
     <p>{t(lang, 'site.footer')}</p>
+    <a href={notation} aria-current={Astro.url.pathname === notation ? 'page' : undefined}>{t(lang, 'nav.notation')}</a>
   </div>
 </footer>

@@ -4,7 +4,7 @@ import type { Area, ModulesFile } from '../content/schemas';
 
 export async function getAreas(): Promise<Area[]> {
   const entries = await getCollection('areas');
-  return entries.map((entry) => entry.data);
+  return entries.map((entry) => entry.data).sort((a, b) => a.order - b.order);
 }
 
 /** Slugs of the lessons that exist on disk (one `meta.yaml` per lesson). */

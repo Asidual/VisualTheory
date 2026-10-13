@@ -1,0 +1,38 @@
+---
+// Logo "Rete neurale" (4a). I colori seguono i token del tema (giorno/notte).
+interface Props { size?: number }
+const { size = 58 } = Astro.props;
+---
+<svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" style="overflow:visible">
+  <line x1="6" y1="6" x2="12" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="6" y1="6" x2="32" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="6" y1="6" x2="52" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="22" y1="6" x2="12" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="22" y1="6" x2="32" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="22" y1="6" x2="52" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="42" y1="6" x2="12" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="42" y1="6" x2="32" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="42" y1="6" x2="52" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="58" y1="6" x2="12" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="58" y1="6" x2="32" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="58" y1="6" x2="52" y2="22" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="12" y1="22" x2="20" y2="38" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="12" y1="22" x2="44" y2="38" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="32" y1="22" x2="20" y2="38" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="32" y1="22" x2="44" y2="38" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="52" y1="22" x2="20" y2="38" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="52" y1="22" x2="44" y2="38" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="20" y1="38" x2="32" y2="56" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <line x1="44" y1="38" x2="32" y2="56" stroke="var(--accent)" stroke-width="1.2" opacity="0.45" />
+  <polyline points="6,6 52,22 20,38 32,56" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-dasharray="4 3" stroke-linecap="round" />
+  <circle cx="6" cy="6" r="4.6" fill="var(--accent)" opacity="0.7" />
+  <circle cx="22" cy="6" r="3.6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" />
+  <circle cx="42" cy="6" r="3.6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" />
+  <circle cx="58" cy="6" r="3.6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" />
+  <circle cx="12" cy="22" r="3.6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" />
+  <circle cx="32" cy="22" r="3.6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" />
+  <circle cx="52" cy="22" r="5.2" fill="var(--accent)" opacity="0.85" />
+  <circle cx="20" cy="38" r="5.8" fill="var(--accent)" opacity="1" />
+  <circle cx="44" cy="38" r="3.6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8" />
+  <circle cx="32" cy="56" r="8" fill="var(--kicker)" />
+</svg>

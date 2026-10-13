@@ -29,7 +29,7 @@ for (const lang of langs) {
       const errors = trackErrors(page);
       await page.goto(`/${lang}/`);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(ui['site.tagline']);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${ui['home.heroTitle']} ${ui['home.heroTitleEm']}`);
 
       const cards = page.getByTestId('area-card');
       await expect(cards).toHaveCount(3);
@@ -41,9 +41,17 @@ for (const lang of langs) {
       await expect(rl.getByRole('link')).toHaveCount(0);
 
       const dl = page.locator('[data-area="deep-learning"]');
-      await dl.getByRole('link', { name: new RegExp(ui['home.explore']) }).click();
+      await expect(dl.locator('.area-modules > li')).toHaveCount(10);
+      await expect(dl.locator('.area-module-dots .is-published')).toHaveCount(publishedLessons().length);
+      await dl.getByRole('link', { name: ui['home.exploreArea'] }).click();
       await expect(page).toHaveURL(new RegExp(`/${lang}/deep-learning/$`));
       expect(errors).toEqual([]);
+    });
+
+    test('the hero call to action opens the first lesson', async ({ page }) => {
+      await page.goto(`/${lang}/`);
+      await page.getByTestId('start-cta').click();
+      await expect(page).toHaveURL(new RegExp(`/${lang}/deep-learning/vectors-matrices/$`));
     });
   });
 
@@ -111,33 +119,38 @@ test.describe('language switch', () => {
 test.describe('theme toggle', () => {
   test.use({ colorScheme: 'light' });
 
-  test('switches theme, updates aria-pressed and persists across reloads', async ({ page }) => {
+  const ui = dictionaries.it;
+
+  test('switches theme, updates its label and persists across reloads', async ({ page }) => {
     await page.goto('/it/');
     const toggle = page.locator('[data-theme-toggle]');
     const root = page.locator('html');
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    await expect(toggle).toHaveAttribute('aria-label', ui['theme.toNight']);
     const lightBg = await background();
 
     await toggle.click();
     await expect(root).toHaveAttribute('data-theme', 'dark');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(await background()).not.toBe(lightBg);
+    await expect(toggle).toHaveAttribute('aria-label', ui['theme.toDay']);
+    await expect(toggle).toHaveAttribute('title', ui['theme.toDay']);
+    await expect.poll(background).not.toBe(lightBg);
 
     await page.reload();
     await expect(root).toHaveAttribute('data-theme', 'dark');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute('aria-label', ui['theme.toDay']);
 
     await toggle.click();
     await expect(root).toHaveAttribute('data-theme', 'light');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveAttribute('aria-label', ui['theme.toNight']);
   });
 
   test('follows the OS preference when nothing is saved', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/it/');
-    await expect(page.locator('[data-theme-toggle]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('[data-theme-toggle]')).toHaveAttribute('aria-label', ui['theme.toDay']);
   });
 });
 

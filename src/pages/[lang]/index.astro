@@ -3,7 +3,7 @@ import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { langs, t } from '../../i18n';
 import { langFromParams } from '../../lib/astro-lang';
-import { areaPath, withBase } from '../../lib/paths';
+import { areaPath, lessonPath, withBase } from '../../lib/paths';
 import { getAreas, getCurriculum } from '../../lib/site-data';
 
 export const getStaticPaths = (() => langs.map((lang) => ({ params: { lang } }))) satisfies GetStaticPaths;
@@ -11,53 +11,103 @@ export const getStaticPaths = (() => langs.map((lang) => ({ params: { lang } }))
 const lang = langFromParams(Astro.params);
 const [areas, curriculum] = await Promise.all([getAreas(), getCurriculum()]);
 
-const cards = areas.map((area) => {
-  const lessons = curriculum.filter((l) => l.area === area.id);
+const areaCode = (order: number) => String(order).padStart(2, '0');
+
+const active = areas.find((area) => area.status === 'active');
+const planned = areas.filter((area) => area.status === 'planned');
+
+const lessons = curriculum.filter((lesson) => lesson.area === active?.id);
+const modules = [...new Set(lessons.map((lesson) => lesson.moduleOrder))].map((order) => {
+  const own = lessons.filter((lesson) => lesson.moduleOrder === order);
   return {
-    ...area,
-    total: lessons.length,
-    published: lessons.filter((l) => l.published).length,
+    order,
+    title: own[0].moduleTitle[lang],
+    published: own.map((lesson) => lesson.published),
   };
 });
+const publishedCount = lessons.filter((lesson) => lesson.published).length;
+const firstLesson = lessons.find((lesson) => lesson.published);
+const firstLessonHref = firstLesson && withBase(lessonPath(lang, firstLesson.area, firstLesson.slug));
 ---
 
-<BaseLayout lang={lang} title={t(lang, 'site.title')}>
-  <div class="container">
-    <section class="hero">
-      <p class="eyebrow">Visual Theory</p>
-      <h1 class="hero-title">{t(lang, 'site.tagline')}</h1>
-    </section>
+<BaseLayout lang={lang} title={t(lang, 'site.title')} variant="home">
+  <section class="home-hero" aria-labelledby="hero-title">
+    <p class="home-kicker">{t(lang, 'home.heroKicker')}</p>
+    <h1 id="hero-title" class="home-title">
+      {t(lang, 'home.heroTitle')} <em>{t(lang, 'home.heroTitleEm')}</em>
+    </h1>
+    <p class="home-lead">{t(lang, 'home.heroLead')}</p>
+    {
+      firstLessonHref && (
+        <div class="home-actions">
+          <a class="btn-stamp" href={firstLessonHref} data-testid="start-cta">
+            {t(lang, 'home.startCta')}
+          </a>
+          <a class="link-underline" href={`${firstLessonHref}#lab`}>
+            {t(lang, 'home.labsLink')}
+          </a>
+        </div>
+      )
+    }
+  </section>
 
-    <section aria-labelledby="areas-title">
-      <h2 id="areas-title" class="section-title" style="margin-top: 0">{t(lang, 'home.areasTitle')}</h2>
-      <ul class="card-grid">
-        {
-          cards.map((area) => {
-            const active = area.status === 'active';
-            return (
-              <li>
-                <article class="area-card" data-testid="area-card" data-area={area.id} data-active={String(active)}>
-                  <div class="area-card-head">
-                    <h3>{area.title[lang]}</h3>
-                    {!active && <span class="badge" data-testid="coming-soon">{t(lang, 'home.comingSoon')}</span>}
-                  </div>
-                  <p>{area.summary[lang]}</p>
-                  {active && (
-                    <>
-                      <p>
-                        {t(lang, 'area.lessonCount', { n: area.total })} · {t(lang, 'area.published', { n: area.published })}
-                      </p>
-                      <a class="area-card-link" href={withBase(areaPath(lang, area.id))}>
-                        {t(lang, 'home.explore')} →
-                      </a>
-                    </>
-                  )}
-                </article>
-              </li>
-            );
-          })
-        }
-      </ul>
-    </section>
-  </div>
+  <section class="home-areas" aria-labelledby="areas-title">
+    <h2 id="areas-title" class="home-areas-title">{t(lang, 'home.areasTitle')}</h2>
+
+    {
+      active && (
+        <article class="area-active" data-testid="area-card" data-area={active.id} data-active="true">
+          <div class="area-active-intro">
+            <p class="area-kicker">{t(lang, 'home.activeArea', { n: areaCode(active.order) })}</p>
+            <h3>{active.title[lang]}</h3>
+            <p class="area-summary">{active.summary[lang]}</p>
+            <p class="area-stats">
+              <span>{t(lang, 'home.moduleCount', { n: modules.length })}</span>
+              <span>{t(lang, 'area.lessonCount', { n: lessons.length })}</span>
+              <span class="area-stats-published">{t(lang, 'area.published', { n: publishedCount })}</span>
+            </p>
+            <a class="btn-stamp" href={withBase(areaPath(lang, active.id))}>
+              {t(lang, 'home.exploreArea')}
+            </a>
+          </div>
+          <ol class="area-modules" aria-label={active.title[lang]}>
+            {modules.map((module) => {
+              const done = module.published.filter(Boolean).length;
+              return (
+                <li>
+                  <span class="area-module-code">{module.order}</span>
+                  <span class="area-module-title">{module.title}</span>
+                  <span class="area-module-count">
+                    {done > 0 ? `${done} / ${module.published.length}` : t(lang, 'lesson.comingSoon')}
+                  </span>
+                  <span class="area-module-dots" aria-hidden="true">
+                    {module.published.map((on) => (
+                      <span class:list={{ 'is-published': on }} />
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </article>
+      )
+    }
+
+    <ul class="areas-planned">
+      {
+        planned.map((area) => (
+          <li>
+            <article class="area-planned" data-testid="area-card" data-area={area.id} data-active="false">
+              <span class="stamp-soon" data-testid="coming-soon">
+                {t(lang, 'home.comingSoon')}
+              </span>
+              <p class="area-planned-code">{areaCode(area.order)}</p>
+              <h3>{area.title[lang]}</h3>
+              <p>{area.summary[lang]}</p>
+            </article>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
 </BaseLayout>

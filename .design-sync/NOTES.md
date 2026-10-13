@@ -17,6 +17,10 @@
 - **Fonts: system fonts, like the site.** The site ships no webfonts (Inter / Iowan Old Style only if installed,
   else Segoe UI / Georgia...). `[FONT_MISSING]` for Inter, Iowan Old Style, Palatino*, Source Serif 4, Book Antiqua,
   Cascadia Code is expected and accepted. KaTeX fonts DO ship (fonts/).
+- **Superseded by the redesign of 2026-10-13 (not yet re-synced):** the site now self-hosts Source Serif 4,
+  Instrument Serif and JetBrains Mono through `@fontsource*` packages imported in `BaseLayout.astro`. Before the
+  next re-sync, `build-pkg.mjs` must also concatenate those `@font-face` files into `styles.css` and copy their
+  `.woff2` files into `fonts/`, otherwise the cards fall back to Georgia/monospace.
 - Preview scope: authored previews for all 11 components.
 
 ## Known render warns

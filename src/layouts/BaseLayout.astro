@@ -1,4 +1,9 @@
 ---
+import '@fontsource-variable/source-serif-4/opsz.css';
+import '@fontsource-variable/source-serif-4/opsz-italic.css';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import 'katex/dist/katex.min.css';
 import '../styles/global.css';
 import '../styles/content.css';
@@ -7,11 +12,21 @@ import '../styles/lab.css';
 import SiteFooter from '../components/site/SiteFooter.astro';
 import SiteHeader from '../components/site/SiteHeader.astro';
 import { langs, t, type Lang } from '../i18n';
-import { switchLangPath } from '../lib/paths';
+import { switchLangPath, withBase } from '../lib/paths';
 
-type Props = { lang: Lang; title: string; description?: string; anchorMap?: Record<string, string> };
+type Props = {
+  lang: Lang;
+  title: string;
+  description?: string;
+  anchorMap?: Record<string, string>;
+  /** 'home' lays header and content on the notebook page (ruling + margin line). */
+  variant?: 'page' | 'home';
+  /** Notebook ruling behind the page (lesson prose); always on for the home page. */
+  ruled?: boolean;
+};
 
-const { lang, title, description, anchorMap } = Astro.props;
+const { lang, title, description, anchorMap, variant = 'page', ruled = false } = Astro.props;
+const home = variant === 'home';
 const fullTitle = title === t(lang, 'site.title') ? title : `${title} · ${t(lang, 'site.title')}`;
 const metaDescription = description ?? t(lang, 'site.tagline');
 const alternates = langs.map((code) => ({
@@ -25,28 +40,34 @@ const alternates = langs.map((code) => ({
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // Anti-flash: always set the theme before the first paint (saved choice, else the OS preference).
+      (() => {
+        let theme = null;
+        try {
+          theme = localStorage.getItem('vt-theme');
+        } catch {}
+        if (theme !== 'dark' && theme !== 'light') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <title>{fullTitle}</title>
     <meta name="description" content={metaDescription} />
     <meta name="color-scheme" content="light dark" />
     {alternates.map((alt) => <link rel="alternate" hreflang={alt.code} href={alt.href} />)}
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233a3fb5'/%3E%3Cpath d='M7 9l9 15 9-15' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
-    />
-    <script is:inline>
-      // Anti-flash: apply the saved theme before the first paint.
-      try {
-        var saved = localStorage.getItem('vt-theme');
-        if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
-      } catch (e) {}
-    </script>
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon-night.svg')} media="(prefers-color-scheme: dark)" />
   </head>
-  <body>
+  <body class:list={{ ruled: ruled || home }}>
     <a class="skip-link" href="#main">{t(lang, 'nav.skip')}</a>
-    <SiteHeader lang={lang} anchorMap={anchorMap} />
-    <main id="main" tabindex="-1">
-      <slot />
-    </main>
+    <div class:list={['page', { notebook: home }]}>
+      <SiteHeader lang={lang} anchorMap={anchorMap} variant={variant} />
+      <main id="main" tabindex="-1">
+        <slot />
+      </main>
+    </div>
     <SiteFooter lang={lang} />
   </body>
 </html>

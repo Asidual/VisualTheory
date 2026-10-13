@@ -1,4 +1,5 @@
 - id: deep-learning
+  order: 1
   status: active
   title:
     it: "Deep Learning e Reti Neurali"
@@ -7,6 +8,7 @@
     it: "Dal neurone artificiale ai Transformer: la matematica di come le reti imparano, spiegata con laboratori interattivi, esercizi e codice che gira nel browser."
     en: "From the artificial neuron to Transformers: the mathematics of how networks learn, explained with interactive labs, exercises and code that runs in the browser."
 - id: reinforcement-learning
+  order: 2
   status: planned
   title:
     it: "Apprendimento per Rinforzo"
@@ -15,6 +17,7 @@
     it: "Agenti che imparano per tentativi: value function, policy gradient e Deep RL, con la stessa impostazione visuale."
     en: "Agents that learn by trial and error: value functions, policy gradients and deep RL, with the same visual approach."
 - id: frontier
+  order: 3
   status: planned
   title:
     it: "Frontiera"

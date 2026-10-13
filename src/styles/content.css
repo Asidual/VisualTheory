@@ -15,10 +15,10 @@
   align-items: center;
   gap: 0.6rem;
   margin: 0 0 0.75rem;
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  color: var(--kicker);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -33,7 +33,7 @@
 .lesson-oneliner {
   max-width: 40rem;
   margin: 0 0 1.25rem;
-  color: var(--muted);
+  color: var(--text-2);
   font-size: clamp(1.1rem, 2.4vw, 1.3rem);
   line-height: 1.5;
 }
@@ -66,10 +66,10 @@
 
 .prereq h2 {
   margin: 0 0 0.4rem;
-  font-family: var(--font-body);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -102,19 +102,19 @@
   align-items: center;
   gap: 1rem;
   margin: 0 0 1.5rem;
-  color: var(--accent);
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  color: var(--kicker);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .lesson-section-title::after {
   content: '';
   flex: 1;
-  height: 1px;
-  background: var(--border);
+  height: 2px;
+  background: var(--stamp);
 }
 
 .lesson-preview {
@@ -152,7 +152,7 @@
   .lesson-toc {
     display: block;
     position: sticky;
-    top: 5rem;
+    top: 6.5rem;
     order: 2;
     font-size: 0.9rem;
   }
@@ -257,8 +257,8 @@
   margin: 1.5em 0;
   padding: 0.1em 1.25em;
   border-left: 3px solid var(--accent);
-  color: var(--muted);
-  font-family: var(--font-serif);
+  color: var(--text-2);
+  font-style: italic;
   font-size: 1.1em;
 }
 
@@ -508,7 +508,6 @@
 }
 
 .lesson-nav-title {
-  font-family: var(--font-serif);
   font-size: 1.05rem;
   font-weight: 600;
 }

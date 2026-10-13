@@ -7,6 +7,8 @@ export const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 export const areaSchema = z.object({
   id: slug,
+  /** Display order ("01", "02", …): the file loader does not keep the YAML order. */
+  order: z.number().int().positive(),
   status: z.enum(['active', 'planned']),
   title: langText,
   summary: langText,

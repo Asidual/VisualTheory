@@ -48,7 +48,7 @@ const tocItems: TocItem[] = [
 ];
 ---
 
-<BaseLayout lang={lang} title={lesson.title[lang]} description={meta.oneLiner[lang]} anchorMap={anchorMap}>
+<BaseLayout lang={lang} title={lesson.title[lang]} description={meta.oneLiner[lang]} anchorMap={anchorMap} ruled>
   <article class="lesson container" data-testid="lesson" data-lesson={lesson.slug}>
     <LessonHeader lang={lang} lesson={lesson} meta={meta} prerequisites={prerequisites} />
 

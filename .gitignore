@@ -17,3 +17,6 @@ ds-bundle/
 .design-sync/.cache/
 .design-sync/learnings/
 .design-sync/node_modules
+
+# Design handoff packages from Claude Design
+Design Change/

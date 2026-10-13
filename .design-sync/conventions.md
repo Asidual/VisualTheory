@@ -14,12 +14,17 @@ properties from `styles.css` (no CSS-in-JS, no provider).
 - Dark theme: set `data-theme="dark"` on `<html>`; tokens switch automatically.
 
 ## Styling idiom (use these names, do not invent new ones)
-- Tokens: `var(--bg)`, `--surface`, `--surface-2`, `--text`, `--muted`, `--border`, `--accent`, `--accent-contrast`,
-  `--path` (descent path, orange), `--start` (blue), `--good`, `--bad`, `--warn`; fonts `--font-body`,
-  `--font-serif` (headings), `--font-mono` (numbers); `--radius`, `--gap`.
+- Look: day theme "Quaderno" (warm paper, blue ink, correction red), night theme "Lavagna" (chalkboard green,
+  yellow chalk). Square corners (`--radius: 2px`, no pills), 2px ink borders with offset "stamp" shadows.
+- Tokens: `var(--bg)`, `--surface`, `--surface-2`, `--text`, `--text-2` (secondary long text), `--muted`, `--border`,
+  `--accent`, `--accent-hover`, `--accent-contrast`, `--kicker` (mono overlines), `--stamp` (2px borders and button
+  shadows), `--rule-2` (separators), `--path` (descent path), `--start`, `--good`, `--bad`, `--warn`; fonts
+  `--font-body` (Source Serif 4), `--font-serif` (Instrument Serif, headings 28px and up only), `--font-mono`
+  (JetBrains Mono: numbers, labels, buttons); `--radius`, `--gap`.
 - Lab layout: `.lab-grid` > `.lab-chart-col` (charts) + `.lab-side-col` (controls); inside the side column
   `.lab-controls` (sliders), `.lab-prompts` (GuidedPrompt list); text: `.lab-description`, `.lab-subtitle`.
-- Buttons: `.lk-btn`, `.lk-btn-primary`, `.lk-btn-small`. Status badges: `.lk-badge` + `.lk-badge-converged` |
+- Buttons: `.lk-btn`, `.lk-btn-primary` (stamp buttons, uppercase mono), `.lk-btn-small` (adjacent ones merge into a
+  segmented control; use `aria-pressed` for the selected one). Status badges: `.lk-badge` + `.lk-badge-converged` |
   `.lk-badge-slow` | `.lk-badge-oscillating` | `.lk-badge-diverged`.
 - Chart series classes (`className` of Plot2D `series` / ContourPlot `paths`): `lk-path` (descent path),
   `lk-series-loss` (accent line), `lk-line` (neutral dark line).

@@ -55,5 +55,15 @@ tags: [progetto, cronologia]
 - Verifica finale: tipi 0 errori, 1766 unitari, 41 pagine, 624 end-to-end, 19/19 esercizi in Pyodide.
 - Repository collegato a GitHub ([Asidual/VisualTheory](https://github.com/Asidual/VisualTheory)): `git init`, `.gitattributes` (LF), primo commit `b16c5f2` e push su `main`.
 - Test end-to-end: porta configurabile con `E2E_PORT` (un `astro dev` aperto sulla 4321 veniva riusato dai test).
+- Componenti del lab kit sincronizzati su **Claude Design** (progetto «Visual Theory»).
+- **Redesign da Claude Design** (pacchetto `Design Change/2026_10_13_Visual Theory.zip`) → [[Decisioni]]:
+  - tema giorno **Quaderno** (carta rigata, inchiostro blu, rosso da correzione) e tema notte **Lavagna** (verde, gesso giallo); un solo meccanismo, `data-theme` sempre impostato dallo script in `<head>`;
+  - font self-hosted: Source Serif 4 (corpo), Instrument Serif (titoli da 28px in su), JetBrains Mono (etichette e bottoni);
+  - nuovo logo «Rete neurale» (`LogoMark.astro`) e favicon giorno/notte;
+  - header con selettore IT | EN e pulsante ☾/☀; il link alla Notazione è passato nel footer;
+  - nuova home: hero e sezione Aree con i moduli e i pallini delle lezioni, calcolati da `modules.yaml`;
+  - bottoni del lab «timbro» (bordo 2px e ombra sfalsata); i `.lk-btn-small` diventano controlli segmentati;
+  - `areas.yaml` ha un campo `order`: il loader non conserva l'ordine del file.
+  - Verifica: tipi 0 errori, 1767 unitari, 41 pagine, 626 end-to-end.
 
 Collegamenti: [[Stato attuale]] · [[Roadmap]]

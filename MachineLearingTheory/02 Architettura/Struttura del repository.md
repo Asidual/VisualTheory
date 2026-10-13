@@ -27,7 +27,7 @@ Visual Theory/
 │  ├─ i18n/                       # it.json, en.json, index.ts → t()
 │  ├─ layouts/                    # BaseLayout, LessonLayout
 │  ├─ components/
-│  │  ├─ site/                    # SiteHeader (lingua, tema), SiteFooter
+│  │  ├─ site/                    # SiteHeader (logo, IT|EN, tema), LogoMark, SiteFooter (notazione)
 │  │  ├─ lesson/                  # LessonHeader, Prerequisites, VideoEmbed, ReadingList, LessonNav, Toc, LabMount
 │  │  ├─ content/Callout.astro
 │  │  ├─ exercises/               # Quiz(+Island), PenPaper, Hint, Solution, ExerciseGroup, CodeExercise, CodeRunner

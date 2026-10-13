@@ -31,6 +31,6 @@ export const labCss = `
 .lf-sw-pos { color: var(--bad); }
 .lf-sw-neg { color: var(--accent); }
 .lf-options { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
-.lf-options-label { color: var(--muted); font-size: 0.875rem; margin-inline-end: 0.25rem; }
+.lf-options-label { color: var(--muted); font-size: 0.875rem; margin-inline-end: 0.5rem; }
 .lf-note { margin: 0; color: var(--muted); font-size: 0.875rem; }
 `;

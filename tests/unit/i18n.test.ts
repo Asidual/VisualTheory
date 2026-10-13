@@ -27,7 +27,7 @@ describe('ui dictionaries', () => {
 
 describe('t()', () => {
   it('returns the plain string when there are no vars', () => {
-    expect(t('it', 'nav.home')).toBe('Home');
+    expect(t('it', 'home.areasTitle')).toBe('Aree');
     expect(t('en', 'nav.switchLang')).toBe('Italiano');
   });
 
