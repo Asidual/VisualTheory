@@ -11,7 +11,7 @@ Sotto-progetti della specifica (§2), aggiornati con lo stato reale.
 |---|---|---|---|
 | **SP1** | Fondazione + lezione pilota | setup, i18n, layout, componenti, runner Pyodide, home, area e mappa, lezione 2.2, test | ✅ fatto |
 | **SP2** | MVP restante | 11 lezioni ★, pipeline dei dati precalcolati, ~~ricerca nel sito~~ | ✅ lezioni e pipeline · ⏳ ricerca (Pagefind) |
-| **SP3** | Seconda ondata | 27 lezioni ● e Modulo 0 | ⏳ prossimo |
+| **SP3** | Seconda ondata | 27 lezioni ● (Modulo 0 compreso) | 🔄 24/27: mancano 8.1–8.3 |
 | **SP4** | Avanzati e nuove aree | 13 lezioni ○, area Reinforcement Learning, area Frontiera | ⏳ |
 | — | Pubblicazione | git, deploy statico, dominio | ⏳ quando lo deciderà l'utente |
 
@@ -23,18 +23,19 @@ gantt
   Pianificazione e specifica        :done, 2026-10-12, 1d
   SP1 Fondazione + pilota           :done, 2026-10-12, 1d
   SP2 Capitoli MVP                  :done, 2026-10-12, 2d
+  SP3 Moduli 0 e 2, 1.5, 3.2–3.5    :done, 2026-10-13, 1d
+  SP3 Moduli 4–7                    :done, 2026-10-14, 1d
   section Prossimo
-  Rafforzamento kit + backlog       :active, 2026-10-14, 3d
-  SP3 Modulo 0                      :2026-10-17, 4d
-  SP3 Seconda ondata (moduli 1–8)   :2026-10-21, 10d
+  SP3 Modulo 8 (VAE, GAN, diffusione) :active, 2026-10-14, 1d
+  Rafforzamento kit + backlog       :2026-10-15, 3d
   section Dopo
-  SP4 Avanzati                      :2026-11-01, 10d
-  Aree RL e Frontiera               :2026-11-11, 14d
+  SP4 Avanzati                      :2026-10-18, 7d
+  Aree RL e Frontiera               :2026-10-25, 14d
 ```
 *Le date future sono solo indicative: dipendono dalle priorità dell'utente.*
 
-## Prossimo passo consigliato: rafforzare la base prima di SP3
-Prima di lanciare altri agenti per capitolo conviene chiudere i punti che riguardano **tutte** le lezioni future (dettagli in [[Backlog tecnico]]):
+## Prossimo passo: chiudere SP3, poi rafforzare la base
+Si chiude la seconda ondata con il Modulo 8 (8.1 VAE, 8.2 GAN, 8.3 diffusione). Prima delle 13 lezioni avanzate conviene chiudere i punti che riguardano **tutte** le lezioni future (dettagli in [[Backlog tecnico]]):
 1. Componenti condivisi mancanti nel kit: istogramma, mappa di calore, bande o zone, cursore su più serie, legenda flessibile.
 2. Alleggerire KaTeX nei laboratori: circa 75 KB in più per ogni laboratorio.
 3. Minuti di partenza dei video verificati: oggi `start: 0` ovunque.

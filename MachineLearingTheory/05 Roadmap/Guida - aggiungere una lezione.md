@@ -29,15 +29,17 @@ tags: [guida, checklist, lezione]
 - [ ] `scenarios.ts`: 3 scenari, almeno 3 esempi guidati (almeno 1 per scenario) + `scenarios.test.ts` che ne verifica gli esiti
 - [ ] `strings.ts` (IT/EN), `Lab.tsx` con modalità `preview` e `full`, nel rispetto del [[Lab kit e contratto dei laboratori|contratto]]
 - [ ] se servono dati: `scripts/precompute/<slug>.py` (seed fisso) → `public/data/<slug>/*.json` (≤ 500 KB) + `data.schema.ts` e test → [[Dati precalcolati]]
-- [ ] facoltativo: `tests/e2e/labs/<slug>.spec.ts`
+- [ ] `tests/e2e/labs/<slug>.spec.ts` (obbligatorio dal 14/10): i tre scenari, almeno un esempio guidato seguito alla lettera, l’anteprima, nessuno scorrimento orizzontale a 360 px
 
 ## 4. Verifica
 ```
 npx.cmd vitest run src/labs/<slug> tests/unit/lessons.test.ts
 npm.cmd run verify
 npm.cmd run test:e2e:slow
+node .claude/skills/scrivi-lezione/scripts/verify-pyodide.mjs
 ```
+- [ ] Non modificare i sorgenti mentre gira `astro build` (errore di idratazione #418) → [[Lezioni apprese]]
 - [ ] Guardare la lezione nel browser in IT ed EN, a 1280 px e a 390 px, in tema chiaro e scuro.
-- [ ] Aggiornare questa knowledge base: nota della lezione in `03 Curriculum/Lezioni/`, [[Mappa del curriculum]], [[Stato attuale]].
+- [ ] Aggiornare questa knowledge base: riga del laboratorio in `.claude/skills/scrivi-lezione/scripts/lab-summaries.json` e poi `kb-lesson-notes.mjs` (rigenera le note in `03 Curriculum/Lezioni/`), [[Mappa del curriculum]], [[Stato attuale]], [[Cronologia]], [[Revisioni e correzioni]].
 
 Collegamenti: [[Modello dei contenuti]] · [[Template della lezione]] · [[Comandi utili]]

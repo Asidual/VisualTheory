@@ -49,4 +49,11 @@ Registro delle scelte prese, con il motivo. Le decisioni D1–D7 vengono dalle d
 - **Testo della hero** proposto dal design («da toccare con mano»); `site.tagline` resta come meta description.
 - «Come funzionano i lab» porta per ora al laboratorio della prima lezione (`#lab`): non esiste ancora una pagina dedicata.
 
+## Lezioni dei Moduli 4–7 (14 ottobre 2026)
+- **MNIST nel browser senza TensorFlow.js** (4.4): la CNN si addestra una volta con NumPy (`scripts/precompute/mnist-live.py`, seed fisso) e il browser fa solo l'inferenza in TypeScript. Nessuna dipendenza nuova; nel repository solo pesi ed esempi (92 KB). Il dataset si scarica in una cache nella cartella temporanea di sistema e non entra mai nel repository → [[Dati precalcolati]]
+- **Pesi dichiarati onestamente**: quando un laboratorio usa pesi scritti a mano (4.3, 7.2) o casuali (7.4), il testo e il laboratorio lo dicono; conta il flusso dei dati, non il significato. La rete addestrata vera è quella della 4.4.
+- **Laboratori dal vivo** per 4.2, 4.3, 5.1, 5.2, 6.2, 7.2, 7.3, 7.4: tutto si calcola nel browser, senza dati precalcolati.
+- **Notazione condivisa**: L = numero di strati, T = lunghezza della sequenza (5.1, 5.2, 7.3), n = numero di token in 7.1; ρ in 5.1 è la scala di W_hh, non il fattore misurato per strato della 2.8. Le eccezioni sono spiegate nel callout di notazione di ogni lezione.
+- **Lotti in sequenza**: dal 14/10 l'utente chiede di avviare il lotto successivo appena chiuso il precedente; commit e push solo su sua richiesta.
+
 Collegamenti: [[Cronologia]] · [[Revisioni e correzioni]]

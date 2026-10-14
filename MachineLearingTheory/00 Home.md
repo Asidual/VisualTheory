@@ -1,6 +1,6 @@
 ---
 tags: [moc, home]
-aggiornato: 2026-10-13
+aggiornato: 2026-10-14
 ---
 
 # Visual Theory — Knowledge base
@@ -8,11 +8,12 @@ aggiornato: 2026-10-13
 > [!info] Cos'è
 > **Visual Theory** è un sito statico bilingue (IT/EN) che spiega la matematica dell'intelligenza artificiale rendendola **visibile e manipolabile**. Ogni lezione ha sempre teoria, esercizi, video e un laboratorio interattivo. La prima area è *Deep Learning & Neural Networks*.
 
-## Stato in breve (13 ottobre 2026)
-- ✅ Piattaforma completa: template delle lezioni, componenti, i18n, Python nel browser, test.
-- ✅ **12 lezioni MVP pubblicate** in italiano e inglese → [[Mappa del curriculum]]
-- ✅ Verifiche verdi: 1359 test unitari, 451 test end-to-end, 31 pagine generate.
-- ⏭️ Prossimo passo: seconda ondata di lezioni e Modulo 0 → [[Roadmap]]
+## Stato in breve (14 ottobre 2026)
+- ✅ Piattaforma completa: template delle lezioni, componenti, i18n, Python nel browser, test; tema giorno «Quaderno» e notte «Lavagna».
+- ✅ **36 lezioni su 52 pubblicate** in italiano e inglese: tutte le 12 MVP e 24 delle 27 della seconda ondata → [[Mappa del curriculum]]
+- ✅ Verifiche: 3572 test unitari, 1340 test end-to-end, 79 pagine, 46/46 esercizi di codice nel vero Pyodide.
+- ✅ Codice su GitHub ([Asidual/VisualTheory](https://github.com/Asidual/VisualTheory)), ultimo commit `edaaa30`.
+- ⏭️ Prossimo passo: Modulo 8 (8.1 VAE, 8.2 GAN, 8.3 diffusione), poi le 13 lezioni avanzate → [[Roadmap]]
 
 Dettagli → [[Stato attuale]]
 
@@ -37,11 +38,19 @@ Dettagli → [[Stato attuale]]
 
 ### 03 · Curriculum
 - [[Mappa del curriculum]]: le 52 lezioni previste, con stato e ondata.
-- Lezioni pubblicate: [[1.1 Il percettrone]] · [[1.2 Funzioni di attivazione]] · [[1.3 Reti multistrato (MLP)]] · [[1.4 Le reti deformano lo spazio]] · [[2.1 Funzioni di perdita]] · [[2.2 Discesa del gradiente]] · [[2.3 Backpropagation]] · [[3.1 Overfitting e underfitting]] · [[4.1 La convoluzione]] · [[6.1 Word embedding]] · [[7.1 Self-attention]] · [[7.5 Generazione temperatura, top-k, top-p]]
+- Lezioni pubblicate (36), con una nota ciascuna generata dai file reali:
+  - Modulo 0 · Fondamenta matematiche: [[0.1 Vettori e matrici come trasformazioni]] · [[0.2 Prodotto scalare e similarità]] · [[0.3 Derivate e regola della catena]] · [[0.4 Gradiente e derivate parziali]] · [[0.5 Probabilità e informazione]]
+  - Modulo 1 · Il neurone e le reti feedforward: [[1.1 Il percettrone]] · [[1.2 Funzioni di attivazione]] · [[1.3 Reti multistrato (MLP)]] · [[1.4 Le reti deformano lo spazio]] · [[1.5 Approssimazione universale]]
+  - Modulo 2 · Come impara una rete: [[2.1 Funzioni di perdita]] · [[2.2 Discesa del gradiente]] · [[2.3 Backpropagation]] · [[2.4 SGD, mini-batch ed epoche]] · [[2.5 Ottimizzatori]] · [[2.6 Learning rate schedule]] · [[2.7 Inizializzazione dei pesi]] · [[2.8 Gradienti che svaniscono o esplodono]]
+  - Modulo 3 · Generalizzazione e regolarizzazione: [[3.1 Overfitting e underfitting]] · [[3.2 Regolarizzazione L1L2]] · [[3.3 Dropout]] · [[3.4 Normalizzazione]] · [[3.5 Connessioni residue]]
+  - Modulo 4 · Reti convoluzionali (CNN): [[4.1 La convoluzione]] · [[4.2 Padding, stride, dilation, campo recettivo]] · [[4.3 Pooling e architettura CNN completa]] · [[4.4 Disegna una cifra (MNIST nel browser)]]
+  - Modulo 5 · Sequenze: RNN, LSTM, GRU: [[5.1 Reti ricorrenti (RNN)]] · [[5.2 LSTM e GRU]]
+  - Modulo 6 · Rappresentazioni ed embedding: [[6.1 Word embedding]] · [[6.2 Tokenizzazione (BPE)]]
+  - Modulo 7 · Transformer e Large Language Model: [[7.1 Self-attention]] · [[7.2 Multi-head attention]] · [[7.3 Codifica posizionale]] · [[7.4 Il blocco Transformer completo]] · [[7.5 Generazione temperatura, top-k, top-p]]
 
 ### 04 · Processo
-- [[Metodo di sviluppo con agenti]]: come il lavoro è stato parallelizzato.
-- [[Revisioni e correzioni]]: i 35 problemi trovati dai revisori e come sono stati risolti.
+- [[Metodo di sviluppo con agenti]]: come il lavoro è stato parallelizzato (skill `scrivi-lezione`, un workflow per lotto).
+- [[Revisioni e correzioni]]: i problemi trovati dai revisori in ogni lotto e come sono stati risolti.
 - [[Lezioni apprese]]: insidie tecniche da ricordare.
 
 ### 05 · Roadmap

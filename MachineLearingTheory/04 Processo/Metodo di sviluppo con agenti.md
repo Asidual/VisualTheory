@@ -47,6 +47,17 @@ Fino al 13/10 la cartella non era un repository git, quindi gli agenti non potev
 - Fase 1: 10 agenti, circa 48 minuti, 20 segnalazioni corrette.
 - Fase 2: 10 agenti, circa 5,3 ore (il capitolo 1, con 4 lezioni, è stato il più lungo), 15 segnalazioni corrette.
 
+### Lotti con la skill `scrivi-lezione` (un agente Sonnet per lezione, poi integrazione, 2 revisori, correzioni)
+| Data | Lotto | Agenti | Durata | Segnalazioni |
+|---|---|---|---|---|
+| 13/10 | Modulo 0 (0.1–0.5) | 13 | circa 53 min | 15, tutte corrette |
+| 13/10 | Modulo 2 (2.4–2.8) | 12 | circa 58 min | 11 + 4 mie |
+| 13/10 | 1.5 e 3.2–3.5 | 13 | circa 74 min | 15 + 1 mia |
+| 14/10 | 4.2–4.4 e 5.1–5.2 | 13 | circa 71 min | 12 + 3 mie |
+| 14/10 | 6.2 e 7.2–7.4 | 10 | circa 65 min | 18 + 3 mie |
+
+Dal 14/10 l'utente chiede di avviare il lotto successivo appena chiuso il precedente; commit e push restano solo su sua richiesta. L'agente di integrazione deve eseguire ogni comando in primo piano (nel lotto 4.2–5.2 ha lanciato Playwright in background e ha chiuso senza esito).
+
 ## Come riusarlo per le prossime ondate
 > [!tip] Skill `scrivi-lezione`
 > Dal 13 ottobre il processo è codificato nella skill di progetto `.claude/skills/scrivi-lezione/`: `SKILL.md` (procedura), `reference/contratti.md` (regole dei file), `reference/prompt-agente.md` (prompt per ogni agente Sonnet), `reference/revisione.md` (checklist dei revisori ed errori già visti), `scripts/verify-pyodide.mjs` (esercizi nel vero Pyodide).

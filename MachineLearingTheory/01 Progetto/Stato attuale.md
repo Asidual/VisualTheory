@@ -19,7 +19,7 @@ aggiornato: 2026-10-14
 | Skill `scrivi-lezione` | ✅ `.claude/skills/scrivi-lezione/` |
 | Ricerca nel sito (Pagefind) | ⏳ non ancora fatta |
 | Deploy pubblico | ⏳ non ancora (solo locale) |
-| Repository git | ✅ [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main` (primo commit `b16c5f2`) |
+| Repository git | ✅ [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main` (primo commit `b16c5f2`, ultimo `edaaa30`) |
 
 ## Verifiche (ultima esecuzione: 14 ottobre 2026, dopo le lezioni 6.2 e 7.2–7.4)
 | Verifica | Risultato |
@@ -27,7 +27,7 @@ aggiornato: 2026-10-14
 | `astro check` (tipi) | 0 errori, 0 avvisi |
 | Vitest (unitari) | **148 file, 3572 test** superati |
 | `astro build` | **79 pagine** (36 lezioni × 2 lingue + home, area, notazione, redirect) |
-| Playwright end-to-end (esclusi i lenti) | **1176 test** superati all’ultima esecuzione completa (lotto 4.2–5.2); con 6.2 e 7.2–7.4 sono 1340, esecuzione in corso al momento del commit |
+| Playwright end-to-end (esclusi i lenti) | **1340 test**: 1339 superati nella suite completa e 1 timeout del cambio lingua sotto carico (lezione 2.2), che rilanciato passa in tutte le 72 combinazioni |
 | Esercizi di codice nel vero Pyodide | **46/46** (`verify-pyodide.mjs`): soluzioni OK, versioni di partenza falliscono |
 
 ## Peso delle pagine (gzip)
