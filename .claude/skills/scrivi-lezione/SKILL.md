@@ -41,7 +41,7 @@ Esegui un **Workflow** (l'utente ha chiesto esplicitamente lo sviluppo con agent
 | Fase | Agenti | Compito |
 |---|---|---|
 | Write | 1 per lezione, `model: 'sonnet'` | prompt da `reference/prompt-agente.md`, compilato con slug, codice, titolo, prerequisiti, idea del lab, dati sì/no |
-| Integrate | 1 | `npx astro check`, `npx vitest run`, `npx astro build`, `E2E_PORT=<porta libera> npx playwright test --grep-invert @slow`; corregge solo errori di integrazione, elenca il resto |
+| Integrate | 1 | `npx astro check`, `npx vitest run`, `npx astro build`, `E2E_PORT=<porta libera> npx playwright test --grep-invert @slow`, **tutti in primo piano** (nel lotto A l'agente ha lanciato Playwright in background e ha chiuso senza esito); corregge solo errori di integrazione, elenca il resto |
 | Review | 2 in parallelo, sola lettura | (a) matematica e contenuti, (b) laboratorio, UI, accessibilità, mobile — checklist in `reference/revisione.md`; output strutturato con `findings` |
 | Fix | 1 per lezione con segnalazioni | verifica scettica di ogni segnalazione, poi corregge quelle reali e rilancia i test della propria lezione |
 

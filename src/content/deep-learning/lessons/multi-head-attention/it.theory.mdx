@@ -1,0 +1,203 @@
+## Intuizione
+
+Nella lezione 7.1 ogni token ha calcolato **una** riga di pesi: una sola distribuzione di probabilità sulle altre parole e un solo vettore $\mathbf{o}_i$, media pesata dei value. Guarda ora il secondo «beve» di «il gatto beve il latte e il cane beve». Per capirlo gli servono più informazioni contemporaneamente:
+
+- chi sta subito prima («cane», il soggetto);
+- dove è già comparsa la stessa parola (il primo «beve»);
+- dove comincia la frase, un punto di riferimento fisso.
+
+Una sola softmax distribuisce un solo budget di attenzione (i pesi sommano a 1): le relazioni **competono** nella stessa riga e alcune si perdono. Nel Passo 1 della Derivazione vedremo che in una testa larga, costruita con le stesse matrici delle teste strette, i punteggi delle varie esigenze si sommano prima della softmax.
+
+L'**attenzione a più teste** (*multi-head attention*) fa lavorare $h$ **teste** (*heads*) in parallelo. Ogni testa ha le proprie matrici $\mathbf{W}_Q$, $\mathbf{W}_K$, $\mathbf{W}_V$, lavora in un sottospazio piccolo e calcola la propria matrice di pesi. Le uscite delle teste si **affiancano** (*concatenate*) e una matrice finale $\mathbf{W}_O$ le mescola riportando tutto alla dimensione originale. La trovata decisiva è che il sottospazio di ogni testa ha solo $d_k=d_{\text{model}}/h$ dimensioni: il lavoro totale e il numero di parametri restano quelli di una testa sola larga $d_{\text{model}}$.
+
+Nell'anteprima in cima alla pagina vedi quattro mappe affiancate, una per testa, per la frase «il gatto beve il latte e il cane beve». Muovi il cursore: la riga evidenziata è la stessa parola in ciascuna testa. La prima testa guarda la parola precedente, la seconda le parole uguali, la terza il primo token, la quarta non ha preferenze. Attenzione: i pesi del laboratorio sono **scritti a mano** per far comparire schemi leggibili, non sono addestrati. Un modello vero non ha schemi così puliti (ne parliamo nei Limiti).
+
+<Callout type="notation">
+
+- Valgono le convenzioni della lezione 7.1: $n$ token, $\mathbf{X}\in\mathbb{R}^{n\times d_{\text{model}}}$ con una riga per token, indici $i,j$ per i token, punteggi $s_{ij}$, pesi $\alpha_{ij}$, matrice $\mathbf{A}$, strati con l'apice $(l)$.
+- $h$ è il numero di teste; l'indice di una testa è $m=1,\dots,h$ e si scrive **in basso**, separato da una virgola dal nome della matrice: $\mathbf{W}_{Q,m}$. Non è un indice di token né di strato.
+- $\mathbf{W}_{Q,m},\mathbf{W}_{K,m}\in\mathbb{R}^{d_{\text{model}}\times d_k}$ e $\mathbf{W}_{V,m}\in\mathbb{R}^{d_{\text{model}}\times d_v}$ sono le proiezioni della testa $m$; $\mathbf{Q}_m=\mathbf{X}\mathbf{W}_{Q,m}$, e lo stesso per $\mathbf{K}_m,\mathbf{V}_m$. Qui $d_k=d_v=d_{\text{model}}/h$.
+- $\mathbf{A}_m$ è la matrice $n\times n$ dei pesi della testa $m$ e $\mathrm{head}_m=\mathbf{A}_m\mathbf{V}_m$ è la sua uscita, di forma $n\times d_v$.
+- $\mathbf{W}_O\in\mathbb{R}^{h d_v\times d_{\text{model}}}$ è la **proiezione d'uscita** (*output projection*).
+- Nel laboratorio $d_{\text{model}}=8$ e $h\in\{1,2,4\}$, con tutte le matrici scritte a mano e senza bias; nel pannello delle forme puoi scegliere anche $d_{\text{model}}=64,512$ e $h$ fino a 16.
+
+</Callout>
+
+## Formalizzazione
+
+### La formula
+
+Ogni testa $m$ applica l'attenzione scalata della lezione 7.1 alle proprie proiezioni di $\mathbf{X}$:
+
+$$
+\mathrm{head}_m=\operatorname{Attention}\big(\mathbf{X}\mathbf{W}_{Q,m},\ \mathbf{X}\mathbf{W}_{K,m},\ \mathbf{X}\mathbf{W}_{V,m}\big)=\operatorname{softmax}\!\left(\frac{\mathbf{Q}_m\mathbf{K}_m^{\top}}{\sqrt{d_k}}\right)\mathbf{V}_m
+$$
+
+e l'attenzione a più teste affianca le $h$ uscite e le moltiplica per $\mathbf{W}_O$:
+
+$$
+\operatorname{MultiHead}(\mathbf{X})=\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,\mathbf{W}_O
+$$
+
+Con una testa sola ($h=1$, $d_k=d_{\text{model}}$) ritrovi esattamente la lezione 7.1 seguita da una moltiplicazione per $\mathbf{W}_O$.
+
+### Le forme dei tensori
+
+Conviene controllare le dimensioni a ogni passo (sono anche il soggetto dell'esercizio a carta e penna):
+
+- $\mathbf{X}$: $n\times d_{\text{model}}$;
+- per ogni testa $m$: $\mathbf{Q}_m,\mathbf{K}_m$ sono $n\times d_k$ e $\mathbf{V}_m$ è $n\times d_v$;
+- per ogni testa: la matrice dei pesi $\mathbf{A}_m$ è $n\times n$ e $\mathrm{head}_m=\mathbf{A}_m\mathbf{V}_m$ è $n\times d_v$;
+- $\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)$: $n\times h d_v$, che con $d_v=d_{\text{model}}/h$ vale $n\times d_{\text{model}}$;
+- $\mathbf{W}_O$: $d_{\text{model}}\times d_{\text{model}}$, quindi l'uscita è di nuovo $n\times d_{\text{model}}$ e può entrare in uno strato successivo.
+
+### Un esempio con i numeri
+
+Prendiamo il livello *Facile* del laboratorio: la frase «il gatto beve il latte e il cane beve» ($n=9$), $d_{\text{model}}=8$, e la parola «beve» in terza posizione (la prima delle due). Con $h=4$ si ha $d_k=2$. I pesi di «beve» nelle quattro teste, arrotondati a due cifre, sono:
+
+- testa 1 (parola precedente): $0.83$ su «gatto», $0.08$ su «il» e $0.08$ su «beve» stesso;
+- testa 2 (stessa parola): $0.48$ su «beve» e $0.48$ sul secondo «beve», $0.02$ su «gatto» e $0.02$ su «latte»;
+- testa 3 (prima parola): $0.90$ sul primo «il», circa $0.01$ su ciascuna delle altre otto parole;
+- testa 4 (diffusa): tra $0.106$ e $0.116$ su ogni parola.
+
+Ogni testa dà in uscita un vettore di $d_v=2$ numeri; affiancati formano la riga di $\operatorname{Concat}$ di $8$ numeri:
+
+$$
+(\underbrace{0.831,\ 0.510}_{\text{testa 1}},\ \underbrace{-0.490,\ 0.849}_{\text{testa 2}},\ \underbrace{0.897,\ 1.000}_{\text{testa 3}},\ \underbrace{0.075,\ 0.103}_{\text{testa 4}})
+$$
+
+La $\mathbf{W}_O$ del laboratorio è scritta a mano: tiene l'$80\%$ di ogni colonna e manda il $20\%$ alla colonna due posti più avanti (in modo ciclico). Per esempio la prima componente dell'uscita è $0.8\cdot 0.831+0.2\cdot 0.075\approx 0.680$, e la terza $0.8\cdot(-0.490)+0.2\cdot 0.831\approx-0.226$. La riga di $\operatorname{MultiHead}(\mathbf{X})$ è
+
+$$
+(0.680,\ 0.428,\ -0.226,\ 0.781,\ 0.620,\ 0.970,\ 0.239,\ 0.282)
+$$
+
+Con una testa sola la stessa parola ottiene un'unica riga di pesi, $0.04$ su «il», $0.37$ su «gatto», $0.59$ su «beve», e nient'altro: il secondo «beve» sparisce e il primo token, che la testa 3 premiava con $0.90$, scende a $0.04$. Perché succede lo dimostriamo nel Passo 1.
+
+<Callout type="insight">
+
+Le $h$ teste sono $h$ attenzioni **indipendenti**, ciascuna con la propria softmax, e ciascuna vede solo $d_k$ delle $d_{\text{model}}$ colonne delle proiezioni. Per questo possono specializzarsi su relazioni diverse: la testa 1 dell'esempio non sa nulla delle parole uguali, la testa 2 non sa nulla delle posizioni. Poi $\mathbf{W}_O$ ricombina le informazioni in un unico vettore.
+
+</Callout>
+
+### Il punto di vista del reshape
+
+Nel codice non si tengono $h$ matrici separate. Si usa una sola proiezione grande e si taglia il risultato in blocchi di colonne. Mettendo le matrici delle teste una accanto all'altra,
+
+$$
+\mathbf{W}_Q=\big[\,\mathbf{W}_{Q,1}\ \big|\ \mathbf{W}_{Q,2}\ \big|\ \cdots\ \big|\ \mathbf{W}_{Q,h}\,\big]\in\mathbb{R}^{d_{\text{model}}\times d_{\text{model}}}
+$$
+
+il prodotto a blocchi dà
+
+$
+\mathbf{X}\mathbf{W}_Q=\big[\,\mathbf{X}\mathbf{W}_{Q,1}\mid\cdots\mid\mathbf{X}\mathbf{W}_{Q,h}\,\big]=\big[\,\mathbf{Q}_1\mid\cdots\mid\mathbf{Q}_h\,\big]
+$
+
+cioè la testa $m$ usa le colonne da $(m-1)d_k+1$ a $m\,d_k$ del risultato. Lo stesso vale per $\mathbf{K}$ e $\mathbf{V}$. In NumPy è `Q.reshape(n, h, d_k).transpose(1, 0, 2)`, che produce $h$ matrici $n\times d_k$. Nel laboratorio è esattamente così: le matrici sono $8\times 8$ e con $h=4$ ogni testa prende due colonne, con $h=2$ quattro, con $h=1$ tutte e otto. È la stessa matrice, solo tagliata in modo diverso.
+
+### Parametri e costo
+
+Ciascuna delle quattro matrici (query, key, value, uscita) ha $d_{\text{model}}\times d_{\text{model}}$ elementi: $\mathbf{W}_Q$ ha $h$ blocchi $d_{\text{model}}\times d_k$, cioè $d_{\text{model}}\cdot h d_k=d_{\text{model}}^2$, e lo stesso $\mathbf{W}_K$, $\mathbf{W}_V$ e $\mathbf{W}_O$ (quest'ultima è $h d_v\times d_{\text{model}}$). Con i bias (uno per ogni colonna delle proiezioni, quindi $d_{\text{model}}$ ciascuno)
+
+$$
+N_{\text{par}}=4\,d_{\text{model}}^2+4\,d_{\text{model}}
+$$
+
+**indipendente da $h$**. Per $d_{\text{model}}=512$ sono $4\cdot 262\,144+2048=1\,050\,624$ parametri, con una testa o con sedici. Anche il costo del calcolo dei punteggi non dipende da $h$: ogni testa fa $n^2d_k$ moltiplicazioni-somme per $\mathbf{Q}_m\mathbf{K}_m^{\top}$, in tutto $h\,n^2 d_k=n^2d_{\text{model}}$. Quello che cresce con $h$ è il numero di pesi di attenzione da tenere in memoria, $h\,n^2$ (un $n\times n$ per testa). Il laboratorio, livello *Difficile*, mostra proprio questi quattro numeri.
+
+<Callout type="mistake">
+
+Errori frequenti:
+
+- **Pensare che $h$ teste costino $h$ volte i parametri.** Succede solo se ogni testa mantiene $d_k=d_{\text{model}}$; nella multi-head attention standard $d_k=d_{\text{model}}/h$ e il totale è fisso.
+- **Dimenticare $\mathbf{W}_O$.** Affiancare le uscite delle teste non basta: senza $\mathbf{W}_O$ ogni gruppo di $d_v$ colonne dell'uscita dipenderebbe da una sola testa e dentro lo strato le teste non mescolerebbero le loro informazioni.
+- **Mediare le teste invece di affiancarle.** L'uscita non è la media di $\mathrm{head}_1,\dots,\mathrm{head}_h$: sono concatenate, quindi hanno colonne diverse.
+- **Confondere teste e strati.** Le teste lavorano in parallelo sullo stesso ingresso $\mathbf{X}$ dentro un solo strato; gli strati si impilano uno dopo l'altro (indice $(l)$).
+- **Scambiare l'ordine di `reshape` e `transpose`.** `Q.reshape(h, n, d_k)` non è lo stesso di `Q.reshape(n, h, d_k).transpose(1, 0, 2)`: il primo mescola le righe dei token tra le teste. Lo vedrai nell'esercizio di codice.
+
+</Callout>
+
+## Derivazione
+
+Qui rispondiamo a quattro domande: (1) perché una testa sola larga non fa il lavoro di $h$ teste strette? (2) perché la formula con $\mathbf{W}_O$ è equivalente a una somma di contributi, uno per testa? (3) perché i parametri non dipendono da $h$? (4) perché ogni testa divide per $\sqrt{d_k}$ e non per $\sqrt{d_{\text{model}}}$?
+
+### Passo 1: una testa sola somma i punteggi
+
+Costruiamo una testa larga $d_{\text{model}}=h\,d_k$ a partire dalle $h$ teste strette, mettendo le loro matrici una accanto all'altra, come nel punto di vista del reshape. La query di un token è allora il vettore che concatena le query delle teste, $\mathbf{q}_i=(\mathbf{q}_{i,1};\dots;\mathbf{q}_{i,h})$, e lo stesso per la key. Il prodotto scalare di vettori concatenati è la somma dei prodotti scalari dei blocchi:
+
+$$
+\mathbf{q}_i^{\top}\mathbf{k}_j=\sum_{m=1}^{h}\mathbf{q}_{i,m}^{\top}\mathbf{k}_{j,m}
+$$
+
+Quindi i punteggi della testa larga sono la somma dei punteggi "grezzi" delle teste, divisa per un solo $\sqrt{h\,d_k}$. E la softmax di una somma è un **prodotto**: con $r_{ij,m}=\mathbf{q}_{i,m}^{\top}\mathbf{k}_{j,m}$,
+
+$$
+\alpha_{ij}\ \propto\ \exp\!\left(\frac{\sum_m r_{ij,m}}{\sqrt{h\,d_k}}\right)=\prod_{m=1}^{h}\exp\!\left(\frac{r_{ij,m}}{\sqrt{h\,d_k}}\right)
+$$
+
+Una key $j$ riceve molto peso soltanto se il **totale** è alto: se una relazione la premia e un'altra la penalizza, i due effetti si compensano e il risultato è un compromesso. Nel livello *Facile* si vede con i numeri. Per la query «beve» e le prime tre key («il», «gatto», «beve»), i punteggi grezzi $r_{ij,m}$ dei quattro schemi sono:
+
+$$
+\begin{array}{lrrr}
+ & \text{il} & \text{gatto} & \text{beve}\\
+\text{parola precedente} & 18.83 & 22.09 & 18.83\\
+\text{stessa parola} & -4.50 & 4.50 & 9.00\\
+\text{prima parola} & 6.00 & 0.00 & 0.00\\
+\text{diffusa} & 0.03 & -0.01 & 0.07\\
+\hline
+\text{somma} & 20.36 & 26.58 & 27.90
+\end{array}
+$$
+
+Con $h=1$ la somma si divide per $\sqrt{8}\approx 2.83$ e dà i punteggi $(7.20,\ 9.40,\ 9.87)$, quindi i pesi $(0.04,\ 0.37,\ 0.59)$ (le altre sei key dividono meno di $0.001$). Il primo token «il», che la testa 3 da sola premiava con $0.90$, riceve $0.04$. Rispetto a «beve» guadagna $6.00$ punti dalla prima parola, ma ne perde $13.50$ dalla stessa parola (che per «il» vale $-4.50$ e per «beve» $9.00$); lo schema della parola precedente è in parità e la testa diffusa pesa $-0.04$: il saldo è $-7.54$, cioè $-2.67$ dopo la divisione per $\sqrt{8}$, e $e^{-2.67}\approx 0.07$ è proprio il rapporto $0.041/0.589$ tra i due pesi. Con $h=4$ ogni schema ha invece la **sua** softmax, con il proprio $\sqrt{d_k}=\sqrt{2}$: la testa 1 vede soltanto $(18.83,\ 22.09,\ 18.83)/\sqrt{2}=(13.32,\ 15.62,\ 13.32)$, la differenza di $2.30$ fra «gatto» e le due vicine dà $0.83$, e le altre tre relazioni non la disturbano. Più teste **separano** le distribuzioni invece di sommarne i logit.
+
+### Passo 2: $\mathbf{W}_O$ trasforma la concatenazione in una somma di contributi
+
+Taglia anche $\mathbf{W}_O$ in $h$ blocchi di righe, $\mathbf{W}_O=\begin{bmatrix}\mathbf{W}_{O,1}\\ \vdots\\ \mathbf{W}_{O,h}\end{bmatrix}$ con $\mathbf{W}_{O,m}\in\mathbb{R}^{d_v\times d_{\text{model}}}$. Per la moltiplicazione a blocchi
+
+$$
+\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,\mathbf{W}_O=\big[\mathrm{head}_1\mid\cdots\mid\mathrm{head}_h\big]\begin{bmatrix}\mathbf{W}_{O,1}\\ \vdots\\ \mathbf{W}_{O,h}\end{bmatrix}=\sum_{m=1}^{h}\mathrm{head}_m\,\mathbf{W}_{O,m}
+$$
+
+Ogni testa produce una matrice $n\times d_v$, la porta nello spazio comune di dimensione $d_{\text{model}}$ con la propria $\mathbf{W}_{O,m}$, e i contributi delle teste si **sommano**. È il motivo per cui nel blocco Transformer (lezione 7.4) l'uscita dell'attenzione può essere aggiunta al flusso residuo (lezione 3.5): è già una somma di contributi nello stesso spazio. Ed è anche il motivo per cui $\mathbf{W}_O$ conta: senza di essa le uscite di $h$ teste restano $h$ blocchi di $d_v$ colonne ciascuno, ognuno scritto da una testa sola.
+
+### Passo 3: contare i parametri
+
+Per ogni testa $\mathbf{W}_{Q,m}$ e $\mathbf{W}_{K,m}$ hanno $d_{\text{model}}d_k$ elementi e $\mathbf{W}_{V,m}$ ne ha $d_{\text{model}}d_v$. Su $h$ teste, con $d_k=d_v=d_{\text{model}}/h$ (le tre matrici insieme):
+
+$$
+h\cdot 3\,d_{\text{model}}\frac{d_{\text{model}}}{h}=3\,d_{\text{model}}^2,\qquad \text{più }\mathbf{W}_O:\ h\,d_v\cdot d_{\text{model}}=d_{\text{model}}^2
+$$
+
+Totale $4d_{\text{model}}^2$, a cui si aggiungono i bias $h d_k+h d_k+h d_v+d_{\text{model}}=4d_{\text{model}}$. Il fattore $h$ delle teste è compensato esattamente dal fattore $1/h$ di $d_k$. Se invece ogni testa tenesse $d_k=d_{\text{model}}$ i parametri sarebbero $4h\,d_{\text{model}}^2$: per $h=8$ e $d_{\text{model}}=512$, otto volte di più ($8\,388\,608$ contro $1\,048\,576$ senza bias).
+
+### Passo 4: il costo del calcolo
+
+Con $n$ token, per un intero strato di attenzione: le quattro proiezioni valgono $4\,n\,d_{\text{model}}^2$ moltiplicazioni-somme; i punteggi $\mathbf{Q}_m\mathbf{K}_m^{\top}$ in tutte le teste $h\cdot n^2d_k=n^2d_{\text{model}}$; i prodotti $\mathbf{A}_m\mathbf{V}_m$ altrettanti, $n^2d_{\text{model}}$. In totale $4\,n\,d_{\text{model}}^2+2\,n^2d_{\text{model}}$, **senza $h$**. Per $n=10$ e $d_{\text{model}}=512$ sono $10\,485\,760+102\,400=10\,588\,160$. La memoria per i pesi di attenzione invece cresce come $h\,n^2$: per $n=2048$ e $h=16$ sono $67\,108\,864$ numeri per strato e per sequenza (128 MiB a 2 byte per numero), il doppio di quelli di $h=8$. Quasi tutta l'ingegneria dell'efficienza di cui parla la lezione 7.7 nasce da qui.
+
+### Passo 5: perché $\sqrt{d_k}$ e non $\sqrt{d_{\text{model}}}$
+
+Il Passo 5 della lezione 7.1 ha mostrato che, con componenti indipendenti di media 0 e varianza 1, $\mathbf{q}^{\top}\mathbf{k}$ ha varianza pari alla dimensione dei vettori. Ogni testa lavora con vettori di dimensione $d_k$, quindi il suo punteggio grezzo ha varianza $d_k$ e va diviso per $\sqrt{d_k}$. Se si dividesse per $\sqrt{d_{\text{model}}}=\sqrt{h\,d_k}$ la varianza dei punteggi diventerebbe $d_k/d_{\text{model}}=1/h$: con $h=8$ la deviazione standard scenderebbe a $0.35$ e le mappe di attenzione sarebbero quasi uniformi. Nel laboratorio con $h=1$ il fattore è $\sqrt{8}$, con $h=4$ è $\sqrt{2}$.
+
+## Limiti e precisazioni
+
+**Le teste del laboratorio sono scritte a mano.** Anche la testa singola ($h=1$) è costruita con le stesse matrici, per questo somma i punteggi; una testa singola addestrata da zero potrebbe trovare un compromesso migliore, ma avrebbe comunque una sola distribuzione di pesi per token. Ci sono quattro schemi così puliti perché le matrici sono costruite per produrli: una rotazione della codifica di posizione (parola precedente), una codifica di identità (stessa parola), un indicatore del primo token o della punteggiatura, pesi minuscoli (diffusa). In un Transformer addestrato le teste non sono allineate agli assi, non sono pulite, e molte fanno più cose insieme.
+
+**Che cosa si è osservato nei modelli veri.** Gli studi di interpretabilità hanno trovato in alcune teste di modelli addestrati comportamenti simili a quelli del laboratorio: teste che guardano soprattutto la parola precedente (*previous-token heads*) e teste di induzione (*induction heads*), che aiutano a completare uno schema già visto nel contesto, come «A B … A» → «B» (Olsson et al., 2022, su piccoli modelli di sole teste di attenzione; per i modelli grandi l'evidenza è in parte indiretta). Vanno però letti con prudenza. Una mappa di attenzione mostra da dove un'informazione *può* arrivare, ma non prova che quella testa *causi* un comportamento: per saperlo servono interventi, come disattivarla e misurare cosa cambia. Altri lavori mostrano che in diversi modelli si può togliere una frazione consistente delle teste con poca perdita di qualità (Michel et al., 2019; Voita et al., 2019): non tutte le teste sono indispensabili né facili da interpretare.
+
+**Nessuno obbliga le teste a essere diverse.** La funzione di costo non contiene alcun termine che premi la diversità. Le teste si differenziano perché partono da inizializzazioni casuali diverse (se tutte le teste partissero con gli stessi pesi, riceverebbero gli stessi gradienti e resterebbero identiche).
+
+**Rango.** Ogni testa produce punteggi $\mathbf{Q}_m\mathbf{K}_m^{\top}$ di rango al più $d_k$: con $d_k=2$, come nel laboratorio, è un vincolo forte sui pattern che una singola testa può esprimere. Più teste strette danno $h$ matrici di punteggi diverse, ciascuna di rango basso, con lo stesso numero di parametri.
+
+**Varianti.** *Multi-query attention* e *grouped-query attention* fanno condividere le matrici $\mathbf{K}$ e $\mathbf{V}$ a più teste di query per ridurre la memoria durante la generazione: ne parla la lezione 7.7. Come l'attenzione venga usata nel blocco completo, con la maschera causale e la normalizzazione, è il tema della lezione 7.4; la posizione dei token entra con la codifica posizionale della lezione 7.3.
+
+## Riepilogo
+
+- Una testa di attenzione calcola una sola distribuzione di pesi per token; una testa larga costruita con gli stessi pesi somma i punteggi delle relazioni in un'unica softmax e le relazioni competono.
+- L'attenzione a più teste usa $h$ teste con $d_k=d_v=d_{\text{model}}/h$. Ogni testa calcola l'attenzione scalata della lezione 7.1, $\mathrm{head}_m=\mathbf{A}_m\mathbf{V}_m$, e l'uscita è $\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,\mathbf{W}_O$.
+- Le teste sono blocchi di colonne di $\mathbf{Q}$, $\mathbf{K}$, $\mathbf{V}$ (`reshape` di una sola proiezione grande); la concatenazione moltiplicata per $\mathbf{W}_O$ è la somma dei contributi $\mathrm{head}_m\mathbf{W}_{O,m}$.
+- I parametri sono $4d_{\text{model}}^2$ (più $4d_{\text{model}}$ di bias), indipendenti da $h$; anche i punteggi costano $n^2d_{\text{model}}$ per qualsiasi $h$, mentre i pesi da memorizzare crescono come $h\,n^2$.
+- Ogni testa divide i punteggi per $\sqrt{d_k}$, non per $\sqrt{d_{\text{model}}}$.
+- Gli schemi puliti del laboratorio sono costruiti a mano; nei modelli reali alcune teste fanno cose interpretabili (parola precedente, induzione), ma una mappa di attenzione da sola non è una spiegazione.
+- Prossimi passi: la posizione (**7.3 Codifica posizionale**), il blocco completo con residui, normalizzazione e maschera causale (**7.4 Il blocco Transformer**), le varianti per l'efficienza (**7.7**).

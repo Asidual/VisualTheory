@@ -1,0 +1,7 @@
+Una **testa di attenzione** (*attention head*) dà a ogni parola un solo modo di guardare le altre. Ma capire una parola richiede più cose insieme: chi la precede, dove è già comparsa la stessa parola, dove comincia la frase. Un'unica distribuzione di pesi deve scegliere, e qualcosa si perde. Il Transformer usa allora più teste in parallelo: ognuna guarda la frase a modo suo, poi i risultati si affiancano e si mescolano in un unico vettore. Questo meccanismo si chiama **attenzione a più teste** (*multi-head attention*), e non costa più parametri di una testa sola, perché ogni testa lavora su una fetta più piccola dei numeri.
+
+<Example title="il gruppo di lettura">
+
+Quattro amici leggono la stessa pagina di un romanzo, ognuno con un evidenziatore e un compito: uno segna chi ha appena parlato, uno le parole che si ripetono, uno l'inizio dei paragrafi, uno legge senza preferenze. Il quaderno degli appunti è lo stesso, diviso in quattro parti uguali: più amici non vuol dire più carta. Alla fine incollano le quattro parti in un solo foglio e lo ricopiano in bella. Un lettore solo, con un solo evidenziatore, dovrebbe scegliere che cosa segnare. Nel Transformer ogni testa è uno di questi lettori e la bella copia è la matrice di uscita.
+
+</Example>

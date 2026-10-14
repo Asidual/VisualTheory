@@ -1,0 +1,270 @@
+import bpeStarter from './code/bpe.starter.py?raw';
+import bpeSolution from './code/bpe.solution.py?raw';
+import bpeTests from './code/bpe.tests.py?raw';
+import encodeStarter from './code/encode.starter.py?raw';
+import encodeSolution from './code/encode.solution.py?raw';
+import encodeTests from './code/encode.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Why is it not enough to cut the text into single letters?"
+  options={[
+    {
+      text: "Sequences become very long (the cost of attention grows like $n^2$) and each token carries very little meaning.",
+      correct: true,
+      explanation: "Right: with letters the vocabulary is tiny and no word is unknown, but a sentence of 100 words becomes a sequence of about 600 tokens. Attention costs $n^2$ and the model has to rebuild meaning from tiny pieces."
+    },
+    {
+      text: "The vocabulary would be huge, because every letter would need many vectors.",
+      explanation: "No: it is the opposite. With letters the vocabulary has about a hundred entries. It is with whole words that it becomes huge."
+    },
+    {
+      text: "New words could not be written.",
+      explanation: "No: with letters any word can be written, even one never seen. That is the problem of whole words, which force an “unknown” token."
+    },
+    {
+      text: "BPE cannot start from letters: it has to start from whole words.",
+      explanation: "No: BPE starts exactly from characters (or bytes) and builds bigger pieces by gluing the most frequent pairs."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The text contains 4 copies of a word written a a a, followed by the end-of-word marker. What is the count of the pair $(a,a)$, and by how many tokens does merging it shorten the corpus?"
+  options={[
+    {
+      text: "The count is 8 and the corpus gets shorter by 4 tokens.",
+      correct: true,
+      explanation: "Right: in a a a there are two overlapping occurrences of $(a,a)$, so $2\\cdot4=8$. But the merge goes left to right without overlaps: a a a becomes aa a, one replacement per copy, that is $4$ tokens fewer."
+    },
+    {
+      text: "The count is 4 and the corpus gets shorter by 4 tokens.",
+      explanation: "The count includes all occurrences, also the overlapping ones: in a a a there are two (positions 1-2 and 2-3) for each copy, so 8, not 4."
+    },
+    {
+      text: "The count is 8 and the corpus gets shorter by 8 tokens.",
+      explanation: "The corpus gets shorter by one token per actual replacement. The two occurrences of a copy overlap (they share the middle “a”): only one can be replaced, and aa and a remain."
+    },
+    {
+      text: "The count is 4 and the corpus gets shorter by 8 tokens.",
+      explanation: "You cannot shorten by more than you count: for $a\\neq b$ the two quantities coincide, for $(a,a)$ the reduction is at most the count."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about BPE are correct? Select all that are true."
+  options={[
+    {
+      text: "After $k$ merges the vocabulary has $k$ more symbols than the initial one (if no new symbol duplicates an existing one).",
+      correct: true,
+      explanation: "Correct: each merge creates one new symbol and adds it, so $|\\mathcal{V}_k|=|\\mathcal{V}_0|+k$. In the lab the classic corpus goes from 11 to 26 symbols with 15 merges."
+    },
+    {
+      text: "A word never seen in training can always be written as a sequence of vocabulary tokens (with bytes for characters never seen).",
+      correct: true,
+      explanation: "Correct: in the worst case the word breaks into characters, and a character never seen is written with its bytes. That is why a byte-level BPE tokenizer does not need an “unknown” token."
+    },
+    {
+      text: "To tokenize a new text the merges are applied in the order in which they were learned (rank).",
+      correct: true,
+      explanation: "Correct: it is the same recipe used in training; only in this way is an already seen word split exactly as in the corpus."
+    },
+    {
+      text: "At every step the most frequent pair in the text you are tokenizing is merged.",
+      explanation: "No: merges are decided once, in training, on the training corpus. Tokenizing counts nothing: it applies a list that is already fixed."
+    },
+    {
+      text: "Each merge adds a whole word to the vocabulary.",
+      explanation: "No: it adds a pair of glued symbols, which can be a double letter, a suffix or a whole word, depending on what saved the most."
+    }
+  ]}
+/>
+
+<Quiz
+  question="With the first three merges of the classic corpus (e+s, es+t, est+marker) how many tokens does the word “lowest” take (marker included)?"
+  options={[
+    {
+      text: "7 tokens: the word is not in the corpus, so nothing changes.",
+      explanation: "No: merges apply to any word. Even if “lowest” does not occur in the corpus, it contains e, s, t and the marker, which have been glued."
+    },
+    {
+      text: "4 tokens: l, o, w and the suffix est with the marker.",
+      correct: true,
+      explanation: "Right: l o w e s t and the marker are 7 symbols. Merge 1 gives es, merge 2 gives est, merge 3 glues est and the marker: l, o, w and est with the marker remain, that is 4 tokens. “low” does not exist yet (the merges l+o and lo+w are the fourth and fifth)."
+    },
+    {
+      text: "2 tokens: low and est with the marker.",
+      explanation: "That is the result after 5 merges. With only the first 3 the merges l+o and lo+w, which form “low”, are still missing."
+    },
+    {
+      text: "1 token: the whole word.",
+      explanation: "No: there is no single token for “lowest” in this vocabulary even with all 15 merges, because the word is not in the corpus."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A tokenizer trained almost only on English text splits an Italian sentence into many more tokens than the equivalent English sentence. Why?"
+  options={[
+    {
+      text: "The merges are the most frequent ones in English texts: letter pairs typical of Italian are rare in training and stay split into short pieces.",
+      correct: true,
+      explanation: "Right: the vocabulary depends on the frequencies of the corpus. In the lab, with an English corpus, the Italian sentence costs about 3.9 tokens per word against 1.3 for the English one. The cost, in tokens, is about three times higher."
+    },
+    {
+      text: "Italian words are always much longer than English ones.",
+      explanation: "No: the average length of Italian and English words is similar. The difference comes from the vocabulary, which does not contain the frequent Italian pieces."
+    },
+    {
+      text: "BPE does not support accented letters.",
+      explanation: "No: characters never seen are written with their bytes and BPE works with any text. In the lab the Italian sentence has no accents at all, and it still costs more."
+    },
+    {
+      text: "The model first translates the sentence into English, and that takes extra tokens.",
+      explanation: "No: tokenization happens before the model and translates nothing: it cuts the string into pieces using only the list of merges."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Three merges by hand">
+
+The corpus is made of five words with their frequencies: `hug` ×10, `pug` ×5, `pun` ×12, `bun` ×4, `hugs` ×5. Each word has the end-of-word marker `</w>` as its last symbol. **Tie rule:** on equal counts choose the pair met first, scanning the words in the order written here and each word from left to right.
+
+**(a)** Write the words as symbol sequences and compute the initial corpus length $L_0$ and the size of the initial vocabulary.
+
+**(b)** Count all adjacent pairs, weighted by the frequencies.
+
+**(c)** Perform the first 3 merges. At each step write the chosen pair, its count, whether there was a tie, and how the words are written after the merge.
+
+**(d)** Check that $L_t=L_{t-1}-c_t$ at every step and give $|\mathcal{V}_3|$.
+
+<Hint>
+
+For (b) list the pairs in the order in which you meet them reading `hug`, `pug`, `pun`, `bun`, `hugs`: you will need it for the tie rule. After the first merge the symbols have changed, so the counts must be recomputed on the new corpus, not updated by eye.
+
+</Hint>
+
+<Solution>
+
+**(a)** The words are `h u g </w>` (×10), `p u g </w>` (×5), `p u n </w>` (×12), `b u n </w>` (×4) and `h u g s </w>` (×5). The first four have 4 symbols, the last one 5:
+
+$$
+L_0=4\cdot10+4\cdot5+4\cdot12+4\cdot4+5\cdot5=40+20+48+16+25=149
+$$
+
+The initial vocabulary is made of the letters h, u, g, p, n, b, s and the marker: 8 symbols.
+
+**(b)** The pairs, in the order in which they appear for the first time:
+
+- `h u`: 10 from hug and 5 from hugs, so 15;
+- `u g`: 10 + 5 + 5 = 20 (hug, pug, hugs);
+- `g </w>`: 10 + 5 = 15 (hug and pug);
+- `p u`: 5 + 12 = 17;
+- `u n`: 12 + 4 = 16;
+- `n </w>`: 12 + 4 = 16;
+- `b u`: 4;
+- `g s`: 5;
+- `s </w>`: 5.
+
+**(c)** *Merge 1.* The maximum is 20, with no tie: `u g` is merged into `ug`. The words become `h ug </w>` (×10), `p ug </w>` (×5), `p u n </w>` (×12), `b u n </w>` (×4), `h ug s </w>` (×5).
+
+*Merge 2.* The counts are recomputed: `h ug` 15, `ug </w>` 15, `p ug` 5, `p u` 12, `u n` 16, `n </w>` 16, `b u` 4, `ug s` 5, `s </w>` 5. The maximum is 16 and there is a **tie** between `u n` and `n </w>`. Scanning the words, `u n` is met first (in `pun`, before `n </w>`), so `u n` is merged into `un`. The words: `p un </w>` (×12), `b un </w>` (×4); the others unchanged.
+
+*Merge 3.* Now `un </w>` is 12 + 4 = 16 and is the maximum with no tie (`h ug` and `ug </w>` are 15). It is merged into `un</w>`: `p un</w>` (×12), `b un</w>` (×4).
+
+**(d)** The chosen counts are $c_1=20$, $c_2=16$, $c_3=16$ and the pairs have different symbols (none is of the type $(a,a)$), so $L_t=L_{t-1}-c_t$ holds at every step: $149-20=129$, $129-16=113$, $113-16=97$. Direct check after merge 3: `h ug </w>` ×10 (3 symbols), `p ug </w>` ×5 (3), `p un</w>` ×12 (2), `b un</w>` ×4 (2), `h ug s </w>` ×5 (4), that is $30+15+24+8+20=97$. The vocabulary has $|\mathcal{V}_3|=8+3=11$ symbols: the three new ones are `ug`, `un` and `un</w>`.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Tokenizing new words">
+
+The tokenizer of the previous exercise learned, in this order, the merges 1: `u g`, 2: `u n`, 3: `un </w>`. The known letters are h, u, g, p, n, b, s and the marker `</w>`.
+
+**(a)** Tokenize the four words `bug`, `sun`, `bugs` and `unhug` by applying the merges in rank order. For each one write the final sequence of tokens.
+
+**(b)** Why does the token `un` appear in `unhug` but not `un</w>`?
+
+**(c)** How many tokens do the four words need in total, and how many characters do they have? How many tokens per word on average?
+
+<Hint>
+
+For the last one start from `u n h u g </w>`. Apply merge 1 wherever possible, then 2, then 3: at each step check whether the pair is really adjacent.
+
+</Hint>
+
+<Solution>
+
+**(a)**
+
+- `bug` → `b u g </w>`: merge 1 gives `b ug </w>`; 2 and 3 do not apply. Tokens: `b`, `ug`, `</w>` (3).
+- `sun` → `s u n </w>`: 1 does not apply; 2 gives `s un </w>`; 3 gives `s un</w>`. Tokens: `s`, `un</w>` (2).
+- `bugs` → `b u g s </w>` → `b ug s </w>`. Tokens: `b`, `ug`, `s`, `</w>` (4).
+- `unhug` → `u n h u g </w>`: merge 1 glues the last pair `u g` and gives `u n h ug </w>`; 2 glues `u n` and gives `un h ug </w>`; 3 does not apply because after `un` comes `h`, not the marker. Tokens: `un`, `h`, `ug`, `</w>` (4).
+
+**(b)** The token `un</w>` is born only from the pair (`un`, marker): `un` followed by the end of the word. In `unhug` after `un` there is an `h`, so merge 3 cannot be applied. This is exactly the job of the marker: "un" at the end of a word (as in `sun`) and "un" in the middle are different symbols.
+
+**(c)** The tokens are $3+2+4+4=13$. The characters are $3+3+4+5=15$ (spaces excluded). On average $13/4=3.25$ tokens per word. The tokenizer saved little, because it has seen only five words: with a bigger corpus and more merges the average would drop.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Length against vocabulary">
+
+A text has 2000 words and 12000 characters (spaces included). Use $d=256$. Compare two tokenizers: **A** character-level, with $|\mathcal{V}|=80$, using one token per character; **B** BPE with $|\mathcal{V}|=16\,000$ and 1.4 tokens per word.
+
+**(a)** Compute the sequence length $n$ for A and for B.
+
+**(b)** Compute $n^2$, the number of attention scores per head and per layer, and how many times more A has than B.
+
+**(c)** Compute the number of parameters of the embedding matrix $|\mathcal{V}|\,d$ for A and for B, and how many times larger B's is than A's.
+
+**(d)** The same text in another language, with the same tokenizer B, needs 2.8 tokens per word. How many tokens does it take, how many attention scores, and how many times more than for the English text?
+
+<Solution>
+
+**(a)** For A, $n_A=12000$ (one token per character, spaces included). For B, $n_B=2000\cdot1.4=2800$.
+
+**(b)** $n_A^2=12000^2=144\,000\,000$ and $n_B^2=2800^2=7\,840\,000$. The ratio is $144\,000\,000/7\,840\,000\approx18.4$: A has about 18 times the scores of B.
+
+**(c)** $|\mathcal{V}_A|\,d=80\cdot256=20\,480$ and $|\mathcal{V}_B|\,d=16\,000\cdot256=4\,096\,000$. The ratio is $4\,096\,000/20\,480=200$: B's table is 200 times larger. The cost moves from the sequence (attention) to the table (parameters).
+
+**(d)** $n=2000\cdot2.8=5600$ tokens, exactly twice 2800. The scores are $5600^2=31\,360\,000$, that is $31\,360\,000/7\,840\,000=4$ times those of the English text: the cost in tokens doubles, the attention cost quadruples, because it depends on $n^2$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement the core of BPE: pair counts and merging" starter={bpeStarter} solution={bpeSolution} tests={bpeTests}>
+
+The words are a dictionary that maps a **tuple of symbols** (with the marker `"</w>"` at the end) to its **frequency**, for example `{("l", "o", "w", "</w>"): 5}`. Write two functions:
+
+- `get_pair_counts(words)` returns a dictionary `{(a, b): count}` with all the adjacent pairs, **weighted by the frequency of the word**, in the order in which they appear (words in dictionary order, pairs from left to right). This order makes the tie rule work, because `best_pair` uses `max`, which returns the first maximum.
+- `merge(words, pair)` returns a **new** dictionary in which every occurrence of `pair = (a, b)` is replaced by the symbol `a + b`, scanning each word from left to right **without overlaps**: `("a", "a", "a")` with the pair `("a", "a")` becomes `("aa", "a")`. Do not modify the dictionary you receive.
+
+`best_pair` and `train` are already written. Press *Run* to see the counts of the classic corpus and the first three merges, then *Check*. The tests reject solutions that ignore frequencies, merge overlapping occurrences, look for the pair inside a long symbol, or modify the input.
+
+</CodeExercise>
+
+<CodeExercise title="Bonus: tokenize a word with the list of merges" starter={encodeStarter} solution={encodeSolution} tests={encodeTests}>
+
+Write `encode(word, merges)`: it receives a string and the list of merges in rank order and returns the list of tokens. Start from the characters plus the marker `"</w>"` and apply the merges **one after the other, in order**, always from left to right and without overlaps. Letters that no merge involves stay single symbols (a real tokenizer would use their bytes).
+
+Try it with the first five merges of the classic corpus: "lowest", which is not in the corpus, becomes `["low", "est</w>"]`. Then swap the order of two merges and watch the result change: it is Step 3 of the theory.
+
+</CodeExercise>
+
+</ExerciseGroup>

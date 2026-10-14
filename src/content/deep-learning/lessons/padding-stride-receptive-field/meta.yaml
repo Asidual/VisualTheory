@@ -1,0 +1,42 @@
+slug: padding-stride-receptive-field
+level: base
+readingMinutes: 30
+oneLiner:
+  it: "Il padding conserva il bordo, lo stride salta posizioni, la dilatazione allarga il kernel: insieme decidono la dimensione dell'uscita e quanta immagine vede ogni cella."
+  en: "Padding keeps the border, stride skips positions, dilation spreads the kernel: together they set the output size and how much of the image each cell sees."
+prerequisites: [convolution]
+knowledge:
+  it:
+    - "La convoluzione 2D della lezione 4.1: kernel, finestra scorrevole, mappa delle feature"
+    - "Parte intera inferiore (floor) e divisione con resto"
+  en:
+    - "The 2D convolution of lesson 4.1: kernel, sliding window, feature map"
+    - "The floor function and division with remainder"
+lab: padding-stride-receptive-field
+videos:
+  - youtubeId: "smHa2442Ah4"
+    title: "C4W1L04 Padding"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng spiega perché la convoluzione riduce l'immagine e perde il bordo, e introduce il padding «valid» e «same» con la regola p = (k − 1)/2."
+      en: "Andrew Ng explains why a convolution shrinks the image and loses the border, and introduces \"valid\" and \"same\" padding with the rule p = (k − 1)/2."
+  - youtubeId: "tQYZaDn_kSg"
+    title: "C4W1L05 Strided Convolutions"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Un esempio svolto a mano di convoluzione con stride 2 e la formula della dimensione dell'uscita con l'arrotondamento per difetto."
+      en: "A hand-worked example of a convolution with stride 2 and the output-size formula with the rounding down."
+readings:
+  - title: "Dive into Deep Learning - Padding and Stride"
+    url: "https://d2l.ai/chapter_convolutional-neural-networks/padding-and-strides.html"
+    kind: book
+  - title: "Distill - Computing Receptive Fields of Convolutional Neural Networks"
+    url: "https://distill.pub/2019/computing-receptive-fields/"
+    kind: interactive
+  - title: "Dumoulin & Visin - A guide to convolution arithmetic for deep learning"
+    url: "https://arxiv.org/abs/1603.07285"
+    kind: article

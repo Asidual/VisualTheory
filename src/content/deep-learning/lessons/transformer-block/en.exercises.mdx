@@ -1,0 +1,294 @@
+import causalStarter from './code/causal.starter.py?raw';
+import causalSolution from './code/causal.solution.py?raw';
+import causalTests from './code/causal.tests.py?raw';
+import paramsStarter from './code/params.starter.py?raw';
+import paramsSolution from './code/params.solution.py?raw';
+import paramsTests from './code/params.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Which of these is the **pre-LN** form of a sublayer, the one used by GPT-2? Here $F$ is either the attention or the MLP."
+  options={[
+    {
+      text: "$\\mathbf{x}\\leftarrow\\operatorname{LN}\\big(\\mathbf{x}+F(\\mathbf{x})\\big)$",
+      explanation: "No: this is the **post-LN** form of the original 2017 Transformer. You add and then normalize, so the LayerNorm sits on the path of the shortcut."
+    },
+    {
+      text: "$\\mathbf{x}\\leftarrow\\mathbf{x}+F\\big(\\operatorname{LN}(\\mathbf{x})\\big)$",
+      correct: true,
+      explanation: "Right: the LayerNorm is inside the branch, before the sublayer, and the sum uses the unnormalized stream. This is the equation of the block in this lesson, applied twice (with $F$ = attention and then $F$ = MLP)."
+    },
+    {
+      text: "$\\mathbf{x}\\leftarrow F\\big(\\operatorname{LN}(\\mathbf{x})\\big)$",
+      explanation: "No: the sum with $\\mathbf{x}$ is missing. Without a shortcut the sublayer replaces the stream instead of adding to it, and the free identity path is lost (lesson 3.5)."
+    },
+    {
+      text: "$\\mathbf{x}\\leftarrow\\operatorname{LN}(\\mathbf{x})+F(\\mathbf{x})$",
+      explanation: "No: the sublayer would read the unnormalized stream, and the stream that goes on would be replaced by the normalized copy. It is the opposite of what is done: the normalized copy goes into the sublayer, and the sum uses the original stream."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="A sentence has 6 tokens and the model uses the causal mask. You change the **third** token. Which statements about the vectors (at the output of the model, after at least one block) are correct? Select all that apply."
+  options={[
+    {
+      text: "The vectors of tokens 1 and 2 do not change.",
+      correct: true,
+      explanation: "Correct: because of the mask, tokens 1 and 2 never look at the third (weights exactly 0), and the LayerNorm and the MLP act on each token alone. Their computation does not contain the modified token."
+    },
+    {
+      text: "The vector of token 3 changes.",
+      correct: true,
+      explanation: "Correct: its input (embedding plus position) is different, and so is everything that follows from it."
+    },
+    {
+      text: "The vectors of tokens 4, 5 and 6 change.",
+      correct: true,
+      explanation: "Correct: each one can look at token 3 and gives it a positive weight, so it receives a different contribution. A finite score never gets exactly zero weight from the softmax."
+    },
+    {
+      text: "The vector of token 1 changes as well, because the LayerNorm uses the mean and variance of the whole sentence.",
+      explanation: "No: the LayerNorm computes mean and variance over the $d$ components of **one** token, not over the tokens of the sentence. That is why it does not mix positions."
+    },
+    {
+      text: "Tokens 4, 5 and 6 do not change, because they come after the modification.",
+      explanation: "No: the mask forbids looking forward, not backward. The later tokens read the earlier ones, so they are affected by a modification."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In a block with an MLP of width $4d$ and a large $d$, where do most of the parameters live?"
+  options={[
+    {
+      text: "In the attention, because it has four matrices.",
+      explanation: "No: the four attention matrices are $d\\times d$, in all $4d^2$. They are a third of the parameters of the block."
+    },
+    {
+      text: "In the MLP: about two thirds.",
+      correct: true,
+      explanation: "Right: it has two matrices $d\\times 4d$, that is $8d^2$ against the $4d^2$ of the attention. With $d=768$ that is $4{,}722{,}432$ out of $7{,}087{,}872$, $66.6\\%$."
+    },
+    {
+      text: "In the LayerNorms, because there are two per block.",
+      explanation: "No: each LayerNorm has only $2d$ parameters ($\\boldsymbol{\\gamma}$ and $\\boldsymbol{\\beta}$). The two together are $4d$, $0.04\\%$ of the block for $d=768$."
+    },
+    {
+      text: "They are split evenly between attention and MLP.",
+      explanation: "No: the $d^2$ terms are $4d^2$ and $8d^2$, so the split is one third and two thirds."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why is the causal mask added to the scores as $-\infty$, before the softmax, and not as $0$?"
+  options={[
+    {
+      text: "Because $e^{0}=1$: a masked score set to $0$ would still get a positive weight, and only $-\\infty$ gives weight exactly $0$.",
+      correct: true,
+      explanation: "Right: the softmax gives weight $e^{s}/Z$ to every score $s$. With $s=-\\infty$ the weight is $0$ and the others renormalize; with $s=0$ the future token would still count."
+    },
+    {
+      text: "Because $-\\infty$ makes the softmax faster to compute.",
+      explanation: "No: speed has nothing to do with it. The point is the value of the weight, which must be exactly zero."
+    },
+    {
+      text: "Because with $0$ the rows of the weight matrix would no longer sum to 1.",
+      explanation: "No: the softmax always sums to 1, whatever the input. The problem is that part of the weight would go to the future tokens."
+    },
+    {
+      text: "Because with $0$ the gradient would always be zero.",
+      explanation: "No: the gradient does not vanish for that reason. The flaw of $0$ is in the value of the weight, not in the gradient."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In a **pre-LN** model, what does the LayerNorm at the input of a sublayer do?"
+  options={[
+    {
+      text: "It rescales the residual stream: after every sublayer the stream has norm $\\sqrt{d}$.",
+      explanation: "No: that is what happens in post-LN, where the LayerNorm sits on the sum. In pre-LN the stream is never rescaled and its norm grows."
+    },
+    {
+      text: "It normalizes only the copy the sublayer reads; the final sum still uses the unnormalized stream.",
+      correct: true,
+      explanation: "Right: the sublayer receives a vector with mean 0 and standard deviation 1, but its result is added to the original stream. The path of the shortcut stays free."
+    },
+    {
+      text: "It normalizes the weights of the sublayer, so they do not explode.",
+      explanation: "No: the LayerNorm acts on the **activations**, the vector of each token, not on the weights."
+    },
+    {
+      text: "It normalizes using the mean and variance of all the tokens of the sentence.",
+      explanation: "No: the LayerNorm uses the $d$ components of each token separately. Mixing tokens is the job of the attention."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Counting the parameters of a block">
+
+Convention: every linear transformation has a bias, the MLP has intermediate width $4d$, and there are two LayerNorms, each with $\boldsymbol{\gamma}$ and $\boldsymbol{\beta}$ of length $d$.
+
+**(a)** With $d=16$ compute the parameters of the attention, of the MLP, of the LayerNorms, and the total of the block.
+
+**(b)** Redo the count without biases and without $\boldsymbol{\beta}$.
+
+**(c)** Derive the general formula in $d$ and use it for $d=768$ (GPT-2 small). What fraction of the parameters is in the MLP? Check with Python.
+
+**(d)** GPT-2 small has $h=12$ heads. Does the number of heads change the count?
+
+<Hint>
+
+The four matrices of the attention are $\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V,\mathbf{W}_O$, all $d\times d$ in total. The two of the MLP are $d\times 4d$ and $4d\times d$. Biases have the length of the output of each transformation.
+
+</Hint>
+
+<Solution>
+
+**(a)** Attention: $4d^2+4d=4\cdot 256+64=1088$. MLP: $8d^2+5d=8\cdot 256+80=2128$ (two matrices of $16\cdot 64=1024$ weights, plus $64+16$ biases). LayerNorm: $4d=64$. Total:
+
+$$
+1088+2128+64=3280
+$$
+
+**(b)** Without biases only the matrices remain: attention $4d^2=1024$, MLP $8d^2=2048$. The LayerNorms have only $\boldsymbol{\gamma}$, so $2d=32$. Total $1024+2048+32=3104$.
+
+**(c)** In general, $C_{\text{att}}=4d^2+4d$, $C_{\text{MLP}}=8d^2+5d$, $C_{\text{LN}}=4d$, hence $C_{\text{block}}=12d^2+13d$. (For $d=16$: $12\cdot 256+13\cdot 16=3072+208=3280$, as in (a).) With $d=768$:
+
+$$
+12\cdot 768^2+13\cdot 768=7{,}077{,}888+9{,}984=7{,}087{,}872
+$$
+
+The MLP has $8\cdot 768^2+5\cdot 768=4{,}718{,}592+3{,}840=4{,}722{,}432$ parameters, that is $4{,}722{,}432/7{,}087{,}872\approx 0.666$: $66.6\%$, about two thirds. Check: `12*768**2 + 13*768` returns `7087872` and `(8*768**2 + 5*768) / 7087872` returns `0.666...`.
+
+**(d)** No. With $h$ heads each head has matrices $d\times d_k$ with $d_k=d/h$, so $h$ heads together have $h\cdot d\cdot d/h=d^2$ weights for each of the three matrices $\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V$; $\mathbf{W}_O$ is already $d\times d$. The number of heads changes how the work is divided, not how many parameters there are.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The causal mask with numbers">
+
+A sequence has $n=4$ tokens. The third token has the scores $(s_{31},s_{32},s_{33},s_{34})=(1,\ 0,\ 2,\ 5)$ before the mask.
+
+**(a)** Write the mask $\mathbf{M}$ ($4\times 4$) and count how many entries of the matrix $\mathbf{A}$ can be nonzero.
+
+**(b)** Compute the row $(\alpha_{31},\alpha_{32},\alpha_{33},\alpha_{34})$ with the mask.
+
+**(c)** What would change if, by mistake, the masked score were $0$ instead of $-\infty$? Compute the weights.
+
+**(d)** How many next-token predictions do you get from a single forward pass over this sequence during training? Why does position 4 not give one?
+
+<Hint>
+
+In (b) the score $5$ disappears: the softmax is computed over the three scores $(1,\ 0,\ 2)$ only. For (c) the softmax is computed over four scores, the last of which is $0$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $M_{ij}=0$ if $j\le i$ and $-\infty$ if $j>i$:
+
+$$
+\mathbf{M}=\begin{pmatrix}0&-\infty&-\infty&-\infty\\0&0&-\infty&-\infty\\0&0&0&-\infty\\0&0&0&0\end{pmatrix}
+$$
+
+The unmasked entries are those on and below the diagonal: $1+2+3+4=10=n(n+1)/2$. The other $6$ are exactly zero.
+
+**(b)** The scores $(1,\ 0,\ 2)$ remain. The exponentials are $e^1=2.718$, $e^0=1$, $e^2=7.389$, which sum to $11.107$:
+
+$$
+(\alpha_{31},\alpha_{32},\alpha_{33},\alpha_{34})=\Big(\tfrac{2.718}{11.107},\ \tfrac{1}{11.107},\ \tfrac{7.389}{11.107},\ 0\Big)=(0.245,\ 0.090,\ 0.665,\ 0)
+$$
+
+The sum is $1$. The score $5$ of the future token does not enter: its weight is $e^{-\infty}=0$.
+
+**(c)** The scores would be $(1,\ 0,\ 2,\ 0)$, with exponentials $2.718$, $1$, $7.389$ and $1$, summing to $12.107$:
+
+$$
+(0.225,\ 0.083,\ 0.610,\ 0.083)
+$$
+
+The future token receives $8.3\%$ of the attention: information from the future enters the output. With the true score ($5$, no mask) it would have received $93.0\%$.
+
+**(d)** Positions $1,2,3$ predict tokens $2,3,4$: that is $3$ predictions, $n-1$. Position $4$ would have to predict token $5$, which does not exist in the sequence. With the mask each of the three uses only its own prefix, so a single pass yields three correct training examples.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Pre-LN versus post-LN with numbers">
+
+Take $d=4$, the stream $\mathbf{x}=(1,\ 2,\ 3,\ 6)$ and the result of a sublayer $F=(0.5,\ 0.5,\ -1,\ 0)$. Use $\boldsymbol{\gamma}=\mathbf{1}$, $\boldsymbol{\beta}=\mathbf{0}$ and $\varepsilon=0$.
+
+**(a)** Compute $\operatorname{LN}(\mathbf{x})$, the copy the sublayer reads, and its norm.
+
+**(b)** Compute the output stream in **pre-LN**, $\mathbf{x}+F$, and its norm.
+
+**(c)** Compute the output stream in **post-LN**, $\operatorname{LN}(\mathbf{x}+F)$, and its norm.
+
+**(d)** Which of the two forms keeps the information about the scale of $\mathbf{x}$? Which one has the free shortcut path?
+
+<Hint>
+
+The LayerNorm subtracts the mean of the $d$ components and divides by the standard deviation (with $1/d$ in the variance). For a LayerNorm with $\boldsymbol{\gamma}=\mathbf{1}$ the norm of the result does not depend on the starting vector.
+
+</Hint>
+
+<Solution>
+
+**(a)** The mean is $(1+2+3+6)/4=3$, the deviations are $(-2,\ -1,\ 0,\ 3)$, the variance is $(4+1+0+9)/4=3.5$ and the standard deviation $\sqrt{3.5}=1.871$:
+
+$$
+\operatorname{LN}(\mathbf{x})=\Big(\tfrac{-2}{1.871},\ \tfrac{-1}{1.871},\ 0,\ \tfrac{3}{1.871}\Big)=(-1.069,\ -0.535,\ 0,\ 1.604)
+$$
+
+The sum of squares is $1.143+0.286+0+2.571=4=d$, so the norm is $2=\sqrt{d}$. (The norm of $\mathbf{x}$ is $\sqrt{50}=7.071$.)
+
+**(b)** In pre-LN the sum is made on the original stream: $\mathbf{x}+F=(1.5,\ 2.5,\ 2,\ 6)$. The norm is $\sqrt{2.25+6.25+4+36}=\sqrt{48.5}=6.964$.
+
+**(c)** In post-LN the sum $(1.5,\ 2.5,\ 2,\ 6)$ is normalized. The mean is $12/4=3$, the deviations are $(-1.5,\ -0.5,\ -1,\ 3)$, the variance is $(2.25+0.25+1+9)/4=3.125$ and the standard deviation $\sqrt{3.125}=1.768$:
+
+$$
+\operatorname{LN}(\mathbf{x}+F)=(-0.849,\ -0.283,\ -0.566,\ 1.697)
+$$
+
+The norm is again $2=\sqrt{d}$, because the sum of squares is $d$ by construction.
+
+**(d)** Pre-LN keeps the scale: the stream goes from $7.071$ to $6.964$, and as sublayers go by the contributions accumulate. Post-LN brings the stream back to norm $\sqrt{d}=2$ at every sublayer, erasing the information about the scale. The shortcut path is free in pre-LN, where on the path from $\mathbf{x}$ to the output there is only a sum; in post-LN there is the LayerNorm.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Causal attention" starter={causalStarter} solution={causalSolution} tests={causalTests}>
+
+Write the function `causal_attention(X, Wq, Wk, Wv)` for **one** attention head with the causal mask. `X` has one token per row, as in lesson 7.1. The function must return the pair `(O, A)`: the outputs `O = A @ V` and the weight matrix `A` of shape $n\times n$.
+
+The skeleton already computes $\mathbf{Q}$, $\mathbf{K}$, $\mathbf{V}$ and the scaled scores $\mathbf{S}=\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k}$. It is up to you to: (1) put $-\infty$ on the scores with $j>i$ **before** the softmax; (2) compute the softmax of every row, subtracting the row maximum first. The inputs must not be modified in place.
+
+Press *Run* to see the weights of three tokens (those above the diagonal must be $0$) and *Check* for the tests. Then experiment: what happens if you zero the weights **after** the softmax, or if you put $0$ instead of $-\infty$? Which tests notice?
+
+</CodeExercise>
+
+<CodeExercise title="Counting the parameters of a block" starter={paramsStarter} solution={paramsSolution} tests={paramsTests}>
+
+Write the function `block_params(d, d_ff=None, bias=True)` that returns a dictionary with the parameters of a Transformer block: `attention`, `mlp`, `layernorm` and `total`. With `bias=True` every linear transformation has a bias and every LayerNorm has $\boldsymbol{\gamma}$ and $\boldsymbol{\beta}$; with `bias=False` there are no biases and the LayerNorms have only $\boldsymbol{\gamma}$. The width of the MLP is `d_ff`, which defaults to $4d$.
+
+Press *Run* to see GPT-2 small with and without biases and *Check* for the tests. Then experiment: compute `block_params(768)["total"]` and compare it with $12d^2+13d$; try `d_ff = 3*d` and see how much the share of the MLP changes.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -87,6 +87,15 @@ Per ogni laboratorio nuovo (leggere codice e test; se serve, fare screenshot con
 - Animazioni: `prefers-reduced-motion` → stato finale senza autoplay; cleanup di timer/rAF/three.js allo smontaggio.
 - Dati precalcolati: seed fisso, ≤ 500 KB per file, schema Zod validato, errore di caricamento mostrato (non attesa infinita).
 - Prestazioni: niente ricalcoli pesanti a ogni render senza `useMemo`; Surface3D sempre lazy.
+- Tabelle di colori: si convertono con `d3.rgb(...)`, mai con regex sulle stringhe esadecimali (in 4.4 tutte le mappe
+  viridis erano rosse, verdi e nere). Nel tema notte `--warn` e `--accent` sono lo stesso giallo: non usarli per distinguere
+  due cose (errore già visto in 4.2).
+- Esempi guidati: seguire il testo alla lettera (numero di clic e di tocchi) e controllare l'esito annunciato (in 5.2 «tocca
+  due volte» toglieva il flag invece di capovolgerlo).
+- Accenti combinanti (c̃, q̃) nel font mono finiscono staccati dalla lettera: usare il font del corpo o KaTeX.
+- Testi EN in inglese americano (center, recognize, color), come il resto del sito.
+- Ogni laboratorio ha `tests/e2e/labs/<slug>.spec.ts`. Nei test controllare che le regex non contengano caratteri di
+  controllo (in 4.3 `\b` era diventato un vero backspace) e che le letture aspettino il caricamento dei dati.
 
 ## Agente Fix
 Per ogni segnalazione: riproducila o ricalcola. Se non è reale, scrivi perché e non toccare nulla. Se è reale, correggi nel

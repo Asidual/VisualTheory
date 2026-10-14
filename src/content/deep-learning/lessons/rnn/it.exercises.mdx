@@ -1,0 +1,297 @@
+import starter from './code/rnn.starter.py?raw';
+import solution from './code/rnn.solution.py?raw';
+import tests from './code/rnn.tests.py?raw';
+import starterJac from './code/jac.starter.py?raw';
+import solutionJac from './code/jac.solution.py?raw';
+import testsJac from './code/jac.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una rete ricorrente legge una sequenza di $T$ elementi. Che cosa resta **identico** da un passo al successivo?"
+  options={[
+    {
+      text: "Lo stato nascosto $\\mathbf{h}_t$.",
+      explanation: "No: lo stato è proprio ciò che cambia a ogni passo, perché mescola il nuovo ingresso con lo stato precedente. Parte da $\\mathbf{h}_0 = \\mathbf{0}$ e si aggiorna $T$ volte."
+    },
+    {
+      text: "I pesi $\\mathbf{W}_{xh}$, $\\mathbf{W}_{hh}$, $\\mathbf{b}$ (e quelli di uscita).",
+      correct: true,
+      explanation: "Giusto: è la condivisione dei pesi nel tempo. La stessa regola di aggiornamento è applicata a ogni passo, quindi i parametri non dipendono da $T$ e la stessa rete legge sequenze di lunghezza diversa."
+    },
+    {
+      text: "L'ingresso $\\mathbf{x}_t$.",
+      explanation: "No: l'ingresso è il dato, e cambia da un elemento al successivo (altrimenti la sequenza sarebbe costante)."
+    },
+    {
+      text: "Nulla: ogni passo ha i suoi pesi, ed è così che la rete distingue le posizioni.",
+      explanation: "No: avere pesi diversi per ogni passo darebbe una rete con un numero di parametri proporzionale a $T$, incapace di leggere sequenze più lunghe di quelle viste. Le posizioni sono distinte dallo stato, non da pesi diversi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una rete ricorrente ha $n_x = 3$ ingressi, $n_h = 5$ unità nascoste e $n_y = 2$ uscite, con tutti i bias. Quanti parametri ha se legge sequenze di 10 passi?"
+  options={[
+    {
+      text: "570",
+      explanation: "No: sarebbe $57\\cdot 10$, cioè un insieme di pesi per ogni passo. Ma i pesi sono condivisi nel tempo, quindi si contano una volta sola."
+    },
+    {
+      text: "57",
+      correct: true,
+      explanation: "Giusto: $n_h^2 + n_h n_x + n_h + n_y n_h + n_y = 25 + 15 + 5 + 10 + 2 = 57$, e lo stesso numero vale per sequenze di 10 o di 1000 passi."
+    },
+    {
+      text: "32",
+      explanation: "No: $32 = 15 + 5 + 10 + 2$ è il conteggio che dimentica la matrice $\\mathbf{W}_{hh}$, cioè il peso ricorrente ($5\\cdot 5 = 25$ parametri). È proprio ciò che rende la rete «ricorrente»."
+    },
+    {
+      text: "50",
+      explanation: "No: $50 = 25 + 15 + 10$ conta le tre matrici ma dimentica i bias $\\mathbf{b}$ (5 valori) e $\\mathbf{b}_y$ (2 valori): $50 + 7 = 57$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Una rete con tanh e $\mathbf{W}_{hh} = \rho\,\mathbf{Q}$ ($\mathbf{Q}$ ortogonale) ha $\rho = 0.8$ e legge $T = 50$ passi. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "$\\|\\partial\\mathbf{h}_{50}/\\partial\\mathbf{h}_1\\| \\le 0.8^{49} \\approx 1.8\\cdot 10^{-5}$.",
+      correct: true,
+      explanation: "Corretto: ogni jacobiana di un passo ha norma al più $\\rho\\cdot\\max|1-h^2| \\le 0.8$, e ce ne sono $T - 1 = 49$. Vale $0.8^{49} = 1.78\\cdot 10^{-5}$."
+    },
+    {
+      text: "Il gradiente svanisce con certezza, perché la derivata della tanh è al più 1.",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{D}_s$ ha componenti in $[0, 1]$, quindi non può compensare il fattore $\\rho < 1$. A differenza del caso $\\rho > 1$, qui il limite superiore decresce, e il gradiente con lui."
+    },
+    {
+      text: "Cambiare $x_1$ non può cambiare in alcun modo $\\mathbf{h}_{50}$.",
+      explanation: "No: l'effetto non è nullo, è solo minuscolo (proporzionale a un prodotto $\\le 1.8\\cdot 10^{-5}$). Un gradiente piccolo non è un gradiente nullo, e qualche cifra decimale di $\\mathbf{h}_{50}$ cambia."
+    },
+    {
+      text: "Il clipping del gradiente recupera il segnale del primo passo.",
+      explanation: "No: il clipping riduce i gradienti troppo grandi, non amplifica quelli piccoli. Se il segnale è già svanito non c'è nulla da limitare (lezione 2.8)."
+    },
+    {
+      text: "Con $\\rho = 1.2$ l'esplosione sarebbe garantita.",
+      explanation: "No: $1.2^{49}$ è solo un limite superiore. La saturazione della tanh abbassa i fattori $\\mathbf{D}_s$ e il gradiente reale può restare molto sotto il limite: $\\rho > 1$ rende l'esplosione possibile, non certa."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una rete è addestrata con BPTT troncata, blocchi di $K = 20$ passi, su sequenze lunghe $1000$. Che cosa è vero?"
+  options={[
+    {
+      text: "Lo stato passa da un blocco al successivo, ma l'errore non torna indietro oltre l'inizio del blocco.",
+      correct: true,
+      explanation: "Giusto: in avanti la rete ha tutta la storia, ma il gradiente propaga al più per $K$ passi. Dipendenze molto più lunghe di $K$ passi non possono essere apprese dal gradiente, e la memoria usata nell'addestramento cresce con $K$, non con $T$."
+    },
+    {
+      text: "Lo stato nascosto viene azzerato a ogni blocco.",
+      explanation: "No: lo stato passa in avanti (si ferma solo il gradiente). Azzerarlo farebbe perdere il contesto anche a livello di calcolo in avanti."
+    },
+    {
+      text: "Il gradiente calcolato è esatto, e più economico.",
+      explanation: "No: è un'approssimazione. Mancano i contributi che attraversano più di $K$ jacobiane. Se $\\rho < 1$ sono piccoli, ma non nulli."
+    },
+    {
+      text: "La memoria richiesta cresce con la lunghezza $T$ della sequenza.",
+      explanation: "No: è il contrario, il vantaggio della troncatura. Bastano gli stati degli ultimi $K$ passi, quindi la memoria è proporzionale a $K$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quale affermazione sul gradiente che esplode in una RNN con tanh è corretta?"
+  options={[
+    {
+      text: "Lo stato $\\mathbf{h}_t$ può restare limitato in $(-1, 1)$ anche se il gradiente esplode.",
+      correct: true,
+      explanation: "Giusto: la tanh tiene lo stato in $(-1, 1)$ comunque vadano i pesi. A esplodere è la sensibilità, cioè $\\|\\partial\\mathbf{h}_t/\\partial\\mathbf{h}_1\\|$ (nello scenario *Difficile* vale $5\\cdot 10^3$, mentre capovolgere il primo ingresso sposta lo stato di $3.5$, e al massimo di $5.7$)."
+    },
+    {
+      text: "Succede sempre quando $\\rho > 1$.",
+      explanation: "No: $\\rho^{t-1}$ è un limite superiore. La saturazione della tanh abbassa i fattori e il prodotto reale può restare moderato."
+    },
+    {
+      text: "Il clipping del gradiente lo previene, perché riduce $\\|\\partial\\mathbf{h}_t/\\partial\\mathbf{h}_1\\|$.",
+      explanation: "No: il clipping riscala il gradiente dei parametri prima dell'aggiornamento, e lascia invariata la sensibilità $\\|\\partial\\mathbf{h}_t/\\partial\\mathbf{h}_1\\|$ della rete."
+    },
+    {
+      text: "Succede solo se un peso vale NaN.",
+      explanation: "No: NaN è un'eventuale conseguenza dell'esplosione (la loss e i pesi diventano enormi), non la causa."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Due passi di RNN a mano">
+
+Una rete ricorrente ha $n_x = 1$ ingresso e $n_h = 2$ unità nascoste, con
+
+$$
+\mathbf{W}_{hh} = \begin{bmatrix}0.5 & -0.5\\ 0.25 & 0.75\end{bmatrix},\qquad
+\mathbf{W}_{xh} = \begin{bmatrix}1\\ -1\end{bmatrix},\qquad
+\mathbf{b} = \begin{bmatrix}0\\ 0\end{bmatrix},\qquad
+\mathbf{W}_{hy} = \begin{bmatrix}1 & -1\end{bmatrix}
+$$
+
+stato iniziale $\mathbf{h}_0 = \mathbf{0}$ e uscita $y_t = \mathbf{W}_{hy}\mathbf{h}_t$. L'ingresso è $x_1 = 1$, $x_2 = 0.5$.
+
+**(a)** Calcola $\mathbf{z}_1$ e $\mathbf{h}_1 = \tanh(\mathbf{z}_1)$.
+
+**(b)** Calcola $\mathbf{z}_2 = \mathbf{W}_{hh}\mathbf{h}_1 + \mathbf{W}_{xh}x_2 + \mathbf{b}$ e $\mathbf{h}_2$.
+
+**(c)** Calcola le uscite $y_1$ e $y_2$.
+
+**(d)** Rifai il calcolo con $x_1 = 0$ (lasciando $x_2 = 0.5$): di quanto cambia $\mathbf{h}_2$ (in norma euclidea)? Che cosa ti dice sulla memoria della rete?
+
+<Hint>
+
+Al primo passo $\mathbf{h}_0 = \mathbf{0}$, quindi $\mathbf{W}_{hh}\mathbf{h}_0$ non conta. Valori della tanh: $\tanh(1) = 0.7616$, $\tanh(1.2616) = 0.8515$, $\tanh(-0.8808) = -0.7068$, $\tanh(0.5) = 0.4621$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Poiché $\mathbf{h}_0 = \mathbf{0}$, $\mathbf{z}_1 = \mathbf{W}_{xh}x_1 + \mathbf{b} = (1, -1)$ e
+
+$$
+\mathbf{h}_1 = (\tanh 1,\ \tanh(-1)) = (0.7616,\ -0.7616)
+$$
+
+**(b)** Riga per riga:
+
+$$
+\begin{aligned}
+z_{2,1} &= 0.5\cdot 0.7616 + (-0.5)\cdot(-0.7616) + 1\cdot 0.5 = 0.3808 + 0.3808 + 0.5 = 1.2616\\
+z_{2,2} &= 0.25\cdot 0.7616 + 0.75\cdot(-0.7616) + (-1)\cdot 0.5 = 0.1904 - 0.5712 - 0.5 = -0.8808
+\end{aligned}
+$$
+
+quindi $\mathbf{h}_2 = (\tanh 1.2616,\ \tanh(-0.8808)) = (0.8515,\ -0.7068)$. Sono gli **stessi** $\mathbf{W}_{hh}$, $\mathbf{W}_{xh}$ e $\mathbf{b}$ del passo precedente.
+
+**(c)** $y_t = h_{t,1} - h_{t,2}$, quindi $y_1 = 0.7616 + 0.7616 = 1.5232$ e $y_2 = 0.8515 + 0.7068 = 1.5583$.
+
+**(d)** Con $x_1 = 0$: $\mathbf{z}_1 = (0, 0)$, $\mathbf{h}_1 = \mathbf{0}$ e $\mathbf{z}_2 = \mathbf{W}_{xh}x_2 = (0.5, -0.5)$, quindi $\mathbf{h}_2 = (0.4621, -0.4621)$. La differenza con il caso precedente è
+
+$$
+(0.8515 - 0.4621,\ -0.7068 + 0.4621) = (0.3894,\ -0.2447), \qquad \sqrt{0.3894^2 + 0.2447^2} = 0.460
+$$
+
+Anche se il secondo ingresso è identico, cambiare solo il primo sposta lo stato al passo 2 di circa $0.46$: lo stato porta con sé il passato, ed è questa la memoria della rete.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un passo di BPTT">
+
+Prosegui con la rete dell'esercizio precedente ($x_1 = 1$, $x_2 = 0.5$, $\mathbf{h}_1 = (0.7616, -0.7616)$, $\mathbf{h}_2 = (0.8515, -0.7068)$, $y_2 = 1.5583$). La perdita è solo all'ultimo passo, $\mathcal{L} = \tfrac{1}{2}(y_2 - 1)^2$.
+
+**(a)** Calcola l'errore dell'uscita $y_2 - 1$ e l'errore $\boldsymbol{\delta}_2 = \mathbf{D}_2\,\mathbf{W}_{hy}^{\top}(y_2 - 1)$, con $\mathbf{D}_2 = \operatorname{diag}(1 - \mathbf{h}_2^2)$.
+
+**(b)** Porta l'errore indietro di un passo: $\boldsymbol{\delta}_1 = \mathbf{D}_1\,\mathbf{W}_{hh}^{\top}\boldsymbol{\delta}_2$.
+
+**(c)** Calcola $\partial\mathcal{L}/\partial\mathbf{W}_{xh} = \boldsymbol{\delta}_1 x_1 + \boldsymbol{\delta}_2 x_2$, somma di due contributi, uno per passo. Quale dei due pesa di più?
+
+**(d)** Quanto vale il contributo del passo 1 al gradiente di $\mathbf{W}_{hh}$, $\boldsymbol{\delta}_1\mathbf{h}_0^{\top}$?
+
+<Hint>
+
+$\mathbf{W}_{hy}^{\top} = (1, -1)^{\top}$ e $\mathbf{W}_{hh}^{\top} = \begin{bmatrix}0.5 & 0.25\\ -0.5 & 0.75\end{bmatrix}$ (si trasponde: le righe diventano colonne). Per $\mathbf{D}_1$ ricorda $0.7616^2 = 0.5800$.
+
+</Hint>
+
+<Solution>
+
+**(a)** L'errore dell'uscita è $y_2 - 1 = 0.5583$. Le derivate della tanh sono $\mathbf{D}_2 = \operatorname{diag}(1 - 0.8515^2,\ 1 - 0.7068^2) = \operatorname{diag}(0.2749,\ 0.5004)$. Allora
+
+$$
+\boldsymbol{\delta}_2 = \mathbf{D}_2\begin{bmatrix}1\\ -1\end{bmatrix}0.5583 = \begin{bmatrix}0.2749\cdot 0.5583\\ -0.5004\cdot 0.5583\end{bmatrix} = \begin{bmatrix}0.1535\\ -0.2794\end{bmatrix}
+$$
+
+**(b)** Prima $\mathbf{W}_{hh}^{\top}\boldsymbol{\delta}_2 = (0.5\cdot 0.1535 + 0.25\cdot(-0.2794),\ -0.5\cdot 0.1535 + 0.75\cdot(-0.2794)) = (0.0069,\ -0.2863)$. Poi $\mathbf{D}_1 = \operatorname{diag}(1 - 0.5800,\ 1 - 0.5800) = \operatorname{diag}(0.4200,\ 0.4200)$, e
+
+$$
+\boldsymbol{\delta}_1 = (0.4200\cdot 0.0069,\ 0.4200\cdot(-0.2863)) = (0.0029,\ -0.1202)
+$$
+
+**(c)** $\partial\mathcal{L}/\partial\mathbf{W}_{xh} = (0.0029, -0.1202)\cdot 1 + (0.1535, -0.2794)\cdot 0.5 = (0.0029 + 0.0768,\ -0.1202 - 0.1397) = (0.0797,\ -0.2599)$. Il contributo del passo 2, $(0.0768,\ -0.1397)$, ha norma $0.16$; quello del passo 1, $(0.0029,\ -0.1202)$, ha norma $0.12$. Il passo più lontano pesa meno: $\|\boldsymbol{\delta}_1\| = 0.12$ è circa il $38\%$ di $\|\boldsymbol{\delta}_2\| = 0.32$, perché l'errore, tornando indietro di un passo, è passato da $\mathbf{W}_{hh}^{\top}$ e da $\mathbf{D}_1$ ed è diminuito (la differenza è attenuata dal fatto che $x_1 = 1$ è il doppio di $x_2 = 0.5$). In una sequenza lunga questa riduzione si ripete a ogni passo.
+
+**(d)** Zero: $\boldsymbol{\delta}_1\mathbf{h}_0^{\top} = \mathbf{0}$ perché $\mathbf{h}_0 = \mathbf{0}$. Resta solo $\boldsymbol{\delta}_2\mathbf{h}_1^{\top} = \begin{bmatrix}0.1169 & -0.1169\\ -0.2128 & 0.2128\end{bmatrix}$. (Controllo: variando $W_{xh,1}$ di $0.001$ la perdita cambia di circa $0.0797\cdot 0.001 \approx 8\cdot 10^{-5}$.)
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il fattore per passo e il clipping">
+
+Considera la rete lineare a una sola unità $h_t = w\,h_{t-1} + x_t$ (senza tanh).
+
+**(a)** Dimostra che $\partial h_T/\partial h_1 = w^{T-1}$.
+
+**(b)** Con $w = 0.9$, qual è il più piccolo $T$ per cui $|\partial h_T/\partial h_1| < 0.01$?
+
+**(c)** Con $w = 1.1$ e $T = 50$, quanto vale $\partial h_T/\partial h_1$?
+
+**(d)** Il gradiente dei parametri ha due componenti, $(30, 40)$. Applica il clipping per norma con soglia $\tau = 5$.
+
+<Hint>
+
+Per (a) deriva $h_t$ rispetto a $h_{t-1}$ e usa la regola della catena. Per (b) passa ai logaritmi, ricordando che $\ln 0.9 < 0$ inverte la disuguaglianza.
+
+</Hint>
+
+<Solution>
+
+**(a)** La derivata di un passo è $\partial h_s/\partial h_{s-1} = w$. Per la regola della catena $\partial h_T/\partial h_1 = \dfrac{\partial h_T}{\partial h_{T-1}}\cdots\dfrac{\partial h_2}{\partial h_1} = w\cdots w = w^{T-1}$ ($T - 1$ fattori).
+
+**(b)** Serve $0.9^{T-1} < 0.01$, cioè $(T - 1)\ln 0.9 < \ln 0.01$. Dividendo per $\ln 0.9 < 0$ la disuguaglianza si inverte:
+
+$$
+T - 1 > \frac{\ln 0.01}{\ln 0.9} = \frac{-4.605}{-0.1054} \approx 43.7
+$$
+
+Quindi $T - 1 \ge 44$ e $T = 45$. Verifica: $0.9^{43} = 0.0108$ (ancora sopra), $0.9^{44} = 0.0097$ (sotto).
+
+**(c)** $\partial h_{50}/\partial h_1 = 1.1^{49} \approx 106.7$: un fattore appena sopra 1 diventa più di cento in 49 passi.
+
+**(d)** La norma è $\sqrt{30^2 + 40^2} = 50 > 5$, quindi il fattore è $\tau/\|\mathbf{g}\| = 5/50 = 0.1$ e il gradiente diventa $(3, 4)$, di norma $5$ e stessa direzione.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il passo ricorrente" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `rnn_forward(Whh, Wxh, b, xs, h0=None)`. Riceve le matrici $\mathbf{W}_{hh}$ e $\mathbf{W}_{xh}$, il bias $\mathbf{b}$, la sequenza `xs` di forma $(T, n_x)$ e, facoltativo, lo stato iniziale `h0` (zero se manca). Deve restituire la **lista di tutti gli stati** $[\mathbf{h}_0, \mathbf{h}_1, \dots, \mathbf{h}_T]$: $T + 1$ array NumPy.
+
+Il ciclo è già impostato: devi scrivere la riga che calcola il nuovo stato $\mathbf{h}_t = \tanh(\mathbf{W}_{hh}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t + \mathbf{b})$, con gli stessi pesi a ogni passo. Premi *Esegui* per vedere i due passi dell'esercizio a carta e penna e *Verifica* per lanciare i test.
+
+Poi sperimenta: prova una sequenza di zeri con `Whh = 0.5 * np.eye(2)` e un `h0` diverso da zero, e poi con `Whh = 2 * np.eye(2)`. Come si comporta lo stato? Ritrovi il ruolo della scala di $\mathbf{W}_{hh}$?
+
+</CodeExercise>
+
+<CodeExercise title="Quanto conta il primo passo" starter={starterJac} solution={solutionJac} tests={testsJac}>
+
+Scrivi la funzione `influence_norms(Whh, states)`. Riceve la matrice $\mathbf{W}_{hh}$ e la lista di stati $[\mathbf{h}_0, \dots, \mathbf{h}_T]$ prodotta dalla rete (la stessa convenzione dell'esercizio precedente) e deve restituire i $T$ valori $\|\partial\mathbf{h}_t/\partial\mathbf{h}_1\|$ per $t = 1, \dots, T$, con la **norma spettrale** (in NumPy `np.linalg.norm(P, 2)`).
+
+Il valore per $t = 1$ è già impostato (la matrice identità, norma 1). Per $s \ge 2$ costruisci la jacobiana $\mathbf{J}_s = \operatorname{diag}(1 - \mathbf{h}_s^2)\,\mathbf{W}_{hh}$ e aggiorna il prodotto $\mathbf{P}_s = \mathbf{J}_s\mathbf{P}_{s-1}$. Attenzione a tre dettagli: la matrice diagonale va calcolata sullo stato $\mathbf{h}_s$ (non su $\mathbf{h}_{s-1}$), il nuovo fattore va moltiplicato **a sinistra**, e la norma è quella spettrale, non quella di Frobenius. Il test confronta il risultato con una derivata numerica.
+
+Poi sperimenta: l'ultima riga stampa i valori dell'esempio a una unità della teoria ($\mathbf{W}_{hh} = 0.8$). Cambia `Whh` in `np.array([[1.5]])` e osserva quanto crescono o si riducono i valori; ricorda che tanh satura.
+
+</CodeExercise>
+
+</ExerciseGroup>

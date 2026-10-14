@@ -1,0 +1,270 @@
+import bpeStarter from './code/bpe.starter.py?raw';
+import bpeSolution from './code/bpe.solution.py?raw';
+import bpeTests from './code/bpe.tests.py?raw';
+import encodeStarter from './code/encode.starter.py?raw';
+import encodeSolution from './code/encode.solution.py?raw';
+import encodeTests from './code/encode.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Perché non basta tagliare il testo in singole lettere?"
+  options={[
+    {
+      text: "Le sequenze diventano molto lunghe (il costo dell'attenzione cresce come $n^2$) e ogni token porta pochissimo significato.",
+      correct: true,
+      explanation: "Giusto: con le lettere il vocabolario è minuscolo e nessuna parola è sconosciuta, ma una frase di 100 parole diventa una sequenza di circa 600 token. L'attenzione costa $n^2$ e il modello deve ricostruire il significato da pezzi minuscoli."
+    },
+    {
+      text: "Il vocabolario sarebbe enorme, perché ogni lettera avrebbe bisogno di molti vettori.",
+      explanation: "No: è il contrario. Con le lettere il vocabolario ha un centinaio di voci. È con le parole intere che diventa enorme."
+    },
+    {
+      text: "Le parole nuove non si potrebbero scrivere.",
+      explanation: "No: con le lettere si scrive qualunque parola, anche mai vista. È il problema delle parole intere, che costringono a un token «sconosciuto»."
+    },
+    {
+      text: "Il BPE non può partire dalle lettere: deve partire dalle parole intere.",
+      explanation: "No: il BPE parte proprio dai caratteri (o dai byte) e costruisce i pezzi più grandi incollando le coppie più frequenti."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel testo ci sono 4 copie di una parola scritta a a a, seguita dal marcatore di fine parola. Qual è il conteggio della coppia $(a,a)$ e di quanti token si accorcia il corpus fondendola?"
+  options={[
+    {
+      text: "Il conteggio è 8 e il corpus si accorcia di 4 token.",
+      correct: true,
+      explanation: "Giusto: in a a a ci sono due occorrenze sovrapposte di $(a,a)$, quindi $2\\cdot4=8$. Ma la fusione procede da sinistra a destra senza sovrapposizioni: da a a a si ottiene aa a, una sola sostituzione per copia, cioè $4$ token in meno."
+    },
+    {
+      text: "Il conteggio è 4 e il corpus si accorcia di 4 token.",
+      explanation: "Il conteggio conta tutte le occorrenze, anche quelle sovrapposte: in a a a sono due (posizioni 1-2 e 2-3) per ogni copia, quindi 8, non 4."
+    },
+    {
+      text: "Il conteggio è 8 e il corpus si accorcia di 8 token.",
+      explanation: "Il corpus si accorcia di un token per ogni sostituzione effettiva. Le due occorrenze di una copia si sovrappongono (condividono la «a» di mezzo): se ne può sostituire una sola, e restano aa e a."
+    },
+    {
+      text: "Il conteggio è 4 e il corpus si accorcia di 8 token.",
+      explanation: "Non si può accorciare più di quanto si conta: per $a\\neq b$ le due quantità coincidono, per $(a,a)$ la riduzione è al più il conteggio."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul BPE sono corrette? Seleziona tutte quelle vere."
+  options={[
+    {
+      text: "Dopo $k$ fusioni il vocabolario ha $k$ simboli in più di quello iniziale (se nessun simbolo nuovo ne duplica uno esistente).",
+      correct: true,
+      explanation: "Corretto: ogni fusione crea un solo simbolo nuovo e lo aggiunge, quindi $|\\mathcal{V}_k|=|\\mathcal{V}_0|+k$. Nel laboratorio il corpus classico passa da 11 a 26 simboli con 15 fusioni."
+    },
+    {
+      text: "Una parola mai vista in addestramento si può sempre scrivere come sequenza di token del vocabolario (con i byte per i caratteri mai visti).",
+      correct: true,
+      explanation: "Corretto: nel caso peggiore la parola si spezza in caratteri, e un carattere mai visto si scrive con i suoi byte. Per questo un tokenizzatore BPE a byte non ha bisogno di un token «sconosciuto»."
+    },
+    {
+      text: "Per tokenizzare un testo nuovo le fusioni si applicano nell'ordine in cui sono state apprese (rango).",
+      correct: true,
+      explanation: "Corretto: è la stessa ricetta usata in addestramento; solo così una parola già vista viene spezzata esattamente come nel corpus."
+    },
+    {
+      text: "A ogni passo si fonde la coppia più frequente nel testo che stai tokenizzando.",
+      explanation: "No: le fusioni si decidono una volta sola, in addestramento, sul corpus di addestramento. Tokenizzare non conta più niente: applica un elenco già fissato."
+    },
+    {
+      text: "Ogni fusione aggiunge al vocabolario una parola intera.",
+      explanation: "No: aggiunge una coppia di simboli incollati, che può essere una lettera doppia, un suffisso o una parola intera, a seconda di quello che ha dato più risparmio."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con le prime tre fusioni del corpus classico (e+s, es+t, est+marcatore) quanti token servono per la parola «lowest» (marcatore compreso)?"
+  options={[
+    {
+      text: "7 token: la parola non c'è nel corpus, quindi non cambia nulla.",
+      explanation: "No: le fusioni si applicano a qualunque parola. Anche se «lowest» non compare nel corpus, contiene e, s, t e il marcatore, che sono stati incollati."
+    },
+    {
+      text: "4 token: l, o, w e il suffisso est con il marcatore.",
+      correct: true,
+      explanation: "Giusto: l o w e s t e il marcatore sono 7 simboli. La fusione 1 dà es, la 2 dà est, la 3 incolla est e il marcatore: restano l, o, w, est con il marcatore, cioè 4 token. «low» ancora non c'è (le fusioni l+o e lo+w sono la quarta e la quinta)."
+    },
+    {
+      text: "2 token: low e est con il marcatore.",
+      explanation: "Questo è il risultato dopo 5 fusioni. Con le prime 3 mancano ancora le fusioni l+o e lo+w, che formano «low»."
+    },
+    {
+      text: "1 token: la parola intera.",
+      explanation: "No: un token per «lowest» non esiste in questo vocabolario nemmeno con tutte le 15 fusioni, perché la parola non è nel corpus."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un tokenizzatore addestrato quasi solo su testo inglese spezza una frase italiana in molti più token della frase inglese equivalente. Perché?"
+  options={[
+    {
+      text: "Le fusioni sono quelle più frequenti nei testi inglesi: le coppie di lettere tipiche dell'italiano compaiono poco in addestramento e restano spezzate in pezzi corti.",
+      correct: true,
+      explanation: "Giusto: il vocabolario dipende dalle frequenze del corpus. Nel laboratorio, con un corpus inglese, la frase italiana costa circa 3.9 token per parola contro 1.3 di quella inglese. Il costo, in token, è circa tre volte più alto."
+    },
+    {
+      text: "Le parole italiane sono sempre molto più lunghe di quelle inglesi.",
+      explanation: "No: la lunghezza media delle parole italiane e inglesi è simile. La differenza viene dal vocabolario, che non contiene i pezzi italiani frequenti."
+    },
+    {
+      text: "Il BPE non supporta le lettere accentate.",
+      explanation: "No: i caratteri non visti si scrivono con i loro byte e il BPE funziona con qualunque testo. Nel laboratorio la frase italiana non ha neppure accenti, e costa comunque di più."
+    },
+    {
+      text: "Il modello traduce prima la frase in inglese, e questo richiede token in più.",
+      explanation: "No: la tokenizzazione avviene prima del modello e non traduce niente: taglia la stringa in pezzi usando solo l'elenco di fusioni."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Tre fusioni a mano">
+
+Il corpus è fatto di cinque parole con le loro frequenze: `hug` ×10, `pug` ×5, `pun` ×12, `bun` ×4, `hugs` ×5. Ogni parola ha il marcatore di fine parola `</w>` come ultimo simbolo. **Regola di spareggio:** a parità di conteggio si sceglie la coppia incontrata per prima, scorrendo le parole nell'ordine in cui sono scritte qui e ogni parola da sinistra a destra.
+
+**(a)** Scrivi le parole come sequenze di simboli e calcola la lunghezza iniziale del corpus $L_0$ e la dimensione del vocabolario iniziale.
+
+**(b)** Conta tutte le coppie adiacenti, pesate con le frequenze.
+
+**(c)** Esegui le prime 3 fusioni. A ogni passo scrivi la coppia scelta, il suo conteggio, se c'era un pareggio e come sono scritte le parole dopo la fusione.
+
+**(d)** Verifica che $L_t=L_{t-1}-c_t$ a ogni passo e dai $|\mathcal{V}_3|$.
+
+<Hint>
+
+Per (b) elenca le coppie nell'ordine in cui le incontri leggendo `hug`, `pug`, `pun`, `bun`, `hugs`: ti servirà per lo spareggio. Dopo la prima fusione i simboli sono cambiati, quindi i conteggi vanno ricalcolati sul corpus nuovo, non aggiornati a occhio.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le parole sono `h u g </w>` (×10), `p u g </w>` (×5), `p u n </w>` (×12), `b u n </w>` (×4) e `h u g s </w>` (×5). Le prime quattro hanno 4 simboli, l'ultima 5:
+
+$$
+L_0=4\cdot10+4\cdot5+4\cdot12+4\cdot4+5\cdot5=40+20+48+16+25=149
+$$
+
+Il vocabolario iniziale è fatto dalle lettere h, u, g, p, n, b, s e dal marcatore: 8 simboli.
+
+**(b)** Le coppie, nell'ordine in cui compaiono la prima volta:
+
+- `h u`: 10 da hug e 5 da hugs, quindi 15;
+- `u g`: 10 + 5 + 5 = 20 (hug, pug, hugs);
+- `g </w>`: 10 + 5 = 15 (hug e pug);
+- `p u`: 5 + 12 = 17;
+- `u n`: 12 + 4 = 16;
+- `n </w>`: 12 + 4 = 16;
+- `b u`: 4;
+- `g s`: 5;
+- `s </w>`: 5.
+
+**(c)** *Fusione 1.* Il massimo è 20, senza pareggi: si fonde `u g` in `ug`. Le parole diventano `h ug </w>` (×10), `p ug </w>` (×5), `p u n </w>` (×12), `b u n </w>` (×4), `h ug s </w>` (×5).
+
+*Fusione 2.* Si ricalcolano i conteggi: `h ug` 15, `ug </w>` 15, `p ug` 5, `p u` 12, `u n` 16, `n </w>` 16, `b u` 4, `ug s` 5, `s </w>` 5. Il massimo è 16 e c'è un **pareggio** tra `u n` e `n </w>`. Scorrendo le parole, `u n` si incontra per prima (in `pun`, prima di `n </w>`), quindi si fonde `u n` in `un`. Le parole: `p un </w>` (×12), `b un </w>` (×4); le altre invariate.
+
+*Fusione 3.* Ora `un </w>` vale 12 + 4 = 16 ed è il massimo senza pareggi (`h ug` e `ug </w>` valgono 15). Si fonde in `un</w>`: `p un</w>` (×12), `b un</w>` (×4).
+
+**(d)** I conteggi scelti sono $c_1=20$, $c_2=16$, $c_3=16$ e le coppie hanno simboli diversi (nessuna è del tipo $(a,a)$), quindi $L_t=L_{t-1}-c_t$ vale a ogni passo: $149-20=129$, $129-16=113$, $113-16=97$. Controllo diretto dopo la fusione 3: `h ug </w>` ×10 (3 simboli), `p ug </w>` ×5 (3), `p un</w>` ×12 (2), `b un</w>` ×4 (2), `h ug s </w>` ×5 (4), cioè $30+15+24+8+20=97$. Il vocabolario ha $|\mathcal{V}_3|=8+3=11$ simboli: i tre nuovi sono `ug`, `un` e `un</w>`.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Tokenizzare parole nuove">
+
+Il tokenizzatore dell'esercizio precedente ha imparato, in quest'ordine, le fusioni 1: `u g`, 2: `u n`, 3: `un </w>`. Le lettere note sono h, u, g, p, n, b, s e il marcatore `</w>`.
+
+**(a)** Tokenizza le quattro parole `bug`, `sun`, `bugs` e `unhug` applicando le fusioni in ordine di rango. Per ciascuna scrivi la sequenza finale di token.
+
+**(b)** Perché in `unhug` compare il token `un` ma non `un</w>`?
+
+**(c)** Quanti token servono in totale per le quattro parole, e quanti caratteri hanno? Quanti token per parola in media?
+
+<Hint>
+
+Parti da `u n h u g </w>` per l'ultima. Applica la fusione 1 ovunque sia possibile, poi la 2, poi la 3: a ogni passo guarda se la coppia è davvero adiacente.
+
+</Hint>
+
+<Solution>
+
+**(a)**
+
+- `bug` → `b u g </w>`: la fusione 1 dà `b ug </w>`; la 2 e la 3 non si applicano. Token: `b`, `ug`, `</w>` (3).
+- `sun` → `s u n </w>`: la 1 non si applica; la 2 dà `s un </w>`; la 3 dà `s un</w>`. Token: `s`, `un</w>` (2).
+- `bugs` → `b u g s </w>` → `b ug s </w>`. Token: `b`, `ug`, `s`, `</w>` (4).
+- `unhug` → `u n h u g </w>`: la fusione 1 incolla l'ultima coppia `u g` e dà `u n h ug </w>`; la 2 incolla `u n` e dà `un h ug </w>`; la 3 non si applica perché dopo `un` c'è `h`, non il marcatore. Token: `un`, `h`, `ug`, `</w>` (4).
+
+**(b)** Il token `un</w>` nasce solo dalla coppia (`un`, marcatore): `un` seguito dalla fine della parola. In `unhug` dopo `un` c'è una `h`, quindi la fusione 3 non è applicabile. È proprio la funzione del marcatore: «un» in fondo a una parola (come in `sun`) e «un» in mezzo sono simboli diversi.
+
+**(c)** I token sono $3+2+4+4=13$. I caratteri sono $3+3+4+5=15$ (spazi esclusi). In media $13/4=3.25$ token per parola. Il tokenizzatore ha risparmiato poco, perché ha visto solo cinque parole: con un corpus più grande e più fusioni la media scenderebbe.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Lunghezza contro vocabolario">
+
+Un testo ha 2000 parole e 12000 caratteri (spazi compresi). Usiamo $d=256$. Confronta due tokenizzatori: **A** a caratteri, con $|\mathcal{V}|=80$, che usa un token per carattere; **B** BPE con $|\mathcal{V}|=16\,000$ e 1.4 token per parola.
+
+**(a)** Calcola la lunghezza $n$ della sequenza per A e per B.
+
+**(b)** Calcola $n^2$, cioè il numero di punteggi di attenzione per testa e per strato, e di quante volte A ne ha più di B.
+
+**(c)** Calcola il numero di parametri della matrice di embedding $|\mathcal{V}|\,d$ per A e per B, e di quante volte B ne ha più di A.
+
+**(d)** Lo stesso testo in un'altra lingua, con lo stesso tokenizzatore B, richiede 2.8 token per parola. Quanti token servono, quanti punteggi di attenzione e di quante volte sono più numerosi di quelli del testo inglese?
+
+<Solution>
+
+**(a)** Per A, $n_A=12000$ (un token per carattere, spazi compresi). Per B, $n_B=2000\cdot1.4=2800$.
+
+**(b)** $n_A^2=12000^2=144\,000\,000$ e $n_B^2=2800^2=7\,840\,000$. Il rapporto è $144\,000\,000/7\,840\,000\approx18.4$: A ha circa 18 volte i punteggi di B.
+
+**(c)** $|\mathcal{V}_A|\,d=80\cdot256=20\,480$ e $|\mathcal{V}_B|\,d=16\,000\cdot256=4\,096\,000$. Il rapporto è $4\,096\,000/20\,480=200$: la tabella di B è 200 volte più grande. Il costo si sposta dalla sequenza (attenzione) alla tabella (parametri).
+
+**(d)** $n=2000\cdot2.8=5600$ token, esattamente il doppio di 2800. I punteggi sono $5600^2=31\,360\,000$, cioè $31\,360\,000/7\,840\,000=4$ volte quelli del testo inglese: il costo in token raddoppia, quello dell'attenzione quadruplica, perché dipende da $n^2$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il cuore del BPE: conteggio delle coppie e fusione" starter={bpeStarter} solution={bpeSolution} tests={bpeTests}>
+
+Le parole sono un dizionario che associa a una **tupla di simboli** (con il marcatore `"</w>"` alla fine) la sua **frequenza**, per esempio `{("l", "o", "w", "</w>"): 5}`. Scrivi due funzioni:
+
+- `get_pair_counts(words)` restituisce un dizionario `{(a, b): conteggio}` con tutte le coppie adiacenti, **pesate con la frequenza della parola**, nell'ordine in cui compaiono (parole nell'ordine del dizionario, coppie da sinistra a destra). Questo ordine fa funzionare la regola di spareggio, perché `best_pair` usa `max`, che restituisce il primo massimo.
+- `merge(words, pair)` restituisce un **nuovo** dizionario in cui ogni occorrenza di `pair = (a, b)` è sostituita dal simbolo `a + b`, scorrendo ogni parola da sinistra a destra **senza sovrapposizioni**: `("a", "a", "a")` con la coppia `("a", "a")` diventa `("aa", "a")`. Non modificare il dizionario ricevuto.
+
+`best_pair` e `train` sono già scritte. Premi *Esegui* per vedere i conteggi del corpus classico e le prime tre fusioni, poi *Verifica*. I test rifiutano chi ignora le frequenze, chi fonde occorrenze sovrapposte, chi cerca la coppia dentro un simbolo lungo e chi modifica l'ingresso.
+
+</CodeExercise>
+
+<CodeExercise title="Bonus: tokenizza una parola con l'elenco delle fusioni" starter={encodeStarter} solution={encodeSolution} tests={encodeTests}>
+
+Scrivi `encode(word, merges)`: riceve una stringa e l'elenco delle fusioni in ordine di rango e restituisce la lista dei token. Parti dai caratteri più il marcatore `"</w>"` e applica le fusioni **una dopo l'altra, nell'ordine**, sempre da sinistra a destra e senza sovrapposizioni. Le lettere che nessuna fusione riguarda restano simboli singoli (un tokenizzatore reale userebbe i loro byte).
+
+Prova con le prime cinque fusioni del corpus classico: «lowest», che non è nel corpus, diventa `["low", "est</w>"]`. Poi cambia l'ordine di due fusioni e osserva che il risultato cambia: è il Passo 3 della teoria.
+
+</CodeExercise>
+
+</ExerciseGroup>

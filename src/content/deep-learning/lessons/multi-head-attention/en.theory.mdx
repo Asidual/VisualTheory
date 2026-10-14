@@ -1,0 +1,203 @@
+## Intuition
+
+In lesson 7.1 every token computed **one** row of weights: a single probability distribution over the other words and a single vector $\mathbf{o}_i$, the weighted average of the values. Now look at the second "drinks" in "the cat drinks the milk and the dog drinks". To make sense of it, it needs several pieces of information at once:
+
+- who comes right before it ("dog", the subject);
+- where the same word has already appeared (the first "drinks");
+- where the sentence begins, a fixed reference point.
+
+A single softmax spreads a single budget of attention (the weights sum to 1): the relations **compete** inside the same row and some are lost. In Step 1 of the Derivation we will see that in a wide head, built with the same matrices as the narrow heads, the scores of the various needs are added before the softmax.
+
+**Multi-head attention** runs $h$ **heads** in parallel. Each head has its own matrices $\mathbf{W}_Q$, $\mathbf{W}_K$, $\mathbf{W}_V$, works in a small subspace and computes its own weight matrix. The outputs of the heads are **concatenated**, and a final matrix $\mathbf{W}_O$ mixes them, bringing everything back to the original dimension. The decisive trick is that the subspace of each head has only $d_k=d_{\text{model}}/h$ dimensions: the total work and the number of parameters stay those of one single head as wide as $d_{\text{model}}$.
+
+In the preview at the top of the page you see four maps side by side, one per head, for the sentence "the cat drinks the milk and the dog drinks". Move the slider: the highlighted row is the same word in each head. The first head looks at the previous word, the second at identical words, the third at the first token, the fourth has no preference. Careful: the weights in the lab are **written by hand** so that readable patterns appear, they are not trained. A real model does not have patterns this clean (we come back to this in the Limits).
+
+<Callout type="notation">
+
+- The conventions of lesson 7.1 hold: $n$ tokens, $\mathbf{X}\in\mathbb{R}^{n\times d_{\text{model}}}$ with one row per token, indices $i,j$ for tokens, scores $s_{ij}$, weights $\alpha_{ij}$, matrix $\mathbf{A}$, layers with the superscript $(l)$.
+- $h$ is the number of heads; the index of a head is $m=1,\dots,h$ and is written **as a subscript**, after a comma following the matrix name: $\mathbf{W}_{Q,m}$. It is neither a token index nor a layer index.
+- $\mathbf{W}_{Q,m},\mathbf{W}_{K,m}\in\mathbb{R}^{d_{\text{model}}\times d_k}$ and $\mathbf{W}_{V,m}\in\mathbb{R}^{d_{\text{model}}\times d_v}$ are the projections of head $m$; $\mathbf{Q}_m=\mathbf{X}\mathbf{W}_{Q,m}$, and likewise for $\mathbf{K}_m,\mathbf{V}_m$. Here $d_k=d_v=d_{\text{model}}/h$.
+- $\mathbf{A}_m$ is the $n\times n$ weight matrix of head $m$ and $\mathrm{head}_m=\mathbf{A}_m\mathbf{V}_m$ is its output, of shape $n\times d_v$.
+- $\mathbf{W}_O\in\mathbb{R}^{h d_v\times d_{\text{model}}}$ is the **output projection**.
+- In the lab $d_{\text{model}}=8$ and $h\in\{1,2,4\}$, with all matrices written by hand and no biases; in the shapes panel you can also choose $d_{\text{model}}=64,512$ and $h$ up to 16.
+
+</Callout>
+
+## Formalization
+
+### The formula
+
+Each head $m$ applies the scaled attention of lesson 7.1 to its own projections of $\mathbf{X}$:
+
+$$
+\mathrm{head}_m=\operatorname{Attention}\big(\mathbf{X}\mathbf{W}_{Q,m},\ \mathbf{X}\mathbf{W}_{K,m},\ \mathbf{X}\mathbf{W}_{V,m}\big)=\operatorname{softmax}\!\left(\frac{\mathbf{Q}_m\mathbf{K}_m^{\top}}{\sqrt{d_k}}\right)\mathbf{V}_m
+$$
+
+and multi-head attention places the $h$ outputs side by side and multiplies them by $\mathbf{W}_O$:
+
+$$
+\operatorname{MultiHead}(\mathbf{X})=\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,\mathbf{W}_O
+$$
+
+With a single head ($h=1$, $d_k=d_{\text{model}}$) you recover exactly lesson 7.1 followed by a multiplication by $\mathbf{W}_O$.
+
+### The tensor shapes
+
+It pays to check the dimensions at every step (they are also the subject of the pen-and-paper exercise):
+
+- $\mathbf{X}$: $n\times d_{\text{model}}$;
+- for each head $m$: $\mathbf{Q}_m,\mathbf{K}_m$ are $n\times d_k$ and $\mathbf{V}_m$ is $n\times d_v$;
+- for each head: the weight matrix $\mathbf{A}_m$ is $n\times n$ and $\mathrm{head}_m=\mathbf{A}_m\mathbf{V}_m$ is $n\times d_v$;
+- $\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)$: $n\times h d_v$, which with $d_v=d_{\text{model}}/h$ is $n\times d_{\text{model}}$;
+- $\mathbf{W}_O$: $d_{\text{model}}\times d_{\text{model}}$, so the output is again $n\times d_{\text{model}}$ and can feed a following layer.
+
+### A worked example
+
+Take the *Easy* level of the lab: the sentence "the cat drinks the milk and the dog drinks" ($n=9$), $d_{\text{model}}=8$, and the word "drinks" in third position (the first of the two). With $h=4$ we have $d_k=2$. The weights of "drinks" in the four heads, rounded to two digits, are:
+
+- head 1 (previous token): $0.83$ on "cat", $0.08$ on "the" and $0.08$ on "drinks" itself;
+- head 2 (same word): $0.48$ on "drinks" and $0.48$ on the second "drinks", $0.02$ on "cat" and $0.02$ on "milk";
+- head 3 (first token): $0.90$ on the first "the", about $0.01$ on each of the other eight words;
+- head 4 (diffuse): between $0.106$ and $0.116$ on every word.
+
+Each head outputs a vector of $d_v=2$ numbers; placed side by side they form the row of $\operatorname{Concat}$ with $8$ numbers:
+
+$$
+(\underbrace{0.831,\ 0.510}_{\text{head 1}},\ \underbrace{-0.490,\ 0.849}_{\text{head 2}},\ \underbrace{0.897,\ 1.000}_{\text{head 3}},\ \underbrace{0.075,\ 0.103}_{\text{head 4}})
+$$
+
+The $\mathbf{W}_O$ of the lab is written by hand: it keeps $80\%$ of each column and sends $20\%$ to the column two places further (cyclically). For example the first component of the output is $0.8\cdot 0.831+0.2\cdot 0.075\approx 0.680$, and the third is $0.8\cdot(-0.490)+0.2\cdot 0.831\approx-0.226$. The row of $\operatorname{MultiHead}(\mathbf{X})$ is
+
+$$
+(0.680,\ 0.428,\ -0.226,\ 0.781,\ 0.620,\ 0.970,\ 0.239,\ 0.282)
+$$
+
+With a single head the same word gets a single row of weights, $0.04$ on "the", $0.37$ on "cat", $0.59$ on "drinks", and nothing else: the second "drinks" disappears and the first token, which head 3 rewarded with $0.90$, drops to $0.04$. We prove why in Step 1.
+
+<Callout type="insight">
+
+The $h$ heads are $h$ **independent** attentions, each with its own softmax, and each sees only $d_k$ of the $d_{\text{model}}$ columns of the projections. That is why they can specialize on different relations: head 1 of the example knows nothing about identical words, head 2 knows nothing about positions. Then $\mathbf{W}_O$ recombines the information into a single vector.
+
+</Callout>
+
+### The reshape view
+
+In code you do not keep $h$ separate matrices. You use one big projection and cut the result into blocks of columns. Placing the matrices of the heads one next to the other,
+
+$$
+\mathbf{W}_Q=\big[\,\mathbf{W}_{Q,1}\ \big|\ \mathbf{W}_{Q,2}\ \big|\ \cdots\ \big|\ \mathbf{W}_{Q,h}\,\big]\in\mathbb{R}^{d_{\text{model}}\times d_{\text{model}}}
+$$
+
+block multiplication gives
+
+$
+\mathbf{X}\mathbf{W}_Q=\big[\,\mathbf{X}\mathbf{W}_{Q,1}\mid\cdots\mid\mathbf{X}\mathbf{W}_{Q,h}\,\big]=\big[\,\mathbf{Q}_1\mid\cdots\mid\mathbf{Q}_h\,\big]
+$
+
+that is, head $m$ uses columns $(m-1)d_k+1$ to $m\,d_k$ of the result. The same holds for $\mathbf{K}$ and $\mathbf{V}$. In NumPy this is `Q.reshape(n, h, d_k).transpose(1, 0, 2)`, which yields $h$ matrices of $n\times d_k$. In the lab it is exactly so: the matrices are $8\times 8$ and with $h=4$ each head takes two columns, with $h=2$ four, with $h=1$ all eight. It is the same matrix, only cut differently.
+
+### Parameters and cost
+
+Each of the four matrices (query, key, value, output) has $d_{\text{model}}\times d_{\text{model}}$ entries: $\mathbf{W}_Q$ has $h$ blocks of $d_{\text{model}}\times d_k$, that is $d_{\text{model}}\cdot h d_k=d_{\text{model}}^2$, and the same goes for $\mathbf{W}_K$, $\mathbf{W}_V$ and $\mathbf{W}_O$ (the latter is $h d_v\times d_{\text{model}}$). With the biases (one per column of the projections, so $d_{\text{model}}$ each)
+
+$$
+N_{\text{par}}=4\,d_{\text{model}}^2+4\,d_{\text{model}}
+$$
+
+**independent of $h$**. For $d_{\text{model}}=512$ that is $4\cdot 262\,144+2048=1\,050\,624$ parameters, with one head or with sixteen. The cost of computing the scores does not depend on $h$ either: each head does $n^2d_k$ multiply-adds for $\mathbf{Q}_m\mathbf{K}_m^{\top}$, in total $h\,n^2 d_k=n^2d_{\text{model}}$. What grows with $h$ is the number of attention weights to keep in memory, $h\,n^2$ (one $n\times n$ per head). The lab, *Hard* level, shows exactly these four numbers.
+
+<Callout type="mistake">
+
+Frequent mistakes:
+
+- **Thinking that $h$ heads cost $h$ times the parameters.** That is true only if every head keeps $d_k=d_{\text{model}}$; in standard multi-head attention $d_k=d_{\text{model}}/h$ and the total is fixed.
+- **Forgetting $\mathbf{W}_O$.** Placing the head outputs side by side is not enough: without $\mathbf{W}_O$ each group of $d_v$ columns of the output would depend on a single head and, inside the layer, the heads would not mix their information.
+- **Averaging the heads instead of concatenating them.** The output is not the mean of $\mathrm{head}_1,\dots,\mathrm{head}_h$: they are concatenated, so they occupy different columns.
+- **Confusing heads and layers.** Heads work in parallel on the same input $\mathbf{X}$ inside one layer; layers are stacked one after the other (index $(l)$).
+- **Swapping the order of `reshape` and `transpose`.** `Q.reshape(h, n, d_k)` is not the same as `Q.reshape(n, h, d_k).transpose(1, 0, 2)`: the first one mixes the token rows among the heads. You will see it in the coding exercise.
+
+</Callout>
+
+## Derivation
+
+Here we answer four questions: (1) why can't one wide head do the job of $h$ narrow heads? (2) why is the formula with $\mathbf{W}_O$ equivalent to a sum of contributions, one per head? (3) why don't the parameters depend on $h$? (4) why does each head divide by $\sqrt{d_k}$ and not by $\sqrt{d_{\text{model}}}$?
+
+### Step 1: a single head adds the scores
+
+Build a wide head of width $d_{\text{model}}=h\,d_k$ from the $h$ narrow heads, placing their matrices side by side, as in the reshape view. The query of a token is then the vector that concatenates the queries of the heads, $\mathbf{q}_i=(\mathbf{q}_{i,1};\dots;\mathbf{q}_{i,h})$, and likewise for the key. The dot product of concatenated vectors is the sum of the dot products of the blocks:
+
+$$
+\mathbf{q}_i^{\top}\mathbf{k}_j=\sum_{m=1}^{h}\mathbf{q}_{i,m}^{\top}\mathbf{k}_{j,m}
+$$
+
+So the scores of the wide head are the sum of the "raw" scores of the heads, divided by a single $\sqrt{h\,d_k}$. And the softmax of a sum is a **product**: with $r_{ij,m}=\mathbf{q}_{i,m}^{\top}\mathbf{k}_{j,m}$,
+
+$$
+\alpha_{ij}\ \propto\ \exp\!\left(\frac{\sum_m r_{ij,m}}{\sqrt{h\,d_k}}\right)=\prod_{m=1}^{h}\exp\!\left(\frac{r_{ij,m}}{\sqrt{h\,d_k}}\right)
+$$
+
+A key $j$ gets a lot of weight only if the **total** is high: if one relation rewards it and another penalizes it, the two effects cancel and the result is a compromise. In the *Easy* level you can see it with numbers. For the query "drinks" and the first three keys ("the", "cat", "drinks"), the raw scores $r_{ij,m}$ of the four patterns are:
+
+$$
+\begin{array}{lrrr}
+ & \text{the} & \text{cat} & \text{drinks}\\
+\text{previous token} & 18.83 & 22.09 & 18.83\\
+\text{same word} & -4.50 & 4.50 & 9.00\\
+\text{first token} & 6.00 & 0.00 & 0.00\\
+\text{diffuse} & 0.03 & -0.01 & 0.07\\
+\hline
+\text{sum} & 20.36 & 26.58 & 27.90
+\end{array}
+$$
+
+With $h=1$ the sum is divided by $\sqrt{8}\approx 2.83$ and gives the scores $(7.20,\ 9.40,\ 9.87)$, hence the weights $(0.04,\ 0.37,\ 0.59)$ (the other six keys share less than $0.001$). The first token "the", which head 3 alone rewarded with $0.90$, gets $0.04$. Compared with "drinks" it gains $6.00$ points from the first-token pattern, but it loses $13.50$ from the same-word pattern (which is $-4.50$ for "the" and $9.00$ for "drinks"); the previous-token pattern is tied and the diffuse head weighs $-0.04$: the balance is $-7.54$, that is $-2.67$ after dividing by $\sqrt{8}$, and $e^{-2.67}\approx 0.07$ is exactly the ratio $0.041/0.589$ of the two weights. With $h=4$ each pattern has instead **its own** softmax, with its own $\sqrt{d_k}=\sqrt{2}$: head 1 sees only $(18.83,\ 22.09,\ 18.83)/\sqrt{2}=(13.32,\ 15.62,\ 13.32)$, the gap of $2.30$ between "cat" and its two neighbors gives $0.83$, and the other three relations do not disturb it. More heads **separate** the distributions instead of adding their logits.
+
+### Step 2: $\mathbf{W}_O$ turns the concatenation into a sum of contributions
+
+Cut $\mathbf{W}_O$ too into $h$ blocks of rows, $\mathbf{W}_O=\begin{bmatrix}\mathbf{W}_{O,1}\\ \vdots\\ \mathbf{W}_{O,h}\end{bmatrix}$ with $\mathbf{W}_{O,m}\in\mathbb{R}^{d_v\times d_{\text{model}}}$. By block multiplication
+
+$$
+\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,\mathbf{W}_O=\big[\mathrm{head}_1\mid\cdots\mid\mathrm{head}_h\big]\begin{bmatrix}\mathbf{W}_{O,1}\\ \vdots\\ \mathbf{W}_{O,h}\end{bmatrix}=\sum_{m=1}^{h}\mathrm{head}_m\,\mathbf{W}_{O,m}
+$$
+
+Each head produces an $n\times d_v$ matrix, carries it into the common space of dimension $d_{\text{model}}$ with its own $\mathbf{W}_{O,m}$, and the contributions of the heads **add up**. This is why in the Transformer block (lesson 7.4) the output of attention can be added to the residual stream (lesson 3.5): it is already a sum of contributions in the same space. It is also why $\mathbf{W}_O$ matters: without it the outputs of $h$ heads stay $h$ blocks of $d_v$ columns each, every one written by a single head.
+
+### Step 3: counting the parameters
+
+For each head $\mathbf{W}_{Q,m}$ and $\mathbf{W}_{K,m}$ have $d_{\text{model}}d_k$ entries and $\mathbf{W}_{V,m}$ has $d_{\text{model}}d_v$. Over $h$ heads, with $d_k=d_v=d_{\text{model}}/h$ (the three matrices together):
+
+$$
+h\cdot 3\,d_{\text{model}}\frac{d_{\text{model}}}{h}=3\,d_{\text{model}}^2,\qquad \text{plus }\mathbf{W}_O:\ h\,d_v\cdot d_{\text{model}}=d_{\text{model}}^2
+$$
+
+Total $4d_{\text{model}}^2$, to which the biases add $h d_k+h d_k+h d_v+d_{\text{model}}=4d_{\text{model}}$. The factor $h$ from the number of heads is exactly offset by the factor $1/h$ in $d_k$. If instead every head kept $d_k=d_{\text{model}}$ the parameters would be $4h\,d_{\text{model}}^2$: for $h=8$ and $d_{\text{model}}=512$, eight times more ($8\,388\,608$ against $1\,048\,576$ without biases).
+
+### Step 4: the computational cost
+
+With $n$ tokens, for a whole attention layer: the four projections cost $4\,n\,d_{\text{model}}^2$ multiply-adds; the scores $\mathbf{Q}_m\mathbf{K}_m^{\top}$ over all heads $h\cdot n^2d_k=n^2d_{\text{model}}$; the products $\mathbf{A}_m\mathbf{V}_m$ just as many, $n^2d_{\text{model}}$. In total $4\,n\,d_{\text{model}}^2+2\,n^2d_{\text{model}}$, **with no $h$**. For $n=10$ and $d_{\text{model}}=512$ that is $10\,485\,760+102\,400=10\,588\,160$. The memory for the attention weights, instead, grows like $h\,n^2$: for $n=2048$ and $h=16$ that is $67\,108\,864$ numbers per layer and per sequence (128 MiB at 2 bytes per number), twice those of $h=8$. Most of the efficiency engineering discussed in lesson 7.7 comes from here.
+
+### Step 5: why $\sqrt{d_k}$ and not $\sqrt{d_{\text{model}}}$
+
+Step 5 of lesson 7.1 showed that, with independent components of mean 0 and variance 1, $\mathbf{q}^{\top}\mathbf{k}$ has variance equal to the dimension of the vectors. Each head works with vectors of dimension $d_k$, so its raw score has variance $d_k$ and must be divided by $\sqrt{d_k}$. If you divided by $\sqrt{d_{\text{model}}}=\sqrt{h\,d_k}$ the variance of the scores would become $d_k/d_{\text{model}}=1/h$: with $h=8$ the standard deviation would drop to $0.35$ and the attention maps would be almost uniform. In the lab with $h=1$ the factor is $\sqrt{8}$, with $h=4$ it is $\sqrt{2}$.
+
+## Limits and caveats
+
+**The heads in the lab are written by hand.** The single head ($h=1$) is built with the same matrices too, which is why it adds the scores; a single head trained from scratch might find a better compromise, but it would still have only one distribution of weights per token. There are four such clean patterns because the matrices are built to produce them: a rotation of the position code (previous token), an identity code (same word), an indicator of the first token or of punctuation, tiny weights (diffuse). In a trained Transformer the heads are not aligned with the axes, they are not clean, and many do several things at once.
+
+**What has been observed in real models.** Interpretability studies have found, in some heads of trained models, behaviors similar to those in the lab: heads that mostly look at the previous word (*previous-token heads*) and induction heads, which help to complete a pattern already seen in the context, like "A B … A" → "B" (Olsson et al., 2022, on small attention-only models; for large models the evidence is partly indirect). They must be read with care, though. An attention map shows where information *can* come from, but it does not prove that the head *causes* a behavior: to know, you need interventions, such as switching it off and measuring what changes. Other works show that in several models a substantial fraction of the heads can be removed with little loss of quality (Michel et al., 2019; Voita et al., 2019): not all heads are indispensable, nor easy to interpret.
+
+**Nothing forces the heads to be different.** The loss function contains no term that rewards diversity. Heads differ because they start from different random initializations (if all heads started with the same weights, they would receive the same gradients and stay identical).
+
+**Rank.** Each head produces scores $\mathbf{Q}_m\mathbf{K}_m^{\top}$ of rank at most $d_k$: with $d_k=2$, as in the lab, this is a strong constraint on the patterns a single head can express. More narrow heads give $h$ different score matrices, each of low rank, with the same number of parameters.
+
+**Variants.** *Multi-query attention* and *grouped-query attention* make several query heads share the matrices $\mathbf{K}$ and $\mathbf{V}$ to reduce memory during generation: lesson 7.7 covers them. How attention is used in the complete block, with the causal mask and normalization, is the topic of lesson 7.4; the position of the tokens enters with the positional encoding of lesson 7.3.
+
+## Summary
+
+- A single attention head computes one distribution of weights per token; a wide head built with the same weights adds the scores of the relations inside a single softmax, and the relations compete.
+- Multi-head attention uses $h$ heads with $d_k=d_v=d_{\text{model}}/h$. Each head computes the scaled attention of lesson 7.1, $\mathrm{head}_m=\mathbf{A}_m\mathbf{V}_m$, and the output is $\operatorname{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,\mathbf{W}_O$.
+- The heads are blocks of columns of $\mathbf{Q}$, $\mathbf{K}$, $\mathbf{V}$ (a `reshape` of one big projection); the concatenation multiplied by $\mathbf{W}_O$ is the sum of the contributions $\mathrm{head}_m\mathbf{W}_{O,m}$.
+- The parameters are $4d_{\text{model}}^2$ (plus $4d_{\text{model}}$ of biases), independent of $h$; the scores cost $n^2d_{\text{model}}$ for any $h$ too, while the weights to store grow like $h\,n^2$.
+- Each head divides its scores by $\sqrt{d_k}$, not by $\sqrt{d_{\text{model}}}$.
+- The clean patterns in the lab are built by hand; in real models some heads do interpretable things (previous token, induction), but an attention map alone is not an explanation.
+- Next steps: position (**7.3 Positional encoding**), the complete block with residuals, normalization and the causal mask (**7.4 The Transformer block**), efficiency variants (**7.7**).

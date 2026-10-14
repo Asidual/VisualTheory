@@ -1,0 +1,248 @@
+## Intuition
+
+In lesson 7.1 you saw how tokens exchange information through attention, in 7.2 how to do it with several heads in parallel, and in 7.3 how to give tokens a sense of position. But a Transformer is not only attention. Attention moves information *between* tokens; something is also needed to process the information *inside* each token. The **Transformer block** puts the two pieces together:
+
+- **masked multi-head attention**: each token gathers information from the tokens that come before it, itself included;
+- **the MLP** (lesson 1.3): a small two-layer network, applied to each token on its own, that reworks what the attention has gathered.
+
+Around each of the two pieces there are two tools you already know: a **LayerNorm** (lesson 3.4) at the input, which fixes the scale of what the piece reads, and a **residual connection** (lesson 3.5) at the output, which adds the result to what was already there. The vector of each token, which travels through the whole model, is the **residual stream**: a shared notebook where every piece reads (a normalized copy) and writes (a sum) without ever erasing.
+
+A *decoder-only* language model (like GPT) is a stack of $L$ blocks, identical in shape and different in weights, with a LayerNorm at the end and a layer that turns the vector of each position into a distribution over the next word (lesson 7.5). The rule that makes it a text generator is the **causal mask**: a token cannot look at the ones that come after it.
+
+In the preview at the top of the page move the stage and watch the vector of "cat" travel through one block: the solid bars are the vector at that stage and the dashed outline, where present, is the stream before it. The rest of the lesson answers three questions: *where* the normalization goes and why, *what* the mask guarantees and why it allows training every position at once, and *how many* parameters a block has and where they live.
+
+<Callout type="notation">
+
+- As in 7.1: $n$ tokens, indices $i,j$ for the tokens (with $i,j=1,\dots,n$), $d_{\text{model}}$ the dimension of the vectors. In this lesson we write $d=d_{\text{model}}$. $\mathbf{X}^{(l)}\in\mathbb{R}^{n\times d}$ is the residual stream at the output of block $l$, with one row per token: row $i$ is $\mathbf{x}_i^{(l)\top}$.
+- The superscript $(l)$ numbers the **blocks** $l=1,\dots,L$ (it is the layer superscript, as in $\mathbf{W}^{(l)}$). $\mathbf{X}^{(0)}=\mathbf{X}_{\text{emb}}+\mathrm{PE}$ is the input: token embeddings plus position code (lessons 6.1 and 7.3). $\mathbf{U}^{(l)}$ is the stream in the middle of the block, after the attention and before the MLP.
+- $\operatorname{LN}$ is the LayerNorm applied to **every row** (lesson 3.4): $\operatorname{LN}(\mathbf{x})=\boldsymbol{\gamma}\odot(\mathbf{x}-\mu)/\sqrt{\sigma^2+\varepsilon}+\boldsymbol{\beta}$, where $\mu,\sigma^2$ are the mean and variance of the $d$ components of $\mathbf{x}$. $\operatorname{MHA}$ is the multi-head attention of lesson 7.2: $h$ heads with $d_k=d/h$, concatenated and multiplied by $\mathbf{W}_O\in\mathbb{R}^{d\times d}$. Scores $s_{ij}$, weights $\alpha_{ij}$ and the matrix $\mathbf{A}=(\alpha_{ij})$ are those of 7.1.
+- $\operatorname{MLP}(\mathbf{z})=\mathbf{W}_2^{\top}\varphi(\mathbf{W}_1^{\top}\mathbf{z}+\mathbf{b}_1)+\mathbf{b}_2$ for a vector $\mathbf{z}\in\mathbb{R}^d$, with $\mathbf{W}_1\in\mathbb{R}^{d\times 4d}$, $\mathbf{W}_2\in\mathbb{R}^{4d\times d}$ and $\varphi$ the GELU (*Gaussian error linear unit*). Like every row-wise function, it acts on each token separately.
+- $\mathbf{M}$ is the **mask**: $M_{ij}=0$ if $j\le i$ and $M_{ij}=-\infty$ if $j>i$. $\mathcal{V}$ is the vocabulary (lesson 6.1) and $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ the embedding matrix.
+- $C$ denotes a parameter count: $C_{\text{att}}$, $C_{\text{MLP}}$, $C_{\text{LN}}$ and $C_{\text{block}}$ (the letter $\mathbf{P}$ stays the permutation matrix of 7.1).
+- The letter $h$ is the number of heads, not a hidden vector as in lesson 5.1. In the lab $d=8$, $h=2$, $L=2$, $n=5$ and the weights are **random**: it shows the data flow, not the meaning.
+
+</Callout>
+
+## Formalization
+
+### The equations of the block
+
+The block has two sublayers, and each has the form "read a normalized copy, compute, add to the stream". For all tokens at once:
+
+$$
+\mathbf{U}^{(l)}=\mathbf{X}^{(l-1)}+\operatorname{MHA}\!\big(\operatorname{LN}(\mathbf{X}^{(l-1)})\big),\qquad
+\mathbf{X}^{(l)}=\mathbf{U}^{(l)}+\operatorname{MLP}\!\big(\operatorname{LN}(\mathbf{U}^{(l)})\big)
+$$
+
+For a single token (row $i$) the two lines read as two updates of the same vector, $\mathbf{x}\leftarrow\mathbf{x}+\operatorname{MHA}(\operatorname{LN}(\mathbf{x}))$ and then $\mathbf{x}\leftarrow\mathbf{x}+\operatorname{MLP}(\operatorname{LN}(\mathbf{x}))$, but with an essential difference. The LayerNorm and the MLP act on each row **separately**: the result for token $i$ does not depend on the other tokens. The **only** operation that mixes rows is the attention. This division of labor is the central idea: attention communicates between positions, the MLP computes inside a position.
+
+The full model is a stack of these blocks, preceded by the input and followed by a final LayerNorm and an output layer. In GPT-2 the output layer reuses the embedding matrix (*tied weights*), so for position $i$:
+
+$$
+\mathbf{X}^{(0)}=\mathbf{X}_{\text{emb}}+\mathrm{PE},\qquad
+\mathbf{X}^{(l)}=\text{block}_l\big(\mathbf{X}^{(l-1)}\big),\qquad
+\hat{\mathbf{p}}_i=\operatorname{softmax}\!\Big(\mathbf{E}\,\operatorname{LN}\big(\mathbf{x}_i^{(L)}\big)\Big)\in\mathbb{R}^{|\mathcal{V}|}
+$$
+
+where $\hat{\mathbf{p}}_i$ is the estimate of the distribution of token $i+1$ given everything up to token $i$. How to pick a token from $\hat{\mathbf{p}}_i$ is the topic of lesson 7.5. The last two stages of the lab diagram are exactly the final LayerNorm and this output layer. Two details of the lab: the positions are sinusoidal (lesson 7.3; GPT-2 learns them) and the embedding is multiplied by $\sqrt{d}$ before adding the position, as in the original paper (Vaswani et al., 2017, §3.4), because the same matrix also serves as the output layer.
+
+### The causal mask
+
+In models that generate text, the matrix of attention weights is computed with the mask $\mathbf{M}$ added to the scores **before** the softmax:
+
+$$
+\mathbf{A}=\operatorname{softmax}_{\text{rows}}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}}+\mathbf{M}\right),\qquad
+M_{ij}=\begin{cases}0 & j\le i\\ -\infty & j>i\end{cases}
+$$
+
+Since $e^{-\infty}=0$, every masked score gets weight **exactly** zero and the softmax spreads only over the tokens $j\le i$. The matrix $\mathbf{A}$ is *lower triangular*, and every row remains a probability distribution: it sums to 1. The row of the first token has a single nonzero entry, $\alpha_{11}=1$: the first token can look only at itself. A row is never fully masked, because the diagonal ($j=i$) is always there; that is why the softmax never produces $0/0$.
+
+An example with numbers. The third of four tokens has scores $(s_{31},s_{32},s_{33},s_{34})=(1,\ 0,\ 2,\ 5)$. The fourth is in the future and is masked. The first three remain, with exponentials $e^1=2.718$, $e^0=1$, $e^2=7.389$, which sum to $11.107$:
+
+$$
+(\alpha_{31},\alpha_{32},\alpha_{33},\alpha_{34})=(0.245,\ 0.090,\ 0.665,\ 0)
+$$
+
+Without the mask the score $5$ would be the largest and would give the future token a weight of $0.930$.
+
+### The residual stream
+
+If you unroll the sums of the blocks (lesson 3.5), the stream at the output is the sum of the input and all the contributions. Calling $\mathbf{a}_i^{(l)}$ row $i$ of $\operatorname{MHA}(\operatorname{LN}(\mathbf{X}^{(l-1)}))$ and $\mathbf{f}_i^{(l)}$ row $i$ of $\operatorname{MLP}(\operatorname{LN}(\mathbf{U}^{(l)}))$:
+
+$$
+\mathbf{x}_i^{(L)}=\mathbf{x}_i^{(0)}+\sum_{l=1}^{L}\Big(\mathbf{a}_i^{(l)}+\mathbf{f}_i^{(l)}\Big)
+$$
+
+Elhage and colleagues (2021) make this the key to reading the Transformer: the stream is a **communication channel** that every attention head and every MLP *reads from* and *writes to*. A sublayer in a deep block can read what one of the first ones wrote, because that contribution is still in the sum. As in the lab diagram, the sublayer reads a normalized copy and its result is added to the *unnormalized* stream: the vertical line of the stream never passes through a LayerNorm.
+
+<Callout type="insight">
+
+The sum is exact, but the contributions are **not** independent of the stream: every sublayer reads $\operatorname{LN}$ of the partial sum, so what a block writes depends on everything the previous blocks wrote. The equality above says *where the contributions end up* (all in the same vector), not that they can be computed separately. When people say "head 3 of block 5 writes this information", they are reading a contribution $\mathbf{a}_i^{(5)}$ inside the sum, with the caveat that its value depends on the earlier blocks.
+
+</Callout>
+
+### Pre-LN and post-LN
+
+The position of the LayerNorm relative to the sum is not a detail. The original Transformer (Vaswani et al., 2017) used the **post-LN** form: add and *then* normalize, $\mathbf{x}\leftarrow\operatorname{LN}\big(\mathbf{x}+F(\mathbf{x})\big)$. GPT-2 (Radford et al., 2019) and almost all later models move the LayerNorm *inside* the branch, as in this lesson: **pre-LN**, $\mathbf{x}\leftarrow\mathbf{x}+F\big(\operatorname{LN}(\mathbf{x})\big)$, with one extra LayerNorm after the last block. The point is the same as in lesson 3.5: in pre-LN the path of the shortcut crosses no function, and the derivative along it is exactly $\mathbf{I}$; in post-LN there is a LayerNorm on that path.
+
+Xiong and colleagues (2020) show it for Transformers: in post-LN, at the start of training, the expected gradient on the parameters near the output is large, which is why a learning-rate *warm-up* is needed (lesson 2.6); in pre-LN the gradients are well behaved from the start and one can train even without warm-up. It is not the only factor that matters in real models, but it is the reason the pre-LN form is the most widespread today.
+
+### The MLP as a key–value memory
+
+The MLP of the block widens the vector from $d$ to $4d$, applies the GELU and brings it back to $d$. The GELU is $\varphi(z)=z\,\Phi(z)$, with $\Phi$ the cumulative distribution function of the standard normal: a ReLU (lesson 1.2) without the corner. Writing the multiplication by columns and by rows, for a token $\mathbf{z}$:
+
+$$
+\operatorname{MLP}(\mathbf{z})=\sum_{k=1}^{4d}\varphi\big(\mathbf{w}_{1,k}^{\top}\mathbf{z}+b_{1,k}\big)\,\mathbf{w}_{2,k}+\mathbf{b}_2
+$$
+
+where $\mathbf{w}_{1,k}$ is column $k$ of $\mathbf{W}_1$ and $\mathbf{w}_{2,k}^{\top}$ is row $k$ of $\mathbf{W}_2$. Each of the $4d$ intermediate neurons compares the token with its own vector $\mathbf{w}_{1,k}$ (a "key") and, the stronger the match, the more it adds its own vector $\mathbf{w}_{2,k}$ (a "value") to the result. Geva and colleagues (2021) propose reading the MLPs of Transformers as **key–value memories** and show, on trained models, that many keys respond to recognizable patterns in the text. It is an empirical interpretation, not a theorem, and not every neuron can be described this way; the form of the sum above, on the other hand, is a plain rewriting of the matrix product.
+
+### Stacking the blocks
+
+A block takes an $n\times d$ matrix and returns an $n\times d$ matrix, so you can stack as many as you like: every block has the same shape but its own weights. Some reference values:
+
+- Original Transformer (*base*): $L=6$ blocks per side, $d=512$, $h=8$ heads, MLP of width $2048=4d$ (Vaswani et al., 2017).
+- GPT-2 small: $L=12$, $d=768$, $h=12$, so $d_k=64$, a window of 1024 positions, a vocabulary of 50,257 tokens.
+- GPT-3 (the largest model): $L=96$, $d=12288$, $h=96$ (Brown et al., 2020).
+
+### Encoder, decoder, encoder–decoder
+
+The same block, with small variations, sits in three families. An **encoder** (like BERT) uses no mask: every token sees all the others, and the result is a representation of each token suited to classifying or searching. A **decoder-only** model (GPT, LLaMA and almost all generative language models) uses the causal mask, and is the one of this lesson. An **encoder–decoder** (the original Transformer for translation, T5) has an encoder for the source sentence and a decoder with the mask; the decoder has one more sublayer, the **cross-attention**, in which the queries come from the decoder and the keys and values from the encoder: it is the evolution of the attention of lesson 5.3.
+
+<Callout type="mistake">
+
+Four frequent mistakes:
+
+- **Putting the LayerNorm on the sum in a pre-LN model.** In the pre-LN block the LayerNorm comes *before* the sublayer, inside the branch: $\mathbf{x}+F(\operatorname{LN}(\mathbf{x}))$. Writing $\operatorname{LN}(\mathbf{x}+F(\mathbf{x}))$ is a different model (post-LN), with a different training behavior.
+- **Masking after the softmax.** Zeroing the weights $\alpha_{ij}$ with $j>i$ *after* the softmax leaves rows that no longer sum to 1, and the output has the wrong scale. The mask must be added to the scores *before*, as $-\infty$, so that the softmax renormalizes over the allowed tokens.
+- **Using $0$ instead of $-\infty$.** A masked score set to $0$ has weight $e^0/Z>0$: the future token still counts. In the example above, with $s_{34}=0$ instead of $-\infty$ the fourth token would receive $0.083$ of attention.
+- **Counting the parameters wrongly.** With an MLP of width $4d$ the two layers have $d\cdot 4d$ weights each, that is $8d^2$ in all, not $2d^2$; and the biases and the LayerNorms are counted separately (see Step 3).
+
+</Callout>
+
+## Derivation
+
+Here we answer four questions: (1) why the shapes match and the blocks can be stacked; (2) how many parameters a block has, and why two thirds are in the MLP; (3) why with the causal mask the output of a position depends only on the earlier tokens, and what follows for training; (4) how the scale of the stream grows in pre-LN and why it is always the same in post-LN.
+
+### Step 1: the shapes match
+
+Follow the shapes in a block, with $\mathbf{X}^{(l-1)}\in\mathbb{R}^{n\times d}$:
+
+- $\operatorname{LN}(\mathbf{X}^{(l-1)})$: $n\times d$ (the LayerNorm does not change the shape);
+- $\mathbf{Q},\mathbf{K},\mathbf{V}$ of each head: $n\times d_k$; scores and weights of each head: $n\times n$; the concatenation of the $h$ heads: $n\times (h\,d_k)=n\times d$; after $\mathbf{W}_O$: $n\times d$;
+- sum with $\mathbf{X}^{(l-1)}$: $n\times d$, that is $\mathbf{U}^{(l)}$;
+- MLP: $(n\times d)(d\times 4d)=n\times 4d$, GELU, $(n\times 4d)(4d\times d)=n\times d$; sum with $\mathbf{U}^{(l)}$: $n\times d$.
+
+You enter with $n\times d$ and leave with $n\times d$: that is why the residual sum is well defined (the two addends have the same shape) and why the block can be repeated. The only $n\times n$ matrix is the attention one.
+
+### Step 2: the stream is a sum
+
+Apply the two equations of the block one after the other. For every token $i$:
+
+$$
+\mathbf{u}_i^{(l)}=\mathbf{x}_i^{(l-1)}+\mathbf{a}_i^{(l)},\qquad \mathbf{x}_i^{(l)}=\mathbf{u}_i^{(l)}+\mathbf{f}_i^{(l)}\quad\Longrightarrow\quad \mathbf{x}_i^{(l)}=\mathbf{x}_i^{(l-1)}+\mathbf{a}_i^{(l)}+\mathbf{f}_i^{(l)}
+$$
+
+Repeating for $l=1,\dots,L$, the terms accumulate one after the other and you obtain the formula of the residual stream seen above, $\mathbf{x}_i^{(L)}=\mathbf{x}_i^{(0)}+\sum_{l}(\mathbf{a}_i^{(l)}+\mathbf{f}_i^{(l)})$. No contribution is ever multiplied by a matrix after being written: the shortcut is the identity. That is what makes the stream a place where information stays.
+
+### Step 3: parameters of a block
+
+Let us count, one by one, the numbers that training has to learn, with the convention that **every linear transformation has a bias** and **every LayerNorm has $\boldsymbol{\gamma}$ and $\boldsymbol{\beta}$**.
+
+- **Attention.** The four matrices $\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V,\mathbf{W}_O$ are $d\times d$ each. (With $h$ heads, each head has matrices $d\times d_k$, but $h$ heads together make $h\,d\,d_k=d^2$ for each of the three: $h$ does not appear in the count.) There are four biases of length $d$:
+
+$$
+C_{\text{att}}=4d^2+4d
+$$
+
+- **MLP.** $\mathbf{W}_1$ is $d\times 4d$, $\mathbf{W}_2$ is $4d\times d$; the biases are $\mathbf{b}_1\in\mathbb{R}^{4d}$ and $\mathbf{b}_2\in\mathbb{R}^{d}$:
+
+$$
+C_{\text{MLP}}=d\cdot 4d+4d\cdot d+4d+d=8d^2+5d
+$$
+
+- **LayerNorm.** Two LayerNorms, each with $\boldsymbol{\gamma}$ and $\boldsymbol{\beta}$ of length $d$:
+
+$$
+C_{\text{LN}}=2\cdot 2d=4d
+$$
+
+Adding up:
+
+$$
+C_{\text{block}}=C_{\text{att}}+C_{\text{MLP}}+C_{\text{LN}}=(4d^2+8d^2)+(4d+5d+4d)=12d^2+13d
+$$
+
+Check with $d=4$: $C_{\text{att}}=64+16=80$, $C_{\text{MLP}}=128+20=148$, $C_{\text{LN}}=16$, total $244=12\cdot 16+13\cdot 4$. In the lab, with $d=8$, one block has $12\cdot 64+13\cdot 8=872$ parameters and two blocks $1744$; this figure matches what you get by counting, one by one, the numbers stored in the weights of the lab's toy model.
+
+**Without biases** (and without $\boldsymbol{\beta}$, as in recent models that use RMSNorm or a LayerNorm without shift) $4d^2$, $8d^2$ and $2d$ remain: $C_{\text{block}}=12d^2+2d$. The difference, $11d$, is negligible: the count is dominated by the $d^2$ terms.
+
+Since the $d^2$ terms are $4d^2$ for the attention and $8d^2$ for the MLP, the share of the MLP tends to $8/12=2/3$ and that of the attention to $1/3$ as $d$ grows; the LayerNorms are a tiny fraction. The MLP weighs twice as much as the attention simply because it has **two** matrices of $d\times 4d$, while the attention has four matrices of $d\times d$.
+
+### Step 4: GPT-2 small and a check on GPT-3
+
+For GPT-2 small, $d=768$:
+
+$$
+C_{\text{block}}=12\cdot 768^2+13\cdot 768=7{,}077{,}888+9{,}984=7{,}087{,}872
+$$
+
+of which $C_{\text{MLP}}=4{,}722{,}432$, that is $66.6\%$, and $C_{\text{att}}=2{,}362{,}368$, $33.3\%$; the LayerNorms are $3{,}072$ ($0.04\%$). With $L=12$ blocks the stack has $85{,}054{,}464$ parameters. Outside the stack there are the embedding matrix $50{,}257\cdot 768=38{,}597{,}376$ (shared with the output, counted once), the table of learned positions $1024\cdot 768=786{,}432$ and the final LayerNorm $2\cdot 768=1{,}536$:
+
+$$
+85{,}054{,}464+38{,}597{,}376+786{,}432+1{,}536=124{,}439{,}808
+$$
+
+This is the "124 million" of GPT-2 small: the embedding and position table is $31.6\%$ of the total, the blocks $68.3\%$. In the lab, *Hard* scenario, you can find all these numbers again. A check on the order of magnitude: for GPT-3 ($L=96$, $d=12288$) the dominant terms alone, $12Ld^2$, give $12\cdot 96\cdot 12288^2\approx 1.74\cdot 10^{11}$, that is $174$ billion, against the $175$ billion declared: the rest is embedding, biases and LayerNorms.
+
+### Step 5: the mask and parallel training
+
+**The prefix property.** With the mask, the vector $\mathbf{x}_i^{(l)}$ of a token depends only on tokens $1,\dots,i$, for every block $l$. Proof by induction on $l$.
+
+- *Base* ($l=0$): $\mathbf{x}_i^{(0)}$ is the embedding of token $i$ plus its position: it depends only on token $i$.
+- *Step*: suppose $\mathbf{x}_j^{(l-1)}$ depends only on tokens $1,\dots,j$. The LayerNorm and the MLP act on each row separately, so they add no dependence on other tokens. In each head, the output of token $i$ is $\sum_{j}\alpha_{ij}\,\mathbf{v}_j$; then the heads are concatenated and multiplied by $\mathbf{W}_O$, operations that act on row $i$ alone. By the mask $\alpha_{ij}=0$ exactly for $j>i$: those terms are $0\cdot\mathbf{v}_j=\mathbf{0}$, *whatever* the value of $\mathbf{v}_j$. The terms $j\le i$ remain: key and value $\mathbf{k}_j,\mathbf{v}_j$ come from $\operatorname{LN}(\mathbf{x}_j^{(l-1)})$, which by hypothesis depends only on tokens $1,\dots,j$, and the query $\mathbf{q}_i$ comes from token $i$. Since $j\le i$, everything depends at most on tokens $1,\dots,i$. So $\mathbf{x}_i^{(l)}$ depends only on tokens $1,\dots,i$. $\square$
+
+A consequence you can see in the lab: changing the last word does not touch the vectors of the others, *digit for digit* at every stage (the difference $\Delta$ is exactly $0$); changing a word further back changes that one and all the following ones, because each gives it a weight $\alpha_{ij}>0$ (the softmax never gives zero weight to a finite score). Without the mask the property fails: every token reads all the others and everything changes.
+
+**Training on all positions at once.** A language model learns to predict the next token. Given a sequence $t_1,\dots,t_n$, the objective is
+
+$$
+\mathcal{L}=-\frac{1}{n-1}\sum_{i=1}^{n-1}\log \hat{p}_i(t_{i+1})
+$$
+
+where $\hat{p}_i(t_{i+1})$ is the probability the model assigns to the true token $t_{i+1}$ at position $i$. Thanks to the prefix property, **a single forward pass** over the whole sequence produces the $n-1$ predictions, and each one is as correct as if the model had seen only its prefix: position $i$ never has access to $t_{i+1}$. That is what is needed to compute the loss of $n-1$ examples $(t_{\le i}\mapsto t_{i+1})$ at the cost of a single forward pass. Without the mask the task would be trivial and useless: position $i$ could read $t_{i+1}$ and copy it. During generation, the same property says that adding a token at the end does not change the vectors of the ones already computed, which can be reused (lesson 7.7).
+
+### Step 6: the scale of the stream, pre-LN versus post-LN
+
+With $\boldsymbol{\gamma}=\mathbf{1}$, $\boldsymbol{\beta}=\mathbf{0}$ and $\varepsilon=0$, a normalized non-constant vector has mean $0$ and variance $1$ over the $d$ components, so $\sum_k\hat{x}_k^2=d$ and its norm is **always** $\sqrt{d}$ (with $\varepsilon>0$, as in the lab, slightly less). An example with $d=4$ and $\mathbf{x}=(1,2,3,6)$: $\mu=3$, $\sigma^2=3.5$, $\sigma=1.871$, and
+
+$$
+\operatorname{LN}(\mathbf{x})=(-1.069,\ -0.535,\ 0,\ 1.604),\qquad \|\operatorname{LN}(\mathbf{x})\|=2=\sqrt{4}
+$$
+
+while $\|\mathbf{x}\|=\sqrt{50}=7.071$. Let $F=(0.5,\ 0.5,\ -1,\ 0)$ be the result of a sublayer.
+
+- **Post-LN**: $\operatorname{LN}(\mathbf{x}+F)$. The vector $\mathbf{x}+F=(1.5,\ 2.5,\ 2,\ 6)$ has mean $3$ and variance $3.125$, and after normalization it is $(-0.849,\ -0.283,\ -0.566,\ 1.697)$: norm $2$. After every sublayer the stream goes back to norm $\sqrt{d}$, and the information about the scale it had before is erased.
+- **Pre-LN**: $\mathbf{x}+F=(1.5,\ 2.5,\ 2,\ 6)$ with no normalization: norm $\sqrt{48.5}=6.964$. The stream keeps what it had and accumulates.
+
+In pre-LN, therefore, the stream *grows* with the number of sublayers. If the contributions are roughly orthogonal to one another, the squared norms add up, $\|\mathbf{x}^{(L)}\|^2\approx\|\mathbf{x}^{(0)}\|^2+\sum_{l}\big(\|\mathbf{a}^{(l)}\|^2+\|\mathbf{f}^{(l)}\|^2\big)$, and the norm grows like the square root of the number of sublayers. In the lab (random weights, *Easy* scenario) the stream of "cat" goes from norm $1.63$ to $5.31$ in two blocks, without any layer rescaling it. For this reason the deeper blocks, in pre-LN, write contributions that are *relatively* smaller than the stream already there, and the final LayerNorm brings the vector back to a fixed scale before the output layer.
+
+## When things go wrong
+
+**The lab has learned nothing.** The weights are random: the probabilities of the last stage, the attention weights and the vectors mean nothing. They show the data flow, which is identical in a trained model; what changes in a trained model is *which* numbers come out, not *how* they are computed.
+
+**The cost of attention.** The score matrix has $n^2$ entries for each head and each block: doubling the length of the text quadruples that cost. The rest of the block (LayerNorm, MLP) costs proportionally to $n$ instead. A large part of the engineering of modern models aims at reducing the cost of attention (lesson 7.7).
+
+**Conventions are not laws.** The MLP of width $4d$, the GELU, the biases and the LayerNorm are GPT-2 choices. Widespread variants use other activations with three matrices instead of two (and therefore an intermediate width different from $4d$), RMSNorm instead of LayerNorm, and no biases: the count $12d^2+13d$ holds for the convention of this lesson and has to be recomputed for another.
+
+**Interpreting the single pieces.** Saying "this MLP remembers facts" or "this head copies the last token" is a way of reading the weights, useful for understanding (lesson 9.4), not a complete description of the computation.
+
+## Summary
+
+- A pre-LN **Transformer block** has two sublayers: $\mathbf{U}=\mathbf{X}+\operatorname{MHA}(\operatorname{LN}(\mathbf{X}))$ and then $\mathbf{X}'=\mathbf{U}+\operatorname{MLP}(\operatorname{LN}(\mathbf{U}))$. Attention is the only operation that mixes tokens; LayerNorm and MLP act on each token separately.
+- The **residual stream** is a channel: every sublayer reads a normalized copy and adds its own result to the unnormalized stream, which is therefore the sum of the input and all the contributions.
+- The block has the same shape $n\times d$ at input and output, so it is stacked $L$ times; at the end a final LayerNorm and an output layer give the distribution over the next word.
+- The **causal mask** adds $-\infty$ to the scores with $j>i$ before the softmax: the weights become exactly zero, the matrix $\mathbf{A}$ is lower triangular and every row remains a distribution. It follows that the vector of a token depends only on the earlier tokens, and a single pass computes the $n-1$ predictions of training.
+- **Pre-LN versus post-LN**: the original Transformer normalized after the sum; GPT-2 and later models normalize inside the branch. In pre-LN the residual path is free and training is more stable (Xiong et al., 2020); in post-LN the stream goes back to norm $\sqrt{d}$ at every step.
+- A block with an MLP of width $4d$ and biases has $12d^2+13d$ parameters: $4d^2+4d$ in the attention, $8d^2+5d$ in the MLP, $4d$ in the two LayerNorms. With $d=768$ that is $7{,}087{,}872$, two thirds in the MLP; GPT-2 small, with embeddings and positions, reaches $124{,}439{,}808$.
+- Blocks are stacked one on another; the next step is choosing the token from the distribution (**7.5 Generation**), then understanding how a model is trained on all the text (**7.6 Training LLMs**).

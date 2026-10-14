@@ -1,0 +1,52 @@
+slug: positional-encoding
+level: intermediate
+readingMinutes: 35
+oneLiner:
+  it: "La self-attention non sa in che ordine sono le parole: la posizione va aggiunta con onde sinusoidali, con una tabella appresa o ruotando query e key (RoPE)."
+  en: "Self-attention does not know the order of the words: position has to be injected with sinusoidal waves, with a learned table, or by rotating queries and keys (RoPE)."
+prerequisites: [self-attention, dot-product, vectors-matrices]
+knowledge:
+  it:
+    - "Seno e coseno come coordinate di un punto sul cerchio unitario, e periodo di sin(ωx)"
+    - "Formule di addizione: sin(a + b) = sin a cos b + cos a sin b e cos(a + b) = cos a cos b − sin a sin b"
+    - "Matrice di rotazione 2×2 e il suo effetto su un vettore del piano"
+  en:
+    - "Sine and cosine as the coordinates of a point on the unit circle, and the period of sin(ωx)"
+    - "Addition formulas: sin(a + b) = sin a cos b + cos a sin b and cos(a + b) = cos a cos b − sin a sin b"
+    - "The 2×2 rotation matrix and its effect on a vector in the plane"
+lab: positional-encoding
+videos:
+  - youtubeId: "bCz4OMemCcA"
+    title: "Attention is all you need (Transformer) - Model explanation (including math), Inference and Training"
+    channel: "Umar Jamil"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega il Transformer originale con i calcoli, compresa la codifica posizionale sinusoidale di Vaswani et al. che studiamo in questa lezione."
+      en: "Walks through the original Transformer with the maths, including the sinusoidal positional encoding of Vaswani et al. that we study in this lesson."
+  - youtubeId: "GQPOtyITy54"
+    title: "RoPE (Rotary positional embeddings) explained: The positional workhorse of modern LLMs"
+    channel: "DeepLearning Hero"
+    lang: en
+    start: 0
+    why:
+      it: "Un video interamente dedicato a RoPE: perché le posizioni relative si ottengono ruotando query e key, il tema dello scenario Difficile del laboratorio."
+      en: "A video devoted entirely to RoPE: why relative positions come from rotating queries and keys, the topic of the Hard scenario of the lab."
+  - youtubeId: "Mn_9W1nCFLo"
+    title: "LLaMA explained: KV-Cache, Rotary Positional Embedding, RMS Norm, Grouped Query Attention, SwiGLU"
+    channel: "Umar Jamil"
+    lang: en
+    start: 0
+    why:
+      it: "Mostra RoPE dentro un modello reale, LLaMA, insieme alle altre scelte di architettura dei modelli moderni; utile per vedere dove la rotazione entra nel codice."
+      en: "Shows RoPE inside a real model, LLaMA, together with the other architecture choices of modern models; useful to see where the rotation enters the code."
+readings:
+  - title: "Su et al., RoFormer: Enhanced Transformer with Rotary Position Embedding (2021)"
+    url: "https://arxiv.org/abs/2104.09864"
+    kind: article
+  - title: "Vaswani et al., Attention Is All You Need (2017), §3.5 Positional Encoding"
+    url: "https://arxiv.org/abs/1706.03762"
+    kind: article
+  - title: "Dive into Deep Learning - Self-Attention and Positional Encoding"
+    url: "https://d2l.ai/chapter_attention-mechanisms-and-transformers/self-attention-and-positional-encoding.html"
+    kind: book

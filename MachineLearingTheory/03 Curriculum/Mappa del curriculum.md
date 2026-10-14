@@ -6,7 +6,7 @@ aggiornato: 2026-10-13
 # Mappa del curriculum: Deep Learning & Neural Networks
 
 > [!summary] Avanzamento
-> **27 / 52 lezioni pubblicate**: le 12 lezioni MVP, i Moduli 0, 1 e 2 completi e il Modulo 3 fino alla 3.5 (13/10). Restano 12 lezioni della seconda ondata e 13 avanzate.
+> **36 / 52 lezioni pubblicate**: le 12 lezioni MVP, i Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10). Restano 3 lezioni della seconda ondata (Modulo 8) e 13 avanzate.
 > La fonte di verità è `src/content/deep-learning/modules.yaml`; la 9.5 *Deep Reinforcement Learning* è stata spostata nell'area [[Aree future|Reinforcement Learning]].
 
 Legenda: ★ MVP (prima ondata) · ● seconda ondata · ○ avanzato / futuro
@@ -73,9 +73,9 @@ Dal singolo neurone fino a come un LLM genera testo.
 | Codice | Lezione | Ondata | Stato |
 |---|---|---|---|
 | 4.1 | [[4.1 La convoluzione]] <br/><small>`convolution` · Convolution</small> | ★ MVP | ✅ pubblicata |
-| 4.2 | Padding, stride, dilation, campo recettivo <br/><small>`padding-stride-receptive-field` · Padding, stride, dilation, receptive field</small> | ● 2ª ondata | ⏳ da fare |
-| 4.3 | Pooling e architettura CNN completa <br/><small>`pooling-cnn` · Pooling and the complete CNN architecture</small> | ● 2ª ondata | ⏳ da fare |
-| 4.4 | Disegna una cifra (MNIST nel browser) <br/><small>`mnist-live` · Draw a digit (MNIST in the browser)</small> | ● 2ª ondata | ⏳ da fare |
+| 4.2 | [[4.2 Padding, stride, dilation, campo recettivo]] <br/><small>`padding-stride-receptive-field` · Padding, stride, dilation, receptive field</small> | ● 2ª ondata | ✅ pubblicata |
+| 4.3 | [[4.3 Pooling e architettura CNN completa]] <br/><small>`pooling-cnn` · Pooling and the complete CNN architecture</small> | ● 2ª ondata | ✅ pubblicata |
+| 4.4 | [[4.4 Disegna una cifra (MNIST nel browser)]] <br/><small>`mnist-live` · Draw a digit (MNIST in the browser)</small> | ● 2ª ondata | ✅ pubblicata |
 | 4.5 | Storia delle architetture <br/><small>`cnn-architectures` · A history of architectures</small> | ○ avanzato | ⏳ da fare |
 | 4.6 | Cosa "vede" una CNN <br/><small>`cnn-interpretability` · What a CNN "sees"</small> | ○ avanzato | ⏳ da fare |
 
@@ -84,8 +84,8 @@ Dal singolo neurone fino a come un LLM genera testo.
 
 | Codice | Lezione | Ondata | Stato |
 |---|---|---|---|
-| 5.1 | Reti ricorrenti (RNN) <br/><small>`rnn` · Recurrent networks (RNN)</small> | ● 2ª ondata | ⏳ da fare |
-| 5.2 | LSTM e GRU <br/><small>`lstm-gru` · LSTM and GRU</small> | ● 2ª ondata | ⏳ da fare |
+| 5.1 | [[5.1 Reti ricorrenti (RNN)]] <br/><small>`rnn` · Recurrent networks (RNN)</small> | ● 2ª ondata | ✅ pubblicata |
+| 5.2 | [[5.2 LSTM e GRU]] <br/><small>`lstm-gru` · LSTM and GRU</small> | ● 2ª ondata | ✅ pubblicata |
 | 5.3 | Seq2seq e prima attenzione <br/><small>`seq2seq-attention` · Seq2seq and early attention</small> | ○ avanzato | ⏳ da fare |
 
 ## Modulo 6 · Rappresentazioni ed embedding
@@ -94,7 +94,7 @@ Dal singolo neurone fino a come un LLM genera testo.
 | Codice | Lezione | Ondata | Stato |
 |---|---|---|---|
 | 6.1 | [[6.1 Word embedding]] <br/><small>`word-embeddings` · Word embeddings</small> | ★ MVP | ✅ pubblicata |
-| 6.2 | Tokenizzazione (BPE) <br/><small>`tokenization-bpe` · Tokenization (BPE)</small> | ● 2ª ondata | ⏳ da fare |
+| 6.2 | [[6.2 Tokenizzazione (BPE)]] <br/><small>`tokenization-bpe` · Tokenization (BPE)</small> | ● 2ª ondata | ✅ pubblicata |
 | 6.3 | Spazi latenti <br/><small>`latent-spaces` · Latent spaces</small> | ○ avanzato | ⏳ da fare |
 
 ## Modulo 7 · Transformer e Large Language Model
@@ -103,9 +103,9 @@ Dal singolo neurone fino a come un LLM genera testo.
 | Codice | Lezione | Ondata | Stato |
 |---|---|---|---|
 | 7.1 | [[7.1 Self-attention]] <br/><small>`self-attention` · Self-attention</small> | ★ MVP | ✅ pubblicata |
-| 7.2 | Multi-head attention <br/><small>`multi-head-attention` · Multi-head attention</small> | ● 2ª ondata | ⏳ da fare |
-| 7.3 | Codifica posizionale <br/><small>`positional-encoding` · Positional encoding</small> | ● 2ª ondata | ⏳ da fare |
-| 7.4 | Il blocco Transformer completo <br/><small>`transformer-block` · The complete Transformer block</small> | ● 2ª ondata | ⏳ da fare |
+| 7.2 | [[7.2 Multi-head attention]] <br/><small>`multi-head-attention` · Multi-head attention</small> | ● 2ª ondata | ✅ pubblicata |
+| 7.3 | [[7.3 Codifica posizionale]] <br/><small>`positional-encoding` · Positional encoding</small> | ● 2ª ondata | ✅ pubblicata |
+| 7.4 | [[7.4 Il blocco Transformer completo]] <br/><small>`transformer-block` · The complete Transformer block</small> | ● 2ª ondata | ✅ pubblicata |
 | 7.5 | [[7.5 Generazione temperatura, top-k, top-p]] <br/><small>`sampling` · Generation: temperature, top-k, top-p</small> | ★ MVP | ✅ pubblicata |
 | 7.6 | Addestramento degli LLM <br/><small>`llm-training` · Training LLMs</small> | ○ avanzato | ⏳ da fare |
 | 7.7 | Efficienza <br/><small>`efficiency` · Efficiency</small> | ○ avanzato | ⏳ da fare |

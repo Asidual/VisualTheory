@@ -1,0 +1,228 @@
+## Intuition
+
+“The dog bites the man” and “the man bites the dog” contain the same words, but they tell opposite stories: the whole difference is in the **order**. In lesson 7.1 we found that self-attention does not see it: if you shuffle the input tokens, the output vectors get shuffled the same way, and no number tells the model which token comes first. A word embedding (lesson 6.1) gives “dog” the same vector wherever it sits.
+
+The cure is to give each token, before attention, some information about its **position** (*positional encoding*). There are three strategies, and this lesson goes through all of them:
+
+- **adding a fixed code**: each position gets a vector computed with a formula (sinusoidal waves) and it is added to the embedding;
+- **adding a learned code**: the vector of each position is a parameter, stored in a table and trained like all the others;
+- **rotation** (*RoPE*): nothing is added to the embedding, but queries and keys are rotated by an angle proportional to the position, so that only the *difference* between two positions survives in the score.
+
+The sinusoidal code has a simple picture: a clock. Each pair of dimensions is a **hand** that turns as the positions go by, and every pair turns at its own speed. The fast hand separates two near positions well, but after a few steps it has made a full turn and starts again; the slow hand does not notice the difference between near positions, but it separates very distant ones. Together, like seconds, minutes and hours, they pin down the position. It is like the digits of a number, with units, tens and hundreds, except that here the “digits” are smooth waves.
+
+In the preview at the top of the page each row is a position and each column a dimension: on the left you see the narrow stripes of the fast hands, on the right the wide ones of the slow hands. The rest of the lesson explains *why* this formula lets the model reason about distances, and how RoPE achieves the same thing more directly.
+
+<Callout type="notation">
+
+- As in 7.1: $d_{\text{model}}$ the vector size, $\mathbf{X}\in\mathbb{R}^{T\times d_{\text{model}}}$ with one row per token. Here the number of tokens, which was $n$ in 7.1, is called $T$, as the sequence length in lesson 5.1, because $n$ is used as a position ($L$ stays the number of layers). In this lesson positions are numbered from $0$: row $m$ of $\mathbf{X}$ is $\mathbf{x}_m^{\top}$, the token at position $m$. The indices $m,n$ are positions (in 7.2 $m$ numbered the heads: there are no head indices here, and RoPE is applied to each head separately); the score $s_{mn}$ is the $s_{ij}$ of 7.1 with $i=m$, $j=n$. In the lab, $d$ stands for $d_{\text{model}}$.
+- $\mathbf{p}_m\in\mathbb{R}^{d_{\text{model}}}$ is the **position vector** of $m$. The matrix $\mathrm{PE}\in\mathbb{R}^{T\times d_{\text{model}}}$ has rows $\mathbf{p}_m^{\top}$ and the input of the layer becomes $\mathbf{X}+\mathrm{PE}$. Its entries are $p_{m,j}$.
+- The dimensions are grouped into **pairs**: pair $k$ consists of components $2k$ and $2k+1$, with $k=0,1,\dots,d_{\text{model}}/2-1$. Its **frequency** is $\omega_k=B^{-2k/d_{\text{model}}}$, in radians per position, with **base** $B=10000$. We write $\Delta$ for a difference of positions, for example $\Delta=n-m$.
+- $\mathbf{P}$ is a permutation matrix, as in 7.1: do not confuse it with $\mathbf{p}_m$ or with $\mathrm{PE}$.
+- $\mathbf{R}(\varphi)$ is the $2\times 2$ matrix that rotates a vector in the plane by an angle $\varphi$, counterclockwise. For RoPE, $\mathbf{R}_m$ is the block matrix that rotates each pair of $\mathbf{q}$ and $\mathbf{k}$ by $m\,\omega_k$; $\tilde{\mathbf{q}}_m$ and $\tilde{\mathbf{k}}_n$ are the rotated query and key. The RoPE paper calls the frequencies $\theta_k$: we call them $\omega_k$ here too, to avoid confusion with the parameters $\boldsymbol{\theta}$.
+
+</Callout>
+
+## Formalization
+
+### Absolute sinusoidal encoding
+
+In the original Transformer (Vaswani et al., 2017) the position vector $\mathbf{p}_m$ is computed with a formula, with no parameters to learn. For every position $m\ge 0$ and every pair $k$:
+
+$$
+p_{m,2k}=\sin(m\,\omega_k),\qquad p_{m,2k+1}=\cos(m\,\omega_k),\qquad \omega_k=B^{-2k/d_{\text{model}}}
+$$
+
+The pair $(p_{m,2k},\,p_{m,2k+1})$ is a point on the circle of radius 1, sitting at angle $m\,\omega_k$: it is the **hand** of pair $k$, which advances by $\omega_k$ radians at every position. Pair $0$ has $\omega_0=1$: a full turn every $2\pi\approx 6.28$ positions. As $k$ grows the frequencies decrease geometrically: the last pair has $\omega\approx 1/B$ and a period of about $2\pi B$ positions. For $d_{\text{model}}=512$ the periods go from $6.28$ to about $60\,600$ positions.
+
+The input of the first layer becomes $\mathbf{X}+\mathrm{PE}$, a plain row-by-row sum (in the original paper the embeddings are first multiplied by $\sqrt{d_{\text{model}}}$). An example with numbers: with $d_{\text{model}}=4$ there are two pairs, with $\omega_0=1$ and $\omega_1=10000^{-2/4}=0.01$, so $\mathbf{p}_m=(\sin m,\ \cos m,\ \sin 0.01m,\ \cos 0.01m)$. For the first four positions:
+
+$$
+\begin{aligned}
+\mathbf{p}_0&=(0,\ 1,\ 0,\ 1)\\
+\mathbf{p}_1&=(0.8415,\ 0.5403,\ 0.0100,\ 1.0000)\\
+\mathbf{p}_2&=(0.9093,\ -0.4161,\ 0.0200,\ 0.9998)\\
+\mathbf{p}_3&=(0.1411,\ -0.9900,\ 0.0300,\ 0.9996)
+\end{aligned}
+$$
+
+The first pair changes a lot at every step; the second barely moves (from $0$ to $0.03$ in three positions): it is no use for telling 1 from 2, but it would be for telling 1 from 300. Every vector has squared length $d_{\text{model}}/2=2$, because each pair has $\sin^2+\cos^2=1$.
+
+<Callout type="insight">
+
+The sinusoidal code is a “smooth” version of a **binary counter**. In a three-bit counter the units bit flips at every step (period 2), the next one every two steps (period 4), then period 8: the periods double. Here the periods grow by a constant but small ratio: between two consecutive pairs the periods are multiplied by $B^{2/d_{\text{model}}}$, that is $1.037$ with $d_{\text{model}}=512$. Instead of 0/1 digits there are continuous waves, which is why two near positions have similar vectors.
+
+</Callout>
+
+### Learned positions
+
+The simplest alternative is to make no assumptions: a table of parameters $\mathbf{E}_{\text{pos}}\in\mathbb{R}^{T_{\max}\times d_{\text{model}}}$ whose row $m$ is $\mathbf{p}_m$, trained with backpropagation like any other weight. The input is still $\mathbf{X}+\mathrm{PE}$, with $\mathrm{PE}$ made of the first $T$ rows of the table. This is what GPT-2 does (the small version, $T_{\max}=1024$, $d_{\text{model}}=768$: $1024\cdot 768=786\,432$ parameters) and BERT-base ($T_{\max}=512$: $393\,216$ parameters).
+
+The limit is in the name: the table has $T_{\max}$ rows, and the model cannot read a longer sequence, because position $T_{\max}$ has no vector. Positions that are rarely seen in training also have poorly trained rows.
+
+### Relative positions and RoPE
+
+For language the *distance* often matters more than the index: the adjective right before the noun, the verb three words after the subject. With absolute positions the model has to work distances out on its own. **Relative** methods put the distance $m-n$ directly into the score. ALiBi, for example, subtracts from the score a penalty proportional to the distance $|m-n|$, with a different slope for each head, and adds no vector at all.
+
+**RoPE** (*Rotary Position Embedding*, Su et al., 2021) gets the same result with rotations. For a token at position $m$ you compute as usual $\mathbf{q}_m=\mathbf{W}_Q^{\top}\mathbf{x}_m$ and $\mathbf{k}_m=\mathbf{W}_K^{\top}\mathbf{x}_m$, where $\mathbf{x}_m$ is the embedding *without* any sum; then you rotate them:
+
+$$
+\tilde{\mathbf{q}}_m=\mathbf{R}_m\,\mathbf{q}_m,\qquad \tilde{\mathbf{k}}_n=\mathbf{R}_n\,\mathbf{k}_n,\qquad s_{mn}=\frac{\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n}{\sqrt{d_k}}
+$$
+
+where $\mathbf{R}_m$ is the $d_k\times d_k$ block matrix with the rotations $\mathbf{R}(m\,\omega_k)$ on the diagonal, one for each pair of components of $\mathbf{q}$ and $\mathbf{k}$:
+
+$$
+\mathbf{R}(\varphi)=\begin{pmatrix}\cos\varphi&-\sin\varphi\\ \sin\varphi&\cos\varphi\end{pmatrix},\qquad \omega_k=B^{-2k/d_k},\quad k=0,\dots,\tfrac{d_k}{2}-1
+$$
+
+The frequencies are the same as before, computed on the head size $d_k$. The values are not rotated, and the rotation is applied in *every* attention layer, not only at the input. The key property, proved in the Derivation, is
+
+$$
+\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=\mathbf{q}_m^{\top}\,\mathbf{R}_{n-m}\,\mathbf{k}_n
+$$
+
+that is, the score depends on the positions only through $n-m$. An example with a single pair, $\mathbf{q}=(2,0)$, $\mathbf{k}=(1,1)$ and $\omega=\pi/6$ (30 degrees): with $m=3$ and $n=1$ the query rotates by 90 degrees, to $(0,\ 2)$, the key by 30 degrees, to $(0.366,\ 1.366)$, and the dot product is $2.732$. With $m=7$ and $n=5$ the angles are very different: the query goes to $(-1.732,\ -1)$, the key to $(-1.366,\ -0.366)$, but the dot product is still $2.732$, because $m-n=2$ in both cases. Without rotations it would be $\mathbf{q}^{\top}\mathbf{k}=2$.
+
+In the lab (*Hard* scenario) you see the same thing with four pairs and four frequencies: move $m$ and $n$ together and the score does not change.
+
+## Derivation
+
+Here we answer five questions: (1) why does attention without positions not see the order, and what changes when $\mathrm{PE}$ is added? (2) what is special about the sinusoidal code compared with an arbitrary one? (3) what does the dot product between two positions say? (4) why does RoPE give a score that depends only on $n-m$? (5) why pairs of waves and not single waves?
+
+### Step 1: attention without positions is permutation equivariant
+
+For a sequence $\mathbf{X}$ the attention of lesson 7.1 is
+
+$$
+\operatorname{Attention}(\mathbf{X})=\operatorname{softmax}\!\left(\frac{\mathbf{X}\mathbf{W}_Q\,(\mathbf{X}\mathbf{W}_K)^{\top}}{\sqrt{d_k}}\right)\mathbf{X}\mathbf{W}_V
+$$
+
+Let $\mathbf{P}$ be a permutation matrix, so $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$, and $\mathbf{P}\mathbf{X}$ the sequence with its rows reordered. The three projections act row by row, so $(\mathbf{P}\mathbf{X})\mathbf{W}_Q=\mathbf{P}\mathbf{Q}$, and the same for $\mathbf{K}$ and $\mathbf{V}$. The scores become
+
+$$
+\mathbf{S}'=\frac{\mathbf{P}\mathbf{Q}\,(\mathbf{P}\mathbf{K})^{\top}}{\sqrt{d_k}}=\frac{\mathbf{P}\mathbf{Q}\mathbf{K}^{\top}\mathbf{P}^{\top}}{\sqrt{d_k}}=\mathbf{P}\mathbf{S}\mathbf{P}^{\top}
+$$
+
+The product $\mathbf{P}\mathbf{S}\mathbf{P}^{\top}$ reorders rows and columns of $\mathbf{S}$ with the same permutation. The softmax works on each row separately and does not depend on the order of the entries of a row (sum and exponentials do not change): reordering the columns moves each weight along with its score, reordering the rows moves the rows of results. Hence $\operatorname{softmax}(\mathbf{P}\mathbf{S}\mathbf{P}^{\top})=\mathbf{P}\operatorname{softmax}(\mathbf{S})\mathbf{P}^{\top}$ and finally
+
+$$
+\operatorname{Attention}(\mathbf{P}\mathbf{X})=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}\,\mathbf{P}\mathbf{V}=\mathbf{P}\mathbf{A}\mathbf{V}=\mathbf{P}\,\operatorname{Attention}(\mathbf{X})
+$$
+
+This property is called permutation **equivariance**: reordering the input reorders the output in the same way. Two concrete consequences: the output of a token depends only on *which* tokens are present, not on where; and two tokens with the same embedding get the same output, even if one is at the start and the other at the end of the sentence. In the *Medium* scenario of the lab the two “the” of “the cat drinks the milk” have identical outputs, whatever order you pick.
+
+With the position added the input is $\mathbf{P}\mathbf{X}+\mathrm{PE}$, and $\mathrm{PE}$ is *not* reordered: row $m$ of $\mathrm{PE}$ stays in place $m$. We can write $\mathbf{P}\mathbf{X}+\mathrm{PE}=\mathbf{P}\,(\mathbf{X}+\mathbf{P}^{\top}\mathrm{PE})$ and apply equivariance:
+
+$$
+\operatorname{Attention}(\mathbf{P}\mathbf{X}+\mathrm{PE})=\mathbf{P}\,\operatorname{Attention}(\mathbf{X}+\mathbf{P}^{\top}\mathrm{PE})
+$$
+
+Compared with $\mathbf{P}\operatorname{Attention}(\mathbf{X}+\mathrm{PE})$ the argument has changed: $\mathbf{P}^{\top}\mathrm{PE}$ has the same rows as $\mathrm{PE}$ in a different order, meaning every word receives the vector of a *different* position. As long as the position vectors differ from each other, the outputs change: this is what you see in the lab when you switch on “With positions”.
+
+### Step 2: $\mathbf{p}_{m+\Delta}$ is a linear function of $\mathbf{p}_m$
+
+Fix a pair $k$ and write $a=m\,\omega_k$ and $b=\Delta\,\omega_k$. The addition formulas for sine and cosine give
+
+$$
+\begin{aligned}
+\sin(a+b)&=\cos b\,\sin a+\sin b\,\cos a\\
+\cos(a+b)&=-\sin b\,\sin a+\cos b\,\cos a
+\end{aligned}
+$$
+
+that is, as a matrix,
+
+$$
+\begin{pmatrix}\sin((m+\Delta)\omega_k)\\ \cos((m+\Delta)\omega_k)\end{pmatrix}=\begin{pmatrix}\cos\Delta\omega_k&\sin\Delta\omega_k\\ -\sin\Delta\omega_k&\cos\Delta\omega_k\end{pmatrix}\begin{pmatrix}\sin m\omega_k\\ \cos m\omega_k\end{pmatrix}
+$$
+
+The matrix is a rotation by $-\Delta\omega_k$ (the hand advances clockwise) and it **does not depend on $m$**, only on $\Delta$. Putting all the pairs together in a block matrix $\mathbf{M}(\Delta)$ we get $\mathbf{p}_{m+\Delta}=\mathbf{M}(\Delta)\,\mathbf{p}_m$ for every $m$: the vector of position $m+\Delta$ is a linear transformation of that of $m$, the same for all positions. Check with the case $d_{\text{model}}=4$: from $\mathbf{p}_1$ with $\Delta=2$, the first pair becomes $\sin 3=\cos 2\cdot\sin 1+\sin 2\cdot\cos 1=(-0.4161)(0.8415)+(0.9093)(0.5403)=0.1411$, the value in $\mathbf{p}_3$. The authors of the original paper chose the sinusoidal code precisely on this hypothesis: a fixed linear transformation makes it easy for the model to learn “look $\Delta$ positions back”. It is no guarantee that it will, only that it is easy for it.
+
+### Step 3: the dot product between two positions depends only on the distance
+
+The dot product of two position vectors is computed pair by pair. For pair $k$, with the cosine subtraction formula $\cos(a-b)=\cos a\cos b+\sin a\sin b$:
+
+$$
+\mathbf{p}_m^{\top}\mathbf{p}_n=\sum_{k}\big[\sin(m\omega_k)\sin(n\omega_k)+\cos(m\omega_k)\cos(n\omega_k)\big]=\sum_{k=0}^{d_{\text{model}}/2-1}\cos\big((m-n)\,\omega_k\big)
+$$
+
+So it depends only on $m-n$, and it is symmetric (the cosine is even). For $m=n$ it equals $d_{\text{model}}/2$, which is the largest possible value by the Cauchy–Schwarz inequality, since all the vectors have the same length. With $d_{\text{model}}=4$ there are two terms:
+
+$$
+\mathbf{p}_m^{\top}\mathbf{p}_{m+\Delta}=\cos\Delta+\cos(0.01\,\Delta)
+$$
+
+which for $\Delta=0$, $1$, $2$ and $3$ equals, respectively, $2$, $1.5403$, $0.5837$ and $0.0096$. The chart in the lab (*Easy* scenario) shows the same curve for $d_{\text{model}}=16$: it starts at $8$, drops to $7.485$ at distance 1, but within a few positions it stops decreasing monotonically ($5.543$ at distance 3, $5.560$ at distance 4; $3.646$ at distance 10, $5.516$ at distance 13). The curve rises again and oscillates: the sum of cosines has many frequencies, so the decrease with distance holds in general only for small distances, not monotonically. The dots in the chart are dot products computed with the actual vectors $\mathbf{p}_m$ and $\mathbf{p}_{m+\Delta}$: they fall on the curve for every $m$.
+
+<Callout type="mistake">
+
+Three frequent mistakes:
+
+- **Believing that the sinusoidal encoding guarantees scores that depend only on the distance.** This holds for the *raw* dot product $\mathbf{p}_m^{\top}\mathbf{p}_n$, but attention computes $(\mathbf{x}_m+\mathbf{p}_m)^{\top}\mathbf{W}_Q\mathbf{W}_K^{\top}(\mathbf{x}_n+\mathbf{p}_n)$, with learned matrices in the middle (see the box below). The structure helps the model, it does not constrain it.
+- **Tying the frequency to a single dimension.** Components $2k$ and $2k+1$ share the same $\omega_k$: one is the sine, the other the cosine of the same angle.
+- **Rotating the values, or adding position vectors, with RoPE.** RoPE acts only on queries and keys, and adds nothing to the embedding.
+
+</Callout>
+
+<Callout type="deep-dive" title="What the score sees when the position is added">
+
+With the input $\mathbf{x}_m+\mathbf{p}_m$ the query and key are $\mathbf{W}_Q^{\top}(\mathbf{x}_m+\mathbf{p}_m)$ and $\mathbf{W}_K^{\top}(\mathbf{x}_n+\mathbf{p}_n)$. Call $\mathbf{W}=\mathbf{W}_Q\mathbf{W}_K^{\top}$, a $d_{\text{model}}\times d_{\text{model}}$ matrix. The score, before dividing by $\sqrt{d_k}$, is
+
+$$
+(\mathbf{x}_m+\mathbf{p}_m)^{\top}\mathbf{W}\,(\mathbf{x}_n+\mathbf{p}_n)=\underbrace{\mathbf{x}_m^{\top}\mathbf{W}\mathbf{x}_n}_{\text{content-content}}+\underbrace{\mathbf{x}_m^{\top}\mathbf{W}\mathbf{p}_n}_{\text{content-position}}+\underbrace{\mathbf{p}_m^{\top}\mathbf{W}\mathbf{x}_n}_{\text{position-content}}+\underbrace{\mathbf{p}_m^{\top}\mathbf{W}\mathbf{p}_n}_{\text{position-position}}
+$$
+
+that is, four terms: the first is the attention “without positions”, the next two say “this content is interested in a certain position” (and vice versa), the last one compares positions only. The raw dot product of Step 3 corresponds to the last term with $\mathbf{W}=\mathbf{I}$; with an arbitrary $\mathbf{W}$ the position-position term is a generic bilinear form, and it depends only on the distance only if $\mathbf{W}$ allows it. Step 2 explains why learning such a $\mathbf{W}$ is easy: $\mathbf{p}_n=\mathbf{M}(n-m)\,\mathbf{p}_m$, so $\mathbf{p}_m^{\top}\mathbf{W}\mathbf{p}_n=\mathbf{p}_m^{\top}\mathbf{W}\mathbf{M}(n-m)\,\mathbf{p}_m$ depends on $n-m$ through the matrix $\mathbf{M}$ alone.
+
+</Callout>
+
+### Step 4: RoPE and the score that depends only on $n-m$
+
+We start from a property of rotations: rotating by $\alpha$ and then by $\beta$ is the same as rotating by $\alpha+\beta$, that is $\mathbf{R}(\alpha)\mathbf{R}(\beta)=\mathbf{R}(\alpha+\beta)$ (the same addition formulas of Step 2 show it). Moreover $\mathbf{R}(\varphi)^{\top}=\mathbf{R}(-\varphi)$: the transpose is the inverse rotation. So for two angles:
+
+$$
+\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\mathbf{R}(-\alpha)\mathbf{R}(\beta)=\mathbf{R}(\beta-\alpha)
+$$
+
+With $\alpha=m\,\omega_k$ and $\beta=n\,\omega_k$ this holds for every block of the matrix $\mathbf{R}_m$. Hence $\mathbf{R}_m^{\top}\mathbf{R}_n=\mathbf{R}_{n-m}$, and the score becomes:
+
+$$
+\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=(\mathbf{R}_m\mathbf{q}_m)^{\top}(\mathbf{R}_n\mathbf{k}_n)=\mathbf{q}_m^{\top}\mathbf{R}_m^{\top}\mathbf{R}_n\,\mathbf{k}_n=\mathbf{q}_m^{\top}\,\mathbf{R}_{n-m}\,\mathbf{k}_n
+$$
+
+The positions have disappeared from the computation, except for the difference $n-m$: if you shift $m$ and $n$ by the same amount, the formula does not change. This is exactly what the lab does.
+
+To see the effect of each pair, write a pair of components as a complex number, $z_q=q_x+i\,q_y$ and $z_k=k_x+i\,k_y$. Rotating by $\varphi$ means multiplying by $e^{i\varphi}$, and the dot product of two vectors in the plane is $\operatorname{Re}(z\,\overline{w})$. Then
+
+$$
+\tilde{\mathbf{q}}^{\top}\tilde{\mathbf{k}}=\operatorname{Re}\!\big(e^{im\omega}z_q\,\overline{e^{in\omega}z_k}\big)=\operatorname{Re}\!\big(z_q\overline{z_k}\,e^{i(m-n)\omega}\big)=\lvert z_q\rvert\,\lvert z_k\rvert\cos\big(\alpha+(m-n)\,\omega\big)
+$$
+
+where $\alpha$ is the angle of $\mathbf{q}$ minus that of $\mathbf{k}$. The contribution of a pair is a cosine of the distance with amplitude $\lvert\mathbf{q}\rvert\lvert\mathbf{k}\rvert$ and phase $\alpha$; the total score is the sum of the contributions of the pairs, each with its own frequency. Check with the example: $\lvert z_q\rvert\lvert z_k\rvert=2\sqrt{2}$, $\alpha=0^\circ-45^\circ=-45^\circ$, $\omega=30^\circ$ and $m-n=2$ give $2\sqrt{2}\cos(-45^\circ+60^\circ)=2\sqrt{2}\cos 15^\circ=2.732$, the value from before. With $m-n=-2$ we get $2\sqrt{2}\cos(-105^\circ)=-0.732$: RoPE tells “key two positions after” from “key two positions before”, which the raw dot product of Step 3, being symmetric, does not.
+
+Two more properties follow at once. Rotation preserves lengths, $\lVert\tilde{\mathbf{q}}_m\rVert=\lVert\mathbf{q}_m\rVert$, so the position changes the direction of the vectors but not their “volume”. And with $m=n$ the two rotations cancel: the score is $\mathbf{q}^{\top}\mathbf{k}$, the one without positions.
+
+### Step 5: why pairs, and why a geometric progression
+
+A single wave is not enough to identify a position. The sine is the same for two different angles: $\sin(0.5)=\sin(\pi-0.5)=0.4794$, but the cosines are $0.8776$ and $-0.8776$. Only the (sine, cosine) pair, that is a point on the circle, fixes the angle without ambiguity: this is why dimensions come in twos and share the same frequency.
+
+Frequencies in geometric progression, $\omega_k=B^{-2k/d_{\text{model}}}$, cover a wide range of scales with few pairs: with $d_{\text{model}}=512$ there are $256$ pairs, with periods from about $6$ positions to about $60\,000$. With evenly spaced frequencies almost all the pairs would have short periods, and the slow scales would be covered by very few pairs. The base $B$ sets the slowest scale: in the lab, *Easy* scenario, lowering it to 100 speeds up all the hands and takes the period of the last pair (with $d_{\text{model}}=16$) from $19\,869$ to $353$ positions.
+
+## Limits and caveats
+
+**Lengths never seen.** The sinusoidal code is defined for any $m$, but a model trained on short sequences is not obliged to work on longer ones: experience says it often gets worse. Learned positions do not even allow the attempt. ALiBi was designed precisely to extrapolate better, and for models with RoPE and long contexts one turns to techniques that rescale the positions; it remains an open problem.
+
+**The causal mask.** The equivariance of Step 1 holds for full attention. With the causal mask of lesson 7.4 the token at position $m$ sees exactly $m+1$ tokens, so some information about the order can still leak through. Real models still use explicit encodings, because they work better.
+
+**Where they are applied.** The sinusoidal and the learned codes are added once, at the input; the position then travels in the residual stream (lesson 3.5). RoPE, instead, is repeated in every layer on queries and keys. Many recent models, LLaMA among them, use RoPE.
+
+**What does not change.** In all cases the extra cost is small compared with the cost of attention, and positions are never “understood” by the model: they are signals that training learns to exploit.
+
+## Summary
+
+- Self-attention without positions is **permutation equivariant**: $\operatorname{Attention}(\mathbf{P}\mathbf{X})=\mathbf{P}\operatorname{Attention}(\mathbf{X})$. It cannot tell “the dog bites the man” from “the man bites the dog”, and two identical tokens get the same output.
+- The **sinusoidal encoding** adds to every embedding a vector of pairs $(\sin m\omega_k,\ \cos m\omega_k)$ with $\omega_k=B^{-2k/d_{\text{model}}}$: hands turning at different speeds, from the fast ones (near positions) to the slow ones (far positions).
+- $\mathbf{p}_{m+\Delta}$ is a per-pair rotation of $\mathbf{p}_m$ with a matrix that depends only on $\Delta$, and $\mathbf{p}_m^{\top}\mathbf{p}_n=\sum_k\cos((m-n)\omega_k)$ depends only on $m-n$. But the real score goes through $\mathbf{W}_Q\mathbf{W}_K^{\top}$: the structure helps, it does not constrain.
+- **Learned positions** (GPT-2, BERT) are a table of $T_{\max}\times d_{\text{model}}$ parameters: simple, but with no positions beyond $T_{\max}$.
+- **RoPE** rotates queries and keys by $m\omega_k$ and $n\omega_k$ per pair: $\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=\mathbf{q}_m^{\top}\mathbf{R}_{n-m}\mathbf{k}_n$ depends only on the relative position, preserves lengths and adds nothing to the embedding. ALiBi instead penalizes the score in proportion to the distance.
+- Next steps: the full block that uses all this, with the causal mask and the residual stream (**7.4 The Transformer block**), and how the next token is chosen (**7.5 Generation**). The multiple heads on which positions act are in **7.2 Multi-head attention**.

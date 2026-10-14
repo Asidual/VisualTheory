@@ -1,0 +1,313 @@
+import starter from './code/lstm.starter.py?raw';
+import solution from './code/lstm.solution.py?raw';
+import tests from './code/lstm.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In una cella LSTM, che cosa decide la porta di oblio $\mathbf{f}_t$?"
+  options={[
+    {
+      text: "Quanta parte dello stato di cella precedente $\\mathbf{c}_{t-1}$ conservare.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{c}_t = \\mathbf{f}_t\\odot\\mathbf{c}_{t-1} + \\mathbf{i}_t\\odot\\tilde{\\mathbf{c}}_t$, quindi $\\mathbf{f}_t$ moltiplica la vecchia memoria. Vicino a 1 la conserva, vicino a 0 la cancella."
+    },
+    {
+      text: "Quanta parte del contenuto nuovo $\\tilde{\\mathbf{c}}_t$ scrivere nella cella.",
+      explanation: "No: questo lo decide la porta d'ingresso $\\mathbf{i}_t$, che moltiplica il candidato. La porta di oblio agisce sulla memoria che c'è già."
+    },
+    {
+      text: "Quanta parte della memoria mostrare all'esterno come stato nascosto $\\mathbf{h}_t$.",
+      explanation: "No: è il compito della porta d'uscita $\\mathbf{o}_t$, in $\\mathbf{h}_t = \\mathbf{o}_t\\odot\\tanh(\\mathbf{c}_t)$. L'oblio non cambia ciò che si vede, cambia ciò che resta nella cella."
+    },
+    {
+      text: "Di quanto aggiornare i pesi della rete a ogni passo.",
+      explanation: "No: le porte sono attivazioni calcolate dall'ingresso e dallo stato, non regole di apprendimento. I pesi si aggiornano con la discesa del gradiente, con il learning rate $\\eta$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché il percorso additivo dello stato di cella aiuta il gradiente a non svanire?"
+  options={[
+    {
+      text: "Perché il termine diretto di $\\partial\\mathbf{c}_t/\\partial\\mathbf{c}_{t-1}$ è $\\operatorname{diag}(\\mathbf{f}_t)$, senza matrici né $\\tanh$: se $\\mathbf{f}_t$ è vicino a 1, il prodotto su molti passi resta vicino a 1.",
+      correct: true,
+      explanation: "Giusto. Nell'RNN semplice ogni passo moltiplica per $\\operatorname{diag}(1-\\mathbf{h}^2)\\,\\mathbf{W}_h$, che di solito ha norma sotto 1; qui il fattore è una porta che la rete può tenere vicina a 1."
+    },
+    {
+      text: "Perché $\\mathbf{c}_t$ ha più componenti dello stato nascosto di un RNN.",
+      explanation: "No: $\\mathbf{c}_t$ e $\\mathbf{h}_t$ hanno la stessa dimensione $m$. Il vantaggio non dipende dal numero di componenti ma dalla forma del percorso."
+    },
+    {
+      text: "Perché la sigmoide ha derivata massima 1, quindi non riduce mai il gradiente.",
+      explanation: "No: la derivata della sigmoide è al massimo $1/4$ (in 0). Il gradiente di $\\mathbf{c}_t$ rispetto a $\\mathbf{c}_{t-1}$ non passa per la derivata della sigmoide, ma per il valore $\\mathbf{f}_t$ della porta."
+    },
+    {
+      text: "Perché l'LSTM si addestra con un learning rate più grande.",
+      explanation: "No: il learning rate non cambia i fattori della catena della regola della derivata. È la forma della cella a cambiare il prodotto."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una cella LSTM tiene $f_t = 0.9$ a ogni passo e non scrive nulla di nuovo ($i_t = 0$). Quale frazione del valore di $c_1$ resta in $c_{21}$, cioè dopo altri 20 passi?"
+  options={[
+    {
+      text: "Circa $0.12$.",
+      correct: true,
+      explanation: "Giusto: ogni passo moltiplica per $0.9$, quindi dopo 20 passi $0.9^{20} = 0.1216$. Un fattore «quasi 1» come $0.9$ lascia solo il 12% in 20 passi."
+    },
+    {
+      text: "$0.90$.",
+      explanation: "No: sarebbe il risultato di un solo passo. I fattori si moltiplicano a ogni passo: $0.9\\cdot 0.9\\cdots 0.9$ per 20 volte."
+    },
+    {
+      text: "$0.81$.",
+      explanation: "No: $0.81 = 0.9^2$ è il risultato di due passi, non di venti."
+    },
+    {
+      text: "Esattamente $0$, perché $0.9 < 1$.",
+      explanation: "No: una potenza di un numero positivo non è mai esattamente zero. Decresce in modo geometrico ($0.9^{20} = 0.12$, $0.9^{100} \\approx 2.7\\cdot 10^{-5}$) ma resta positiva."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul GRU, rispetto all'LSTM, sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Il GRU ha un solo stato $\\mathbf{h}_t$: non c'è uno stato di cella separato.",
+      correct: true,
+      explanation: "Corretto: nel GRU la memoria e l'uscita coincidono, mentre l'LSTM ha $\\mathbf{c}_t$ (interno) e $\\mathbf{h}_t$ (visibile)."
+    },
+    {
+      text: "La porta di aggiornamento $\\mathbf{z}_t$ decide insieme quanto tenere ($\\mathbf{1}-\\mathbf{z}_t$) e quanto scrivere ($\\mathbf{z}_t$).",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{h}_t = (\\mathbf{1}-\\mathbf{z}_t)\\odot\\mathbf{h}_{t-1} + \\mathbf{z}_t\\odot\\tilde{\\mathbf{h}}_t$ è una media pesata, con pesi che sommano a 1. Nell'LSTM le porte di oblio e d'ingresso sono indipendenti."
+    },
+    {
+      text: "A parità di $m$ e $d$, un GRU ha circa il 75% dei parametri di un LSTM.",
+      correct: true,
+      explanation: "Corretto: un GRU ha 3 blocchi $m(m+d+1)$ e un LSTM 4, quindi il rapporto è $3/4$."
+    },
+    {
+      text: "Il GRU ha una porta d'uscita che nasconde la memoria, come l'LSTM.",
+      explanation: "No: il GRU mostra sempre il suo stato $\\mathbf{h}_t$. Le sue due porte sono quella di aggiornamento e quella di reset."
+    },
+    {
+      text: "Con un GRU il gradiente non può mai svanire.",
+      explanation: "No: se $\\mathbf{z}_t$ è grande a ogni passo, il fattore $1-z_t$ è vicino a 0 e il prodotto svanisce, come con un $f_t$ piccolo nell'LSTM."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quale limite hanno anche gli LSTM e i GRU, e motiva i Transformer del modulo 7?"
+  options={[
+    {
+      text: "Il calcolo è sequenziale: $\\mathbf{h}_t$ richiede $\\mathbf{h}_{t-1}$, quindi i passi non si calcolano in parallelo e l'informazione tra posizioni lontane deve attraversare tutti i passi intermedi.",
+      correct: true,
+      explanation: "Giusto: la self-attention collega direttamente ogni coppia di posizioni, con un cammino di lunghezza 1 e calcolo parallelo sui passi."
+    },
+    {
+      text: "Non si possono addestrare con la backpropagation.",
+      explanation: "No: si addestrano con la backpropagation attraverso il tempo, come le RNN semplici."
+    },
+    {
+      text: "Funzionano solo su sequenze di numeri, non di parole.",
+      explanation: "No: con un embedding delle parole (lezione 6.1) gli LSTM sono stati usati per anni per il linguaggio, prima dei Transformer."
+    },
+    {
+      text: "Hanno troppi pochi parametri per imparare qualsiasi cosa.",
+      explanation: "No: un LSTM ha $4m(m+d+1)$ parametri, e può essere grande quanto si vuole. Il limite è nella struttura del calcolo, non nel numero di parametri."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Un passo di porta di oblio">
+
+Una cella LSTM con un'unità ($m = d = 1$) riceve $h_{t-1} = -1$, $x_t = 0.5$ e ha $c_{t-1} = 2$. La porta di oblio ha un peso $0.5$ su $h_{t-1}$, un peso $2$ su $x_t$ e bias $b_f = 1$.
+
+**(a)** Calcola $f_t = \sigma\big(W_f[h_{t-1}, x_t] + b_f\big)$.
+
+**(b)** Supponi che la porta d'ingresso valga $i_t = 0.5$ e il candidato $\tilde{c}_t = -0.6$ (dati, non da calcolare). Calcola $c_t = f_t\,c_{t-1} + i_t\,\tilde{c}_t$.
+
+**(c)** Ripeti (a) e (b) con $b_f = -3$. Che cosa è cambiato per la memoria?
+
+<Hint>
+
+La pre-attivazione è la somma pesata $0.5\cdot h_{t-1} + 2\cdot x_t + b_f$. Poi $\sigma(a) = 1/(1+e^{-a})$; ricorda $e^{-1.5}\approx 0.2231$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La pre-attivazione è
+
+$$
+0.5\cdot(-1) + 2\cdot 0.5 + 1 = -0.5 + 1 + 1 = 1.5
+$$
+
+e quindi
+
+$$
+f_t = \sigma(1.5) = \frac{1}{1 + e^{-1.5}} = \frac{1}{1 + 0.2231} = 0.8176
+$$
+
+**(b)** La parte conservata è $f_t\,c_{t-1} = 0.8176\cdot 2 = 1.635$ e quella scritta è $i_t\,\tilde{c}_t = 0.5\cdot(-0.6) = -0.3$. La somma è
+
+$$
+c_t = 1.635 - 0.3 = 1.335
+$$
+
+**(c)** Con $b_f = -3$ la pre-attivazione è $-0.5 + 1 - 3 = -2.5$ e
+
+$$
+f_t = \sigma(-2.5) = \frac{1}{1 + e^{2.5}} = \frac{1}{1 + 12.18} = 0.0759
+$$
+
+La parte conservata diventa $0.0759\cdot 2 = 0.152$ e $c_t = 0.152 - 0.3 = -0.148$. Con il bias alto la cella conserva l'82% della memoria e $c_t$ resta positivo; con il bias basso ne conserva meno dell'8%, e il contenuto nuovo ($-0.3$) è più grande di ciò che resta, tanto da cambiare il segno di $c_t$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quanta memoria sopravvive">
+
+In una cella LSTM la porta di oblio vale lo stesso numero $f$ a ogni passo e la porta d'ingresso è chiusa ($i_t = 0$), quindi $c_t = f\,c_{t-1}$.
+
+**(a)** Quanta parte di $c_1$ resta in $c_{51}$ (dopo 50 passi) con $f = 0.95$ e con $f = 0.99$?
+
+**(b)** Dopo quanti passi la parte rimasta scende sotto l'1% con $f = 0.95$ e con $f = 0.99$?
+
+**(c)** Un RNN semplice in cui ogni passo moltiplica la sensibilità per $0.5$: dopo quanti passi si scende sotto l'1%?
+
+**(d)** Le porte di oblio dei passi da 2 a 5 valgono $0.9$, $0.8$, $1.0$ e $0.5$. Quanto vale $\partial c_5/\partial c_1$ se si considera solo il percorso diretto?
+
+<Hint>
+
+Dopo $n$ passi resta $f^n$. Per (b) risolvi $f^n < 0.01$ con i logaritmi, ricordando che $\ln f < 0$ inverte la disuguaglianza.
+
+</Hint>
+
+<Solution>
+
+**(a)** Resta $f^{50}$:
+
+$$
+0.95^{50} = 0.0769, \qquad 0.99^{50} = 0.6050
+$$
+
+cioè il 7.7% con $f = 0.95$ e il 60.5% con $f = 0.99$.
+
+**(b)** Si cerca $n$ con $f^n < 0.01$. Prendendo i logaritmi, $n\ln f < \ln 0.01$, e dividendo per $\ln f < 0$ la disuguaglianza si inverte: $n > \ln 0.01/\ln f$. Con $f = 0.95$:
+
+$$
+n > \frac{-4.605}{-0.05129} = 89.8 \quad\Longrightarrow\quad n = 90
+$$
+
+(verifica: $0.95^{89} = 0.0104$ è ancora sopra, $0.95^{90} = 0.0099$ è sotto). Con $f = 0.99$: $n > -4.605/(-0.01005) = 458.2$, quindi $n = 459$.
+
+**(c)** Con il fattore $0.5$: $n > \ln 0.01/\ln 0.5 = 6.64$, quindi $n = 7$ ($0.5^6 = 0.0156$, $0.5^7 = 0.0078$). Un RNN con quel fattore dimentica in 7 passi quello che un LSTM con $f = 0.95$ ricorda per 90.
+
+**(d)** Il percorso diretto moltiplica le porte dei passi da 2 a 5:
+
+$$
+\frac{\partial c_5}{\partial c_1} = f_2 f_3 f_4 f_5 = 0.9\cdot 0.8\cdot 1.0\cdot 0.5 = 0.36
+$$
+
+Basta una porta bassa (qui $0.5$) per abbassare il prodotto: una sola valvola chiusa a metà strada fa perdere metà della memoria.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un passo di GRU">
+
+Una cella GRU con un'unità ($m = d = 1$) ha $h_{t-1} = 0.5$ e riceve $x_t = -1$. La porta di aggiornamento ha un peso $2$ su $h_{t-1}$, un peso $1$ su $x_t$ e bias $b_z = 0.5$. Il candidato vale $\tilde{h}_t = 0.8$ (dato).
+
+**(a)** Calcola $z_t$.
+
+**(b)** Calcola $h_t = (1 - z_t)\,h_{t-1} + z_t\,\tilde{h}_t$.
+
+**(c)** Che valore avrebbe $h_t$ se fosse $z_t = 0$? E se fosse $z_t = 1$? Dove si trova $h_t$ rispetto a $h_{t-1}$ e $\tilde{h}_t$?
+
+<Hint>
+
+$h_t$ è una media pesata di $h_{t-1}$ e $\tilde{h}_t$ con pesi $1 - z_t$ e $z_t$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La pre-attivazione è $2\cdot 0.5 + 1\cdot(-1) + 0.5 = 0.5$, quindi
+
+$$
+z_t = \sigma(0.5) = \frac{1}{1 + e^{-0.5}} = \frac{1}{1 + 0.6065} = 0.62246
+$$
+
+**(b)** Il peso del vecchio stato è $1 - z_t = 0.37754$:
+
+$$
+h_t = 0.37754\cdot 0.5 + 0.62246\cdot 0.8 = 0.18877 + 0.49797 = 0.68674 \approx 0.6867
+$$
+
+**(c)** Con $z_t = 0$ si ha $h_t = h_{t-1} = 0.5$: la cella ignora l'ingresso e tiene la memoria. Con $z_t = 1$ si ha $h_t = \tilde{h}_t = 0.8$: sostituzione completa. Poiché i pesi sono non negativi e sommano a 1, $h_t$ sta sempre tra $0.5$ e $0.8$; qui $0.6867$ è più vicino al candidato perché $z_t > 0.5$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Contare i parametri">
+
+Una cella ricorrente ha $d = 10$ ingressi e $m = 20$ unità.
+
+**(a)** Quanti parametri ha una cella RNN semplice? E un GRU? E un LSTM? (Un bias per blocco.)
+
+**(b)** In PyTorch ogni blocco ha *due* vettori di bias. Quanti parametri hanno allora il GRU e l'LSTM?
+
+**(c)** Quanto vale il rapporto tra GRU e LSTM nei due conteggi?
+
+<Hint>
+
+Un blocco ha una matrice $m\times(m+d)$ e un bias di $m$ componenti: $m(m+d+1)$ parametri.
+
+</Hint>
+
+<Solution>
+
+**(a)** Un blocco ha $m(m+d) + m = 20\cdot 30 + 20 = 620$ parametri. La cella semplice ha 1 blocco: $620$. Il GRU ne ha 3: $3\cdot 620 = 1860$. L'LSTM ne ha 4: $4\cdot 620 = 2480$.
+
+**(b)** Con due bias per blocco, un blocco ha $20\cdot 30 + 2\cdot 20 = 640$ parametri: il GRU ne ha $3\cdot 640 = 1920$ e l'LSTM $4\cdot 640 = 2560$ (e la cella semplice $640$).
+
+**(c)** $1860/2480 = 0.75$ e $1920/2560 = 0.75$: in entrambi i conteggi un GRU ha il 75% dei parametri di un LSTM della stessa dimensione, perché ha 3 blocchi invece di 4.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa un passo di LSTM" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `lstm_step(x, h_prev, c_prev, W, b)`. Riceve l'ingresso `x` ($d$ componenti), lo stato nascosto `h_prev` e lo stato di cella `c_prev` ($m$ componenti ciascuno), la matrice `W` di forma $(4m,\ m+d)$ e il bias `b` di $4m$ componenti. Le righe di `W` (e le componenti di `b`) sono in quest'ordine: **oblio $f$, ingresso $i$, uscita $o$, candidato $\tilde c$**. Deve restituire la coppia `(h, c)` del passo $t$.
+
+Il codice calcola già il vettore concatenato $[\mathbf{h}_{t-1}, \mathbf{x}_t]$ e le quattro pre-attivazioni `a`. Tocca a te ricavare le tre sigmoidi e la $\tanh$ dalle quattro fette di `a`, e poi scrivere
+
+$$
+\mathbf{c}_t = \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\tilde{\mathbf{c}}_t, \qquad \mathbf{h}_t = \mathbf{o}_t\odot\tanh(\mathbf{c}_t)
+$$
+
+Premi *Esegui* per provare l'esempio svolto a mano nella lezione (atteso $h = 0.5847$, $c = 1.2966$) e *Verifica* per lanciare i test. I test controllano anche che la funzione non modifichi gli array che riceve: costruisci `c` come un array nuovo.
+
+</CodeExercise>
+
+</ExerciseGroup>

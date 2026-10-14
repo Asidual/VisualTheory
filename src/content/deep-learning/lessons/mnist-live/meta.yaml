@@ -1,0 +1,52 @@
+slug: mnist-live
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Una piccola rete convoluzionale riconosce la cifra che disegni e ti mostra, strato per strato, che cosa si accende: pesi già addestrati, conti fatti nel tuo browser."
+  en: "A small convolutional network recognizes the digit you draw and shows, layer by layer, what lights up: pre-trained weights, computed in your browser."
+prerequisites: [convolution, pooling-cnn, loss-functions]
+knowledge:
+  it:
+    - "Come un kernel scorre su un'immagine e produce una mappa, e come il pooling la riduce (lezioni 4.1 e 4.3)"
+    - "La softmax e l'entropia incrociata a livello intuitivo (lezione 2.1)"
+    - "La differenza tra addestrare una rete e usarla su un dato nuovo"
+  en:
+    - "How a kernel slides over an image to produce a map, and how pooling shrinks it (lessons 4.1 and 4.3)"
+    - "Softmax and cross-entropy at an intuitive level (lesson 2.1)"
+    - "The difference between training a network and using it on new data"
+lab: mnist-live
+videos:
+  - youtubeId: "aircAruvnKk"
+    title: "But what is a neural network? | Deep learning chapter 1"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce proprio l'esempio delle cifre scritte a mano di MNIST: 784 pixel in ingresso, dieci uscite, e che cosa significano i numeri degli strati intermedi. Qui la rete è convoluzionale, ma la struttura ingresso → strati → dieci punteggi è la stessa."
+      en: "Builds exactly the MNIST handwritten-digit example: 784 input pixels, ten outputs, and what the numbers in the intermediate layers mean. Here the network is convolutional, but the structure input → layers → ten scores is the same."
+  - youtubeId: "IHZwWFHWa-w"
+    title: "Gradient descent, how neural networks learn | Deep Learning Chapter 2"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Il seguito sullo stesso esempio MNIST: come si addestra la rete (funzione di costo e discesa del gradiente) e che cosa fanno davvero gli strati intermedi, che di solito non sono i rilevatori ordinati che ci si aspetta. È la fase di addestramento che nel laboratorio è già stata fatta."
+      en: "The sequel on the same MNIST example: how the network is trained (cost function and gradient descent) and what the intermediate layers really do, which are usually not the tidy detectors one hopes for. It is the training phase that the lab has already done."
+  - youtubeId: "FmpDIaiMIeA"
+    title: "How Convolutional Neural Networks work"
+    channel: "Brandon Rohrer"
+    lang: en
+    start: 0
+    why:
+      it: "Segue passo per passo un'immagine in una rete convoluzionale: filtri, ReLU, pooling e strato finale, con un esempio semplice. Utile per rivedere le mappe di attivazione che nel laboratorio compaiono strato per strato."
+      en: "Follows an image step by step through a convolutional network: filters, ReLU, pooling and the final layer, with a simple example. Useful to review the activation maps that the lab shows layer by layer."
+readings:
+  - title: "The MNIST database of handwritten digits (LeCun, Cortes, Burges)"
+    url: "http://yann.lecun.com/exdb/mnist/"
+    kind: article
+  - title: "CNN Explainer (Wang et al., Polo Club of Data Science, 2020)"
+    url: "https://poloclub.github.io/cnn-explainer/"
+    kind: interactive
+  - title: "Dive into Deep Learning - Convolutional Neural Networks (LeNet)"
+    url: "https://d2l.ai/chapter_convolutional-neural-networks/lenet.html"
+    kind: book

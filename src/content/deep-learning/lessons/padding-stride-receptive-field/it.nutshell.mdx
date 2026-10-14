@@ -1,0 +1,7 @@
+Quando un filtro scorre su un'immagine, restano tre domande pratiche: che cosa succede ai bordi, quanto in fretta ci si sposta, quanto lontano «vede» ogni numero dell'uscita. Il **padding** (*padding*) aggiunge un bordo di zeri, così la mappa non si rimpicciolisce e i pixel di margine contano. Lo **stride** (*stride*, passo) fa saltare il filtro di più celle alla volta: l'uscita è più piccola e più veloce da calcolare. Alla fine conta il **campo recettivo** (*receptive field*): quanta parte dell'immagine originale influenza una singola cella dopo più strati.
+
+<Example title="la cartolina forata sul manifesto">
+
+Hai un grande manifesto e una cartolina con un foro di 3 centimetri. Guardi il manifesto attraverso il foro e annoti su un foglio ciò che vedi. Se sposti la cartolina di un centimetro alla volta fai molte annotazioni; se la sposti di due, ne fai la metà. Ai margini il foro esce dal manifesto: incollando attorno un bordo bianco puoi centrarlo anche sulle parole d'angolo. Ora un amico guarda il tuo foglio con un foro uguale: ogni sua annotazione dipende da un pezzo del foglio, che a sua volta dipende da un pezzo più grande del manifesto. Quel pezzo è il suo campo recettivo.
+
+</Example>

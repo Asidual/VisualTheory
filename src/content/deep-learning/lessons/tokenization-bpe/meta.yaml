@@ -1,0 +1,50 @@
+slug: tokenization-bpe
+level: intermediate
+readingMinutes: 30
+oneLiner:
+  it: "Un modello legge numeri, non parole: il BPE impara dal testo i pezzi in cui tagliarlo, incollando passo dopo passo la coppia di simboli più frequente."
+  en: "A model reads numbers, not words: BPE learns from text the pieces to cut it into, gluing together the most frequent pair of symbols, one step at a time."
+prerequisites: [word-embeddings]
+knowledge:
+  it:
+    - "Tabelle di frequenze: contare quante volte compare qualcosa e scegliere il massimo"
+    - "Python di base: dizionari, tuple e cicli (per l'esercizio di codice)"
+  en:
+    - "Frequency tables: counting how often something occurs and picking the maximum"
+    - "Basic Python: dictionaries, tuples and loops (for the code exercise)"
+lab: tokenization-bpe
+videos:
+  - youtubeId: "zduSFxRajkE"
+    title: "Let's build the GPT Tokenizer"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce da zero un tokenizzatore BPE come quello di GPT-2 e GPT-4: l'algoritmo di questa lezione, poi i byte, le espressioni regolari che separano lettere, cifre e punteggiatura, e i token speciali. Lungo (oltre due ore): guarda la prima parte per il BPE e il resto quando ti serve."
+      en: "Builds a BPE tokenizer from scratch like the ones in GPT-2 and GPT-4: the algorithm of this lesson, then bytes, the regular expressions that separate letters, digits and punctuation, and special tokens. Long (over two hours): watch the first part for BPE and the rest when you need it."
+  - youtubeId: "HEikzVL-lZU"
+    title: "Byte Pair Encoding Tokenization"
+    channel: "Hugging Face"
+    lang: en
+    start: 0
+    why:
+      it: "Una versione breve e ordinata dello stesso algoritmo: addestramento delle fusioni su un piccolo corpus con le frequenze e poi tokenizzazione di un testo nuovo, utile per controllare gli esercizi a mano."
+      en: "A short, tidy version of the same algorithm: training the merges on a small corpus with frequencies and then tokenizing a new text, handy for checking the pen-and-paper exercises."
+  - youtubeId: "WO2X3oZEJOA"
+    title: "Glitch Tokens - Computerphile"
+    channel: "Computerphile"
+    lang: en
+    start: 0
+    why:
+      it: "Che cosa succede quando il vocabolario del tokenizzatore e i dati di addestramento del modello non coincidono: token che esistono nel vocabolario ma che il modello non ha quasi mai visto durante l'addestramento. Un esempio concreto di quanto il tokenizzatore sia una parte separata e importante del sistema."
+      en: "What happens when the tokenizer's vocabulary and the model's training data do not match: tokens that exist in the vocabulary but that the model has almost never seen during training. A concrete example of how the tokenizer is a separate and important part of the system."
+readings:
+  - title: "Sennrich, Haddow, Birch - Neural Machine Translation of Rare Words with Subword Units (2016)"
+    url: "https://arxiv.org/abs/1508.07909"
+    kind: article
+  - title: "Hugging Face LLM Course - Byte-Pair Encoding tokenization"
+    url: "https://huggingface.co/learn/llm-course/chapter6/5"
+    kind: course
+  - title: "Karpathy - minbpe: a minimal, clean implementation of byte-level BPE"
+    url: "https://github.com/karpathy/minbpe"
+    kind: article

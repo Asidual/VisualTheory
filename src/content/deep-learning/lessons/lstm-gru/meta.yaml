@@ -1,0 +1,54 @@
+slug: lstm-gru
+level: intermediate
+readingMinutes: 35
+oneLiner:
+  it: "Una cella LSTM o GRU aggiorna la memoria con una moltiplicazione per una porta e una somma, non con una matrice: se la porta di conservazione resta vicina a 1, informazione e gradiente attraversano molti passi quasi intatti."
+  en: "An LSTM or GRU cell updates its memory with a gate multiplication and an addition, not with a matrix: if the keep gate stays close to 1, information and gradient cross many steps almost intact."
+prerequisites: [rnn, vanishing-exploding]
+knowledge:
+  it:
+    - "Lo stato nascosto di una rete ricorrente e come la rete si srotola nel tempo (lezione sulle RNN)"
+    - "Il gradiente come prodotto di molti fattori che svanisce o esplode (lezione sui gradienti che svaniscono)"
+    - "Sigmoide e tanh: forma, intervallo dei valori e derivata"
+    - "Il prodotto elemento per elemento (⊙) e il prodotto matrice-vettore"
+  en:
+    - "The hidden state of a recurrent network and how the network unrolls in time (lesson on RNNs)"
+    - "The gradient as a product of many factors that vanishes or explodes (lesson on vanishing gradients)"
+    - "Sigmoid and tanh: shape, range of values and derivative"
+    - "The element-wise product (⊙) and the matrix-vector product"
+lab: lstm-gru
+videos:
+  - youtubeId: "YCzL96nL7j0"
+    title: "Long Short-Term Memory (LSTM), Clearly Explained"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Passo per passo, con numeri piccoli, mostra come le porte (sigmoide) e il candidato (tanh) aggiornano la memoria a lungo e a breve termine di una cella LSTM: è il calcolo del passo di forward svolto in questa lezione."
+      en: "Step by step and with small numbers, it shows how the gates (sigmoid) and the candidate (tanh) update the long-term and short-term memory of an LSTM cell: the forward step worked out in this lesson."
+  - youtubeId: "8HyCNIVRbSU"
+    title: "Illustrated Guide to LSTM's and GRU's: A step by step explanation"
+    channel: "The AI Hacker"
+    lang: en
+    start: 0
+    why:
+      it: "Animazioni delle stesse equazioni: lo stato nascosto di una RNN, poi le porte di LSTM e GRU, con un confronto tra le due celle. Utile per ritrovare le parti del diagramma del laboratorio."
+      en: "Animations of the same equations: the hidden state of an RNN, then the gates of the LSTM and GRU, with a comparison of the two cells. Handy for recognising the parts of the lab diagram."
+  - youtubeId: "ySEx_Bqxvvo"
+    title: "MIT 6.S191 (2023): Recurrent Neural Networks, Transformers, and Attention"
+    channel: "Alexander Amini"
+    lang: en
+    start: 0
+    why:
+      it: "Una lezione che parte dalle RNN, discute il problema dei gradienti che svaniscono e le celle con porte come l'LSTM, e arriva all'attenzione e ai Transformer: il quadro in cui collocare questa lezione e il modulo 7."
+      en: "A lecture that starts from RNNs, discusses the vanishing-gradient problem and gated cells such as the LSTM, and then moves to attention and Transformers: the big picture around this lesson and module 7."
+readings:
+  - title: "Colah - Understanding LSTM Networks"
+    url: "https://colah.github.io/posts/2015-08-Understanding-LSTMs/"
+    kind: article
+  - title: "Dive into Deep Learning - Long Short-Term Memory (LSTM)"
+    url: "https://d2l.ai/chapter_recurrent-modern/lstm.html"
+    kind: book
+  - title: "Hochreiter, Schmidhuber - Long Short-Term Memory (1997)"
+    url: "https://www.bioinf.jku.at/publications/older/2604.pdf"
+    kind: article

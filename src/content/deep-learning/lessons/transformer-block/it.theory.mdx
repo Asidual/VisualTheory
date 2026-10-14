@@ -1,0 +1,248 @@
+## Intuizione
+
+Nella lezione 7.1 hai visto come i token si scambiano informazione con l'attenzione, nella 7.2 come farlo con più teste in parallelo e nella 7.3 come dare ai token un'idea della posizione. Ma un Transformer non è solo attenzione. L'attenzione sposta informazione *tra* i token; serve anche qualcosa che elabori l'informazione *dentro* ogni token. Il **blocco Transformer** (*Transformer block*) mette insieme i due pezzi:
+
+- **l'attenzione multi-testa mascherata** (*masked multi-head attention*): ogni token raccoglie informazione dai token che lo precedono, sé stesso compreso;
+- **l'MLP** (lezione 1.3): una piccola rete a due strati, applicata a ogni token per conto suo, che rielabora ciò che l'attenzione ha raccolto.
+
+Intorno a ciascuno dei due pezzi ci sono due strumenti già incontrati: una **LayerNorm** (lezione 3.4) all'ingresso, che rimette a posto la scala di ciò che il pezzo legge, e una **connessione residua** (lezione 3.5) all'uscita, che somma il risultato a ciò che c'era già. Il vettore di ogni token, che attraversa tutto il modello, è il **flusso residuo** (*residual stream*): un quaderno comune su cui ogni pezzo legge (una copia normalizzata) e scrive (una somma), senza mai cancellare.
+
+Un modello di linguaggio *decoder-only* (come GPT) è una pila di $L$ blocchi identici nella forma e diversi nei pesi, con in fondo una LayerNorm e uno strato che trasforma il vettore di ogni posizione in una distribuzione sulla parola successiva (lezione 7.5). La regola che lo rende un generatore di testo è la **maschera causale** (*causal mask*): un token non può guardare quelli che vengono dopo.
+
+Nell'anteprima in cima alla pagina muovi lo stadio e guarda il vettore di «gatto» attraversare un blocco: le barre piene sono il vettore in quello stadio e il contorno tratteggiato, dove c'è, è il flusso di prima. Il resto della lezione risponde a tre domande: *dove* si mette la normalizzazione e perché, *che cosa* garantisce la maschera e perché permette di addestrare tutte le posizioni insieme, e *quanti* parametri ha un blocco e dove stanno.
+
+<Callout type="notation">
+
+- Come in 7.1: $n$ token, indici $i,j$ per i token (con $i,j=1,\dots,n$), $d_{\text{model}}$ la dimensione dei vettori. In questa lezione scriviamo $d=d_{\text{model}}$. $\mathbf{X}^{(l)}\in\mathbb{R}^{n\times d}$ è il flusso residuo all'uscita del blocco $l$, con una riga per token: la riga $i$ è $\mathbf{x}_i^{(l)\top}$.
+- L'apice $(l)$ numera i **blocchi** $l=1,\dots,L$ (è l'apice degli strati, come in $\mathbf{W}^{(l)}$). $\mathbf{X}^{(0)}=\mathbf{X}_{\text{emb}}+\mathrm{PE}$ è l'ingresso: embedding dei token più codifica di posizione (lezioni 6.1 e 7.3). $\mathbf{U}^{(l)}$ è il flusso a metà del blocco, dopo l'attenzione e prima dell'MLP.
+- $\operatorname{LN}$ è la LayerNorm applicata a **ogni riga** (lezione 3.4): $\operatorname{LN}(\mathbf{x})=\boldsymbol{\gamma}\odot(\mathbf{x}-\mu)/\sqrt{\sigma^2+\varepsilon}+\boldsymbol{\beta}$, con $\mu,\sigma^2$ media e varianza delle $d$ componenti di $\mathbf{x}$. $\operatorname{MHA}$ è l'attenzione multi-testa della lezione 7.2: $h$ teste con $d_k=d/h$, concatenate e moltiplicate per $\mathbf{W}_O\in\mathbb{R}^{d\times d}$. Punteggi $s_{ij}$, pesi $\alpha_{ij}$ e matrice $\mathbf{A}=(\alpha_{ij})$ sono quelli di 7.1.
+- $\operatorname{MLP}(\mathbf{z})=\mathbf{W}_2^{\top}\varphi(\mathbf{W}_1^{\top}\mathbf{z}+\mathbf{b}_1)+\mathbf{b}_2$ per un vettore $\mathbf{z}\in\mathbb{R}^d$, con $\mathbf{W}_1\in\mathbb{R}^{d\times 4d}$, $\mathbf{W}_2\in\mathbb{R}^{4d\times d}$ e $\varphi$ la GELU (*Gaussian error linear unit*). Come tutte le funzioni per riga, agisce su ogni token separatamente.
+- $\mathbf{M}$ è la **maschera**: $M_{ij}=0$ se $j\le i$ e $M_{ij}=-\infty$ se $j>i$. $\mathcal{V}$ è il vocabolario (lezione 6.1) e $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ la matrice di embedding.
+- $C$ indica un conteggio di parametri: $C_{\text{att}}$, $C_{\text{MLP}}$, $C_{\text{LN}}$ e $C_{\text{blocco}}$ (la lettera $\mathbf{P}$ resta la matrice di permutazione di 7.1).
+- La lettera $h$ è il numero di teste, non un vettore nascosto come nella lezione 5.1. Nel laboratorio $d=8$, $h=2$, $L=2$, $n=5$ e i pesi sono **casuali**: serve a vedere il percorso dei dati, non il significato.
+
+</Callout>
+
+## Formalizzazione
+
+### Le equazioni del blocco
+
+Il blocco ha due sottostrati, e ciascuno ha la forma «leggi una copia normalizzata, calcola, somma al flusso». Per tutti i token insieme:
+
+$$
+\mathbf{U}^{(l)}=\mathbf{X}^{(l-1)}+\operatorname{MHA}\!\big(\operatorname{LN}(\mathbf{X}^{(l-1)})\big),\qquad
+\mathbf{X}^{(l)}=\mathbf{U}^{(l)}+\operatorname{MLP}\!\big(\operatorname{LN}(\mathbf{U}^{(l)})\big)
+$$
+
+Per un singolo token (la riga $i$) le due righe si leggono come due aggiornamenti dello stesso vettore, $\mathbf{x}\leftarrow\mathbf{x}+\operatorname{MHA}(\operatorname{LN}(\mathbf{x}))$ e poi $\mathbf{x}\leftarrow\mathbf{x}+\operatorname{MLP}(\operatorname{LN}(\mathbf{x}))$, ma con una differenza essenziale. La LayerNorm e l'MLP agiscono su ogni riga **separatamente**: il risultato per il token $i$ non dipende dagli altri token. L'**unica** operazione che mescola le righe è l'attenzione. Questa divisione del lavoro è l'idea centrale: l'attenzione comunica tra le posizioni, l'MLP calcola dentro una posizione.
+
+Il modello completo è una pila di questi blocchi, preceduta dall'ingresso e seguita da una LayerNorm finale e da uno strato di uscita. Nel GPT-2 lo strato di uscita riusa la matrice di embedding (pesi *condivisi*, *tied weights*), quindi per la posizione $i$:
+
+$$
+\mathbf{X}^{(0)}=\mathbf{X}_{\text{emb}}+\mathrm{PE},\qquad
+\mathbf{X}^{(l)}=\text{blocco}_l\big(\mathbf{X}^{(l-1)}\big),\qquad
+\hat{\mathbf{p}}_i=\operatorname{softmax}\!\Big(\mathbf{E}\,\operatorname{LN}\big(\mathbf{x}_i^{(L)}\big)\Big)\in\mathbb{R}^{|\mathcal{V}|}
+$$
+
+dove $\hat{\mathbf{p}}_i$ è la stima della distribuzione del token $i+1$ dato tutto quello che c'è fino al token $i$. Come scegliere un token da $\hat{\mathbf{p}}_i$ è il tema della lezione 7.5. Gli ultimi due stadi del diagramma del laboratorio sono proprio la LayerNorm finale e questo strato di uscita. Due dettagli del laboratorio: le posizioni sono sinusoidali (lezione 7.3; il GPT-2 le impara) e l'embedding è moltiplicato per $\sqrt{d}$ prima di sommare la posizione, come nell'articolo originale (Vaswani et al., 2017, §3.4), perché la stessa matrice fa anche da strato di uscita.
+
+### La maschera causale
+
+Nei modelli che generano testo, la matrice dei pesi dell'attenzione si calcola con la maschera $\mathbf{M}$ sommata ai punteggi **prima** della softmax:
+
+$$
+\mathbf{A}=\operatorname{softmax}_{\text{righe}}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}}+\mathbf{M}\right),\qquad
+M_{ij}=\begin{cases}0 & j\le i\\ -\infty & j>i\end{cases}
+$$
+
+Poiché $e^{-\infty}=0$, ogni punteggio mascherato ottiene peso **esattamente** zero e la softmax si distribuisce solo sui token $j\le i$. La matrice $\mathbf{A}$ è *triangolare inferiore*, e ogni riga resta una distribuzione di probabilità: somma 1. La riga del primo token ha un solo elemento non nullo, $\alpha_{11}=1$: il primo token può guardare solo sé stesso. Una riga non è mai interamente mascherata, perché la diagonale ($j=i$) c'è sempre; per questo la softmax non fa mai $0/0$.
+
+Un esempio con i numeri. Il terzo di quattro token ha punteggi $(s_{31},s_{32},s_{33},s_{34})=(1,\ 0,\ 2,\ 5)$. Il quarto è nel futuro e viene mascherato. Restano i primi tre, con esponenziali $e^1=2.718$, $e^0=1$, $e^2=7.389$ che sommano a $11.107$:
+
+$$
+(\alpha_{31},\alpha_{32},\alpha_{33},\alpha_{34})=(0.245,\ 0.090,\ 0.665,\ 0)
+$$
+
+Senza maschera il punteggio $5$ sarebbe il più grande e darebbe al token futuro un peso di $0.930$.
+
+### Il flusso residuo
+
+Se si srotolano le somme dei blocchi (lezione 3.5), il flusso all'uscita è la somma dell'ingresso e di tutti i contributi. Detti $\mathbf{a}_i^{(l)}$ la riga $i$ di $\operatorname{MHA}(\operatorname{LN}(\mathbf{X}^{(l-1)}))$ e $\mathbf{f}_i^{(l)}$ la riga $i$ di $\operatorname{MLP}(\operatorname{LN}(\mathbf{U}^{(l)}))$:
+
+$$
+\mathbf{x}_i^{(L)}=\mathbf{x}_i^{(0)}+\sum_{l=1}^{L}\Big(\mathbf{a}_i^{(l)}+\mathbf{f}_i^{(l)}\Big)
+$$
+
+Elhage e colleghi (2021) ne fanno la chiave di lettura del Transformer: il flusso è un **canale di comunicazione** su cui ogni testa di attenzione e ogni MLP *leggono* e *scrivono*. Un sottostrato di un blocco profondo può leggere ciò che ha scritto uno dei primi, perché quel contributo è ancora nella somma. Come nel diagramma del laboratorio, il sottostrato legge una copia normalizzata e il suo risultato viene sommato al flusso *non normalizzato*: la linea verticale del flusso non passa mai dentro una LayerNorm.
+
+<Callout type="insight">
+
+La somma è esatta, ma i contributi **non** sono indipendenti dal flusso: ogni sottostrato legge $\operatorname{LN}$ della somma parziale, quindi ciò che scrive un blocco dipende da tutto ciò che hanno scritto i blocchi precedenti. L'uguaglianza qui sopra dice *dove finiscono* i contributi (tutti nello stesso vettore), non che si possano calcolare separatamente. Quando si dice «la testa 3 del blocco 5 scrive questa informazione» si legge un contributo $\mathbf{a}_i^{(5)}$ dentro la somma, con la cautela che il suo valore dipende dai blocchi precedenti.
+
+</Callout>
+
+### Pre-LN e post-LN
+
+La posizione della LayerNorm rispetto alla somma non è un dettaglio. Il Transformer originale (Vaswani et al., 2017) usava la forma **post-LN**: si somma e *poi* si normalizza, $\mathbf{x}\leftarrow\operatorname{LN}\big(\mathbf{x}+F(\mathbf{x})\big)$. Il GPT-2 (Radford et al., 2019) e quasi tutti i modelli successivi spostano la LayerNorm *dentro* il ramo, come in questa lezione: **pre-LN**, $\mathbf{x}\leftarrow\mathbf{x}+F\big(\operatorname{LN}(\mathbf{x})\big)$, con una LayerNorm in più dopo l'ultimo blocco. Il punto è lo stesso della lezione 3.5: in pre-LN il cammino della scorciatoia non attraversa nessuna funzione, e la derivata lungo di esso è esattamente $\mathbf{I}$; in post-LN su quel cammino c'è la LayerNorm.
+
+Xiong e colleghi (2020) lo mostrano per i Transformer: in post-LN, all'inizio dell'addestramento, il gradiente atteso sui parametri vicini all'uscita è grande, e per questo serve un *warm-up* del learning rate (lezione 2.6); in pre-LN i gradienti sono ben comportati già all'inizio e si può addestrare anche senza warm-up. Non è l'unico fattore che conta nei modelli reali, ma è la ragione per cui la forma pre-LN è oggi la più diffusa.
+
+### L'MLP come memoria chiave–valore
+
+L'MLP del blocco allarga il vettore da $d$ a $4d$, applica la GELU e lo riporta a $d$. La GELU è $\varphi(z)=z\,\Phi(z)$, con $\Phi$ la funzione di ripartizione della normale standard: una ReLU (lezione 1.2) senza spigolo. Scrivendo la moltiplicazione per colonne e per righe, per un token $\mathbf{z}$:
+
+$$
+\operatorname{MLP}(\mathbf{z})=\sum_{k=1}^{4d}\varphi\big(\mathbf{w}_{1,k}^{\top}\mathbf{z}+b_{1,k}\big)\,\mathbf{w}_{2,k}+\mathbf{b}_2
+$$
+
+dove $\mathbf{w}_{1,k}$ è la colonna $k$ di $\mathbf{W}_1$ e $\mathbf{w}_{2,k}^{\top}$ la riga $k$ di $\mathbf{W}_2$. Ognuno dei $4d$ neuroni intermedi confronta il token con un proprio vettore $\mathbf{w}_{1,k}$ (una «chiave») e, quanto più la corrispondenza è forte, tanto più somma il proprio vettore $\mathbf{w}_{2,k}$ (un «valore») al risultato. Geva e colleghi (2021) propongono di leggere gli MLP dei Transformer come **memorie chiave–valore** e mostrano, su modelli addestrati, che molte chiavi rispondono a schemi riconoscibili del testo. È un'interpretazione empirica, non un teorema, e non tutti i neuroni si lasciano descrivere così; la forma della somma qui sopra, invece, è una semplice riscrittura del prodotto di matrici.
+
+### Impilare i blocchi
+
+Un blocco prende una matrice $n\times d$ e ne restituisce una $n\times d$, quindi si possono impilare quanti se ne vuole: ogni blocco ha la stessa forma ma pesi propri. Alcuni valori di riferimento:
+
+- Transformer originale (*base*): $L=6$ blocchi per lato, $d=512$, $h=8$ teste, MLP di larghezza $2048=4d$ (Vaswani et al., 2017).
+- GPT-2 small: $L=12$, $d=768$, $h=12$, quindi $d_k=64$, finestra di 1024 posizioni, vocabolario di $50\,257$ token.
+- GPT-3 (il modello più grande): $L=96$, $d=12288$, $h=96$ (Brown et al., 2020).
+
+### Encoder, decoder, encoder–decoder
+
+Lo stesso blocco, con piccole varianti, sta in tre famiglie. Un **encoder** (come BERT) non usa la maschera: ogni token vede tutti gli altri, e il risultato è una rappresentazione di ogni token adatta a classificare o a cercare. Un **decoder-only** (GPT, LLaMA e quasi tutti i modelli di linguaggio generativi) usa la maschera causale, ed è quello di questa lezione. Un **encoder–decoder** (il Transformer originale per la traduzione, T5) ha un encoder per la frase di partenza e un decoder con la maschera; il decoder ha un sottostrato in più, l'**attenzione incrociata** (*cross-attention*), in cui le query vengono dal decoder e key e value dall'encoder: è l'evoluzione dell'attenzione della lezione 5.3.
+
+<Callout type="mistake">
+
+Quattro errori frequenti:
+
+- **Mettere la LayerNorm sulla somma in un modello pre-LN.** Nel blocco pre-LN la LayerNorm sta *prima* del sottostrato, dentro il ramo: $\mathbf{x}+F(\operatorname{LN}(\mathbf{x}))$. Scrivere $\operatorname{LN}(\mathbf{x}+F(\mathbf{x}))$ è un altro modello (post-LN), con un addestramento diverso.
+- **Mascherare dopo la softmax.** Azzerare i pesi $\alpha_{ij}$ con $j>i$ *dopo* la softmax lascia righe che non sommano più a 1, e l'output ha la scala sbagliata. La maschera va sommata ai punteggi *prima*, con $-\infty$, così la softmax rinormalizza sui token ammessi.
+- **Usare $0$ al posto di $-\infty$.** Un punteggio mascherato posto a $0$ ha peso $e^0/Z>0$: il token futuro continua a contare. Nell'esempio sopra, con $s_{34}=0$ invece di $-\infty$ il quarto token riceverebbe $0.083$ di attenzione.
+- **Contare male i parametri.** Con un MLP di larghezza $4d$ i due strati hanno $d\cdot 4d$ pesi ciascuno, cioè $8d^2$ in tutto, non $2d^2$; e i bias e le LayerNorm si contano a parte (si veda il Passo 3).
+
+</Callout>
+
+## Derivazione
+
+Qui rispondiamo a quattro domande: (1) perché le dimensioni tornano e i blocchi si possono impilare; (2) quanti parametri ha un blocco, e perché due terzi stanno nell'MLP; (3) perché con la maschera causale l'uscita di una posizione dipende solo dai token precedenti, e che cosa ne segue per l'addestramento; (4) come cresce la scala del flusso in pre-LN e perché in post-LN è sempre la stessa.
+
+### Passo 1: le dimensioni tornano
+
+Segui le forme in un blocco, con $\mathbf{X}^{(l-1)}\in\mathbb{R}^{n\times d}$:
+
+- $\operatorname{LN}(\mathbf{X}^{(l-1)})$: $n\times d$ (la LayerNorm non cambia la forma);
+- $\mathbf{Q},\mathbf{K},\mathbf{V}$ di ogni testa: $n\times d_k$; punteggi e pesi di ogni testa: $n\times n$; la concatenazione delle $h$ teste: $n\times (h\,d_k)=n\times d$; dopo $\mathbf{W}_O$: $n\times d$;
+- somma con $\mathbf{X}^{(l-1)}$: $n\times d$, cioè $\mathbf{U}^{(l)}$;
+- MLP: $(n\times d)(d\times 4d)=n\times 4d$, GELU, $(n\times 4d)(4d\times d)=n\times d$; somma con $\mathbf{U}^{(l)}$: $n\times d$.
+
+Si entra con $n\times d$ e si esce con $n\times d$: ecco perché la somma residua è ben definita (i due addendi hanno la stessa forma) e perché il blocco si può ripetere. L'unica matrice $n\times n$ è quella dell'attenzione.
+
+### Passo 2: il flusso è una somma
+
+Applichiamo le due equazioni del blocco una dopo l'altra. Per ogni token $i$:
+
+$$
+\mathbf{u}_i^{(l)}=\mathbf{x}_i^{(l-1)}+\mathbf{a}_i^{(l)},\qquad \mathbf{x}_i^{(l)}=\mathbf{u}_i^{(l)}+\mathbf{f}_i^{(l)}\quad\Longrightarrow\quad \mathbf{x}_i^{(l)}=\mathbf{x}_i^{(l-1)}+\mathbf{a}_i^{(l)}+\mathbf{f}_i^{(l)}
+$$
+
+Ripetendo per $l=1,\dots,L$, i termini si accumulano uno dopo l'altro e si ottiene la formula del flusso residuo vista sopra, $\mathbf{x}_i^{(L)}=\mathbf{x}_i^{(0)}+\sum_{l}(\mathbf{a}_i^{(l)}+\mathbf{f}_i^{(l)})$. Nessun contributo viene mai moltiplicato per una matrice dopo essere stato scritto: la scorciatoia è l'identità. È questo che rende il flusso un luogo dove l'informazione resta.
+
+### Passo 3: parametri di un blocco
+
+Contiamo uno per uno i numeri che l'addestramento deve imparare, con la convenzione che **ogni trasformazione lineare ha un bias** e **ogni LayerNorm ha $\boldsymbol{\gamma}$ e $\boldsymbol{\beta}$**.
+
+- **Attenzione.** Le quattro matrici $\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V,\mathbf{W}_O$ sono $d\times d$ ciascuna. (Con $h$ teste, ogni testa ha matrici $d\times d_k$, ma $h$ teste insieme fanno $h\,d\,d_k=d^2$ per ciascuna delle tre: $h$ non compare nel conteggio.) Ci sono quattro bias di lunghezza $d$:
+
+$$
+C_{\text{att}}=4d^2+4d
+$$
+
+- **MLP.** $\mathbf{W}_1$ è $d\times 4d$, $\mathbf{W}_2$ è $4d\times d$; i bias sono $\mathbf{b}_1\in\mathbb{R}^{4d}$ e $\mathbf{b}_2\in\mathbb{R}^{d}$:
+
+$$
+C_{\text{MLP}}=d\cdot 4d+4d\cdot d+4d+d=8d^2+5d
+$$
+
+- **LayerNorm.** Due LayerNorm, ciascuna con $\boldsymbol{\gamma}$ e $\boldsymbol{\beta}$ di lunghezza $d$:
+
+$$
+C_{\text{LN}}=2\cdot 2d=4d
+$$
+
+Sommando:
+
+$$
+C_{\text{blocco}}=C_{\text{att}}+C_{\text{MLP}}+C_{\text{LN}}=(4d^2+8d^2)+(4d+5d+4d)=12d^2+13d
+$$
+
+Controllo con $d=4$: $C_{\text{att}}=64+16=80$, $C_{\text{MLP}}=128+20=148$, $C_{\text{LN}}=16$, totale $244=12\cdot 16+13\cdot 4$. Nel laboratorio, con $d=8$, un blocco ha $12\cdot 64+13\cdot 8=872$ parametri e due blocchi $1744$; questa cifra coincide con quella che si ottiene contando uno per uno i numeri presenti nei pesi del modello giocattolo del laboratorio.
+
+**Senza bias** (e senza $\boldsymbol{\beta}$, come nei modelli recenti che usano RMSNorm o LayerNorm senza spostamento) restano $4d^2$, $8d^2$ e $2d$: $C_{\text{blocco}}=12d^2+2d$. La differenza, $11d$, è trascurabile: il conteggio è dominato dai termini in $d^2$.
+
+Poiché i termini in $d^2$ sono $4d^2$ per l'attenzione e $8d^2$ per l'MLP, la quota dell'MLP tende a $8/12=2/3$ e quella dell'attenzione a $1/3$ al crescere di $d$; le LayerNorm sono una frazione minuscola. L'MLP pesa il doppio dell'attenzione semplicemente perché ha **due** matrici da $d\times 4d$, mentre l'attenzione ha quattro matrici da $d\times d$.
+
+### Passo 4: GPT-2 small e un controllo su GPT-3
+
+Per GPT-2 small, $d=768$:
+
+$$
+C_{\text{blocco}}=12\cdot 768^2+13\cdot 768=7\,077\,888+9\,984=7\,087\,872
+$$
+
+di cui $C_{\text{MLP}}=4\,722\,432$, cioè il $66.6\%$, e $C_{\text{att}}=2\,362\,368$, il $33.3\%$; le LayerNorm sono $3\,072$ ($0.04\%$). Con $L=12$ blocchi si hanno $85\,054\,464$ parametri nella pila. Fuori dalla pila ci sono la matrice di embedding $50\,257\cdot 768=38\,597\,376$ (condivisa con l'uscita, contata una volta), la tabella delle posizioni apprese $1024\cdot 768=786\,432$ e la LayerNorm finale $2\cdot 768=1\,536$:
+
+$$
+85\,054\,464+38\,597\,376+786\,432+1\,536=124\,439\,808
+$$
+
+È il «124 milioni» di GPT-2 small: la tabella di embedding e delle posizioni vale il $31.6\%$ del totale, i blocchi il $68.3\%$. Nel laboratorio, scenario *Difficile*, puoi ritrovare tutti questi numeri. Un controllo sull'ordine di grandezza: per GPT-3 ($L=96$, $d=12288$) i soli termini dominanti $12Ld^2$ danno $12\cdot 96\cdot 12288^2\approx 1.74\cdot 10^{11}$, cioè $174$ miliardi, a fronte dei $175$ miliardi dichiarati: il resto è embedding, bias e LayerNorm.
+
+### Passo 5: la maschera e l'addestramento in parallelo
+
+**Proprietà del prefisso.** Con la maschera, il vettore $\mathbf{x}_i^{(l)}$ di un token dipende solo dai token $1,\dots,i$, per ogni blocco $l$. Dimostrazione per induzione su $l$.
+
+- *Base* ($l=0$): $\mathbf{x}_i^{(0)}$ è l'embedding del token $i$ più la sua posizione: dipende solo dal token $i$.
+- *Passo*: supponiamo che $\mathbf{x}_j^{(l-1)}$ dipenda solo dai token $1,\dots,j$. La LayerNorm e l'MLP agiscono su ogni riga separatamente, quindi non aggiungono dipendenze da altri token. In ogni testa, l'output del token $i$ è $\sum_{j}\alpha_{ij}\,\mathbf{v}_j$; poi le teste vengono concatenate e moltiplicate per $\mathbf{W}_O$, operazioni che agiscono sulla riga $i$ da sola. Per la maschera $\alpha_{ij}=0$ esattamente per $j>i$: quei termini sono $0\cdot\mathbf{v}_j=\mathbf{0}$, *qualunque* sia il valore di $\mathbf{v}_j$. Restano i termini $j\le i$: key e value $\mathbf{k}_j,\mathbf{v}_j$ vengono da $\operatorname{LN}(\mathbf{x}_j^{(l-1)})$, che per ipotesi dipende solo dai token $1,\dots,j$, e la query $\mathbf{q}_i$ viene dal token $i$. Poiché $j\le i$, tutto dipende al più dai token $1,\dots,i$. Quindi $\mathbf{x}_i^{(l)}$ dipende solo dai token $1,\dots,i$. $\square$
+
+Conseguenza che si vede nel laboratorio: cambiare l'ultima parola non tocca i vettori delle altre, *cifra per cifra* in ogni stadio (la differenza $\Delta$ vale esattamente $0$); cambiare una parola più in là cambia quella e tutte le successive, perché ognuna le assegna un peso $\alpha_{ij}>0$ (la softmax non dà mai peso nullo a un punteggio finito). Senza maschera la proprietà cade: ogni token legge tutti gli altri e cambia tutto.
+
+**Addestramento su tutte le posizioni insieme.** Un modello di linguaggio impara a prevedere il token successivo. Data una sequenza $t_1,\dots,t_n$, l'obiettivo è
+
+$$
+\mathcal{L}=-\frac{1}{n-1}\sum_{i=1}^{n-1}\log \hat{p}_i(t_{i+1})
+$$
+
+dove $\hat{p}_i(t_{i+1})$ è la probabilità che il modello assegna al token vero $t_{i+1}$ nella posizione $i$. Grazie alla proprietà del prefisso, **un solo passaggio in avanti** su tutta la sequenza produce le $n-1$ previsioni, e ciascuna è corretta come se il modello avesse visto solo il suo prefisso: la posizione $i$ non ha mai accesso a $t_{i+1}$. È quanto serve per calcolare la loss di $n-1$ esempi $(t_{\le i}\mapsto t_{i+1})$ al costo di un solo passaggio in avanti. Senza la maschera il compito sarebbe banale e inutile: la posizione $i$ potrebbe leggere $t_{i+1}$ e copiarlo. Durante la generazione, la stessa proprietà dice che aggiungere un token in fondo non cambia i vettori di quelli già calcolati, e si possono riusare (lezione 7.7).
+
+### Passo 6: la scala del flusso, pre-LN contro post-LN
+
+Con $\boldsymbol{\gamma}=\mathbf{1}$, $\boldsymbol{\beta}=\mathbf{0}$ e $\varepsilon=0$, un vettore non costante normalizzato ha media $0$ e varianza $1$ sulle $d$ componenti, quindi $\sum_k\hat{x}_k^2=d$ e la sua norma vale **sempre** $\sqrt{d}$ (con $\varepsilon>0$, come nel laboratorio, un po' meno). Un esempio con $d=4$ e $\mathbf{x}=(1,2,3,6)$: $\mu=3$, $\sigma^2=3.5$, $\sigma=1.871$, e
+
+$$
+\operatorname{LN}(\mathbf{x})=(-1.069,\ -0.535,\ 0,\ 1.604),\qquad \|\operatorname{LN}(\mathbf{x})\|=2=\sqrt{4}
+$$
+
+mentre $\|\mathbf{x}\|=\sqrt{50}=7.071$. Sia $F=(0.5,\ 0.5,\ -1,\ 0)$ il risultato di un sottostrato.
+
+- **Post-LN**: $\operatorname{LN}(\mathbf{x}+F)$. Il vettore $\mathbf{x}+F=(1.5,\ 2.5,\ 2,\ 6)$ ha media $3$ e varianza $3.125$, e dopo la normalizzazione vale $(-0.849,\ -0.283,\ -0.566,\ 1.697)$: norma $2$. Dopo ogni sottostrato il flusso torna a norma $\sqrt{d}$, e l'informazione sulla scala che aveva prima è cancellata.
+- **Pre-LN**: $\mathbf{x}+F=(1.5,\ 2.5,\ 2,\ 6)$ senza nessuna normalizzazione: norma $\sqrt{48.5}=6.964$. Il flusso conserva ciò che aveva e accumula.
+
+In pre-LN, perciò, il flusso *cresce* col numero di sottostrati. Se i contributi sono approssimativamente ortogonali tra loro, i quadrati delle norme si sommano, $\|\mathbf{x}^{(L)}\|^2\approx\|\mathbf{x}^{(0)}\|^2+\sum_{l}\big(\|\mathbf{a}^{(l)}\|^2+\|\mathbf{f}^{(l)}\|^2\big)$, e la norma cresce come la radice del numero di sottostrati. Nel laboratorio (pesi casuali, scenario *Facile*) il flusso di «gatto» passa da norma $1.63$ a $5.31$ in due blocchi, senza che nessuno strato lo riscali. Per questo motivo i blocchi più profondi, in pre-LN, scrivono contributi *relativamente* più piccoli del flusso che già c'è, e la LayerNorm finale riporta il vettore a una scala fissa prima dello strato di uscita.
+
+## Quando le cose vanno storte
+
+**Il laboratorio non ha imparato nulla.** I pesi sono casuali: le probabilità dell'ultimo stadio, i pesi dell'attenzione e i vettori non significano niente. Mostrano il percorso dei dati, che è identico in un modello addestrato; ciò che cambia in un modello addestrato è *quali* numeri escono, non *come* si calcolano.
+
+**Il costo dell'attenzione.** La matrice dei punteggi ha $n^2$ elementi per ogni testa e per ogni blocco: raddoppiare la lunghezza del testo quadruplica quel costo. Il resto del blocco (LayerNorm, MLP) costa invece proporzionalmente a $n$. Gran parte dell'ingegneria dei modelli moderni mira a ridurre il costo dell'attenzione (lezione 7.7).
+
+**Le convenzioni non sono leggi.** L'MLP largo $4d$, la GELU, i bias e la LayerNorm sono scelte del GPT-2. Varianti diffuse usano altre attivazioni con tre matrici invece di due (e quindi una larghezza intermedia diversa da $4d$), la RMSNorm al posto della LayerNorm, e nessun bias: il conteggio $12d^2+13d$ vale per la convenzione di questa lezione e va ricalcolato per un'altra.
+
+**Interpretare i singoli pezzi.** Dire «questo MLP ricorda i fatti» o «questa testa copia l'ultimo token» è un modo di leggere i pesi, utile per capire (lezione 9.4), non una descrizione completa del calcolo.
+
+## Riepilogo
+
+- Un **blocco Transformer** pre-LN ha due sottostrati: $\mathbf{U}=\mathbf{X}+\operatorname{MHA}(\operatorname{LN}(\mathbf{X}))$ e poi $\mathbf{X}'=\mathbf{U}+\operatorname{MLP}(\operatorname{LN}(\mathbf{U}))$. L'attenzione è l'unica operazione che mescola i token; LayerNorm e MLP agiscono su ogni token separatamente.
+- Il **flusso residuo** è un canale: ogni sottostrato legge una copia normalizzata e somma il proprio risultato al flusso non normalizzato, che quindi è la somma dell'ingresso e di tutti i contributi.
+- Il blocco ha la stessa forma $n\times d$ in ingresso e in uscita, quindi si impila $L$ volte; in fondo una LayerNorm finale e uno strato di uscita danno la distribuzione sulla parola successiva.
+- La **maschera causale** somma $-\infty$ ai punteggi con $j>i$ prima della softmax: i pesi diventano esattamente zero, la matrice $\mathbf{A}$ è triangolare inferiore e ogni riga resta una distribuzione. Ne segue che il vettore di un token dipende solo dai token precedenti, e un solo passaggio calcola le $n-1$ previsioni dell'addestramento.
+- **Pre-LN contro post-LN**: il Transformer originale normalizzava dopo la somma; il GPT-2 e i modelli successivi normalizzano dentro il ramo. In pre-LN il cammino residuo è libero e l'addestramento è più stabile (Xiong et al., 2020); in post-LN il flusso torna a norma $\sqrt{d}$ a ogni passo.
+- Un blocco con MLP largo $4d$ e bias ha $12d^2+13d$ parametri: $4d^2+4d$ nell'attenzione, $8d^2+5d$ nell'MLP, $4d$ nelle due LayerNorm. Con $d=768$ fa $7\,087\,872$, due terzi nell'MLP; GPT-2 small con embedding e posizioni arriva a $124\,439\,808$.
+- Si impila un blocco su un altro; il passo dopo è scegliere il token dalla distribuzione (**7.5 Generazione**), poi capire come si addestra un modello su tutto il testo (**7.6 Addestramento degli LLM**).

@@ -1,0 +1,7 @@
+In this lesson you use a real neural network. You draw a digit and the network tells you which number it thinks it sees, giving a **probability** to each of the ten digits. It is not a simulation: a small convolutional network, already **trained** on 60,000 handwritten digits, runs in your browser. Training means adjusting its inner numbers until it makes few mistakes; using it, as you do here, only means doing arithmetic with numbers that stay fixed. You will also be able to look inside the network, layer by layer, and see why it gets confused when the digit is unlike the ones it has already seen.
+
+<Example title="the envelope reader">
+
+A clerk learns to read the numbers on envelopes by looking at a thousand of them, all written upright and in the middle. Then the training ends: from that moment he works, and in front of every envelope he applies only what he has learned, without changing his mind. If an envelope arrives with a tiny number in a corner, he answers anyway, perhaps with confidence, but he is more likely to be wrong, because he has never seen a number like that. The network does the same: what it has learned holds for digits similar to the training ones.
+
+</Example>

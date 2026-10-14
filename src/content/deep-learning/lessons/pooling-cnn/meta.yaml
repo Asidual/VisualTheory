@@ -1,0 +1,44 @@
+slug: pooling-cnn
+level: base
+readingMinutes: 35
+oneLiner:
+  it: "Il pooling riassume ogni finestra con un numero e dimezza le mappe; poi l'appiattimento e uno strato completamente connesso trasformano le feature in punteggi di classe."
+  en: "Pooling summarizes each window with one number and halves the maps; flatten and a fully connected layer then turn the features into class scores."
+prerequisites: [convolution, padding-stride-receptive-field, mlp]
+knowledge:
+  it:
+    - "Convoluzione, kernel e mappa delle feature (lezione 4.1)"
+    - "Dimensione dell'uscita di una convoluzione con padding e passo (lezione 4.2)"
+    - "Strato completamente connesso: matrice dei pesi, bias e conteggio dei parametri (lezione 1.3)"
+  en:
+    - "Convolution, kernels and feature maps (lesson 4.1)"
+    - "Output size of a convolution with padding and stride (lesson 4.2)"
+    - "Fully connected layer: weight matrix, bias and parameter counting (lesson 1.3)"
+lab: pooling-cnn
+videos:
+  - youtubeId: "HGwBXDKFk9I"
+    title: "Neural Networks Part 8: Image Classification with Convolutional Neural Networks (CNNs)"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Segue una piccola CNN dall'immagine alla classe: filtro, ReLU, max pooling e strato finale, con un esempio numerico lento da confrontare con la pipeline del laboratorio."
+      en: "Follows a small CNN from image to class: filter, ReLU, max pooling and the final layer, with a slow numerical example to compare with the lab's pipeline."
+  - youtubeId: "8oOgPUO-TBY"
+    title: "C4W1L09 Pooling Layers"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng definisce max e average pooling con iperparametri (finestra e passo), mostra le formule delle dimensioni e ricorda che il pooling non ha parametri da imparare."
+      en: "Andrew Ng defines max and average pooling with their hyperparameters (window and stride), shows the output-size formulas and notes that pooling has no learnable parameters."
+readings:
+  - title: "Dive into Deep Learning - Pooling"
+    url: "https://d2l.ai/chapter_convolutional-neural-networks/pooling.html"
+    kind: book
+  - title: "Dive into Deep Learning - Convolutional Neural Networks (LeNet)"
+    url: "https://d2l.ai/chapter_convolutional-neural-networks/lenet.html"
+    kind: book
+  - title: "LeCun, Bottou, Bengio, Haffner - Gradient-Based Learning Applied to Document Recognition (1998)"
+    url: "http://yann.lecun.com/exdb/publis/pdf/lecun-98.pdf"
+    kind: article

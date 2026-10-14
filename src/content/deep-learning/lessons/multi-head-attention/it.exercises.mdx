@@ -1,0 +1,270 @@
+import starter from './code/mha.starter.py?raw';
+import solution from './code/mha.solution.py?raw';
+import tests from './code/mha.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Perché l'attenzione usa $h$ teste in parallelo invece di una sola testa larga?"
+  options={[
+    {
+      text: "Perché ogni testa ha la propria softmax: relazioni diverse (per esempio «parola precedente» e «stessa parola») possono avere ciascuna la propria distribuzione di pesi, invece di sommare i punteggi in un'unica distribuzione dove competono.",
+      correct: true,
+      explanation: "Giusto: una testa larga calcola $\\sum_m \\mathbf{q}_{i,m}^{\\top}\\mathbf{k}_{j,m}$, cioè somma i punteggi dei sottospazi prima di un'unica softmax. Con $h$ teste le $h$ distribuzioni restano separate e poi le uscite si concatenano."
+    },
+    {
+      text: "Perché con più teste il modello ha molti più parametri e quindi è più potente.",
+      explanation: "No: con $d_k = d_{\\text{model}}/h$ il numero di parametri è $4d_{\\text{model}}^2$ (più i bias) per qualsiasi $h$. Il vantaggio non viene da parametri in più."
+    },
+    {
+      text: "Perché una sola testa non può calcolare il prodotto $\\mathbf{Q}\\mathbf{K}^{\\top}$ quando $d_{\\text{model}}$ è grande.",
+      explanation: "No: il prodotto si calcola benissimo anche con $h = 1$ (è la lezione 7.1). Il problema è che esiste una sola distribuzione di pesi per token."
+    },
+    {
+      text: "Perché la media delle uscite delle teste riduce il rumore nei pesi di attenzione.",
+      explanation: "No: le uscite non si mediano, si affiancano (concatenazione) e poi $\\mathbf{W}_O$ le mescola. Lo scopo è tenere separati schemi diversi, non ridurre il rumore."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una sequenza ha $n = 6$ token, con $d_{\text{model}} = 64$ e $h = 8$ teste ($d_k = d_v = 8$). Quali forme hanno i tensori di una testa e la concatenazione?"
+  options={[
+    {
+      text: "$\\mathbf{Q}_m$: $6\\times 8$; $\\mathbf{A}_m$: $6\\times 6$; $\\mathrm{head}_m$: $6\\times 8$; concatenazione: $6\\times 64$.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{Q}_m = \\mathbf{X}\\mathbf{W}_{Q,m}$ è $(6\\times 64)(64\\times 8) = 6\\times 8$; $\\mathbf{Q}_m\\mathbf{K}_m^{\\top}$ è $(6\\times 8)(8\\times 6) = 6\\times 6$; $\\mathbf{A}_m\\mathbf{V}_m$ è $(6\\times 6)(6\\times 8) = 6\\times 8$; otto teste affiancate danno $6\\times 64$."
+    },
+    {
+      text: "$\\mathbf{Q}_m$: $6\\times 64$; $\\mathbf{A}_m$: $6\\times 6$; $\\mathrm{head}_m$: $6\\times 64$; concatenazione: $6\\times 512$.",
+      explanation: "No: questo sarebbe il caso in cui ogni testa mantiene $d_k = d_{\\text{model}}$. Nell'attenzione standard $d_k = d_{\\text{model}}/h = 8$."
+    },
+    {
+      text: "$\\mathbf{Q}_m$: $8\\times 8$; $\\mathbf{A}_m$: $8\\times 8$; $\\mathrm{head}_m$: $8\\times 8$; concatenazione: $8\\times 64$.",
+      explanation: "No: le matrici hanno una riga per token ($n = 6$), non per testa. Il numero di teste $h$ compare solo nell'ampiezza della concatenazione."
+    },
+    {
+      text: "$\\mathbf{Q}_m$: $6\\times 8$; $\\mathbf{A}_m$: $8\\times 8$; $\\mathrm{head}_m$: $6\\times 8$; concatenazione: $6\\times 8$.",
+      explanation: "No: $\\mathbf{A}_m$ ha una riga e una colonna per token, quindi è $6\\times 6$; e la concatenazione di $h = 8$ blocchi larghi 8 ha $64$ colonne, non $8$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Si passa da $h = 8$ a $h = 16$ teste, con $d_{\text{model}} = 512$ e $d_k = d_{\text{model}}/h$ (e $n$ fisso). Quali affermazioni sono vere?"
+  options={[
+    {
+      text: "$d_k$ si dimezza, da 64 a 32.",
+      correct: true,
+      explanation: "Corretto: $512/8 = 64$ e $512/16 = 32$."
+    },
+    {
+      text: "I pesi di attenzione da tenere in memoria raddoppiano.",
+      correct: true,
+      explanation: "Corretto: servono $h$ matrici $n\\times n$, quindi $h\\,n^2$ numeri: il doppio con $h = 16$."
+    },
+    {
+      text: "Il numero di parametri raddoppia.",
+      explanation: "Falso: resta $4\\cdot 512^2 + 4\\cdot 512 = 1\\,050\\,624$. Ogni testa è più stretta nella stessa misura in cui le teste sono più numerose."
+    },
+    {
+      text: "Le moltiplicazioni-somme per i punteggi $\\mathbf{Q}_m\\mathbf{K}_m^{\\top}$ (in tutte le teste) raddoppiano.",
+      explanation: "Falso: ogni testa costa $n^2 d_k$ e ce ne sono $h$, quindi $h\\,n^2 d_k = n^2 d_{\\text{model}}$, indipendente da $h$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Che cosa fa la proiezione d'uscita $\mathbf{W}_O$?"
+  options={[
+    {
+      text: "Moltiplica la concatenazione delle teste ($n\\times h d_v$) e mescola le colonne delle teste diverse, riportando tutto a $d_{\\text{model}}$ colonne; equivale a sommare i contributi $\\mathrm{head}_m\\mathbf{W}_{O,m}$.",
+      correct: true,
+      explanation: "Giusto: tagliando $\\mathbf{W}_O$ in blocchi di righe, il prodotto a blocchi dà $\\sum_m \\mathrm{head}_m\\mathbf{W}_{O,m}$: ogni testa viene portata nello spazio comune e i contributi si sommano."
+    },
+    {
+      text: "Calcola i pesi di attenzione di ogni testa, al posto della softmax.",
+      explanation: "No: i pesi vengono da $\\operatorname{softmax}(\\mathbf{Q}_m\\mathbf{K}_m^{\\top}/\\sqrt{d_k})$, prima della concatenazione. $\\mathbf{W}_O$ agisce dopo."
+    },
+    {
+      text: "Viene applicata a ciascuna testa separatamente, prima di concatenare, per ridurre $d_v$.",
+      explanation: "No: si applica una sola volta, alla concatenazione già fatta. La riduzione di dimensione per testa è fatta da $\\mathbf{W}_{V,m}$ (e $\\mathbf{W}_{Q,m}$, $\\mathbf{W}_{K,m}$)."
+    },
+    {
+      text: "È superflua quando $h\\,d_v = d_{\\text{model}}$, perché la concatenazione ha già la dimensione giusta.",
+      explanation: "No: avere la dimensione giusta non basta. Senza $\\mathbf{W}_O$ ogni gruppo di $d_v$ colonne dell'uscita dipende da una sola testa; la moltiplicazione le mescola."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un'analisi trova che, in un modello addestrato, una testa dà in media il 70% del suo peso alla parola precedente. Che cosa si può concludere con prudenza?"
+  options={[
+    {
+      text: "Che quella testa ha un comportamento di tipo «parola precedente» e che è una buona candidata a un ruolo preciso; per dire che causa un comportamento del modello servono interventi, per esempio disattivarla e misurare che cosa cambia.",
+      correct: true,
+      explanation: "Giusto: una mappa di attenzione dice da dove l'informazione può arrivare, non che quella testa la usi in modo decisivo. Le prove causali vengono da interventi come l'ablazione."
+    },
+    {
+      text: "Che il modello capisce la grammatica grazie a quella testa.",
+      explanation: "No: è un salto troppo grande. La mappa descrive un pattern di pesi, non spiega da sola che cosa «capisce» il modello."
+    },
+    {
+      text: "Che tutte le teste dello stesso strato fanno la stessa cosa.",
+      explanation: "No: nulla lo impone, anzi le teste partono da inizializzazioni casuali diverse e in generale si specializzano su cose diverse."
+    },
+    {
+      text: "Che la testa si può rimuovere senza conseguenze, perché guarda solo la parola vicina.",
+      explanation: "No: in alcuni modelli molte teste si possono togliere con poca perdita, ma non si può dedurre dalla sola mappa che una testa specifica sia inutile. Va misurato."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Le forme di una multi-head attention">
+
+Un livello di attenzione a più teste elabora $n = 10$ token con $d_{\text{model}} = 512$ e $h = 8$ teste, con $d_k = d_v = d_{\text{model}}/h$.
+
+**(a)** Quanto vale $d_k$? Che forma hanno $\mathbf{Q}_m$, $\mathbf{K}_m$, $\mathbf{V}_m$ di una testa?
+
+**(b)** Che forma hanno $\mathbf{A}_m$, $\mathrm{head}_m$, la concatenazione, $\mathbf{W}_O$ e l'uscita?
+
+**(c)** Quanti parametri hanno $\mathbf{W}_Q$, $\mathbf{W}_K$, $\mathbf{W}_V$, $\mathbf{W}_O$ e quanti bias ci sono? Quanti parametri in totale?
+
+**(d)** Ripeti (a)–(c) con $h = 16$: che cosa cambia e che cosa no? Quanti pesi di attenzione si tengono in memoria con $h = 8$ e con $h = 16$?
+
+**(e)** Quanti parametri avrebbero le quattro matrici se ognuna delle $8$ teste mantenesse $d_k = 512$?
+
+<Hint>
+
+$\mathbf{W}_Q$ completa è l'unione delle $h$ matrici $\mathbf{W}_{Q,m}$ di forma $d_{\text{model}}\times d_k$. I pesi di attenzione sono $h$ matrici $n\times n$. I bias sono uno per ogni colonna di $\mathbf{Q}$, $\mathbf{K}$, $\mathbf{V}$ e uno per ogni colonna dell'uscita.
+
+</Hint>
+
+<Solution>
+
+**(a)** $d_k = d_v = 512/8 = 64$. Ogni testa ha $\mathbf{Q}_m$, $\mathbf{K}_m$, $\mathbf{V}_m$ di forma $10\times 64$.
+
+**(b)** $\mathbf{A}_m$ è $(10\times 64)(64\times 10) = 10\times 10$ (la softmax non cambia la forma). $\mathrm{head}_m = \mathbf{A}_m\mathbf{V}_m$ è $(10\times 10)(10\times 64) = 10\times 64$. La concatenazione di $8$ teste è $10\times(8\cdot 64) = 10\times 512$. $\mathbf{W}_O$ è $512\times 512$ e l'uscita è $(10\times 512)(512\times 512) = 10\times 512$.
+
+**(c)** $\mathbf{W}_Q$ è l'insieme di $8$ blocchi $512\times 64$, quindi $512\times 512 = 262\,144$ elementi (infatti $8\cdot 512\cdot 64 = 262\,144$). Lo stesso per $\mathbf{W}_K$, $\mathbf{W}_V$ e $\mathbf{W}_O$. Senza bias: $4\cdot 262\,144 = 1\,048\,576$. I bias sono $512$ per ciascuna delle quattro proiezioni: $4\cdot 512 = 2048$. Totale
+
+$$
+4\cdot 512^2 + 4\cdot 512 = 1\,048\,576 + 2048 = 1\,050\,624
+$$
+
+**(d)** Con $h = 16$: $d_k = 512/16 = 32$ e $\mathbf{Q}_m$, $\mathbf{K}_m$, $\mathbf{V}_m$, $\mathrm{head}_m$ sono $10\times 32$; $\mathbf{A}_m$ resta $10\times 10$; la concatenazione è $10\times(16\cdot 32) = 10\times 512$ e $\mathbf{W}_O$ resta $512\times 512$. I parametri **non cambiano**: $1\,050\,624$. I pesi di attenzione da tenere in memoria sono $h\,n^2$: $8\cdot 100 = 800$ con $h = 8$ e $16\cdot 100 = 1600$ con $h = 16$ (il doppio). Anche le moltiplicazioni-somme di $\mathbf{Q}_m\mathbf{K}_m^{\top}$ restano uguali: con $h = 8$ sono $8\cdot 100\cdot 64 = 51\,200$, con $h = 16$ sono $16\cdot 100\cdot 32 = 51\,200$, cioè $n^2 d_{\text{model}}$.
+
+**(e)** Con $d_k = d_v = 512$ per ogni testa, $\mathbf{W}_Q$ sarebbe $512\times 4096 = 2\,097\,152$ elementi (con $4096 = 8\cdot 512$ colonne), e lo stesso $\mathbf{W}_K$, $\mathbf{W}_V$; $\mathbf{W}_O$ sarebbe $4096\times 512 = 2\,097\,152$. In totale $4\cdot 2\,097\,152 = 8\,388\,608$ senza bias: otto volte i $1\,048\,576$ di prima. Dividere $d_k = d_{\text{model}}/h$ è ciò che tiene fisso il costo.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Due teste a mano">
+
+Due token hanno $d_{\text{model}} = 4$, $h = 2$ (quindi $d_k = d_v = 2$) e
+
+$$
+\mathbf{X} = \begin{pmatrix} 1 & 0 & 2 & 0 \\ 0 & 1 & 0 & 2 \end{pmatrix}
+$$
+
+Per semplicità $\mathbf{W}_Q = \mathbf{W}_K = \mathbf{W}_V = \mathbf{W}_O = \mathbf{I}_4$, quindi $\mathbf{Q} = \mathbf{K} = \mathbf{V} = \mathbf{X}$.
+
+**(a)** Quali colonne usano la testa 1 e la testa 2? Scrivi $\mathbf{Q}_1$ e $\mathbf{Q}_2$.
+
+**(b)** Calcola i pesi $\alpha_{11}, \alpha_{12}$ del primo token nella testa 1 e nella testa 2.
+
+**(c)** Calcola l'uscita della prima riga della concatenazione e di $\operatorname{MultiHead}(\mathbf{X})$.
+
+**(d)** Confronta con una sola testa ($h = 1$, $d_k = 4$): pesi e uscita del primo token.
+
+<Hint>
+
+Usa $e^{0.7071}\approx 2.0281$ e $e^{2.8284}\approx 16.919$. Con $\mathbf{W}_O = \mathbf{I}$ l'uscita coincide con la concatenazione. Per $h = 1$ il punteggio è $\mathbf{q}_1^{\top}\mathbf{k}_j/\sqrt{4}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La testa 1 usa le colonne 1–2 e la testa 2 le colonne 3–4:
+
+$$
+\mathbf{Q}_1 = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix},\qquad \mathbf{Q}_2 = \begin{pmatrix} 2 & 0 \\ 0 & 2 \end{pmatrix}
+$$
+
+e lo stesso per $\mathbf{K}_m$ e $\mathbf{V}_m$.
+
+**(b)** Testa 1: $\mathbf{Q}_1\mathbf{K}_1^{\top} = \mathbf{I}_2$, quindi la prima riga di punteggi è $(1, 0)/\sqrt{2} = (0.7071, 0)$. Esponenziali: $2.0281$ e $1$, somma $3.0281$. Pesi $\alpha_{11} = 2.0281/3.0281 \approx 0.6698$, $\alpha_{12} \approx 0.3302$. Testa 2: $\mathbf{Q}_2\mathbf{K}_2^{\top} = 4\mathbf{I}_2$, punteggi $(4, 0)/\sqrt{2} = (2.8284, 0)$, esponenziali $16.919$ e $1$, somma $17.919$: $\alpha_{11} \approx 0.9442$, $\alpha_{12} \approx 0.0558$. La testa 2 è molto più decisa perché i suoi vettori sono più lunghi.
+
+**(c)** Riga 1 di $\mathrm{head}_1$: $0.6698\,(1, 0) + 0.3302\,(0, 1)$, cioè $(0.6698,\ 0.3302)$. Riga 1 di $\mathrm{head}_2$: $0.9442\,(2, 0) + 0.0558\,(0, 2)$, cioè $(1.8884,\ 0.1116)$. La riga 1 della concatenazione è
+
+$$
+(0.6698,\ 0.3302,\ 1.8884,\ 0.1116)
+$$
+
+e poiché $\mathbf{W}_O = \mathbf{I}$ è anche la riga 1 di $\operatorname{MultiHead}(\mathbf{X})$.
+
+**(d)** Con una testa sola i punteggi del primo token sono $\mathbf{q}_1^{\top}\mathbf{k}_j/\sqrt{4}$: con $\mathbf{q}_1 = (1, 0, 2, 0)$ si ha $\mathbf{q}_1^{\top}\mathbf{k}_1 = 1 + 4 = 5$ e $\mathbf{q}_1^{\top}\mathbf{k}_2 = 0$, quindi punteggi $(2.5, 0)$ e pesi $\alpha_{11} = 1/(1 + e^{-2.5}) \approx 0.9241$, $\alpha_{12} \approx 0.0759$. L'uscita è
+
+$
+0.9241\,(1, 0, 2, 0) + 0.0759\,(0, 1, 0, 2) \approx (0.9241,\ 0.0759,\ 1.8483,\ 0.1517)
+$
+
+Con due teste il primo blocco ha pesi $0.67/0.33$ e il secondo $0.94/0.06$; con una testa sola entrambi i blocchi condividono la stessa distribuzione $0.92/0.08$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Che cosa cresce con h">
+
+Un livello ha $n = 2048$ token e $d_{\text{model}} = 1024$.
+
+**(a)** Quanti parametri ha (con bias)? Dipendono da $h$?
+
+**(b)** Quante moltiplicazioni-somme servono per calcolare $\mathbf{Q}_m\mathbf{K}_m^{\top}$ in tutte le teste, con $h = 8$ e con $h = 16$?
+
+**(c)** Quanti pesi di attenzione ($h$ matrici $n\times n$) si tengono in memoria con $h = 8$ e con $h = 16$? Quanti MiB sono se ogni numero occupa 2 byte?
+
+**(d)** Con $h = 16$, che cosa succede ai pesi di attenzione se $n$ raddoppia a 4096?
+
+<Hint>
+
+Ogni testa costa $n^2 d_k$ moltiplicazioni-somme per i punteggi. $1\ \text{MiB} = 2^{20}$ byte.
+
+</Hint>
+
+<Solution>
+
+**(a)** $4\cdot 1024^2 = 4\,194\,304$ elementi nelle matrici e $4\cdot 1024 = 4096$ bias: $4\,198\,400$ parametri. **Non** dipendono da $h$.
+
+**(b)** Con $h = 8$: $d_k = 128$ e il costo è $8\cdot 2048^2\cdot 128 = 4\,294\,967\,296$. Con $h = 16$: $d_k = 64$ e $16\cdot 2048^2\cdot 64 = 4\,294\,967\,296$. È lo stesso numero, $n^2 d_{\text{model}} = 2048^2\cdot 1024 = 2^{32}$.
+
+**(c)** $8\cdot 2048^2 = 33\,554\,432$ pesi con $h = 8$ e $16\cdot 2048^2 = 67\,108\,864$ con $h = 16$. A 2 byte per numero sono $67\,108\,864$ e $134\,217\,728$ byte, cioè $64$ MiB e $128$ MiB (per strato e per sequenza).
+
+**(d)** Cresce con $n^2$: $16\cdot 4096^2 = 268\,435\,456$ pesi, quattro volte quelli di $n = 2048$, cioè $512$ MiB a 2 byte per numero. Per questo i metodi per sequenze lunghe (lezione 7.7) attaccano proprio $n^2$ e $h$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa la multi-head attention" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `multi_head_attention(X, WQ, WK, WV, WO, h)`. Riceve `X` di forma `(n, d_model)`, quattro matrici `(d_model, d_model)` e il numero di teste `h`; restituisce la coppia `(output, weights)`, dove `output` ha forma `(n, d_model)` e `weights` ha forma `(h, n, n)`.
+
+Nello scheletro sono già calcolati `Q = X @ WQ`, `K`, `V` e `d_k`. Mancano tre passi: tagliare `Q`, `K`, `V` in `h` blocchi di `d_k` colonne (con `reshape(n, h, d_k)` e `transpose`), calcolare per ogni testa punteggi, softmax per righe e prodotto con `V`, poi affiancare le uscite delle teste e moltiplicare per `WO`. La funzione `softmax_rows` è già pronta. Premi *Esegui* per vedere i pesi e l'uscita dell'esempio a carta e penna e *Verifica* per i test.
+
+Poi sperimenta: prova `Q.reshape(h, n, d_k)` al posto di `reshape(n, h, d_k).transpose(1, 0, 2)` e guarda quali test falliscono.
+
+</CodeExercise>
+
+</ExerciseGroup>

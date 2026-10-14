@@ -1,0 +1,7 @@
+Un Transformer non è una macchina unica e gigantesca: è un **blocco** ripetuto molte volte, sempre con la stessa forma. Ogni parola è un elenco di numeri che attraversa il blocco, e dentro ci sono due passaggi: nel primo la parola guarda quelle che la precedono (l'attenzione), nel secondo rielabora da sola ciò che ha raccolto (una piccola rete). Nessun passaggio cancella il lavoro dell'altro: ognuno **aggiunge** il proprio contributo a un quaderno comune, il **flusso residuo** (*residual stream*). Una regola impedisce di sbirciare il futuro: una parola può guardare solo le precedenti, e così il modello impara da tutte le posizioni di una frase in un colpo solo.
+
+<Example title="il quaderno che passa di mano">
+
+Una squadra prepara una relazione su un quaderno che passa da una persona all'altra. Ognuna legge quello che c'è, ragiona su una copia in brutta e poi scrive le proprie note in fondo, senza cancellare niente. Alcune persone collegano tra loro le idee già scritte; altre rielaborano un'idea per conto proprio. Nessuna può leggere le pagine che devono ancora essere scritte. Dopo molti passaggi il quaderno è ricchissimo, e ogni blocco del Transformer è uno di questi passaggi di mano.
+
+</Example>

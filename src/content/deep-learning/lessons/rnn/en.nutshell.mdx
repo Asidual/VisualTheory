@@ -1,0 +1,7 @@
+When you read a sentence you do not understand each word on its own: you carry along what you have already read. A **recurrent neural network** does the same. It reads a sequence of data, such as words, notes or sensor readings, **one element at a time**, and keeps a small summary of what it has seen: its memory. At every step it rewrites the memory by mixing the new element with the previous memory, always with the same rule, which is why it can read sequences of any length. There is a catch, though: the memory fades. Understanding why, and what can be done about it, is the heart of this lesson.
+
+<Example title="the friend's sticky note">
+
+You dictate a shopping list to a friend, one item at a time. They have a single sticky note: at every item they rewrite it, summing up in one line "what was written plus the new item". After three items the note remembers everything. After thirty, the first items have almost vanished, because every rewrite erased a little of them. The sticky note is the network's **hidden state**, rewriting it is a step, and that fading is exactly the problem to understand.
+
+</Example>

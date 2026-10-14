@@ -1,0 +1,7 @@
+A Transformer is not one huge machine: it is a **block** repeated many times, always with the same shape. Each word is a list of numbers that travels through the block, and inside there are two steps: in the first the word looks at the ones that come before it (the attention), in the second it reworks on its own what it has gathered (a small network). Neither step erases the other's work: each one **adds** its own contribution to a shared notebook, the **residual stream**. One rule forbids peeking at the future: a word may look only at the earlier ones, so the model learns from every position of a sentence in a single pass.
+
+<Example title="the notebook that changes hands">
+
+A team prepares a report in a notebook that passes from one person to the next. Each one reads what is there, thinks on a rough copy, and then writes their own notes at the end, erasing nothing. Some people connect the ideas already written; others rework one idea on their own. Nobody may read the pages that are yet to be written. After many hands the notebook is very rich, and each Transformer block is one of these hand-overs.
+
+</Example>

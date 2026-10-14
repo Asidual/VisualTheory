@@ -1,0 +1,7 @@
+After the convolution you have many feature maps, as large as the image, telling you *where* edges and shapes were found. But to decide "this is a 1" you do not need to know the position down to the pixel. **Pooling** summarizes every small window with a single number, the largest or the average, and halves the map without any weight to learn. At the end the numbers are laid out in a line and a **fully connected** layer turns them into a score for each class. Convolution, pooling and a final layer: a complete convolutional network.
+
+<Example title="the bar map">
+
+You have a city map with a dot for every bar. You cut it into squares of 2 by 2 blocks and for each square you only write "there is at least one bar": the map becomes four times smaller. If a bar moves one block inside the same square, the new map is identical; it changes only if the bar crosses the border between two squares. You lose some precision, but to tell that this is a nightlife district it is enough. Pooling does the same with feature maps: it keeps the strongest signal of every window and throws away the exact position.
+
+</Example>

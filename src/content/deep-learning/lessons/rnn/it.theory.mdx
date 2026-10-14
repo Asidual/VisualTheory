@@ -1,0 +1,211 @@
+## Intuizione
+
+Una rete a strati (lezione 1.3) riceve un vettore di lunghezza fissa e lo trasforma in un'uscita. Ma molti dati sono **sequenze**: le parole di una frase, le note di una melodia, le misure di un sensore. Hanno due caratteristiche scomode: la lunghezza cambia da un esempio all'altro e l'**ordine** conta («il cane morde l'uomo» non è «l'uomo morde il cane»). Un MLP non può ricevere prima una frase di 7 parole e poi una di 40, e tratterebbe comunque ogni posizione come un ingresso indipendente dalle altre.
+
+L'idea di una **rete ricorrente** (*recurrent neural network*, **RNN**) è leggere la sequenza *un elemento alla volta*, portandosi dietro un piccolo riassunto di tutto ciò che è stato letto finora: lo **stato nascosto** (*hidden state*) $\mathbf{h}_t$. A ogni passo $t$ la rete mescola il nuovo ingresso $\mathbf{x}_t$ con lo stato precedente $\mathbf{h}_{t-1}$ e produce il nuovo stato $\mathbf{h}_t$; da $\mathbf{h}_t$ si può leggere un'uscita $\mathbf{y}_t$. Le regole del mescolamento sono sempre le stesse: **gli stessi pesi sono usati a ogni passo**. È la **condivisione dei pesi nel tempo** (*weight sharing in time*), parente stretta di quella nello spazio della convoluzione (lezione 4.1), dove lo stesso kernel scorre su tutta l'immagine: qui lo stesso «kernel» scorre lungo la sequenza. Per questo il numero di parametri non dipende dalla lunghezza $T$ e la stessa rete legge sequenze di qualunque lunghezza.
+
+Disegnare la rete «srotolata» nel tempo (*unrolling*) la trasforma in una normale rete profonda con $T$ strati, uno per passo, tutti con gli stessi pesi. Questo spiega due cose. L'addestramento è la backpropagation della lezione 2.3 applicata alla rete srotolata, e si chiama **BPTT** (*backpropagation through time*). E valgono le stesse insidie delle reti profonde (lezione 2.8): il gradiente è un prodotto di $T-1$ fattori, tutti costruiti con la **stessa** matrice $\mathbf{W}_{hh}$. Se i fattori sono sotto 1 il gradiente svanisce e la rete non riesce a collegare l'inizio di una sequenza con la sua fine; se sono sopra 1 esplode. Il rimedio principale, le celle con porte, è la lezione 5.2.
+
+Nell'anteprima in cima alla pagina ogni colonna è un istante: in basso l'ingresso $x_t$ (0 o 1), al centro lo stato nascosto $\mathbf{h}_t$ come pila di celle colorate (arancione i valori positivi, blu i negativi), in alto l'uscita $y_t$. Muovi lo slider di $\rho$, la scala della matrice $\mathbf{W}_{hh}$: con $\rho$ piccolo ogni colonna dipende quasi solo dal proprio ingresso, con $\rho$ più grande lo stato si porta dietro il passato. Il resto della lezione risponde a tre domande: come si scrive un passo e come si impara (BPTT); perché il primo ingresso conta sempre meno col passare del tempo; e che cosa si può fare quando non basta.
+
+<Callout type="notation">
+
+- $T$ è la lunghezza della sequenza e $t = 1, \dots, T$ l'indice del passo. L'indice **in basso** è il tempo, come nei passi $\boldsymbol{\theta}_t$ della discesa del gradiente; gli strati, se una rete ricorrente ne impila più di uno, usano come sempre l'apice $^{(l)}$.
+- $\mathbf{x}_t\in\mathbb{R}^{n_x}$ è l'ingresso al passo $t$, $\mathbf{h}_t\in\mathbb{R}^{n_h}$ lo stato nascosto, con stato iniziale $\mathbf{h}_0 = \mathbf{0}$, e $\mathbf{y}_t\in\mathbb{R}^{n_y}$ l'uscita. Nel laboratorio $n_x = n_y = 1$ e $n_h = 8$.
+- Le matrici sono $\mathbf{W}_{xh}\in\mathbb{R}^{n_h\times n_x}$ (da ingresso a stato), $\mathbf{W}_{hh}\in\mathbb{R}^{n_h\times n_h}$ (da stato a stato), $\mathbf{W}_{hy}\in\mathbb{R}^{n_y\times n_h}$ (da stato a uscita), con bias $\mathbf{b}\in\mathbb{R}^{n_h}$ e $\mathbf{b}_y\in\mathbb{R}^{n_y}$. Come nella lezione 1.3, le righe corrispondono alla destinazione.
+- $\mathbf{z}_t$ è la pre-attivazione dello stato, $\mathbf{h}_t = \tanh(\mathbf{z}_t)$, e $\boldsymbol{\delta}_t = \partial\mathcal{L}/\partial\mathbf{z}_t$ è l'**errore** al passo $t$ (lezione 2.3). $\mathbf{D}_t = \operatorname{diag}\big(1 - \mathbf{h}_t^{2}\big)$ è la matrice diagonale delle derivate della tanh, con il quadrato preso componente per componente.
+- $\mathbf{J}_t = \partial\mathbf{h}_t/\partial\mathbf{h}_{t-1}$ è la **jacobiana di un passo** (la matrice delle derivate di ogni componente di $\mathbf{h}_t$ rispetto a ogni componente di $\mathbf{h}_{t-1}$) e $\mathbf{P}_t = \partial\mathbf{h}_t/\partial\mathbf{h}_1$ il prodotto di $t-1$ jacobiane.
+- $\|\cdot\|$ è la norma euclidea per i vettori e la **norma spettrale** per le matrici (il massimo allungamento che la matrice può dare a un vettore). $\rho$ è la **scala spettrale** del laboratorio: $\mathbf{W}_{hh} = \rho\,\mathbf{Q}$ con $\mathbf{Q}$ ortogonale, quindi $\|\mathbf{W}_{hh}\| = \rho$ e tutti i suoi autovalori hanno modulo $\rho$. Attenzione: a differenza della lezione 2.8, dove $\rho$ era il fattore per strato misurato, qui $\rho$ è un parametro scelto di $\mathbf{W}_{hh}$; il fattore medio per passo che si misura davvero è una grandezza diversa (e, con la tanh, un po' più piccola).
+- $\mathbf{g} = \nabla_{\boldsymbol{\theta}}\mathcal{L}$ è il gradiente completo e $\tau$ la soglia del clipping, come nella lezione 2.8.
+
+</Callout>
+
+## Formalizzazione
+
+### Un passo, e la rete srotolata
+
+Un passo della rete calcola la pre-attivazione dello stato, ne prende la tanh e legge l'uscita:
+
+$$
+\mathbf{z}_t = \mathbf{W}_{hh}\,\mathbf{h}_{t-1} + \mathbf{W}_{xh}\,\mathbf{x}_t + \mathbf{b}, \qquad \mathbf{h}_t = \tanh(\mathbf{z}_t), \qquad \mathbf{y}_t = \mathbf{W}_{hy}\,\mathbf{h}_t + \mathbf{b}_y
+$$
+
+La tanh è applicata componente per componente e tiene ogni componente dello stato tra $-1$ e $1$. I primi due termini di $\mathbf{z}_t$ sono il «passato» e il «presente»: la matrice $\mathbf{W}_{hh}$ decide quanto dello stato precedente sopravvive, $\mathbf{W}_{xh}$ quanto del nuovo ingresso entra. Partendo da $\mathbf{h}_0 = \mathbf{0}$ e ripetendo la regola per $t = 1, \dots, T$ si ottengono tutti gli stati. **I parametri $\mathbf{W}_{xh}, \mathbf{W}_{hh}, \mathbf{W}_{hy}, \mathbf{b}, \mathbf{b}_y$ sono gli stessi a ogni passo**, e il loro numero è
+
+$$
+n_h^2 + n_h n_x + n_h + n_y n_h + n_y
+$$
+
+qualunque sia $T$. Nel laboratorio ($n_x = n_y = 1$, $n_h = 8$) sono $64 + 8 + 8 + 8 + 1 = 89$, che la sequenza abbia 2 o 30 elementi.
+
+L'uscita può essere letta a ogni passo (per esempio per predire la parola successiva) o solo alla fine (per classificare l'intera sequenza). Con una perdita per passo $\mathcal{L}_t$ si addestra su $\mathcal{L} = \sum_{t=1}^{T}\mathcal{L}_t$; il laboratorio usa la perdita $\mathcal{L} = \tfrac{1}{2}(y_T - 1)^2$ calcolata solo all'ultimo passo, il caso in cui il segnale d'errore deve percorrere tutta la sequenza.
+
+Un esempio con i numeri, a una sola unità ($n_h = n_x = n_y = 1$): $h_t = \tanh(0.8\,h_{t-1} + x_t)$, cioè $W_{hh} = 0.8$, $W_{xh} = 1$, $b = 0$, con ingresso $x_1, \dots, x_4 = 1, 1, 0, 0$:
+
+$$
+\begin{aligned}
+h_1 &= \tanh(0.8\cdot 0 + 1) = \tanh(1) = 0.7616\\
+h_2 &= \tanh(0.8\cdot 0.7616 + 1) = \tanh(1.6093) = 0.9231\\
+h_3 &= \tanh(0.8\cdot 0.9231 + 0) = \tanh(0.7385) = 0.6282\\
+h_4 &= \tanh(0.8\cdot 0.6282 + 0) = \tanh(0.5025) = 0.4641
+\end{aligned}
+$$
+
+Dopo $t = 2$ gli ingressi sono zero, ma lo stato resta diverso da zero: $h_3$ e $h_4$ «ricordano» i due uni iniziali, e questo ricordo si spegne gradualmente (0.92, 0.63, 0.46). È la memoria della rete, e la sua durata è l'oggetto di questa lezione.
+
+<Callout type="insight">
+
+Convoluzione e ricorrenza condividono entrambe i pesi, la prima nello spazio e la seconda nel tempo, ma hanno una portata diversa. Il kernel di una convoluzione (lezione 4.1) vede solo $k$ elementi vicini, cioè ha un campo recettivo fisso (lezione 4.2); la ricorrenza passa lo stato da un passo al successivo, quindi in linea di principio $\mathbf{h}_T$ dipende da tutti gli ingressi $\mathbf{x}_1, \dots, \mathbf{x}_T$. In pratica, come vedremo, la dipendenza dai passi lontani sbiadisce.
+
+</Callout>
+
+### Il gradiente: la backpropagation attraverso il tempo
+
+Per addestrare servono i gradienti di $\mathcal{L}$ rispetto ai parametri. Si definisce l'errore $\boldsymbol{\delta}_t = \partial\mathcal{L}/\partial\mathbf{z}_t$ come nella lezione 2.3, e lo si calcola **all'indietro nel tempo**, da $t = T$ a $t = 1$ (nella derivazione mostriamo perché):
+
+$$
+\boldsymbol{\delta}_t = \mathbf{D}_t\Big(\mathbf{W}_{hh}^{\top}\,\boldsymbol{\delta}_{t+1} + \mathbf{W}_{hy}^{\top}\,\frac{\partial\mathcal{L}_t}{\partial\mathbf{y}_t}\Big), \qquad \boldsymbol{\delta}_{T+1} = \mathbf{0}
+$$
+
+Il primo termine porta all'indietro l'errore del passo successivo, il secondo è l'errore che arriva direttamente dall'uscita al passo $t$ (assente nei passi senza perdita). Ottenuti gli errori, i gradienti dei pesi condivisi sono **somme sul tempo**:
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{W}_{hh}} = \sum_{t=1}^{T}\boldsymbol{\delta}_t\,\mathbf{h}_{t-1}^{\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{W}_{xh}} = \sum_{t=1}^{T}\boldsymbol{\delta}_t\,\mathbf{x}_t^{\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{b}} = \sum_{t=1}^{T}\boldsymbol{\delta}_t
+$$
+
+e $\partial\mathcal{L}/\partial\mathbf{W}_{hy} = \sum_t (\partial\mathcal{L}_t/\partial\mathbf{y}_t)\,\mathbf{h}_t^{\top}$. È la regola dei pesi condivisi della lezione 2.3: un peso usato più volte riceve la somma dei contributi di tutti i suoi usi, qui uno per passo.
+
+### Quanto conta il primo passo
+
+La domanda che interessa è: quanto conta il passo 1 per il passo $t$? Se cambio un po' $\mathbf{h}_1$, di quanto cambia $\mathbf{h}_t$? La risposta è la matrice $\mathbf{P}_t = \partial\mathbf{h}_t/\partial\mathbf{h}_1$, il prodotto delle jacobiane di un passo:
+
+$$
+\mathbf{P}_t = \mathbf{J}_t\,\mathbf{J}_{t-1}\cdots\mathbf{J}_2, \qquad \mathbf{J}_s = \frac{\partial\mathbf{h}_s}{\partial\mathbf{h}_{s-1}} = \mathbf{D}_s\,\mathbf{W}_{hh}
+$$
+
+Ogni fattore è la tanh derivata ($\mathbf{D}_s$, con valori tra 0 e 1) per la **stessa** $\mathbf{W}_{hh}$: è il prodotto della lezione 2.8, ma con la stessa matrice ripetuta $t-1$ volte invece di una matrice diversa per strato. Il legame con il primo ingresso è $\partial\mathbf{h}_t/\partial x_1 = \mathbf{P}_t\,\mathbf{D}_1\mathbf{W}_{xh}$, e anche l'errore di un passo lontano passa per lo stesso prodotto: se la perdita è solo all'ultimo passo, $\boldsymbol{\delta}_k = \mathbf{D}_k\,(\partial\mathbf{h}_T/\partial\mathbf{h}_k)^{\top}\,\partial\mathcal{L}/\partial\mathbf{h}_T$.
+
+Nell'esempio a una unità i fattori sono $J_s = (1 - h_s^2)\cdot 0.8$: $J_2 = (1 - 0.9231^2)\cdot 0.8 = 0.118$, $J_3 = (1 - 0.6282^2)\cdot 0.8 = 0.484$, $J_4 = (1 - 0.4641^2)\cdot 0.8 = 0.628$. Quindi
+
+$$
+\frac{\partial h_4}{\partial h_1} = J_4J_3J_2 \approx 0.628\cdot 0.484\cdot 0.118 \approx 0.036
+$$
+
+Un cambiamento di $h_1$ arriva a $h_4$ ridotto a un trentesimo. Il fattore piccolissimo $J_2$ viene dalla **saturazione**: $h_2 = 0.92$ è vicino a $1$, dove la tanh è quasi piatta.
+
+Nel laboratorio $\mathbf{W}_{hh} = \rho\,\mathbf{Q}$ e la norma di $\mathbf{P}_t$ si può confrontare con un limite semplice, dimostrato nella derivazione:
+
+$$
+\|\mathbf{P}_t\| \le \rho^{\,t-1}
+$$
+
+Se $\rho < 1$ il gradiente svanisce **con certezza**, in modo esponenziale nella distanza. Se $\rho > 1$ il limite cresce, ma non è detto che il gradiente lo segua: la saturazione della tanh abbassa i fattori $\mathbf{D}_s$.
+
+<Callout type="mistake">
+
+**Confondere un gradiente che esplode con uno stato che esplode.** Nello scenario *Difficile* ($\rho = 3$, $T = 30$) la norma di $\mathbf{P}_{30}$ è $5.1\cdot 10^{3}$, ma lo stato non esplode affatto: la tanh lo tiene in $(-1, 1)$, e capovolgere il primo ingresso sposta $\mathbf{h}_{30}$ di $3.5$, al più $2\sqrt{8} \approx 5.7$ (il diametro del cubo $[-1,1]^8$). L'esplosione è del *gradiente*: una piccola variazione dei pesi o del primo stato produce, al primo ordine, una variazione enorme, cioè la funzione è estremamente sensibile e la perdita ha pendenze ripidissime. Il laboratorio mostra entrambe le grandezze (linea continua e tratteggio) proprio per distinguerle.
+
+</Callout>
+
+## Derivazione
+
+Mostriamo (1) che la rete srotolata è una rete profonda a pesi condivisi, (2) la ricorrenza dell'errore, (3) la somma sul tempo dei gradienti dei pesi, (4) come il passo 1 raggiunge il passo $t$, (5) il limite $\rho^{t-1}$, (6) che cosa taglia la BPTT troncata e (7) come si leggono i tre scenari del laboratorio.
+
+### Passo 1: la rete srotolata è una rete profonda
+
+Scrivere $\mathbf{h}_t = \tanh(\mathbf{W}_{hh}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t + \mathbf{b})$ per $t = 1, \dots, T$ definisce $\mathbf{h}_T$ come una composizione di $T$ funzioni: prima si calcola $\mathbf{h}_1$ da $\mathbf{h}_0$ e $\mathbf{x}_1$, poi $\mathbf{h}_2$ da $\mathbf{h}_1$ e $\mathbf{x}_2$, e così via. Il grafo computazionale (lezione 2.3) ha un nodo per ogni passo e, come in una rete a $T$ strati, ogni nodo dipende dal precedente. L'unica differenza da un MLP profondo è che **le matrici non sono $T$ matrici diverse, ma $T$ copie della stessa**. Tutte le regole della lezione 2.3 (derivata locale, regola della catena, somma sui percorsi) valgono senza modifiche.
+
+### Passo 2: la ricorrenza dell'errore
+
+Calcoliamo $\boldsymbol{\delta}_t = \partial\mathcal{L}/\partial\mathbf{z}_t$. Il vettore $\mathbf{z}_t$ influenza la perdita per due strade: attraverso $\mathbf{h}_t$ e da qui l'uscita $\mathbf{y}_t$ (se c'è una perdita al passo $t$), e attraverso $\mathbf{z}_{t+1}$, che contiene $\mathbf{W}_{hh}\mathbf{h}_t$. Ricordando $\mathbf{h}_t = \tanh(\mathbf{z}_t)$, quindi $\partial\mathbf{h}_t/\partial\mathbf{z}_t = \mathbf{D}_t$, la regola della catena (con le derivate trasposte, come in 2.3) dà
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{h}_t} = \mathbf{W}_{hy}^{\top}\frac{\partial\mathcal{L}_t}{\partial\mathbf{y}_t} + \mathbf{W}_{hh}^{\top}\,\boldsymbol{\delta}_{t+1}, \qquad \boldsymbol{\delta}_t = \mathbf{D}_t\,\frac{\partial\mathcal{L}}{\partial\mathbf{h}_t}
+$$
+
+Sostituendo la prima nella seconda si ottiene la ricorrenza della formalizzazione. Poiché $\boldsymbol{\delta}_t$ richiede $\boldsymbol{\delta}_{t+1}$, si procede da $t = T$ (dove $\boldsymbol{\delta}_{T+1} = \mathbf{0}$) verso $t = 1$: la backpropagation attraversa il tempo all'indietro, da cui il nome.
+
+### Passo 3: i pesi condivisi sommano i contributi
+
+Per derivare rispetto a $\mathbf{W}_{hh}$ immaginiamo $T$ copie indipendenti $\mathbf{W}^{[1]}, \dots, \mathbf{W}^{[T]}$, la copia $\mathbf{W}^{[t]}$ usata solo al passo $t$, e poi poniamo tutte uguali a $\mathbf{W}_{hh}$. La perdita dipende da ogni copia separatamente, e variando $\mathbf{W}_{hh}$ si variano tutte insieme: per la regola della catena la derivata totale è la somma delle derivate rispetto alle singole copie. Per la copia del passo $t$, la componente $i$ di $\mathbf{z}_t$ è $z_{t,i} = \sum_j W^{[t]}_{ij}h_{t-1,j} + \cdots$, quindi
+
+$$
+\frac{\partial\mathcal{L}}{\partial W^{[t]}_{ij}} = \frac{\partial\mathcal{L}}{\partial z_{t,i}}\,\frac{\partial z_{t,i}}{\partial W^{[t]}_{ij}} = \delta_{t,i}\,h_{t-1,j}
+$$
+
+che è l'elemento $(i, j)$ della matrice $\boldsymbol{\delta}_t\,\mathbf{h}_{t-1}^{\top}$ (prodotto esterno). Sommando su $t$ si ottiene la formula del gradiente di $\mathbf{W}_{hh}$. Lo stesso argomento, con $\partial z_{t,i}/\partial W_{xh,ij} = x_{t,j}$ e $\partial z_{t,i}/\partial b_i = 1$, dà quelli di $\mathbf{W}_{xh}$ e $\mathbf{b}$. Il primo termine di $\mathbf{W}_{hh}$ ($t = 1$) vale zero perché $\mathbf{h}_0 = \mathbf{0}$.
+
+### Passo 4: dal passo 1 al passo $t$
+
+Poiché $\mathbf{h}_s = \tanh(\mathbf{z}_s)$ con $\mathbf{z}_s = \mathbf{W}_{hh}\mathbf{h}_{s-1} + \cdots$, si ha $\partial\mathbf{z}_s/\partial\mathbf{h}_{s-1} = \mathbf{W}_{hh}$ e $\partial\mathbf{h}_s/\partial\mathbf{z}_s = \mathbf{D}_s$, quindi $\mathbf{J}_s = \mathbf{D}_s\mathbf{W}_{hh}$. La regola della catena per la composizione $\mathbf{h}_1\mapsto\mathbf{h}_2\mapsto\dots\mapsto\mathbf{h}_t$ moltiplica le jacobiane nell'ordine in cui si compongono le funzioni:
+
+$$
+\frac{\partial\mathbf{h}_t}{\partial\mathbf{h}_1} = \mathbf{J}_t\mathbf{J}_{t-1}\cdots\mathbf{J}_2
+$$
+
+Per l'ingresso: $\mathbf{h}_1 = \tanh(\mathbf{W}_{hh}\mathbf{h}_0 + \mathbf{W}_{xh}x_1 + \mathbf{b})$ dà $\partial\mathbf{h}_1/\partial x_1 = \mathbf{D}_1\mathbf{W}_{xh}$ (la colonna di $\mathbf{W}_{xh}$ per un ingresso scalare), e quindi $\partial\mathbf{h}_t/\partial x_1 = \mathbf{P}_t\mathbf{D}_1\mathbf{W}_{xh}$. Allo stesso modo, quando la perdita è solo all'ultimo passo, $\partial\mathcal{L}/\partial\mathbf{h}_k = (\partial\mathbf{h}_T/\partial\mathbf{h}_k)^{\top}\partial\mathcal{L}/\partial\mathbf{h}_T$ (trasposta del prodotto), da cui $\boldsymbol{\delta}_k = \mathbf{D}_k(\partial\mathbf{h}_T/\partial\mathbf{h}_k)^{\top}\partial\mathcal{L}/\partial\mathbf{h}_T$: il contributo del passo $k$ al gradiente porta con sé lo stesso prodotto di $T - k$ jacobiane.
+
+### Passo 5: il limite $\rho^{t-1}$
+
+Servono due fatti sulla norma spettrale: $\|\mathbf{A}\mathbf{B}\| \le \|\mathbf{A}\|\,\|\mathbf{B}\|$ (se $\mathbf{B}$ allunga al più $\|\mathbf{B}\|$ e poi $\mathbf{A}$ al più $\|\mathbf{A}\|$, l'allungamento totale è al più il prodotto), e che per una matrice diagonale la norma spettrale è il massimo modulo degli elementi. Quindi
+
+$$
+\|\mathbf{D}_s\| = \max_i\,|1 - h_{s,i}^2| \le 1, \qquad \|\mathbf{W}_{hh}\| = \rho\,\|\mathbf{Q}\| = \rho
+$$
+
+dove $\|\mathbf{Q}\| = 1$ perché una matrice ortogonale conserva la lunghezza di ogni vettore ($\|\mathbf{Q}\mathbf{v}\| = \|\mathbf{v}\|$). Allora $\|\mathbf{J}_s\| \le \|\mathbf{D}_s\|\,\|\mathbf{W}_{hh}\| \le \rho$ e, applicando la disuguaglianza del prodotto a $t - 1$ fattori,
+
+$$
+\|\mathbf{P}_t\| \le \|\mathbf{J}_t\|\cdots\|\mathbf{J}_2\| \le \rho^{\,t-1}
+$$
+
+Per l'errore, la stessa disuguaglianza (la trasposta ha la stessa norma spettrale) dà $\|\boldsymbol{\delta}_k\| \le \rho^{\,T-k}\,\|\partial\mathcal{L}/\partial\mathbf{h}_T\|$ se la perdita è solo all'ultimo passo. Con $\rho < 1$ entrambi sono schiacciati da una potenza che tende a zero. Con $\rho > 1$ il limite cresce, ma è solo un limite *superiore*: ogni $\mathbf{D}_s$ con componenti sotto 1 lo abbassa.
+
+<Callout type="deep-dive" title="Perché si dice «scala spettrale»: il caso lineare">
+
+Togliamo la tanh: $\mathbf{h}_t = \mathbf{W}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t$. Ora $\mathbf{D}_s = \mathbf{I}$ e $\mathbf{P}_t = \mathbf{W}^{t-1}$ esattamente. Come cresce la norma di una potenza di matrice?
+
+**Limite inferiore.** Se $\lambda$ è un autovalore di $\mathbf{W}$ con autovettore $\mathbf{v}$ ($\mathbf{W}\mathbf{v} = \lambda\mathbf{v}$, $\mathbf{v}\ne\mathbf{0}$), allora $\mathbf{W}^k\mathbf{v} = \lambda^k\mathbf{v}$, quindi $\|\mathbf{W}^k\| \ge \|\mathbf{W}^k\mathbf{v}\|/\|\mathbf{v}\| = |\lambda|^k$. Con $\lambda$ di modulo massimo, $\|\mathbf{W}^k\| \ge r^k$, dove $r$ è il **raggio spettrale** (*spectral radius*), il massimo modulo degli autovalori.
+
+**Limite superiore.** Se $\mathbf{W}$ è diagonalizzabile, $\mathbf{W} = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^{-1}$ con $\boldsymbol{\Lambda}$ diagonale degli autovalori, quindi $\mathbf{W}^k = \mathbf{V}\boldsymbol{\Lambda}^k\mathbf{V}^{-1}$ e $\|\mathbf{W}^k\| \le \|\mathbf{V}\|\,\|\mathbf{V}^{-1}\|\,r^k$. Il prodotto $\|\mathbf{V}\|\|\mathbf{V}^{-1}\|$ è una costante che non dipende da $k$.
+
+Dunque nel caso lineare la crescita (o il decadimento) di $\mathbf{P}_t$ è esattamente $r^{t-1}$ a meno di una costante: a decidere è il raggio spettrale, non la norma. Una matrice può avere norma 1.5 e raggio 0.5 (e allora il prodotto svanisce), ma mai raggio maggiore della norma. Per $\mathbf{W}_{hh} = \rho\mathbf{Q}$ raggio e norma coincidono, entrambi $\rho$, e nel caso lineare si ha esattamente $\|\mathbf{P}_t\| = \rho^{\,t-1}$, perché ogni potenza di $\mathbf{Q}$ è ancora ortogonale: $\rho$ è la sola manopola che separa lo svanire dall'esplodere.
+
+</Callout>
+
+### Passo 6: BPTT troncata
+
+Su una sequenza di migliaia di passi la BPTT completa richiederebbe di memorizzare tutti gli stati e di propagare l'errore per tutta la lunghezza. La **BPTT troncata** (*truncated BPTT*) divide la sequenza in blocchi di $K$ passi: lo stato $\mathbf{h}$ passa in avanti da un blocco al successivo, ma l'errore non torna indietro oltre l'inizio del blocco, cioè si pone $\boldsymbol{\delta}_{t+1} = \mathbf{0}$ al confine. Si risparmia memoria e tempo (proporzionali a $K$ e non a $T$) e si perde ciò che passerebbe per più di $K$ jacobiane: per il passo 5 sono contributi la cui norma è al più $\rho^{K}$ volte quella dell'errore da cui partono. Se $\rho < 1$ sono quasi nulli comunque, e la troncatura costa poco; ma se il compito richiede davvero di collegare passi più lontani di $K$, il gradiente troncato non può insegnarlo. Troncare limita anche l'esplosione, perché accorcia il prodotto, ma lo fa con un compromesso e non la elimina (terzo esempio guidato dello scenario *Difficile*).
+
+### Passo 7: il clipping, e i tre scenari del laboratorio
+
+Quando il gradiente completo $\mathbf{g}$ è enorme, il clipping per norma globale della lezione 2.8 lo riscala a $\mathbf{g}\min(1, \tau/\|\mathbf{g}\|)$: stessa direzione, norma al più $\tau$. Per le RNN è la difesa standard contro i passi esplosivi, perché la somma su $T$ passi può produrre un solo contributo gigante che sposta i pesi lontano. Nello scenario *Difficile* il gradiente completo della perdita $\tfrac{1}{2}(y_{30} - 1)^2$ ha norma $320$; con $\tau = 5$ viene moltiplicato per $5/320 \approx 0.016$ e arriva a norma $5$. Il clipping però non cambia $\|\mathbf{P}_{30}\| = 5.1\cdot 10^3$: limita il *passo*, non la *sensibilità*.
+
+Gli scenari del laboratorio, tutti con gli stessi pesi fissi e solo $\rho$, la sequenza e il clipping che cambiano:
+
+- *Facile*: $\rho = 1$ e $T = 8$ danno $\|\mathbf{P}_8\| = 0.71$. Il limite $\rho^{7} = 1$ non dice nulla; il valore reale è più basso perché la derivata della tanh è sotto 1, ed è comunque moderato.
+- *Medio*: $\rho = 0.7$ e $T = 24$ danno $\|\mathbf{P}_{24}\| = 6.9\cdot 10^{-5}$, sotto il limite $0.7^{23} = 2.7\cdot 10^{-4}$. Il fattore medio per passo, $(6.9\cdot 10^{-5})^{1/23} = 0.66$, è appena sotto $\rho$.
+- *Difficile*: $\rho = 3$ e $T = 30$ danno $\|\mathbf{P}_{30}\| = 5.1\cdot 10^{3}$, enormemente sotto il limite $3^{29} = 6.9\cdot 10^{13}$: la tanh satura e il valore reale cresce, in media, solo di un fattore $1.34$ per passo.
+
+## Quando le cose vanno storte
+
+**La memoria è corta.** In una RNN semplice il segnale di un passo lontano sbiadisce, come un prodotto di fattori sotto 1, prima di arrivare ai pesi, quindi la rete impara bene le dipendenze di pochi passi e fatica con quelle di decine di passi o più: tenere aperta una parentesi per 50 caratteri, o ricordare il soggetto di una frase lunga. È lo scenario *Medio*. Ridurre $T$ non risolve, perché è il compito a imporre la distanza.
+
+**Il gradiente esplode.** I sintomi sono gli stessi della lezione 2.8: perdita con picchi, pesi enormi, `NaN`. Il clipping è il rimedio standard, ma non cura la sensibilità, come nello scenario *Difficile*.
+
+**Portare $\rho$ a 1 non basta.** Il laboratorio usa già una $\mathbf{W}_{hh}$ ortogonale, che nel caso lineare conserva esattamente la norma, e con $\rho = 1$ il prodotto resta moderato ($0.71$ a 8 passi, $0.15$ a 24). Ma la tanh ha derivata sempre sotto 1, quindi il prodotto continua a sbiadire lentamente, e durante l'addestramento i pesi si spostano e $\rho$ può uscire da quel valore.
+
+**Non si parallelizza sul tempo.** Lo stato $\mathbf{h}_t$ richiede $\mathbf{h}_{t-1}$: i passi si calcolano uno dopo l'altro, a differenza dell'attenzione (lezione 7.1), che guarda tutti i passi insieme. Inoltre tutta la storia deve stare in uno stato di dimensione fissa $n_h$: un collo di bottiglia, di cui si occupa la lezione 5.3.
+
+**Il rimedio vero è cambiare la cella.** La **LSTM** e la **GRU** (lezione 5.2) sostituiscono la moltiplicazione per $\mathbf{W}_{hh}$ con un percorso additivo regolato da porte, in cui il fattore per passo può restare vicino a 1: è la stessa idea delle connessioni residue (lezione 3.5), adattata al tempo.
+
+Il [laboratorio completo](#lab) mette in scena tre situazioni, con la stessa rete di 8 unità e i pesi fissi. **Facile** (*Pochi passi*): premi Passo e guarda lo stato cambiare colonna dopo colonna; prova «Impulso» per isolare l'eco del primo ingresso. **Medio** (*La memoria svanisce*): la linea continua del grafico in basso scende a $7\cdot 10^{-5}$ in 24 passi. **Difficile** (*Il gradiente esplode*): con $\rho = 3$ cresce fino a $5\cdot 10^{3}$; confronta la linea continua con il tratteggio, che resta limitato, e prova il clipping.
+
+## Riepilogo
+
+- Una **rete ricorrente** legge la sequenza un passo alla volta: $\mathbf{h}_t = \tanh(\mathbf{W}_{hh}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t + \mathbf{b})$, $\mathbf{y}_t = \mathbf{W}_{hy}\mathbf{h}_t + \mathbf{b}_y$. Gli **stessi pesi** servono a ogni passo, quindi i parametri non dipendono da $T$.
+- Srotolata nel tempo diventa una rete profonda con $T$ strati a pesi condivisi. L'addestramento è la **BPTT**: errori $\boldsymbol{\delta}_t = \mathbf{D}_t\big(\mathbf{W}_{hh}^{\top}\boldsymbol{\delta}_{t+1} + \cdots\big)$ calcolati all'indietro, gradienti dei pesi come somme sul tempo, $\partial\mathcal{L}/\partial\mathbf{W}_{hh} = \sum_t\boldsymbol{\delta}_t\mathbf{h}_{t-1}^{\top}$.
+- Quanto conta il passo 1 per il passo $t$ lo dice il prodotto di jacobiane $\mathbf{P}_t = \mathbf{J}_t\cdots\mathbf{J}_2$ con $\mathbf{J}_s = \mathbf{D}_s\mathbf{W}_{hh}$: con $\mathbf{W}_{hh} = \rho\mathbf{Q}$ vale $\|\mathbf{P}_t\| \le \rho^{t-1}$.
+- Se $\rho < 1$ il gradiente **svanisce** con certezza e la rete dimentica l'inizio della sequenza; se $\rho > 1$ **può** esplodere (la saturazione della tanh lo frena). Nel caso lineare decide il raggio spettrale.
+- Un gradiente che esplode non è uno stato che esplode: $\mathbf{h}_t$ resta in $(-1, 1)$. Il **clipping** per norma globale limita il passo ma non la sensibilità; la **BPTT troncata** accorcia la propagazione a $K$ passi con un compromesso.
+- Il rimedio alla radice è cambiare la cella: **LSTM e GRU** (lezione 5.2), con un percorso additivo regolato da porte. Rimedi più generali sono nelle lezioni 2.8 (vanishing e exploding), 3.5 (connessioni residue) e 3.4 (normalizzazione).

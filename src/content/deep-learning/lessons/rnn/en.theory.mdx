@@ -1,0 +1,211 @@
+## Intuition
+
+A layered network (lesson 1.3) receives a fixed-length vector and turns it into an output. But much of the data comes as **sequences**: the words of a sentence, the notes of a melody, the readings of a sensor. They have two awkward properties: the length changes from one example to the next, and **order** matters ("the dog bites the man" is not "the man bites the dog"). An MLP cannot receive a 7-word sentence and then a 40-word one, and it would still treat every position as an input independent of the others.
+
+The idea of a **recurrent neural network** (**RNN**) is to read the sequence *one element at a time*, carrying along a small summary of everything read so far: the **hidden state** $\mathbf{h}_t$. At every step $t$ the network mixes the new input $\mathbf{x}_t$ with the previous state $\mathbf{h}_{t-1}$ and produces the new state $\mathbf{h}_t$; from $\mathbf{h}_t$ an output $\mathbf{y}_t$ can be read. The rules of the mixing are always the same: **the same weights are used at every step**. This is **weight sharing in time**, a close relative of the sharing in space of the convolution (lesson 4.1), where the same kernel slides over the whole image: here the same "kernel" slides along the sequence. That is why the number of parameters does not depend on the length $T$ and the same network reads sequences of any length.
+
+Drawing the network "unrolled" in time (*unrolling*) turns it into an ordinary deep network with $T$ layers, one per step, all with the same weights. This explains two things. Training is the backpropagation of lesson 2.3 applied to the unrolled network, and it is called **BPTT** (*backpropagation through time*). And the same pitfalls as in deep networks (lesson 2.8) apply: the gradient is a product of $T-1$ factors, all built with the **same** matrix $\mathbf{W}_{hh}$. If the factors are below 1 the gradient vanishes and the network cannot link the start of a sequence with its end; if they are above 1 it explodes. The main remedy, gated cells, is lesson 5.2.
+
+In the preview at the top of the page every column is an instant: the input $x_t$ (0 or 1) at the bottom, the hidden state $\mathbf{h}_t$ in the middle as a stack of coloured cells (orange for positive values, blue for negative ones), the output $y_t$ on top. Move the slider of $\rho$, the scale of the matrix $\mathbf{W}_{hh}$: with a small $\rho$ every column depends almost only on its own input, with a larger $\rho$ the state carries the past along. The rest of the lesson answers three questions: how a step is written and how the network learns (BPTT); why the first input matters less and less as time goes by; and what can be done when that is not enough.
+
+<Callout type="notation">
+
+- $T$ is the length of the sequence and $t = 1, \dots, T$ the step index. The **lower** index is time, as in the steps $\boldsymbol{\theta}_t$ of gradient descent; layers, if a recurrent network stacks several, use the superscript $^{(l)}$ as usual.
+- $\mathbf{x}_t\in\mathbb{R}^{n_x}$ is the input at step $t$, $\mathbf{h}_t\in\mathbb{R}^{n_h}$ the hidden state, with initial state $\mathbf{h}_0 = \mathbf{0}$, and $\mathbf{y}_t\in\mathbb{R}^{n_y}$ the output. In the lab $n_x = n_y = 1$ and $n_h = 8$.
+- The matrices are $\mathbf{W}_{xh}\in\mathbb{R}^{n_h\times n_x}$ (input to state), $\mathbf{W}_{hh}\in\mathbb{R}^{n_h\times n_h}$ (state to state), $\mathbf{W}_{hy}\in\mathbb{R}^{n_y\times n_h}$ (state to output), with biases $\mathbf{b}\in\mathbb{R}^{n_h}$ and $\mathbf{b}_y\in\mathbb{R}^{n_y}$. As in lesson 1.3, rows correspond to the destination.
+- $\mathbf{z}_t$ is the pre-activation of the state, $\mathbf{h}_t = \tanh(\mathbf{z}_t)$, and $\boldsymbol{\delta}_t = \partial\mathcal{L}/\partial\mathbf{z}_t$ is the **error** at step $t$ (lesson 2.3). $\mathbf{D}_t = \operatorname{diag}\big(1 - \mathbf{h}_t^{2}\big)$ is the diagonal matrix of tanh derivatives, with the square taken component by component.
+- $\mathbf{J}_t = \partial\mathbf{h}_t/\partial\mathbf{h}_{t-1}$ is the **one-step Jacobian** (the matrix of derivatives of every component of $\mathbf{h}_t$ with respect to every component of $\mathbf{h}_{t-1}$) and $\mathbf{P}_t = \partial\mathbf{h}_t/\partial\mathbf{h}_1$ the product of $t-1$ Jacobians.
+- $\|\cdot\|$ is the Euclidean norm for vectors and the **spectral norm** for matrices (the largest stretch the matrix can give to a vector). $\rho$ is the lab's **spectral scale**: $\mathbf{W}_{hh} = \rho\,\mathbf{Q}$ with $\mathbf{Q}$ orthogonal, so $\|\mathbf{W}_{hh}\| = \rho$ and all its eigenvalues have modulus $\rho$. Careful: unlike lesson 2.8, where $\rho$ was the measured per-layer factor, here $\rho$ is a chosen parameter of $\mathbf{W}_{hh}$; the average per-step factor you actually measure is a different quantity (and, with tanh, a little smaller).
+- $\mathbf{g} = \nabla_{\boldsymbol{\theta}}\mathcal{L}$ is the full gradient and $\tau$ the clipping threshold, as in lesson 2.8.
+
+</Callout>
+
+## Formalization
+
+### One step, and the unrolled network
+
+One step of the network computes the pre-activation of the state, takes its tanh and reads the output:
+
+$$
+\mathbf{z}_t = \mathbf{W}_{hh}\,\mathbf{h}_{t-1} + \mathbf{W}_{xh}\,\mathbf{x}_t + \mathbf{b}, \qquad \mathbf{h}_t = \tanh(\mathbf{z}_t), \qquad \mathbf{y}_t = \mathbf{W}_{hy}\,\mathbf{h}_t + \mathbf{b}_y
+$$
+
+The tanh is applied component by component and keeps every component of the state between $-1$ and $1$. The first two terms of $\mathbf{z}_t$ are the "past" and the "present": the matrix $\mathbf{W}_{hh}$ decides how much of the previous state survives, $\mathbf{W}_{xh}$ how much of the new input comes in. Starting from $\mathbf{h}_0 = \mathbf{0}$ and repeating the rule for $t = 1, \dots, T$ gives all the states. **The parameters $\mathbf{W}_{xh}, \mathbf{W}_{hh}, \mathbf{W}_{hy}, \mathbf{b}, \mathbf{b}_y$ are the same at every step**, and their number is
+
+$$
+n_h^2 + n_h n_x + n_h + n_y n_h + n_y
+$$
+
+whatever $T$ is. In the lab ($n_x = n_y = 1$, $n_h = 8$) that is $64 + 8 + 8 + 8 + 1 = 89$, whether the sequence has 2 or 30 elements.
+
+The output can be read at every step (for instance to predict the next word) or only at the end (to classify the whole sequence). With a loss per step $\mathcal{L}_t$ one trains on $\mathcal{L} = \sum_{t=1}^{T}\mathcal{L}_t$; the lab uses the loss $\mathcal{L} = \tfrac{1}{2}(y_T - 1)^2$ computed at the last step only, the case where the error signal has to travel the whole sequence.
+
+A numerical example with a single unit ($n_h = n_x = n_y = 1$): $h_t = \tanh(0.8\,h_{t-1} + x_t)$, that is $W_{hh} = 0.8$, $W_{xh} = 1$, $b = 0$, with input $x_1, \dots, x_4 = 1, 1, 0, 0$:
+
+$$
+\begin{aligned}
+h_1 &= \tanh(0.8\cdot 0 + 1) = \tanh(1) = 0.7616\\
+h_2 &= \tanh(0.8\cdot 0.7616 + 1) = \tanh(1.6093) = 0.9231\\
+h_3 &= \tanh(0.8\cdot 0.9231 + 0) = \tanh(0.7385) = 0.6282\\
+h_4 &= \tanh(0.8\cdot 0.6282 + 0) = \tanh(0.5025) = 0.4641
+\end{aligned}
+$$
+
+After $t = 2$ the inputs are zero, but the state stays nonzero: $h_3$ and $h_4$ "remember" the two initial ones, and this memory fades gradually (0.92, 0.63, 0.46). This is the memory of the network, and how long it lasts is the subject of this lesson.
+
+<Callout type="insight">
+
+Convolution and recurrence both share weights, the first in space and the second in time, but they have a different reach. The kernel of a convolution (lesson 4.1) sees only $k$ neighbouring elements, that is, it has a fixed receptive field (lesson 4.2); recurrence passes the state from one step to the next, so in principle $\mathbf{h}_T$ depends on all the inputs $\mathbf{x}_1, \dots, \mathbf{x}_T$. In practice, as we will see, the dependence on distant steps fades.
+
+</Callout>
+
+### The gradient: backpropagation through time
+
+To train we need the gradients of $\mathcal{L}$ with respect to the parameters. The error $\boldsymbol{\delta}_t = \partial\mathcal{L}/\partial\mathbf{z}_t$ is defined as in lesson 2.3 and computed **backward in time**, from $t = T$ to $t = 1$ (the derivation shows why):
+
+$$
+\boldsymbol{\delta}_t = \mathbf{D}_t\Big(\mathbf{W}_{hh}^{\top}\,\boldsymbol{\delta}_{t+1} + \mathbf{W}_{hy}^{\top}\,\frac{\partial\mathcal{L}_t}{\partial\mathbf{y}_t}\Big), \qquad \boldsymbol{\delta}_{T+1} = \mathbf{0}
+$$
+
+The first term carries back the error of the next step, the second is the error that arrives directly from the output at step $t$ (absent at steps without a loss). Once the errors are known, the gradients of the shared weights are **sums over time**:
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{W}_{hh}} = \sum_{t=1}^{T}\boldsymbol{\delta}_t\,\mathbf{h}_{t-1}^{\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{W}_{xh}} = \sum_{t=1}^{T}\boldsymbol{\delta}_t\,\mathbf{x}_t^{\top}, \qquad \frac{\partial\mathcal{L}}{\partial\mathbf{b}} = \sum_{t=1}^{T}\boldsymbol{\delta}_t
+$$
+
+and $\partial\mathcal{L}/\partial\mathbf{W}_{hy} = \sum_t (\partial\mathcal{L}_t/\partial\mathbf{y}_t)\,\mathbf{h}_t^{\top}$. This is the shared-weights rule of lesson 2.3: a weight used several times receives the sum of the contributions of all its uses, here one per step.
+
+### How much the first step matters
+
+The question that matters is: how much does step 1 matter for step $t$? If I change $\mathbf{h}_1$ a little, by how much does $\mathbf{h}_t$ change? The answer is the matrix $\mathbf{P}_t = \partial\mathbf{h}_t/\partial\mathbf{h}_1$, the product of the one-step Jacobians:
+
+$$
+\mathbf{P}_t = \mathbf{J}_t\,\mathbf{J}_{t-1}\cdots\mathbf{J}_2, \qquad \mathbf{J}_s = \frac{\partial\mathbf{h}_s}{\partial\mathbf{h}_{s-1}} = \mathbf{D}_s\,\mathbf{W}_{hh}
+$$
+
+Every factor is the tanh derivative ($\mathbf{D}_s$, with values between 0 and 1) times the **same** $\mathbf{W}_{hh}$: it is the product of lesson 2.8, but with the same matrix repeated $t-1$ times instead of a different matrix per layer. The link to the first input is $\partial\mathbf{h}_t/\partial x_1 = \mathbf{P}_t\,\mathbf{D}_1\mathbf{W}_{xh}$, and the error of a distant step goes through the same product: if the loss is only at the last step, $\boldsymbol{\delta}_k = \mathbf{D}_k\,(\partial\mathbf{h}_T/\partial\mathbf{h}_k)^{\top}\,\partial\mathcal{L}/\partial\mathbf{h}_T$.
+
+In the single-unit example the factors are $J_s = (1 - h_s^2)\cdot 0.8$: $J_2 = (1 - 0.9231^2)\cdot 0.8 = 0.118$, $J_3 = (1 - 0.6282^2)\cdot 0.8 = 0.484$, $J_4 = (1 - 0.4641^2)\cdot 0.8 = 0.628$. Hence
+
+$$
+\frac{\partial h_4}{\partial h_1} = J_4J_3J_2 \approx 0.628\cdot 0.484\cdot 0.118 \approx 0.036
+$$
+
+A change of $h_1$ reaches $h_4$ reduced to about a thirtieth. The tiny factor $J_2$ comes from **saturation**: $h_2 = 0.92$ is close to $1$, where the tanh is almost flat.
+
+In the lab $\mathbf{W}_{hh} = \rho\,\mathbf{Q}$ and the norm of $\mathbf{P}_t$ can be compared with a simple bound, proved in the derivation:
+
+$$
+\|\mathbf{P}_t\| \le \rho^{\,t-1}
+$$
+
+If $\rho < 1$ the gradient vanishes **for sure**, exponentially in the distance. If $\rho > 1$ the bound grows, but the gradient need not follow it: the saturation of the tanh lowers the factors $\mathbf{D}_s$.
+
+<Callout type="mistake">
+
+**Confusing an exploding gradient with an exploding state.** In the *Hard* scenario ($\rho = 3$, $T = 30$) the norm of $\mathbf{P}_{30}$ is $5.1\cdot 10^{3}$, but the state does not explode at all: the tanh keeps it in $(-1, 1)$, and flipping the first input moves $\mathbf{h}_{30}$ by $3.5$, at most $2\sqrt{8} \approx 5.7$ (the diameter of the cube $[-1,1]^8$). The explosion is in the *gradient*: a small change in the weights or in the first state produces, to first order, an enormous change, that is, the function is extremely sensitive and the loss has very steep slopes. The lab shows both quantities (solid and dashed line) precisely to tell them apart.
+
+</Callout>
+
+## Derivation
+
+We show (1) that the unrolled network is a deep network with shared weights, (2) the recurrence of the error, (3) the sum over time of the weight gradients, (4) how step 1 reaches step $t$, (5) the bound $\rho^{t-1}$, (6) what truncated BPTT cuts and (7) how to read the three lab scenarios.
+
+### Step 1: the unrolled network is a deep network
+
+Writing $\mathbf{h}_t = \tanh(\mathbf{W}_{hh}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t + \mathbf{b})$ for $t = 1, \dots, T$ defines $\mathbf{h}_T$ as a composition of $T$ functions: first $\mathbf{h}_1$ is computed from $\mathbf{h}_0$ and $\mathbf{x}_1$, then $\mathbf{h}_2$ from $\mathbf{h}_1$ and $\mathbf{x}_2$, and so on. The computational graph (lesson 2.3) has a node for every step and, as in a network with $T$ layers, every node depends on the previous one. The only difference from a deep MLP is that **the matrices are not $T$ different matrices but $T$ copies of the same one**. All the rules of lesson 2.3 (local derivative, chain rule, sum over paths) apply unchanged.
+
+### Step 2: the recurrence of the error
+
+We compute $\boldsymbol{\delta}_t = \partial\mathcal{L}/\partial\mathbf{z}_t$. The vector $\mathbf{z}_t$ affects the loss along two routes: through $\mathbf{h}_t$ and from there the output $\mathbf{y}_t$ (if there is a loss at step $t$), and through $\mathbf{z}_{t+1}$, which contains $\mathbf{W}_{hh}\mathbf{h}_t$. Recalling $\mathbf{h}_t = \tanh(\mathbf{z}_t)$, hence $\partial\mathbf{h}_t/\partial\mathbf{z}_t = \mathbf{D}_t$, the chain rule (with transposed derivatives, as in 2.3) gives
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{h}_t} = \mathbf{W}_{hy}^{\top}\frac{\partial\mathcal{L}_t}{\partial\mathbf{y}_t} + \mathbf{W}_{hh}^{\top}\,\boldsymbol{\delta}_{t+1}, \qquad \boldsymbol{\delta}_t = \mathbf{D}_t\,\frac{\partial\mathcal{L}}{\partial\mathbf{h}_t}
+$$
+
+Substituting the first into the second gives the recurrence of the formalization. Since $\boldsymbol{\delta}_t$ needs $\boldsymbol{\delta}_{t+1}$, one proceeds from $t = T$ (where $\boldsymbol{\delta}_{T+1} = \mathbf{0}$) to $t = 1$: backpropagation crosses time backward, hence the name.
+
+### Step 3: shared weights add up their contributions
+
+To differentiate with respect to $\mathbf{W}_{hh}$ we imagine $T$ independent copies $\mathbf{W}^{[1]}, \dots, \mathbf{W}^{[T]}$, the copy $\mathbf{W}^{[t]}$ used only at step $t$, and then set them all equal to $\mathbf{W}_{hh}$. The loss depends on every copy separately, and varying $\mathbf{W}_{hh}$ varies them all together: by the chain rule the total derivative is the sum of the derivatives with respect to the single copies. For the copy of step $t$, component $i$ of $\mathbf{z}_t$ is $z_{t,i} = \sum_j W^{[t]}_{ij}h_{t-1,j} + \cdots$, so
+
+$$
+\frac{\partial\mathcal{L}}{\partial W^{[t]}_{ij}} = \frac{\partial\mathcal{L}}{\partial z_{t,i}}\,\frac{\partial z_{t,i}}{\partial W^{[t]}_{ij}} = \delta_{t,i}\,h_{t-1,j}
+$$
+
+which is element $(i, j)$ of the matrix $\boldsymbol{\delta}_t\,\mathbf{h}_{t-1}^{\top}$ (outer product). Summing over $t$ gives the gradient formula for $\mathbf{W}_{hh}$. The same argument, with $\partial z_{t,i}/\partial W_{xh,ij} = x_{t,j}$ and $\partial z_{t,i}/\partial b_i = 1$, gives those of $\mathbf{W}_{xh}$ and $\mathbf{b}$. The first term of $\mathbf{W}_{hh}$ ($t = 1$) is zero because $\mathbf{h}_0 = \mathbf{0}$.
+
+### Step 4: from step 1 to step $t$
+
+Since $\mathbf{h}_s = \tanh(\mathbf{z}_s)$ with $\mathbf{z}_s = \mathbf{W}_{hh}\mathbf{h}_{s-1} + \cdots$, we have $\partial\mathbf{z}_s/\partial\mathbf{h}_{s-1} = \mathbf{W}_{hh}$ and $\partial\mathbf{h}_s/\partial\mathbf{z}_s = \mathbf{D}_s$, so $\mathbf{J}_s = \mathbf{D}_s\mathbf{W}_{hh}$. The chain rule for the composition $\mathbf{h}_1\mapsto\mathbf{h}_2\mapsto\dots\mapsto\mathbf{h}_t$ multiplies the Jacobians in the order in which the functions are composed:
+
+$$
+\frac{\partial\mathbf{h}_t}{\partial\mathbf{h}_1} = \mathbf{J}_t\mathbf{J}_{t-1}\cdots\mathbf{J}_2
+$$
+
+For the input: $\mathbf{h}_1 = \tanh(\mathbf{W}_{hh}\mathbf{h}_0 + \mathbf{W}_{xh}x_1 + \mathbf{b})$ gives $\partial\mathbf{h}_1/\partial x_1 = \mathbf{D}_1\mathbf{W}_{xh}$ (the column of $\mathbf{W}_{xh}$ for a scalar input), hence $\partial\mathbf{h}_t/\partial x_1 = \mathbf{P}_t\mathbf{D}_1\mathbf{W}_{xh}$. In the same way, when the loss is only at the last step, $\partial\mathcal{L}/\partial\mathbf{h}_k = (\partial\mathbf{h}_T/\partial\mathbf{h}_k)^{\top}\partial\mathcal{L}/\partial\mathbf{h}_T$ (transpose of the product), from which $\boldsymbol{\delta}_k = \mathbf{D}_k(\partial\mathbf{h}_T/\partial\mathbf{h}_k)^{\top}\partial\mathcal{L}/\partial\mathbf{h}_T$: the contribution of step $k$ to the gradient carries the same product of $T - k$ Jacobians.
+
+### Step 5: the bound $\rho^{t-1}$
+
+We need two facts about the spectral norm: $\|\mathbf{A}\mathbf{B}\| \le \|\mathbf{A}\|\,\|\mathbf{B}\|$ (if $\mathbf{B}$ stretches by at most $\|\mathbf{B}\|$ and then $\mathbf{A}$ by at most $\|\mathbf{A}\|$, the total stretch is at most the product), and that for a diagonal matrix the spectral norm is the largest modulus of its entries. So
+
+$$
+\|\mathbf{D}_s\| = \max_i\,|1 - h_{s,i}^2| \le 1, \qquad \|\mathbf{W}_{hh}\| = \rho\,\|\mathbf{Q}\| = \rho
+$$
+
+where $\|\mathbf{Q}\| = 1$ because an orthogonal matrix preserves the length of every vector ($\|\mathbf{Q}\mathbf{v}\| = \|\mathbf{v}\|$). Then $\|\mathbf{J}_s\| \le \|\mathbf{D}_s\|\,\|\mathbf{W}_{hh}\| \le \rho$ and, applying the product inequality to $t - 1$ factors,
+
+$$
+\|\mathbf{P}_t\| \le \|\mathbf{J}_t\|\cdots\|\mathbf{J}_2\| \le \rho^{\,t-1}
+$$
+
+For the error, the same inequality (the transpose has the same spectral norm) gives $\|\boldsymbol{\delta}_k\| \le \rho^{\,T-k}\,\|\partial\mathcal{L}/\partial\mathbf{h}_T\|$ if the loss is only at the last step. With $\rho < 1$ both are squeezed by a power that tends to zero. With $\rho > 1$ the bound grows, but it is only an *upper* bound: every $\mathbf{D}_s$ with components below 1 lowers it.
+
+<Callout type="deep-dive" title="Why it is called “spectral scale”: the linear case">
+
+Remove the tanh: $\mathbf{h}_t = \mathbf{W}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t$. Now $\mathbf{D}_s = \mathbf{I}$ and $\mathbf{P}_t = \mathbf{W}^{t-1}$ exactly. How does the norm of a matrix power grow?
+
+**Lower bound.** If $\lambda$ is an eigenvalue of $\mathbf{W}$ with eigenvector $\mathbf{v}$ ($\mathbf{W}\mathbf{v} = \lambda\mathbf{v}$, $\mathbf{v}\ne\mathbf{0}$), then $\mathbf{W}^k\mathbf{v} = \lambda^k\mathbf{v}$, so $\|\mathbf{W}^k\| \ge \|\mathbf{W}^k\mathbf{v}\|/\|\mathbf{v}\| = |\lambda|^k$. Taking $\lambda$ of largest modulus, $\|\mathbf{W}^k\| \ge r^k$, where $r$ is the **spectral radius**, the largest modulus of the eigenvalues.
+
+**Upper bound.** If $\mathbf{W}$ is diagonalizable, $\mathbf{W} = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^{-1}$ with $\boldsymbol{\Lambda}$ the diagonal matrix of eigenvalues, so $\mathbf{W}^k = \mathbf{V}\boldsymbol{\Lambda}^k\mathbf{V}^{-1}$ and $\|\mathbf{W}^k\| \le \|\mathbf{V}\|\,\|\mathbf{V}^{-1}\|\,r^k$. The product $\|\mathbf{V}\|\|\mathbf{V}^{-1}\|$ is a constant that does not depend on $k$.
+
+So in the linear case the growth (or decay) of $\mathbf{P}_t$ is exactly $r^{t-1}$ up to a constant: what decides is the spectral radius, not the norm. A matrix can have norm 1.5 and radius 0.5 (and then the product vanishes), but never a radius larger than its norm. For $\mathbf{W}_{hh} = \rho\mathbf{Q}$ radius and norm coincide, both $\rho$, and in the linear case $\|\mathbf{P}_t\| = \rho^{\,t-1}$ exactly, because every power of $\mathbf{Q}$ is still orthogonal: $\rho$ is the only knob that separates vanishing from exploding.
+
+</Callout>
+
+### Step 6: truncated BPTT
+
+On a sequence of thousands of steps, full BPTT would have to store all the states and propagate the error along the whole length. **Truncated BPTT** splits the sequence into blocks of $K$ steps: the state $\mathbf{h}$ passes forward from one block to the next, but the error does not travel back beyond the start of the block, that is, $\boldsymbol{\delta}_{t+1} = \mathbf{0}$ is set at the boundary. Memory and time are saved (proportional to $K$, not $T$) and what would cross more than $K$ Jacobians is lost: by step 5 these are contributions whose norm is at most $\rho^{K}$ times that of the error they start from. If $\rho < 1$ they are almost zero anyway, and truncation costs little; but if the task really requires linking steps farther apart than $K$, the truncated gradient cannot teach it. Truncating also limits the explosion, because it shortens the product, but it is a compromise and does not remove it (third guided example of the *Hard* scenario).
+
+### Step 7: clipping, and the three lab scenarios
+
+When the full gradient $\mathbf{g}$ is huge, the global-norm clipping of lesson 2.8 rescales it to $\mathbf{g}\min(1, \tau/\|\mathbf{g}\|)$: same direction, norm at most $\tau$. For RNNs it is the standard defence against explosive steps, because the sum over $T$ steps can produce a single giant contribution that throws the weights far away. In the *Hard* scenario the full gradient of the loss $\tfrac{1}{2}(y_{30} - 1)^2$ has norm $320$; with $\tau = 5$ it is multiplied by $5/320 \approx 0.016$ and ends up with norm $5$. But clipping does not change $\|\mathbf{P}_{30}\| = 5.1\cdot 10^3$: it limits the *step*, not the *sensitivity*.
+
+The lab scenarios, all with the same fixed weights and only $\rho$, the sequence and the clipping changing:
+
+- *Easy*: $\rho = 1$ and $T = 8$ give $\|\mathbf{P}_8\| = 0.71$. The bound $\rho^{7} = 1$ says nothing; the real value is lower because the tanh derivative is below 1, and it is still moderate.
+- *Medium*: $\rho = 0.7$ and $T = 24$ give $\|\mathbf{P}_{24}\| = 6.9\cdot 10^{-5}$, below the bound $0.7^{23} = 2.7\cdot 10^{-4}$. The mean factor per step, $(6.9\cdot 10^{-5})^{1/23} = 0.66$, is just below $\rho$.
+- *Hard*: $\rho = 3$ and $T = 30$ give $\|\mathbf{P}_{30}\| = 5.1\cdot 10^{3}$, enormously below the bound $3^{29} = 6.9\cdot 10^{13}$: the tanh saturates and the real value grows, on average, by only a factor $1.34$ per step.
+
+## When things go wrong
+
+**The memory is short.** In a plain RNN the signal of a distant step fades, like a product of factors below 1, before reaching the weights, so the network learns dependencies of a few steps well and struggles with those of tens of steps or more: keeping a bracket open for 50 characters, or remembering the subject of a long sentence. This is the *Medium* scenario. Reducing $T$ does not help, because it is the task that imposes the distance.
+
+**The gradient explodes.** The symptoms are the same as in lesson 2.8: a loss with spikes, enormous weights, `NaN`. Clipping is the standard remedy, but it does not cure the sensitivity, as in the *Hard* scenario.
+
+**Bringing $\rho$ to 1 is not enough.** The lab already uses an orthogonal $\mathbf{W}_{hh}$, which in the linear case preserves the norm exactly, and with $\rho = 1$ the product stays moderate ($0.71$ at 8 steps, $0.15$ at 24). But the tanh has a derivative always below 1, so the product keeps slowly fading, and during training the weights move and $\rho$ can leave that value.
+
+**It does not parallelize over time.** The state $\mathbf{h}_t$ needs $\mathbf{h}_{t-1}$: steps are computed one after the other, unlike attention (lesson 7.1), which looks at all steps together. Moreover the whole history must fit in a state of fixed size $n_h$: a bottleneck, which lesson 5.3 deals with.
+
+**The real remedy is to change the cell.** The **LSTM** and the **GRU** (lesson 5.2) replace the multiplication by $\mathbf{W}_{hh}$ with an additive path controlled by gates, in which the per-step factor can stay close to 1: the same idea as residual connections (lesson 3.5), adapted to time.
+
+The [full lab](#lab) stages three situations, with the same 8-unit network and fixed weights. **Easy** (*A few steps*): press Step and watch the state change column after column; try "Pulse" to isolate the echo of the first input. **Medium** (*Memory fades*): the solid line of the chart below falls to $7\cdot 10^{-5}$ in 24 steps. **Hard** (*The gradient explodes*): with $\rho = 3$ it grows up to $5\cdot 10^{3}$; compare the solid line with the dashed one, which stays bounded, and try clipping.
+
+## Summary
+
+- A **recurrent network** reads the sequence one step at a time: $\mathbf{h}_t = \tanh(\mathbf{W}_{hh}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t + \mathbf{b})$, $\mathbf{y}_t = \mathbf{W}_{hy}\mathbf{h}_t + \mathbf{b}_y$. The **same weights** serve every step, so the parameters do not depend on $T$.
+- Unrolled in time it becomes a deep network with $T$ layers and shared weights. Training is **BPTT**: errors $\boldsymbol{\delta}_t = \mathbf{D}_t\big(\mathbf{W}_{hh}^{\top}\boldsymbol{\delta}_{t+1} + \cdots\big)$ computed backward, weight gradients as sums over time, $\partial\mathcal{L}/\partial\mathbf{W}_{hh} = \sum_t\boldsymbol{\delta}_t\mathbf{h}_{t-1}^{\top}$.
+- How much step 1 matters for step $t$ is given by the Jacobian product $\mathbf{P}_t = \mathbf{J}_t\cdots\mathbf{J}_2$ with $\mathbf{J}_s = \mathbf{D}_s\mathbf{W}_{hh}$: with $\mathbf{W}_{hh} = \rho\mathbf{Q}$ it satisfies $\|\mathbf{P}_t\| \le \rho^{t-1}$.
+- If $\rho < 1$ the gradient **vanishes** for sure and the network forgets the start of the sequence; if $\rho > 1$ it **can** explode (the saturation of the tanh slows it). In the linear case the spectral radius decides.
+- An exploding gradient is not an exploding state: $\mathbf{h}_t$ stays in $(-1, 1)$. Global-norm **clipping** limits the step but not the sensitivity; **truncated BPTT** shortens the propagation to $K$ steps as a compromise.
+- The root remedy is to change the cell: **LSTM and GRU** (lesson 5.2), with an additive path controlled by gates. More general remedies are in lessons 2.8 (vanishing and exploding), 3.5 (residual connections) and 3.4 (normalization).

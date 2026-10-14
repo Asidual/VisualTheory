@@ -1,0 +1,327 @@
+import starterPe from './code/pe.starter.py?raw';
+import solutionPe from './code/pe.solution.py?raw';
+import testsPe from './code/pe.tests.py?raw';
+import starterRope from './code/rope.starter.py?raw';
+import solutionRope from './code/rope.solution.py?raw';
+import testsRope from './code/rope.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A self-attention layer with no positional encoding at all receives the tokens $(a, b, c)$ and produces the outputs $(\mathbf{o}_a, \mathbf{o}_b, \mathbf{o}_c)$. What does it produce if it receives $(c, a, b)$?"
+  options={[
+    {
+      text: "The same outputs, shuffled like the input: $(\\mathbf{o}_c, \\mathbf{o}_a, \\mathbf{o}_b)$.",
+      correct: true,
+      explanation: "Right: this is permutation equivariance, $\\operatorname{Attention}(\\mathbf{P}\\mathbf{X})=\\mathbf{P}\\operatorname{Attention}(\\mathbf{X})$. The output of each token depends on which tokens are present, not on where they are."
+    },
+    {
+      text: "Completely different outputs, because the score matrix changes.",
+      explanation: "No: the score matrix does change, but only by reordering rows and columns with the same permutation. Each row contains the same numbers and therefore gives the same weighted average of the values."
+    },
+    {
+      text: "The same outputs in the same order as before, $(\\mathbf{o}_a, \\mathbf{o}_b, \\mathbf{o}_c)$.",
+      explanation: "No: the outputs follow the tokens. Token $c$ is now first, and the first row of the output is $\\mathbf{o}_c$."
+    },
+    {
+      text: "The outputs of $a$ and $b$ do not change, that of $c$ depends on the fact that $c$ now comes first.",
+      explanation: "No: without positions no token “knows” that it comes before or after another. The output of $c$ is also identical to the one before."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A model with learned positions has a table with $T_{\max}=512$ rows and receives a sequence of 600 tokens. What happens?"
+  options={[
+    {
+      text: "There is no vector for positions 512 and beyond: the sequence has to be shortened, or the table has to be enlarged and retrained.",
+      correct: true,
+      explanation: "Right: learned positions are parameters, one per row. A row that does not exist has no values, and they cannot be derived from the existing ones with a formula."
+    },
+    {
+      text: "The missing rows are computed on the fly with the sinusoidal formula.",
+      explanation: "No: the sinusoidal formula is another strategy, not an automatic fix for learned tables. The two do not mix by themselves."
+    },
+    {
+      text: "Nothing: learned positions are parameters and adapt to any length.",
+      explanation: "No: the parameters are a fixed number, $T_{\\max}\\cdot d_{\\text{model}}$. This is exactly the limit of BERT (512) and GPT-2 (1024)."
+    },
+    {
+      text: "The extra positions get the zero vector and the model works as before.",
+      explanation: "No: a zero vector is not a position the model has seen in training, and those tokens would all be indistinguishable from each other. The model was not trained for this."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about the sinusoidal code $p_{m,2k}=\sin(m\omega_k)$, $p_{m,2k+1}=\cos(m\omega_k)$ are true? Select all the correct ones."
+  options={[
+    {
+      text: "The vector $\\mathbf{p}_{m+\\Delta}$ is obtained from $\\mathbf{p}_m$ with a per-pair rotation matrix that depends only on $\\Delta$.",
+      correct: true,
+      explanation: "Correct: the addition formulas for sine and cosine say so. The same matrix works for every $m$."
+    },
+    {
+      text: "Every vector $\\mathbf{p}_m$ has squared length $d_{\\text{model}}/2$, for any $m$.",
+      correct: true,
+      explanation: "Correct: each pair contributes $\\sin^2+\\cos^2=1$ and there are $d_{\\text{model}}/2$ pairs."
+    },
+    {
+      text: "The dot product $\\mathbf{p}_m^{\\top}\\mathbf{p}_n$ depends only on $m-n$.",
+      correct: true,
+      explanation: "Correct: it equals $\\sum_k\\cos((m-n)\\omega_k)$. For $m=n$ it is $d_{\\text{model}}/2$, the largest possible value."
+    },
+    {
+      text: "Pairs with large $k$ separate two adjacent positions better than pairs with small $k$.",
+      explanation: "False: it is the opposite. Pairs with large $k$ turn slowly (little difference between $m$ and $m+1$), pairs with small $k$ turn fast."
+    },
+    {
+      text: "The values of $\\mathbf{p}_m$ are learned during training.",
+      explanation: "False: they are computed by a formula, with no parameters. It is the learned positions (GPT-2, BERT) that are trained."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about RoPE are true? Select all the correct ones."
+  options={[
+    {
+      text: "It rotates the query and the key by an angle proportional to the position; the values are not rotated.",
+      correct: true,
+      explanation: "Correct: the score uses only queries and keys, and that is where the position has to enter."
+    },
+    {
+      text: "The score $\\tilde{\\mathbf{q}}_m^{\\top}\\tilde{\\mathbf{k}}_n$ depends on the positions only through the difference $n-m$.",
+      correct: true,
+      explanation: "Correct: $\\mathbf{R}_m^{\\top}\\mathbf{R}_n=\\mathbf{R}_{n-m}$, because rotating by $m\\omega$ and then going back by $n\\omega$ is a rotation by $(n-m)\\omega$."
+    },
+    {
+      text: "It adds no position vector to the embedding.",
+      correct: true,
+      explanation: "Correct: the embedding $\\mathbf{x}_m$ enters the layer unchanged; the position acts after the projections, on query and key."
+    },
+    {
+      text: "It subtracts from the score a penalty proportional to the distance $|m-n|$.",
+      explanation: "False: that is ALiBi. RoPE adds nothing to the score, it rotates the vectors."
+    },
+    {
+      text: "With $m=n$ the score is always zero.",
+      explanation: "False: with $m=n$ the two rotations cancel and the score is $\\mathbf{q}^{\\top}\\mathbf{k}$, the one without positions (in the lab it is 6)."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A table of learned positions has $T_{\max}=2048$ rows and $d_{\text{model}}=1024$ columns. How many parameters does it contain?"
+  options={[
+    {
+      text: "$2\\,097\\,152$",
+      correct: true,
+      explanation: "Right: one row per position and one column per dimension, so $2048\\cdot 1024=2\\,097\\,152$."
+    },
+    {
+      text: "$3072$",
+      explanation: "No: $2048+1024$ would be the sum of the two sizes. The parameters are as many as the cells of the table, that is the product."
+    },
+    {
+      text: "$2048$",
+      explanation: "No: that would be a single number per position. Each position has a whole vector of $d_{\\text{model}}$ components."
+    },
+    {
+      text: "$1\\,048\\,576$",
+      explanation: "No: that is $1024^2$, the number of parameters of a $d_{\\text{model}}\\times d_{\\text{model}}$ matrix, not of the position table."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The sinusoidal code with $d_{\text{model}}=4$">
+
+Consider the sinusoidal encoding with $d_{\text{model}}=4$ and $B=10000$.
+
+**(a)** Compute the frequencies $\omega_0$ and $\omega_1$ and write the position vector $\mathbf{p}_2$.
+
+**(b)** Derive $\mathbf{p}_3$ from $\mathbf{p}_2$ with a per-pair rotation, for the first pair (with $\Delta=1$), without computing $\sin 3$ and $\cos 3$ directly.
+
+**(c)** Compute $\mathbf{p}_2^{\top}\mathbf{p}_3$ in two ways: with the components and with the formula $\sum_k\cos(\Delta\omega_k)$.
+
+<Hint>
+
+The pairs are $d_{\text{model}}/2=2$: pair $k$ uses $\omega_k=10000^{-2k/4}$. For (b) you need $\cos 1=0.5403$ and $\sin 1=0.8415$ and the addition formulas for sine and cosine.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $d_{\text{model}}=4$: $\omega_0=10000^{0}=1$ and $\omega_1=10000^{-2/4}=10000^{-1/2}=0.01$. So $\mathbf{p}_m=(\sin m,\ \cos m,\ \sin 0.01m,\ \cos 0.01m)$ and for $m=2$:
+
+$$
+\mathbf{p}_2=(\sin 2,\ \cos 2,\ \sin 0.02,\ \cos 0.02)=(0.9093,\ -0.4161,\ 0.0200,\ 0.9998)
+$$
+
+**(b)** The rotation for the first pair, with $\Delta=1$ and $\omega_0=1$, is
+
+$$
+\begin{pmatrix}\sin 3\\ \cos 3\end{pmatrix}=\begin{pmatrix}\cos 1&\sin 1\\ -\sin 1&\cos 1\end{pmatrix}\begin{pmatrix}\sin 2\\ \cos 2\end{pmatrix}
+$$
+
+So
+
+$$
+\sin 3=0.5403\cdot 0.9093+0.8415\cdot(-0.4161)=0.4913-0.3502=0.1411
+$$
+
+$$
+\cos 3=-0.8415\cdot 0.9093+0.5403\cdot(-0.4161)=-0.7652-0.2248=-0.9900
+$$
+
+which match the first two components of $\mathbf{p}_3=(0.1411,\ -0.9900,\ 0.0300,\ 0.9996)$. With the second pair ($\Delta\omega_1=0.01$) you get $\sin 0.03$ and $\cos 0.03$ in the same way.
+
+**(c)** With the components:
+
+$$
+\mathbf{p}_2^{\top}\mathbf{p}_3=0.9093\cdot 0.1411+(-0.4161)(-0.9900)+0.0200\cdot 0.0300+0.9998\cdot 0.9996
+$$
+
+The four products are $0.1283$, $0.4120$, $0.0006$ and $0.9994$, and their sum is $1.5403$. With the formula, $\Delta=1$:
+
+$$
+\sum_k\cos(\Delta\omega_k)=\cos(1)+\cos(0.01)=0.5403+0.9999=1.5403
+$$
+
+The two results coincide. The same number is obtained for $\mathbf{p}_1^{\top}\mathbf{p}_2$, which has the same distance 1.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Why is attention without positions permutation equivariant?">
+
+Consider two tokens with embeddings $\mathbf{x}_1=(1,0)$ and $\mathbf{x}_2=(1,1)$ and a self-attention layer with $\mathbf{W}_Q=\mathbf{W}_K=\mathbf{W}_V=\mathbf{I}$, $d_k=2$.
+
+**(a)** Compute the weight matrix $\mathbf{A}$ and the outputs $\mathbf{o}_1,\mathbf{o}_2$.
+
+**(b)** Swap the two tokens (input $\mathbf{x}_2,\mathbf{x}_1$) and recompute the outputs. How are they related to those of (a)?
+
+**(c)** Prove in general that $\operatorname{Attention}(\mathbf{P}\mathbf{X})=\mathbf{P}\operatorname{Attention}(\mathbf{X})$ for a permutation matrix $\mathbf{P}$.
+
+<Hint>
+
+For (a) the scores are $s_{ij}=\mathbf{x}_i^{\top}\mathbf{x}_j/\sqrt{2}$. For (c) use $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$ and the fact that the softmax works row by row.
+
+</Hint>
+
+<Solution>
+
+**(a)** The dot products are $\mathbf{x}_1^{\top}\mathbf{x}_1=1$, $\mathbf{x}_1^{\top}\mathbf{x}_2=1$, $\mathbf{x}_2^{\top}\mathbf{x}_2=2$. Dividing by $\sqrt{2}\approx 1.4142$:
+
+$$
+\mathbf{S}=\begin{pmatrix}0.7071&0.7071\\ 0.7071&1.4142\end{pmatrix}
+$$
+
+The first row has two equal scores, hence weights $(0.5,\ 0.5)$. In the second the difference is $0.7071$ and the weight of the second token is $1/(1+e^{-0.7071})=0.6698$:
+
+$$
+\mathbf{A}=\begin{pmatrix}0.5&0.5\\ 0.3302&0.6698\end{pmatrix}
+$$
+
+The outputs are weighted averages of the values, which here are the embeddings themselves:
+
+$$
+\mathbf{o}_1=0.5\,(1,0)+0.5\,(1,1)=(1,\ 0.5),\qquad \mathbf{o}_2=0.3302\,(1,0)+0.6698\,(1,1)=(1,\ 0.6698)
+$$
+
+**(b)** With input $(\mathbf{x}_2,\mathbf{x}_1)$ the score matrix is $\begin{pmatrix}1.4142&0.7071\\ 0.7071&0.7071\end{pmatrix}$ and the weights are $\begin{pmatrix}0.6698&0.3302\\ 0.5&0.5\end{pmatrix}$. The outputs are $(0.6698\cdot 1+0.3302\cdot 1,\ 0.6698)=(1,\ 0.6698)$ for the first token (which is now $\mathbf{x}_2$) and $(1,\ 0.5)$ for the second (which is now $\mathbf{x}_1$). These are the same outputs as in (a), **with the rows swapped**: $\mathbf{O}'=\mathbf{P}\mathbf{O}$ with $\mathbf{P}$ the permutation that swaps the two rows.
+
+**(c)** Let $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, $\mathbf{K}=\mathbf{X}\mathbf{W}_K$, $\mathbf{V}=\mathbf{X}\mathbf{W}_V$. Since the projections act row by row, for the input $\mathbf{P}\mathbf{X}$ we get $\mathbf{P}\mathbf{Q}$, $\mathbf{P}\mathbf{K}$, $\mathbf{P}\mathbf{V}$. The scores become
+
+$$
+\mathbf{S}'=\frac{\mathbf{P}\mathbf{Q}(\mathbf{P}\mathbf{K})^{\top}}{\sqrt{d_k}}=\frac{\mathbf{P}\mathbf{Q}\mathbf{K}^{\top}\mathbf{P}^{\top}}{\sqrt{d_k}}=\mathbf{P}\mathbf{S}\mathbf{P}^{\top}
+$$
+
+The row-wise softmax commutes with the permutation: reordering the rows reorders the results, reordering the columns moves each weight along with its score without changing sum or exponentials. Hence $\mathbf{A}'=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}$ and
+
+$$
+\mathbf{O}'=\mathbf{A}'(\mathbf{P}\mathbf{V})=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}\mathbf{P}\mathbf{V}=\mathbf{P}\mathbf{A}\mathbf{V}=\mathbf{P}\mathbf{O}
+$$
+
+where $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$ was used. With positions added, instead, $\mathrm{PE}$ is not reordered and the proof does not apply: for example, with $\mathbf{p}_0=(0,1)$ and $\mathbf{p}_1=(0.8415,\ 0.5403)$ the outputs are $(1.6113,\ 1.3925)$ and $(1.7097,\ 1.4557)$ for the order $(\mathbf{x}_1,\mathbf{x}_2)$, but $(1.1574,\ 1.7270)$ and $(1.5313,\ 1.0784)$ for the order $(\mathbf{x}_2,\mathbf{x}_1)$, which are not the same rows swapped.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="RoPE: the score depends only on m − n">
+
+Consider a single pair of dimensions with $\mathbf{q}=(2,0)$, $\mathbf{k}=(1,1)$ and $\omega=\pi/6$ (30 degrees). Recall that $\cos 30^\circ=0.8660$ and $\sin 30^\circ=0.5$.
+
+**(a)** Rotate the query by $m\omega$ and the key by $n\omega$ for $(m,n)=(3,1)$ and compute the dot product. Repeat with $(m,n)=(7,5)$.
+
+**(b)** Compute the score for $(m,n)=(1,3)$. Why is it different from the previous ones, even though the difference in absolute value is the same?
+
+**(c)** Prove that $\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\mathbf{R}(\beta-\alpha)$ and deduce that the score depends only on $n-m$.
+
+<Hint>
+
+For (a) the query rotates by $90^\circ$ in the first case. For (c) write the two matrices and multiply them, using $\cos(\beta-\alpha)=\cos\alpha\cos\beta+\sin\alpha\sin\beta$ and $\sin(\beta-\alpha)=\sin\beta\cos\alpha-\cos\beta\sin\alpha$.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $(m,n)=(3,1)$ the query rotates by $3\cdot 30^\circ=90^\circ$: $\tilde{\mathbf{q}}=(2\cos 90^\circ,\ 2\sin 90^\circ)=(0,\ 2)$. The key rotates by $30^\circ$:
+
+$$
+\tilde{\mathbf{k}}=(1\cdot 0.8660-1\cdot 0.5,\ 1\cdot 0.5+1\cdot 0.8660)=(0.366,\ 1.366)
+$$
+
+The dot product is $0\cdot 0.366+2\cdot 1.366=2.732$. With $(m,n)=(7,5)$ the query rotates by $210^\circ$, to $(2\cos 210^\circ,\ 2\sin 210^\circ)=(-1.732,\ -1)$, and the key by $150^\circ$, to $(\cos 150^\circ-\sin 150^\circ,\ \sin 150^\circ+\cos 150^\circ)=(-1.366,\ -0.366)$. The dot product is $(-1.732)(-1.366)+(-1)(-0.366)=2.366+0.366=2.732$, the same number as before, because $m-n=2$ in both cases. Without rotations it would be $\mathbf{q}^{\top}\mathbf{k}=2$.
+
+**(b)** With $(m,n)=(1,3)$ the query rotates by $30^\circ$, to $(1.732,\ 1)$, and the key by $90^\circ$, to $(-1,\ 1)$. The dot product is $1.732\cdot(-1)+1\cdot 1=-0.732$. The difference is $m-n=-2$, and the score is $2\sqrt{2}\cos(-45^\circ-60^\circ)=2\sqrt{2}\cos(-105^\circ)=-0.732$, versus $2\sqrt{2}\cos(-45^\circ+60^\circ)=2.732$ for $m-n=2$. The two values differ because $(m-n)\omega$ is added to the angle $-45^\circ$ (the alignment between $\mathbf{q}$ and $\mathbf{k}$): if that angle were $0$, the even cosine would make the score symmetric in $m-n$. This way RoPE tells “key before” from “key after”.
+
+**(c)** Since $\mathbf{R}(\alpha)^{\top}=\mathbf{R}(-\alpha)$:
+
+$$
+\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\begin{pmatrix}\cos\alpha&\sin\alpha\\ -\sin\alpha&\cos\alpha\end{pmatrix}\begin{pmatrix}\cos\beta&-\sin\beta\\ \sin\beta&\cos\beta\end{pmatrix}=\begin{pmatrix}\cos\alpha\cos\beta+\sin\alpha\sin\beta&-\cos\alpha\sin\beta+\sin\alpha\cos\beta\\ -\sin\alpha\cos\beta+\cos\alpha\sin\beta&\sin\alpha\sin\beta+\cos\alpha\cos\beta\end{pmatrix}
+$$
+
+By the subtraction formulas each entry is $\cos(\beta-\alpha)$ or $\pm\sin(\beta-\alpha)$:
+
+$$
+\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\begin{pmatrix}\cos(\beta-\alpha)&-\sin(\beta-\alpha)\\ \sin(\beta-\alpha)&\cos(\beta-\alpha)\end{pmatrix}=\mathbf{R}(\beta-\alpha)
+$$
+
+With $\alpha=m\omega$ and $\beta=n\omega$, $\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=\mathbf{q}^{\top}\mathbf{R}(m\omega)^{\top}\mathbf{R}(n\omega)\mathbf{k}=\mathbf{q}^{\top}\mathbf{R}((n-m)\omega)\mathbf{k}$: the positions appear only through the difference $n-m$. With more pairs every block behaves this way, and the score is the sum of the contributions.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement the sinusoidal encoding" starter={starterPe} solution={solutionPe} tests={testsPe}>
+
+Write the function `sinusoidal_pe(pos, d_model, base=10000)`, which returns the position vector as a list of `d_model` numbers: for each pair `k` (from 0 to `d_model // 2 - 1`) the sine and then the cosine of `pos * omega`, with `omega = base ** (-2 * k / d_model)`.
+
+The loop over the pairs is already set up. Press *Run* to see the first four positions with `d_model = 4`: they must match the ones in the theory. Then *Check*: the tests also verify the relative property, that is, that the dot product of two positions depends only on their difference.
+
+Experiment: change `base` and see how the period of the last pair changes. What happens to the values of the second pair when `pos` grows up to 300?
+
+</CodeExercise>
+
+<CodeExercise title="Rotate queries and keys with RoPE" starter={starterRope} solution={solutionRope} tests={testsRope}>
+
+Write the function `rope_rotate(x, m, base=10000)`: it receives a vector `x` of even length (a query or a key) and a position `m`, and returns a **new** list in which each pair `(x[2k], x[2k+1])` is rotated counterclockwise by `m * omega_k`, with `omega_k = base ** (-2 * k / d)` and `d = len(x)`. Do not modify `x`.
+
+Press *Run*: the scores for $(m,n)=(3,1)$ and $(7,5)$ are equal because $m-n=2$ in both cases (the value differs from the one in the theory, where $\omega=\pi/6$, because here, with a single pair, $\omega=1$). Then *Check*: the tests verify that the score $\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n$ depends only on $m-n$, that lengths are preserved, that with $m=n$ you get back $\mathbf{q}^{\top}\mathbf{k}$, and that the input is not modified.
+
+</CodeExercise>
+
+</ExerciseGroup>

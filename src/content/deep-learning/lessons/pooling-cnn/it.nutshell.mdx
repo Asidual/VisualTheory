@@ -1,0 +1,7 @@
+Dopo la convoluzione hai molte mappe di caratteristiche, grandi quanto l'immagine, che dicono *dove* sono stati trovati bordi e forme. Ma per decidere «è un 1» non serve sapere la posizione al pixel. Il **pooling** (*pooling*) riassume ogni piccola finestra con un solo numero, il più grande oppure la media, e dimezza la mappa senza nessun peso da imparare. Alla fine i numeri vengono messi in fila e uno strato **completamente connesso** (*fully connected*) li trasforma in un punteggio per ogni classe. Convoluzione, pooling e strato finale: una rete convoluzionale completa.
+
+<Example title="la cartina dei bar">
+
+Hai la mappa di una città con un puntino per ogni bar. La dividi in quadrati di 2 per 2 isolati e per ogni quadrato scrivi solo «c'è almeno un bar»: la cartina diventa quattro volte più piccola. Se un bar si sposta di un isolato dentro lo stesso quadrato, la nuova cartina è identica; cambia solo se attraversa il confine tra due quadrati. Perdi un po' di precisione, ma per capire che quello è un quartiere di locali basta. Il pooling fa lo stesso con le mappe: tiene il segnale più forte di ogni finestra e butta via l'esatta posizione.
+
+</Example>

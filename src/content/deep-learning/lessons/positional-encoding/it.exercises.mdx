@@ -1,0 +1,327 @@
+import starterPe from './code/pe.starter.py?raw';
+import solutionPe from './code/pe.solution.py?raw';
+import testsPe from './code/pe.tests.py?raw';
+import starterRope from './code/rope.starter.py?raw';
+import solutionRope from './code/rope.solution.py?raw';
+import testsRope from './code/rope.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una self-attention senza alcuna codifica posizionale riceve i token $(a, b, c)$ e produce le uscite $(\mathbf{o}_a, \mathbf{o}_b, \mathbf{o}_c)$. Che cosa produce se riceve $(c, a, b)$?"
+  options={[
+    {
+      text: "Le stesse uscite, rimescolate come l'ingresso: $(\\mathbf{o}_c, \\mathbf{o}_a, \\mathbf{o}_b)$.",
+      correct: true,
+      explanation: "Giusto: è l'equivarianza alla permutazione, $\\operatorname{Attention}(\\mathbf{P}\\mathbf{X})=\\mathbf{P}\\operatorname{Attention}(\\mathbf{X})$. L'uscita di ogni token dipende da quali token ci sono, non da dove si trovano."
+    },
+    {
+      text: "Uscite completamente diverse, perché cambia la matrice dei punteggi.",
+      explanation: "No: la matrice dei punteggi cambia, ma solo riordinando righe e colonne con la stessa permutazione. Ogni riga contiene gli stessi numeri e quindi dà la stessa media pesata dei value."
+    },
+    {
+      text: "Le stesse uscite nello stesso ordine di prima, $(\\mathbf{o}_a, \\mathbf{o}_b, \\mathbf{o}_c)$.",
+      explanation: "No: le uscite seguono i token. Il token $c$ è ora in prima posizione e la prima riga dell'uscita è $\\mathbf{o}_c$."
+    },
+    {
+      text: "Le uscite di $a$ e $b$ non cambiano, quelle di $c$ dipendono dal fatto che ora $c$ viene prima.",
+      explanation: "No: senza posizioni nessun token «sa» di venire prima o dopo un altro. Anche l'uscita di $c$ è identica a quella di prima."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un modello con posizioni apprese ha una tabella con $T_{\max}=512$ righe e riceve una sequenza di 600 token. Che cosa succede?"
+  options={[
+    {
+      text: "Per le posizioni 512 e successive non esiste alcun vettore: la sequenza va accorciata, oppure la tabella va ingrandita e riaddestrata.",
+      correct: true,
+      explanation: "Giusto: le posizioni apprese sono parametri, uno per riga. Una riga che non esiste non ha valori, e non si può ricavare da quelle esistenti con una formula."
+    },
+    {
+      text: "Le righe mancanti sono calcolate al volo con la formula sinusoidale.",
+      explanation: "No: la formula sinusoidale è un'altra strategia, non un rimedio automatico per le tabelle apprese. Le due non si mescolano da sole."
+    },
+    {
+      text: "Nulla: le posizioni apprese sono parametri e si adattano a qualunque lunghezza.",
+      explanation: "No: i parametri sono in numero fisso, $T_{\\max}\\cdot d_{\\text{model}}$. È proprio questo il limite di BERT (512) e GPT-2 (1024)."
+    },
+    {
+      text: "Le posizioni in eccesso ricevono il vettore nullo e il modello funziona come prima.",
+      explanation: "No: un vettore nullo non è una posizione che il modello abbia visto in addestramento, e quei token sarebbero tutti indistinguibili tra loro. Il modello non è stato allenato per questo."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul codice sinusoidale $p_{m,2k}=\sin(m\omega_k)$, $p_{m,2k+1}=\cos(m\omega_k)$ sono vere? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Il vettore $\\mathbf{p}_{m+\\Delta}$ si ottiene da $\\mathbf{p}_m$ con una matrice di rotazione per coppia che dipende solo da $\\Delta$.",
+      correct: true,
+      explanation: "Corretto: lo dicono le formule di addizione di seno e coseno. La stessa matrice vale per ogni $m$."
+    },
+    {
+      text: "Ogni vettore $\\mathbf{p}_m$ ha lunghezza al quadrato $d_{\\text{model}}/2$, per qualunque $m$.",
+      correct: true,
+      explanation: "Corretto: ogni coppia contribuisce $\\sin^2+\\cos^2=1$ e le coppie sono $d_{\\text{model}}/2$."
+    },
+    {
+      text: "Il prodotto scalare $\\mathbf{p}_m^{\\top}\\mathbf{p}_n$ dipende solo da $m-n$.",
+      correct: true,
+      explanation: "Corretto: vale $\\sum_k\\cos((m-n)\\omega_k)$. Per $m=n$ è $d_{\\text{model}}/2$, il massimo possibile."
+    },
+    {
+      text: "Le coppie con $k$ grande separano meglio due posizioni adiacenti delle coppie con $k$ piccolo.",
+      explanation: "Falso: è il contrario. Le coppie con $k$ grande girano lentamente (poca differenza tra $m$ e $m+1$), quelle con $k$ piccolo girano in fretta."
+    },
+    {
+      text: "I valori di $\\mathbf{p}_m$ vengono imparati durante l'addestramento.",
+      explanation: "Falso: sono calcolati da una formula, senza parametri. Sono le posizioni apprese (GPT-2, BERT) a essere allenate."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni su RoPE sono vere? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Ruota la query e la key di un angolo proporzionale alla posizione; i value non vengono ruotati.",
+      correct: true,
+      explanation: "Corretto: il punteggio usa solo query e key, ed è lì che la posizione deve entrare."
+    },
+    {
+      text: "Il punteggio $\\tilde{\\mathbf{q}}_m^{\\top}\\tilde{\\mathbf{k}}_n$ dipende dalle posizioni solo tramite la differenza $n-m$.",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{R}_m^{\\top}\\mathbf{R}_n=\\mathbf{R}_{n-m}$, perché ruotare di $m\\omega$ e poi tornare indietro di $n\\omega$ è una rotazione di $(n-m)\\omega$."
+    },
+    {
+      text: "Non somma nessun vettore di posizione all'embedding.",
+      correct: true,
+      explanation: "Corretto: l'embedding $\\mathbf{x}_m$ entra nel livello senza modifiche; la posizione agisce dopo le proiezioni, su query e key."
+    },
+    {
+      text: "Sottrae al punteggio una penalità proporzionale alla distanza $|m-n|$.",
+      explanation: "Falso: questa è ALiBi. RoPE non aggiunge nulla al punteggio, ruota i vettori."
+    },
+    {
+      text: "Con $m=n$ il punteggio è sempre nullo.",
+      explanation: "Falso: con $m=n$ le due rotazioni si annullano e il punteggio è $\\mathbf{q}^{\\top}\\mathbf{k}$, quello senza posizioni (nel laboratorio vale 6)."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una tabella di posizioni apprese ha $T_{\max}=2048$ righe e $d_{\text{model}}=1024$ colonne. Quanti parametri contiene?"
+  options={[
+    {
+      text: "$2\\,097\\,152$",
+      correct: true,
+      explanation: "Giusto: una riga per posizione e una colonna per dimensione, quindi $2048\\cdot 1024=2\\,097\\,152$."
+    },
+    {
+      text: "$3072$",
+      explanation: "No: $2048+1024$ sarebbe la somma delle due dimensioni. I parametri sono tanti quante le celle della tabella, cioè il prodotto."
+    },
+    {
+      text: "$2048$",
+      explanation: "No: sarebbe un solo numero per posizione. Ogni posizione ha un intero vettore di $d_{\\text{model}}$ componenti."
+    },
+    {
+      text: "$1\\,048\\,576$",
+      explanation: "No: è $1024^2$, il numero di parametri di una matrice $d_{\\text{model}}\\times d_{\\text{model}}$, non della tabella delle posizioni."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="La codifica sinusoidale con $d_{\text{model}}=4$">
+
+Considera la codifica sinusoidale con $d_{\text{model}}=4$ e $B=10000$.
+
+**(a)** Calcola le frequenze $\omega_0$ e $\omega_1$ e scrivi il vettore di posizione $\mathbf{p}_2$.
+
+**(b)** Ricava $\mathbf{p}_3$ da $\mathbf{p}_2$ con una rotazione per coppia, per la prima coppia (con $\Delta=1$), senza calcolare direttamente $\sin 3$ e $\cos 3$.
+
+**(c)** Calcola $\mathbf{p}_2^{\top}\mathbf{p}_3$ in due modi: con le componenti e con la formula $\sum_k\cos(\Delta\omega_k)$.
+
+<Hint>
+
+Le coppie sono $d_{\text{model}}/2=2$: la coppia $k$ usa $\omega_k=10000^{-2k/4}$. Per (b) servono $\cos 1=0.5403$ e $\sin 1=0.8415$ e le formule di addizione di seno e coseno.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $d_{\text{model}}=4$: $\omega_0=10000^{0}=1$ e $\omega_1=10000^{-2/4}=10000^{-1/2}=0.01$. Quindi $\mathbf{p}_m=(\sin m,\ \cos m,\ \sin 0.01m,\ \cos 0.01m)$ e per $m=2$:
+
+$$
+\mathbf{p}_2=(\sin 2,\ \cos 2,\ \sin 0.02,\ \cos 0.02)=(0.9093,\ -0.4161,\ 0.0200,\ 0.9998)
+$$
+
+**(b)** La rotazione per la prima coppia, con $\Delta=1$ e $\omega_0=1$, è
+
+$$
+\begin{pmatrix}\sin 3\\ \cos 3\end{pmatrix}=\begin{pmatrix}\cos 1&\sin 1\\ -\sin 1&\cos 1\end{pmatrix}\begin{pmatrix}\sin 2\\ \cos 2\end{pmatrix}
+$$
+
+Quindi
+
+$$
+\sin 3=0.5403\cdot 0.9093+0.8415\cdot(-0.4161)=0.4913-0.3502=0.1411
+$$
+
+$$
+\cos 3=-0.8415\cdot 0.9093+0.5403\cdot(-0.4161)=-0.7652-0.2248=-0.9900
+$$
+
+che coincidono con le prime due componenti di $\mathbf{p}_3=(0.1411,\ -0.9900,\ 0.0300,\ 0.9996)$. Con la seconda coppia ($\Delta\omega_1=0.01$) si ottiene allo stesso modo $\sin 0.03$ e $\cos 0.03$.
+
+**(c)** Con le componenti:
+
+$$
+\mathbf{p}_2^{\top}\mathbf{p}_3=0.9093\cdot 0.1411+(-0.4161)(-0.9900)+0.0200\cdot 0.0300+0.9998\cdot 0.9996
+$$
+
+I quattro prodotti valgono $0.1283$, $0.4120$, $0.0006$ e $0.9994$, e la loro somma è $1.5403$. Con la formula, $\Delta=1$:
+
+$$
+\sum_k\cos(\Delta\omega_k)=\cos(1)+\cos(0.01)=0.5403+0.9999=1.5403
+$$
+
+I due risultati coincidono. Lo stesso numero si ottiene per $\mathbf{p}_1^{\top}\mathbf{p}_2$, che ha la stessa distanza 1.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Perché l'attenzione senza posizioni è equivariante alla permutazione?">
+
+Considera due token con embedding $\mathbf{x}_1=(1,0)$ e $\mathbf{x}_2=(1,1)$ e una self-attention con $\mathbf{W}_Q=\mathbf{W}_K=\mathbf{W}_V=\mathbf{I}$, $d_k=2$.
+
+**(a)** Calcola la matrice dei pesi $\mathbf{A}$ e le uscite $\mathbf{o}_1,\mathbf{o}_2$.
+
+**(b)** Scambia i due token (ingresso $\mathbf{x}_2,\mathbf{x}_1$) e ricalcola le uscite. Che relazione c'è con quelle di (a)?
+
+**(c)** Dimostra in generale che $\operatorname{Attention}(\mathbf{P}\mathbf{X})=\mathbf{P}\operatorname{Attention}(\mathbf{X})$ per una matrice di permutazione $\mathbf{P}$.
+
+<Hint>
+
+Per (a) i punteggi sono $s_{ij}=\mathbf{x}_i^{\top}\mathbf{x}_j/\sqrt{2}$. Per (c) usa $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$ e il fatto che la softmax lavora riga per riga.
+
+</Hint>
+
+<Solution>
+
+**(a)** I prodotti scalari sono $\mathbf{x}_1^{\top}\mathbf{x}_1=1$, $\mathbf{x}_1^{\top}\mathbf{x}_2=1$, $\mathbf{x}_2^{\top}\mathbf{x}_2=2$. Dividendo per $\sqrt{2}\approx 1.4142$:
+
+$$
+\mathbf{S}=\begin{pmatrix}0.7071&0.7071\\ 0.7071&1.4142\end{pmatrix}
+$$
+
+La prima riga ha due punteggi uguali, quindi pesi $(0.5,\ 0.5)$. Nella seconda la differenza è $0.7071$ e il peso del secondo token è $1/(1+e^{-0.7071})=0.6698$:
+
+$$
+\mathbf{A}=\begin{pmatrix}0.5&0.5\\ 0.3302&0.6698\end{pmatrix}
+$$
+
+Le uscite sono medie pesate dei value, che qui sono gli stessi embedding:
+
+$$
+\mathbf{o}_1=0.5\,(1,0)+0.5\,(1,1)=(1,\ 0.5),\qquad \mathbf{o}_2=0.3302\,(1,0)+0.6698\,(1,1)=(1,\ 0.6698)
+$$
+
+**(b)** Con ingresso $(\mathbf{x}_2,\mathbf{x}_1)$ la matrice dei punteggi è $\begin{pmatrix}1.4142&0.7071\\ 0.7071&0.7071\end{pmatrix}$ e i pesi sono $\begin{pmatrix}0.6698&0.3302\\ 0.5&0.5\end{pmatrix}$. Le uscite sono $(0.6698\cdot 1+0.3302\cdot 1,\ 0.6698\cdot 1)=(1,\ 0.6698)$ per il primo token (che ora è $\mathbf{x}_2$) e $(1,\ 0.5)$ per il secondo (che ora è $\mathbf{x}_1$). Sono le stesse uscite di (a), **scambiate di riga**: $\mathbf{O}'=\mathbf{P}\mathbf{O}$ con $\mathbf{P}$ la permutazione che scambia le due righe.
+
+**(c)** Siano $\mathbf{Q}=\mathbf{X}\mathbf{W}_Q$, $\mathbf{K}=\mathbf{X}\mathbf{W}_K$, $\mathbf{V}=\mathbf{X}\mathbf{W}_V$. Poiché le proiezioni agiscono riga per riga, per l'ingresso $\mathbf{P}\mathbf{X}$ si ha $\mathbf{P}\mathbf{Q}$, $\mathbf{P}\mathbf{K}$, $\mathbf{P}\mathbf{V}$. I punteggi diventano
+
+$$
+\mathbf{S}'=\frac{\mathbf{P}\mathbf{Q}(\mathbf{P}\mathbf{K})^{\top}}{\sqrt{d_k}}=\frac{\mathbf{P}\mathbf{Q}\mathbf{K}^{\top}\mathbf{P}^{\top}}{\sqrt{d_k}}=\mathbf{P}\mathbf{S}\mathbf{P}^{\top}
+$$
+
+La softmax per righe commuta con la permutazione: riordinare le righe riordina i risultati, riordinare le colonne sposta ogni peso insieme al suo punteggio senza cambiare somma ed esponenziali. Quindi $\mathbf{A}'=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}$ e
+
+$$
+\mathbf{O}'=\mathbf{A}'(\mathbf{P}\mathbf{V})=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}\mathbf{P}\mathbf{V}=\mathbf{P}\mathbf{A}\mathbf{V}=\mathbf{P}\mathbf{O}
+$$
+
+dove si è usato $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$. Con le posizioni sommate, invece, $\mathrm{PE}$ non viene riordinata e la dimostrazione non si applica: per esempio, con $\mathbf{p}_0=(0,1)$ e $\mathbf{p}_1=(0.8415,\ 0.5403)$ le uscite sono $(1.6113,\ 1.3925)$ e $(1.7097,\ 1.4557)$ per l'ordine $(\mathbf{x}_1,\mathbf{x}_2)$, ma $(1.1574,\ 1.7270)$ e $(1.5313,\ 1.0784)$ per l'ordine $(\mathbf{x}_2,\mathbf{x}_1)$, che non sono le stesse righe scambiate.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="RoPE: il punteggio dipende solo da m − n">
+
+Considera una sola coppia di dimensioni con $\mathbf{q}=(2,0)$, $\mathbf{k}=(1,1)$ e $\omega=\pi/6$ (30 gradi). Ricorda che $\cos 30^\circ=0.8660$ e $\sin 30^\circ=0.5$.
+
+**(a)** Ruota la query di $m\omega$ e la key di $n\omega$ per $(m,n)=(3,1)$ e calcola il prodotto scalare. Ripeti con $(m,n)=(7,5)$.
+
+**(b)** Calcola il punteggio per $(m,n)=(1,3)$. Perché è diverso dai precedenti, anche se la differenza in valore assoluto è la stessa?
+
+**(c)** Dimostra che $\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\mathbf{R}(\beta-\alpha)$ e deducine che il punteggio dipende solo da $n-m$.
+
+<Hint>
+
+Per (a) la query ruota di $90^\circ$ nel primo caso. Per (c) scrivi le due matrici e moltiplicale, usando $\cos(\beta-\alpha)=\cos\alpha\cos\beta+\sin\alpha\sin\beta$ e $\sin(\beta-\alpha)=\sin\beta\cos\alpha-\cos\beta\sin\alpha$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $(m,n)=(3,1)$ la query ruota di $3\cdot 30^\circ=90^\circ$: $\tilde{\mathbf{q}}=(2\cos 90^\circ,\ 2\sin 90^\circ)=(0,\ 2)$. La key ruota di $30^\circ$:
+
+$$
+\tilde{\mathbf{k}}=(1\cdot 0.8660-1\cdot 0.5,\ 1\cdot 0.5+1\cdot 0.8660)=(0.366,\ 1.366)
+$$
+
+Il prodotto scalare è $0\cdot 0.366+2\cdot 1.366=2.732$. Con $(m,n)=(7,5)$ la query ruota di $210^\circ$, in $(2\cos 210^\circ,\ 2\sin 210^\circ)=(-1.732,\ -1)$, e la key di $150^\circ$, in $(\cos 150^\circ-\sin 150^\circ,\ \sin 150^\circ+\cos 150^\circ)=(-1.366,\ -0.366)$. Il prodotto scalare è $(-1.732)(-1.366)+(-1)(-0.366)=2.366+0.366=2.732$, lo stesso numero di prima, perché $m-n=2$ in entrambi i casi. Senza rotazioni sarebbe $\mathbf{q}^{\top}\mathbf{k}=2$.
+
+**(b)** Con $(m,n)=(1,3)$ la query ruota di $30^\circ$, in $(1.732,\ 1)$, e la key di $90^\circ$, in $(-1,\ 1)$. Il prodotto scalare è $1.732\cdot(-1)+1\cdot 1=-0.732$. La differenza è $m-n=-2$, e il punteggio è $2\sqrt{2}\cos(-45^\circ-60^\circ)=2\sqrt{2}\cos(-105^\circ)=-0.732$, contro $2\sqrt{2}\cos(-45^\circ+60^\circ)=2.732$ per $m-n=2$. I due valori sono diversi perché all'angolo $-45^\circ$ (l'allineamento tra $\mathbf{q}$ e $\mathbf{k}$) si somma $(m-n)\omega$: se quell'angolo fosse $0$, il coseno pari renderebbe il punteggio simmetrico in $m-n$. Così RoPE distingue «key prima» da «key dopo».
+
+**(c)** Poiché $\mathbf{R}(\alpha)^{\top}=\mathbf{R}(-\alpha)$:
+
+$$
+\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\begin{pmatrix}\cos\alpha&\sin\alpha\\ -\sin\alpha&\cos\alpha\end{pmatrix}\begin{pmatrix}\cos\beta&-\sin\beta\\ \sin\beta&\cos\beta\end{pmatrix}=\begin{pmatrix}\cos\alpha\cos\beta+\sin\alpha\sin\beta&-\cos\alpha\sin\beta+\sin\alpha\cos\beta\\ -\sin\alpha\cos\beta+\cos\alpha\sin\beta&\sin\alpha\sin\beta+\cos\alpha\cos\beta\end{pmatrix}
+$$
+
+Per le formule di sottrazione ogni elemento è $\cos(\beta-\alpha)$ o $\pm\sin(\beta-\alpha)$:
+
+$$
+\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\begin{pmatrix}\cos(\beta-\alpha)&-\sin(\beta-\alpha)\\ \sin(\beta-\alpha)&\cos(\beta-\alpha)\end{pmatrix}=\mathbf{R}(\beta-\alpha)
+$$
+
+Con $\alpha=m\omega$ e $\beta=n\omega$, $\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=\mathbf{q}^{\top}\mathbf{R}(m\omega)^{\top}\mathbf{R}(n\omega)\mathbf{k}=\mathbf{q}^{\top}\mathbf{R}((n-m)\omega)\mathbf{k}$: le posizioni compaiono solo nella differenza $n-m$. Con più coppie ogni blocco si comporta così, e il punteggio è la somma dei contributi.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa la codifica sinusoidale" starter={starterPe} solution={solutionPe} tests={testsPe}>
+
+Scrivi la funzione `sinusoidal_pe(pos, d_model, base=10000)`, che restituisce il vettore di posizione come lista di `d_model` numeri: per ogni coppia `k` (da 0 a `d_model // 2 - 1`) il seno e poi il coseno di `pos * omega`, con `omega = base ** (-2 * k / d_model)`.
+
+Il ciclo sulle coppie è già impostato. Premi *Esegui* per vedere le prime quattro posizioni con `d_model = 4`: devono coincidere con quelle della teoria. Poi *Verifica*: i test controllano anche la proprietà relativa, cioè che il prodotto scalare di due posizioni dipende solo dalla loro differenza.
+
+Sperimenta: cambia `base` e osserva come cambia il periodo dell'ultima coppia. Che cosa succede ai valori della seconda coppia quando `pos` cresce fino a 300?
+
+</CodeExercise>
+
+<CodeExercise title="Ruota query e key con RoPE" starter={starterRope} solution={solutionRope} tests={testsRope}>
+
+Scrivi la funzione `rope_rotate(x, m, base=10000)`: riceve un vettore `x` di lunghezza pari (una query o una key) e una posizione `m`, e restituisce una **nuova** lista in cui ogni coppia `(x[2k], x[2k+1])` è ruotata in senso antiorario di `m * omega_k`, con `omega_k = base ** (-2 * k / d)` e `d = len(x)`. Non modificare `x`.
+
+Premi *Esegui*: i punteggi per $(m,n)=(3,1)$ e $(7,5)$ sono uguali perché $m-n=2$ in entrambi i casi (il valore è diverso da quello della teoria, dove $\omega=\pi/6$, perché qui con una sola coppia $\omega=1$). Poi *Verifica*: i test controllano che il punteggio $\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n$ dipenda solo da $m-n$, che le lunghezze siano conservate, che con $m=n$ si ritrovi $\mathbf{q}^{\top}\mathbf{k}$ e che l'input non venga modificato.
+
+</CodeExercise>
+
+</ExerciseGroup>

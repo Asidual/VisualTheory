@@ -1,0 +1,52 @@
+slug: rnn
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Una rete ricorrente legge la sequenza un elemento alla volta, aggiorna uno stato nascosto con gli stessi pesi a ogni passo e si addestra srotolandola nel tempo: il gradiente diventa un prodotto di tanti fattori uguali, e svanisce o esplode."
+  en: "A recurrent network reads a sequence one element at a time, updates a hidden state with the same weights at every step and is trained by unrolling it in time: the gradient becomes a product of many identical factors, and it vanishes or explodes."
+prerequisites: [mlp, backpropagation, vanishing-exploding]
+knowledge:
+  it:
+    - "Uno strato di MLP come prodotto matrice-vettore più attivazione, e la tanh e la sua derivata (lezioni 1.2 e 1.3)"
+    - "La backpropagation come regola della catena su un grafo, e il fatto che un peso usato più volte somma i contributi (lezione 2.3)"
+    - "Un prodotto di molti fattori svanisce o esplode, e il clipping del gradiente (lezione 2.8)"
+  en:
+    - "An MLP layer as a matrix-vector product plus an activation, and the tanh and its derivative (lessons 1.2 and 1.3)"
+    - "Backpropagation as the chain rule on a graph, and the fact that a weight used several times adds up its contributions (lesson 2.3)"
+    - "A product of many factors vanishes or explodes, and gradient clipping (lesson 2.8)"
+lab: rnn
+videos:
+  - youtubeId: "AsNTP8Kwu80"
+    title: "Recurrent Neural Networks (RNNs), Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Il modo più semplice per vedere lo srotolamento nel tempo: un esempio numerico lento in cui gli stessi pesi sono riusati a ogni passo, con il problema dei gradienti che svaniscono o esplodono presentato alla fine."
+      en: "The simplest way to see unrolling in time: a slow numerical example in which the same weights are reused at every step, with the problem of vanishing and exploding gradients presented at the end."
+  - youtubeId: "yCC09vCHzF8"
+    title: "CS231n Winter 2016: Lecture 10: Recurrent Neural Networks, Image Captioning, LSTM"
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Una lezione di Karpathy su reti ricorrenti a livello di carattere, retropropagazione attraverso il tempo troncata, generazione di testo e didascalie per immagini; si chiude con l'LSTM, tema della lezione successiva."
+      en: "A Karpathy lecture on character-level recurrent networks, truncated backpropagation through time, text generation and image captioning; it ends with the LSTM, the topic of the next lesson."
+  - youtubeId: "d02VkQ9MP44"
+    title: "MIT 6.S191: Recurrent Neural Networks, Transformers, and Attention"
+    channel: "Alexander Amini"
+    lang: en
+    start: 0
+    why:
+      it: "Una lezione del MIT che parte dal modello di sequenza e dalla rete ricorrente srotolata, passa per la backpropagation attraverso il tempo e i gradienti che svaniscono, e arriva all'attenzione e ai Transformer: utile per vedere dove porta questo modulo."
+      en: "An MIT lecture that starts from the sequence model and the unrolled recurrent network, goes through backpropagation through time and vanishing gradients, and reaches attention and Transformers: useful to see where this module leads."
+readings:
+  - title: "Karpathy - The Unreasonable Effectiveness of Recurrent Neural Networks"
+    url: "https://karpathy.github.io/2015/05/21/rnn-effectiveness/"
+    kind: article
+  - title: "Dive into Deep Learning - Backpropagation Through Time"
+    url: "https://d2l.ai/chapter_recurrent-neural-networks/bptt.html"
+    kind: book
+  - title: "Pascanu, Mikolov, Bengio - On the difficulty of training recurrent neural networks"
+    url: "https://arxiv.org/abs/1211.5063"
+    kind: article

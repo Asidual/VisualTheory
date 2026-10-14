@@ -1,0 +1,161 @@
+## Intuition
+
+A word embedding (lesson 6.1) attaches a vector to every element of a vocabulary. But what is an "element"? A network receives integers, not text: first of all the sentence has to be cut into pieces, and each piece has to be given a number. The pieces are called **tokens**. There are two obvious ways to cut, and both are bad.
+
+- **Cutting into letters.** The vocabulary is tiny (about a hundred symbols) and no word is ever "unknown", but sequences become very long: "tokenization" is 12 tokens. The cost of self-attention (lesson 7.1) grows with the square of the length, and a single letter carries almost no meaning.
+- **Cutting into words.** Sequences are short, but every form needs its own entry: *walk*, *walks*, *walked*, *walking*… are four rows of an embedding table that is already huge. And words the vocabulary does not contain (names, typos, new words) cannot be written: they are thrown into a single "unknown" token that erases the information.
+
+The solution lies in between: **subwords**. Frequent words are a single token; rare ones are split into frequent pieces, and in the extreme case into letters, so that *any* text can be written. What remains is to decide *which* pieces to keep, and this is where **BPE** (*byte-pair encoding*) comes in: instead of choosing by hand, we let the data decide. You start from letters and repeat one single move: **find the most frequent pair of adjacent symbols in the text and glue it into a new symbol.** After $k$ repetitions the vocabulary has $k$ more pieces, and the most useful pieces were born first.
+
+In the preview at the top of the page move $k$: the words of Sennrich's classic corpus are rebuilt step by step, and the total number of tokens goes down. The rest of the lesson explains *how* the pair is chosen, *why* repeating the choice works, and what it costs to have more pieces.
+
+<Callout type="notation">
+
+- $\mathcal{V}$ is the **vocabulary** and $|\mathcal{V}|$ its size, as in lesson 6.1; from here on its elements are **tokens**, that is pieces of text, not necessarily whole words. $d$ is the embedding dimension (called $d_{\text{model}}$ in lesson 7.1) and $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ the embedding matrix, one row per token.
+- A **symbol** is what appears in the words during training: at the beginning a character or the end-of-word marker $\texttt{</w>}$; after some merges also the pieces that were created. A token is a symbol of the final vocabulary.
+- $w$ is a **word type** (a word different from the others) and $f_w$ its count in the text. Its symbols are $s_{w,1},\dots,s_{w,\ell_w}$ and the last one is always $\texttt{</w>}$. $L=\sum_w f_w\,\ell_w$ is the **corpus length** in tokens.
+- $c(a,b)$ is the count of the symbol pair $(a,b)$. Step $t$ merges the pair $m_t=(a_t,b_t)$, which has **rank** $t$ and count $c_t=c(a_t,b_t)$. The vocabulary after $k$ merges is $\mathcal{V}_k$. The index $t$ numbers the steps, as in the optimization lessons; layers (parenthesized superscript) do not appear here.
+- $n$ is the number of tokens of a sequence, as in lesson 7.1: the rows of the matrix $\mathbf{X}$.
+
+</Callout>
+
+## Formalization
+
+### The text as sequences of symbols
+
+The text is divided into words (in the lab: lowercase, cut on spaces, with punctuation attached to the word). If "low" occurs 5 times, it is enough to remember the word *once* together with its count $f_w=5$: all the copies behave in the same way. Each word becomes the sequence of its characters plus the **end-of-word marker** $\texttt{</w>}$:
+
+$$
+\text{low}\ \longrightarrow\ \texttt{l o w </w>}
+$$
+
+The marker says where a word ends and makes it possible to tell *"est" at the end of a word* (as in "newest") from *"est" in the middle* (as in "estate"): they are two different situations, `t </w>` versus `t a`. The initial vocabulary $\mathcal{V}_0$ contains the characters of the text and $\texttt{</w>}$. The corpus length is the sum of all the symbols of all the copies, $L=\sum_w f_w\,\ell_w$.
+
+### Counting pairs
+
+The **count of a pair** $(a,b)$ adds up, over all words, how many times $a$ is followed by $b$, weighting each word by its frequency:
+
+$$
+c(a,b)=\sum_{w} f_w\cdot\bigl|\{\,i:\ s_{w,i}=a,\ s_{w,i+1}=b\,\}\bigr|
+$$
+
+The pair $(a,\texttt{</w>})$ counts "$a$ is the last symbol of a word". Pairs are counted *inside* each word: no pair crosses the space between two words.
+
+### One BPE step and the algorithm
+
+Training repeats, for $t=1,2,\dots$:
+
+1. compute $c(a,b)$ for all adjacent pairs;
+2. choose the most frequent pair $(a_t,b_t)=\arg\max_{(a,b)} c(a,b)$, and let $c_t$ be its count;
+3. replace, in all words, every occurrence of $a_t$ followed by $b_t$ with the **new symbol** $a_tb_t$ (the concatenation of the two), scanning each word from left to right without overlaps;
+4. add the new symbol to the vocabulary: $\mathcal{V}_t=\mathcal{V}_{t-1}\cup\{a_tb_t\}$.
+
+You stop after a number $k$ of merges decided in advance (it is the hyperparameter that fixes the vocabulary size) or, in the lab, when no pair occurs at least twice or after 120 merges. The **ordered list of merges** $m_1,\dots,m_k$ is all you need in order to tokenize afterwards.
+
+**Tie rule.** Several pairs can share the highest count: the algorithm does not say which to pick, and picking differently gives a different vocabulary. In this lesson the winner is the pair **met first** when the words are scanned in the order in which they first appear in the text, and each word from left to right. It is the rule of the lab and of the code exercise (in Python a dictionary keeps insertion order and `max` returns the first maximum). Other rules are possible as long as they are fixed, so that training is reproducible.
+
+<Callout type="mistake">
+
+Four frequent mistakes, in hand calculations and in code:
+
+- **Not weighting by frequency.** The word "newest" occurs 6 times: the pair $(e,s)$ in it counts 6, not 1. Counting each word type once gives wrong counts.
+- **Merging overlapping occurrences.** In `a a a` the pair $(a,a)$ has count 2 (positions 1-2 and 2-3), but it can be merged only once: the result is `aa a`, not `aa aa`. The count counts occurrences, the merge consumes symbols.
+- **Counting pairs between one word and the next.** Each word is treated on its own and ends with $\texttt{</w>}$: the pair (last symbol of a word, first symbol of the next word) does not exist.
+- **Applying merges in the wrong order.** To tokenize a new text you apply the merges in rank order, not by frequency in the new text and not by position in the word (see Step 3).
+
+</Callout>
+
+### An example with numbers
+
+It is the *Easy* level of the lab: the classic corpus of Sennrich, Haddow and Birch (2016) with $f_{\text{low}}=5$, $f_{\text{lower}}=2$, $f_{\text{newest}}=6$, $f_{\text{widest}}=3$, that is 16 words. The words become symbol sequences, and the initial corpus length is $5\cdot4+2\cdot6+6\cdot7+3\cdot7=95$ tokens. The vocabulary $\mathcal{V}_0$ has 11 symbols: ten letters and $\texttt{</w>}$.
+
+The 14 adjacent pairs and their counts are:
+
+- `l o` 7 (5 from low and 2 from lower), `o w` 7, `w </w>` 5, `w e` 8 (2 from lower and 6 from newest), `e r` 2, `r </w>` 2;
+- `n e` 6, `e w` 6, `e s` 9 (6 from newest and 3 from widest), `s t` 9, `t </w>` 9;
+- `w i` 3, `i d` 3, `d e` 3.
+
+**Merge 1.** The maximum is 9, but three pairs reach it: `e s`, `s t` and `t </w>`. By the tie rule the first one met wins: "newest" comes before "widest", and inside "newest" `e s` comes before `s t`. We merge `e s` into `es`: the corpus goes from 95 to 86 tokens. **Merge 2.** Now `es t` and `t </w>` are both 9 (`s t` no longer exists): `es t` is met first, and we get `est`; 77 tokens. **Merge 3.** Only `est </w>` is left with 9: `est</w>` is born, 68 tokens. In three steps the ending "-est" has become a single token, used 6 + 3 = 9 times, without anyone ever defining it. The following merges are `l o`, `lo w` (7 and 7), then `n e`, `ne w`, `new est</w>` (6, 6, 6), and so on up to 15 merges in total.
+
+### Tokenizing a new text
+
+After training, the text to tokenize, even if never seen, is split into characters and the merges are applied **in rank order**: first $m_1$ wherever possible, then $m_2$, and so on. With all 15 merges:
+
+- "lowest" (never seen) → `l o w e s t </w>` → `low` and `est</w>`: two tokens instead of seven symbols;
+- "newer" → `n e w e r </w>` → `new e r </w>`: four tokens. The pair `e r` was never merged: it occurs only 2 times, and when the maximum had dropped to 2 the pair `low e` (also 2) came first in order of appearance. So "lower" became a single token by way of `lowe`, while in "newer" `e` and `r` stay separate.
+
+If a character never occurred in training, no merge involves it and there is no symbol to represent it. Real tokenizers solve the problem by writing the character with its UTF-8 **bytes** (for "é" they are two bytes), as the lab does with the tokens `<0xC3>` and `<0xA9>`: in this way no text is "unknown". An unknown token appears only when bytes are not used.
+
+### Vocabulary, ids and cost
+
+Each token of the final vocabulary has an **id**: its position in the list of symbols (the lab puts $\texttt{</w>}$ first, then the characters in alphabetical order, then the pieces in merge order). A sentence becomes a sequence of $n$ integers; the matrix $\mathbf{E}$ of lesson 6.1 turns each of them into a vector, and the matrix $\mathbf{X}$ of self-attention (lesson 7.1) has $n$ rows, one per token. After $k$ merges, without duplicates, $|\mathcal{V}_k|=|\mathcal{V}_0|+k$. The classic corpus goes from 11 to 26 symbols and from 95 to 16 tokens.
+
+The cost has two sides. **More merges** mean shorter sequences (cheaper attention, more text in a context window) but bigger $\mathbf{E}$ tables, and the final layer that assigns a score to every possible token also has $|\mathcal{V}|$ outputs (lesson 7.5). **Fewer merges** do the opposite. Step 4 computes it with numbers.
+
+## Derivation
+
+Three questions: why choose the *most frequent* pair (and not a random one)? How do the counts change as we merge? Why must merges be applied in this order?
+
+### Step 1: each merge shortens the corpus by exactly $c_t$
+
+Let $L_{t-1}$ be the length before step $t$. Merging $(a,b)$ replaces two symbols with one: every replaced occurrence removes exactly one symbol, so $L_t=L_{t-1}-r_t$, where $r_t$ is the number of *replaced* occurrences, weighted by $f_w$. If $a\neq b$ two occurrences cannot overlap: an occurrence at $i$ and one at $i+1$ would need $s_{i+1}=b$ and $s_{i+1}=a$ at once. So all occurrences are replaced and $r_t=c_t$. If instead $a=b$, in a run of $m$ equal symbols there are $m-1$ overlapping occurrences but only $\lfloor m/2\rfloor$ are replaced (for $m=3$: 2 occurrences, 1 replacement), so $r_t\le c_t$.
+
+For $a_t\neq b_t$ we therefore have
+
+$$
+L_t=L_{t-1}-c_t
+$$
+
+Check with the numbers: 95 → 86 → 77 → 68, 9 tokens fewer every time. Choosing the pair with maximal $c$ is therefore the choice that shortens the corpus the most *in that step*: BPE is a **greedy** compression. The idea is due to Gage (1994), who compressed files by replacing the most frequent pair of bytes with an unused byte; Sennrich and colleagues (2016) applied it to text so that translation could also handle rare words.
+
+### Step 2: the chosen counts never increase
+
+After merging $(a_t,b_t)$, which pairs changed count? Pairs that do not touch the replaced occurrences stay the same; those that touch them can only lose occurrences. In any case the *old* pairs already had count at most $c_t$, because $c_t$ was the maximum. The *new* pairs are those containing the symbol $a_tb_t$, that is $(a_tb_t,z)$, $(z,a_tb_t)$ or $(a_tb_t,a_tb_t)$: each uses at least one occurrence of the new symbol, which exists in $r_t\le c_t$ copies, so its count is at most $c_t$. Then every count after the step is at most $c_t$, and in particular
+
+$$
+c_{t+1}\le c_t
+$$
+
+For the classic corpus the chosen counts are 9, 9, 9, 7, 7, 6, 6, 6, 5, 3, 3, 3, 2, 2, 2: they never increase. Their sum is 79, and indeed $95-79=16$ is the number of words: in the end every word is a single token. A practical consequence: **returns are diminishing**. Each merge costs a place in the vocabulary and the first ones save the most; the last one of the classic corpus saves 2 tokens out of 95. The lab chart, *Hard* level, shows exactly a curve that goes down more and more slowly.
+
+### Step 3: tokenization follows the order of the merges
+
+During training a word is transformed by the merges $m_1,m_2,\dots$ in this order, one after the other, and the transformation of a word depends only on that word and on the sequence of merges (not on the other words). So, if we tokenize an already seen word by applying $m_1,\dots,m_k$ in the same order, we get **exactly** the result you see in the corpus after $k$ merges: in the lab, "newest" typed in the phrase and "newest" in the corpus have the same chips. For new words we apply the same recipe, and it is the only procedure that stays consistent with training.
+
+Order matters when two merges overlap. Suppose the first two merges are $m_1=(b,c)$ and $m_2=(a,b)$ and we tokenize `a b c`. In rank order we get `a bc` first and then $m_2$ is no longer applicable: the result is `a` and `bc`. Applying $m_2$ first would give `ab c`: a different tokenization, never produced by training. In practice it is implemented with an equivalent loop: as long as the word contains a pair that appears in the list, merge everywhere the one with the lowest rank. The code exercise uses the simplest version: it scans the list of merges once, in order, and applies them all.
+
+### Step 4: length against vocabulary
+
+Fix $d=512$ and a text of 1000 words, 6000 characters counting spaces (which the character-level tokenizer counts as tokens). Three tokenizers:
+
+- **character-level**, $|\mathcal{V}|\approx100$: $n=6000$, so $n^2=36\,000\,000$ attention scores per head and per layer, and $|\mathcal{V}|\,d=51\,200$ parameters in the embedding table;
+- **BPE with 32 000 tokens**, about 1.3 tokens per word: $n=1300$, so $n^2=1\,690\,000$ and $|\mathcal{V}|\,d=16\,384\,000$;
+- **whole words**, $|\mathcal{V}|\approx200\,000$: $n=1000$, so $n^2=1\,000\,000$ and $|\mathcal{V}|\,d=102\,400\,000$.
+
+Going from characters to BPE divides the attention scores by 21 ($36\,000\,000/1\,690\,000\approx21.3$) with a table of 16 million parameters; the next step, to whole words, gains little on length (1300 versus 1000) and multiplies the table by more than 6. BPE picks an intermediate point, and the vocabulary size is the knob. The exact numbers depend on the model, but the pattern is this.
+
+There is also an effect on languages. If a tokenizer trained mostly on English splits an Italian sentence into 3.9 tokens per word while the equivalent English sentence uses 1.3, as in the *Hard* level of the lab, the sentence costs three times the tokens (and if the price is per token, three times the price) and the attention scores become about $3^2=9$ times as many. The vocabulary is the same, but the pieces were learned from English texts.
+
+## Variants, limits and caveats
+
+**Leading space instead of a final marker.** The marker $\texttt{</w>}$ is the one in the original paper. Modern models instead attach the space to the *beginning* of the word (GPT-2 writes "Ġcat" for " cat", SentencePiece writes "▁cat"): in this way the word does not spend an extra symbol on the marker. Details change, the algorithm does not; the same holds for the regular expressions that separate letters, digits and punctuation *before* BPE, so that merges do not cross different categories.
+
+**Byte-level BPE.** GPT-2 does not start from characters but from the 256 possible **bytes**: the initial vocabulary always contains everything, and any Unicode string can be written. The GPT-2 vocabulary has 50 257 tokens: 256 bytes, 50 000 merges and one special end-of-text token. In the lab only *never seen* characters become bytes (it is the idea of *byte fallback* in SentencePiece).
+
+**WordPiece and Unigram, in brief.** WordPiece (used by BERT) resembles BPE but picks the pair that maximizes $c(a,b)/\bigl(c(a)\,c(b)\bigr)$, that is the most "surprising" one given the frequency of its parts, and marks the pieces inside a word with the prefix `##`. Unigram (SentencePiece) goes the opposite way: it starts from a very large vocabulary and repeatedly removes the tokens whose absence lowers the probability of the corpus the least under a unigram model; it can also return several tokenizations of the same word, with different probabilities. All three produce subwords, and for downstream use (ids, embeddings) they are equivalent.
+
+**Numbers and other languages.** Numbers are rare in texts, and depending on the tokenizer they are split digit by digit or into irregular groups: in the lab "1234567" costs one digit per token (plus the marker), whatever $k$ is. This makes arithmetic harder than necessary. For languages poorly represented in the tokenizer's corpus the phenomenon is the same as Italian in the lab: more tokens per word, hence higher cost and a context window that holds less text. In real tokenizers the gap between languages is usually smaller than in our toy corpus, but the direction is the same. This is why models are measured and billed in tokens, not words; for English, with GPT-style tokenizers, a common rule of thumb is that a token is worth about three quarters of a word.
+
+**The tokenizer is trained separately.** It is trained first, on its own corpus, and then stays fixed while the model learns. If the two datasets do not match, tokens that the model has almost never seen can end up in the vocabulary (*glitch tokens*), with anomalous behavior: the Computerphile video tells the story.
+
+**What the lab simplifies.** It lowercases everything, cuts only on spaces (punctuation stays attached to the word), does not separate letters and digits and works on Unicode characters, not on bytes. Real tokenizers keep capitals and punctuation as information.
+
+## Summary
+
+- A model reads integers: text is cut into **tokens**. Letters and whole words are the two extremes (long sequences, or a huge vocabulary with unknown words); **subwords** sit in between.
+- **BPE** starts from characters plus the marker $\texttt{</w>}$ and repeats: count adjacent pairs, **weighting by word frequencies**; merge the most frequent one (on a tie, the first in order of appearance) into a new symbol, from left to right without overlaps; add it to the vocabulary. After $k$ merges $|\mathcal{V}_k|=|\mathcal{V}_0|+k$.
+- For $a\ne b$ each merge shortens the corpus by exactly $c_t$ and the chosen counts never increase ($c_{t+1}\le c_t$): the first merges are worth more, returns are diminishing.
+- To tokenize a new text apply the merges **in rank order**. A new word always breaks into known pieces; a never-seen character is written with its bytes, so there is no unknown token.
+- More merges: shorter sequences (attention $\propto n^2$ cheaper) but bigger embedding tables and output layer. In English a vocabulary of tens of thousands of tokens gives about 1.3 tokens per word; for other languages or for numbers the cost is higher.
+- GPT-2 uses BPE on bytes; WordPiece and Unigram are variants with the same purpose.
+- Next steps: tokens become the rows of $\mathbf{X}$ in **self-attention** (7.1), to which information about position must be added (**7.3**); the model produces a score for each of the $|\mathcal{V}|$ tokens and **generation** (7.5) picks one.

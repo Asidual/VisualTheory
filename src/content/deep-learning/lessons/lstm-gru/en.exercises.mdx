@@ -1,0 +1,313 @@
+import starter from './code/lstm.starter.py?raw';
+import solution from './code/lstm.solution.py?raw';
+import tests from './code/lstm.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In an LSTM cell, what does the forget gate $\mathbf{f}_t$ decide?"
+  options={[
+    {
+      text: "How much of the previous cell state $\\mathbf{c}_{t-1}$ to keep.",
+      correct: true,
+      explanation: "Right: $\\mathbf{c}_t = \\mathbf{f}_t\\odot\\mathbf{c}_{t-1} + \\mathbf{i}_t\\odot\\tilde{\\mathbf{c}}_t$, so $\\mathbf{f}_t$ multiplies the old memory. Close to 1 it keeps it, close to 0 it erases it."
+    },
+    {
+      text: "How much of the new content $\\tilde{\\mathbf{c}}_t$ to write into the cell.",
+      explanation: "No: that is decided by the input gate $\\mathbf{i}_t$, which multiplies the candidate. The forget gate acts on the memory that is already there."
+    },
+    {
+      text: "How much of the memory to show to the outside as the hidden state $\\mathbf{h}_t$.",
+      explanation: "No: that is the job of the output gate $\\mathbf{o}_t$, in $\\mathbf{h}_t = \\mathbf{o}_t\\odot\\tanh(\\mathbf{c}_t)$. Forgetting does not change what is seen, it changes what is left in the cell."
+    },
+    {
+      text: "By how much to update the network's weights at each step.",
+      explanation: "No: gates are activations computed from the input and the state, not learning rules. Weights are updated by gradient descent, with the learning rate $\\eta$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why does the additive path of the cell state help the gradient not to vanish?"
+  options={[
+    {
+      text: "Because the direct term of $\\partial\\mathbf{c}_t/\\partial\\mathbf{c}_{t-1}$ is $\\operatorname{diag}(\\mathbf{f}_t)$, with no matrices or $\\tanh$: if $\\mathbf{f}_t$ is close to 1, the product over many steps stays close to 1.",
+      correct: true,
+      explanation: "Right. In the simple RNN every step multiplies by $\\operatorname{diag}(1-\\mathbf{h}^2)\\,\\mathbf{W}_h$, which usually has norm below 1; here the factor is a gate that the network can keep close to 1."
+    },
+    {
+      text: "Because $\\mathbf{c}_t$ has more components than the hidden state of an RNN.",
+      explanation: "No: $\\mathbf{c}_t$ and $\\mathbf{h}_t$ have the same size $m$. The advantage does not depend on the number of components but on the shape of the path."
+    },
+    {
+      text: "Because the sigmoid has maximum derivative 1, so it never shrinks the gradient.",
+      explanation: "No: the derivative of the sigmoid is at most $1/4$ (at 0). The gradient of $\\mathbf{c}_t$ with respect to $\\mathbf{c}_{t-1}$ does not go through the sigmoid's derivative, but through the value $\\mathbf{f}_t$ of the gate."
+    },
+    {
+      text: "Because the LSTM is trained with a larger learning rate.",
+      explanation: "No: the learning rate does not change the factors of the chain rule. It is the shape of the cell that changes the product."
+    }
+  ]}
+/>
+
+<Quiz
+  question="An LSTM cell keeps $f_t = 0.9$ at every step and writes nothing new ($i_t = 0$). What fraction of the value of $c_1$ is left in $c_{21}$, that is, after another 20 steps?"
+  options={[
+    {
+      text: "About $0.12$.",
+      correct: true,
+      explanation: "Right: every step multiplies by $0.9$, so after 20 steps $0.9^{20} = 0.1216$. A factor that is “almost 1”, like $0.9$, leaves only 12% in 20 steps."
+    },
+    {
+      text: "$0.90$.",
+      explanation: "No: that would be the result of a single step. Factors multiply at every step: $0.9\\cdot 0.9\\cdots 0.9$, 20 times."
+    },
+    {
+      text: "$0.81$.",
+      explanation: "No: $0.81 = 0.9^2$ is the result of two steps, not twenty."
+    },
+    {
+      text: "Exactly $0$, because $0.9 < 1$.",
+      explanation: "No: a power of a positive number is never exactly zero. It decays geometrically ($0.9^{20} = 0.12$, $0.9^{100} \\approx 2.7\\cdot 10^{-5}$) but stays positive."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about the GRU, compared with the LSTM, are correct? Select all that apply."
+  options={[
+    {
+      text: "The GRU has a single state $\\mathbf{h}_t$: there is no separate cell state.",
+      correct: true,
+      explanation: "Correct: in the GRU memory and output coincide, while the LSTM has $\\mathbf{c}_t$ (internal) and $\\mathbf{h}_t$ (visible)."
+    },
+    {
+      text: "The update gate $\\mathbf{z}_t$ decides both how much to keep ($\\mathbf{1}-\\mathbf{z}_t$) and how much to write ($\\mathbf{z}_t$).",
+      correct: true,
+      explanation: "Correct: $\\mathbf{h}_t = (\\mathbf{1}-\\mathbf{z}_t)\\odot\\mathbf{h}_{t-1} + \\mathbf{z}_t\\odot\\tilde{\\mathbf{h}}_t$ is a weighted average, with weights that add up to 1. In the LSTM the forget and input gates are independent."
+    },
+    {
+      text: "For the same $m$ and $d$, a GRU has about 75% of the parameters of an LSTM.",
+      correct: true,
+      explanation: "Correct: a GRU has 3 blocks of $m(m+d+1)$ and an LSTM has 4, so the ratio is $3/4$."
+    },
+    {
+      text: "The GRU has an output gate that hides the memory, like the LSTM.",
+      explanation: "No: the GRU always shows its state $\\mathbf{h}_t$. Its two gates are the update gate and the reset gate."
+    },
+    {
+      text: "With a GRU the gradient can never vanish.",
+      explanation: "No: if $\\mathbf{z}_t$ is large at every step, the factor $1-z_t$ is close to 0 and the product vanishes, just as with a small $f_t$ in the LSTM."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Which limitation do LSTMs and GRUs also have, and motivates the Transformers of module 7?"
+  options={[
+    {
+      text: "The computation is sequential: $\\mathbf{h}_t$ requires $\\mathbf{h}_{t-1}$, so the steps cannot be computed in parallel and information between distant positions must cross all the steps in between.",
+      correct: true,
+      explanation: "Right: self-attention connects every pair of positions directly, with a path of length 1 and computation that is parallel across steps."
+    },
+    {
+      text: "They cannot be trained with backpropagation.",
+      explanation: "No: they are trained with backpropagation through time, like simple RNNs."
+    },
+    {
+      text: "They only work on sequences of numbers, not words.",
+      explanation: "No: with word embeddings (lesson 6.1) LSTMs were used for language for years, before Transformers."
+    },
+    {
+      text: "They have too few parameters to learn anything.",
+      explanation: "No: an LSTM has $4m(m+d+1)$ parameters, and can be as large as you like. The limit is in the structure of the computation, not in the number of parameters."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="One forget-gate step">
+
+An LSTM cell with one unit ($m = d = 1$) receives $h_{t-1} = -1$, $x_t = 0.5$ and has $c_{t-1} = 2$. The forget gate has a weight $0.5$ on $h_{t-1}$, a weight $2$ on $x_t$ and bias $b_f = 1$.
+
+**(a)** Compute $f_t = \sigma\big(W_f[h_{t-1}, x_t] + b_f\big)$.
+
+**(b)** Suppose the input gate is $i_t = 0.5$ and the candidate is $\tilde{c}_t = -0.6$ (given, not to be computed). Compute $c_t = f_t\,c_{t-1} + i_t\,\tilde{c}_t$.
+
+**(c)** Repeat (a) and (b) with $b_f = -3$. What changed for the memory?
+
+<Hint>
+
+The pre-activation is the weighted sum $0.5\cdot h_{t-1} + 2\cdot x_t + b_f$. Then $\sigma(a) = 1/(1+e^{-a})$; remember $e^{-1.5}\approx 0.2231$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The pre-activation is
+
+$$
+0.5\cdot(-1) + 2\cdot 0.5 + 1 = -0.5 + 1 + 1 = 1.5
+$$
+
+and therefore
+
+$$
+f_t = \sigma(1.5) = \frac{1}{1 + e^{-1.5}} = \frac{1}{1 + 0.2231} = 0.8176
+$$
+
+**(b)** The kept part is $f_t\,c_{t-1} = 0.8176\cdot 2 = 1.635$ and the written part is $i_t\,\tilde{c}_t = 0.5\cdot(-0.6) = -0.3$. The sum is
+
+$$
+c_t = 1.635 - 0.3 = 1.335
+$$
+
+**(c)** With $b_f = -3$ the pre-activation is $-0.5 + 1 - 3 = -2.5$ and
+
+$$
+f_t = \sigma(-2.5) = \frac{1}{1 + e^{2.5}} = \frac{1}{1 + 12.18} = 0.0759
+$$
+
+The kept part becomes $0.0759\cdot 2 = 0.152$ and $c_t = 0.152 - 0.3 = -0.148$. With the high bias the cell keeps 82% of the memory and $c_t$ stays positive; with the low bias it keeps less than 8%, and the new content ($-0.3$) is larger than what is left, enough to change the sign of $c_t$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="How much memory survives">
+
+In an LSTM cell the forget gate has the same value $f$ at every step and the input gate is closed ($i_t = 0$), so $c_t = f\,c_{t-1}$.
+
+**(a)** How much of $c_1$ is left in $c_{51}$ (after 50 steps) with $f = 0.95$ and with $f = 0.99$?
+
+**(b)** After how many steps does the remaining part fall below 1% with $f = 0.95$ and with $f = 0.99$?
+
+**(c)** A simple RNN in which every step multiplies the sensitivity by $0.5$: after how many steps does it fall below 1%?
+
+**(d)** The forget gates of steps 2 to 5 are $0.9$, $0.8$, $1.0$ and $0.5$. What is $\partial c_5/\partial c_1$ if only the direct path is considered?
+
+<Hint>
+
+After $n$ steps $f^n$ is left. For (b) solve $f^n < 0.01$ with logarithms, remembering that $\ln f < 0$ flips the inequality.
+
+</Hint>
+
+<Solution>
+
+**(a)** What is left is $f^{50}$:
+
+$$
+0.95^{50} = 0.0769, \qquad 0.99^{50} = 0.6050
+$$
+
+that is, 7.7% with $f = 0.95$ and 60.5% with $f = 0.99$.
+
+**(b)** We look for $n$ with $f^n < 0.01$. Taking logarithms, $n\ln f < \ln 0.01$, and dividing by $\ln f < 0$ the inequality flips: $n > \ln 0.01/\ln f$. With $f = 0.95$:
+
+$$
+n > \frac{-4.605}{-0.05129} = 89.8 \quad\Longrightarrow\quad n = 90
+$$
+
+(check: $0.95^{89} = 0.0104$ is still above, $0.95^{90} = 0.0099$ is below). With $f = 0.99$: $n > -4.605/(-0.01005) = 458.2$, so $n = 459$.
+
+**(c)** With factor $0.5$: $n > \ln 0.01/\ln 0.5 = 6.64$, so $n = 7$ ($0.5^6 = 0.0156$, $0.5^7 = 0.0078$). An RNN with that factor forgets in 7 steps what an LSTM with $f = 0.95$ remembers for 90.
+
+**(d)** The direct path multiplies the gates of steps 2 to 5:
+
+$$
+\frac{\partial c_5}{\partial c_1} = f_2 f_3 f_4 f_5 = 0.9\cdot 0.8\cdot 1.0\cdot 0.5 = 0.36
+$$
+
+A single low gate (here $0.5$) is enough to bring the product down: one valve half-closed along the way loses half of the memory.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="One GRU step">
+
+A GRU cell with one unit ($m = d = 1$) has $h_{t-1} = 0.5$ and receives $x_t = -1$. The update gate has a weight $2$ on $h_{t-1}$, a weight $1$ on $x_t$ and bias $b_z = 0.5$. The candidate is $\tilde{h}_t = 0.8$ (given).
+
+**(a)** Compute $z_t$.
+
+**(b)** Compute $h_t = (1 - z_t)\,h_{t-1} + z_t\,\tilde{h}_t$.
+
+**(c)** What would $h_t$ be if $z_t = 0$? And if $z_t = 1$? Where does $h_t$ lie relative to $h_{t-1}$ and $\tilde{h}_t$?
+
+<Hint>
+
+$h_t$ is a weighted average of $h_{t-1}$ and $\tilde{h}_t$ with weights $1 - z_t$ and $z_t$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The pre-activation is $2\cdot 0.5 + 1\cdot(-1) + 0.5 = 0.5$, so
+
+$$
+z_t = \sigma(0.5) = \frac{1}{1 + e^{-0.5}} = \frac{1}{1 + 0.6065} = 0.62246
+$$
+
+**(b)** The weight of the old state is $1 - z_t = 0.37754$:
+
+$$
+h_t = 0.37754\cdot 0.5 + 0.62246\cdot 0.8 = 0.18877 + 0.49797 = 0.68674 \approx 0.6867
+$$
+
+**(c)** With $z_t = 0$ we get $h_t = h_{t-1} = 0.5$: the cell ignores the input and keeps its memory. With $z_t = 1$ we get $h_t = \tilde{h}_t = 0.8$: complete replacement. Since the weights are non-negative and add up to 1, $h_t$ is always between $0.5$ and $0.8$; here $0.6867$ is closer to the candidate because $z_t > 0.5$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Counting parameters">
+
+A recurrent cell has $d = 10$ inputs and $m = 20$ units.
+
+**(a)** How many parameters does a simple RNN cell have? And a GRU? And an LSTM? (One bias per block.)
+
+**(b)** In PyTorch each block has *two* bias vectors. How many parameters do the GRU and the LSTM have then?
+
+**(c)** What is the ratio between GRU and LSTM in the two counts?
+
+<Hint>
+
+A block has an $m\times(m+d)$ matrix and a bias of $m$ components: $m(m+d+1)$ parameters.
+
+</Hint>
+
+<Solution>
+
+**(a)** A block has $m(m+d) + m = 20\cdot 30 + 20 = 620$ parameters. The simple cell has 1 block: $620$. The GRU has 3: $3\cdot 620 = 1860$. The LSTM has 4: $4\cdot 620 = 2480$.
+
+**(b)** With two biases per block, a block has $20\cdot 30 + 2\cdot 20 = 640$ parameters: the GRU has $3\cdot 640 = 1920$ and the LSTM $4\cdot 640 = 2560$ (and the simple cell $640$).
+
+**(c)** $1860/2480 = 0.75$ and $1920/2560 = 0.75$: in both counts a GRU has 75% of the parameters of an LSTM of the same size, because it has 3 blocks instead of 4.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement one LSTM step" starter={starter} solution={solution} tests={tests}>
+
+Write the function `lstm_step(x, h_prev, c_prev, W, b)`. It receives the input `x` ($d$ components), the hidden state `h_prev` and the cell state `c_prev` ($m$ components each), the matrix `W` of shape $(4m,\ m+d)$ and the bias `b` with $4m$ components. The rows of `W` (and the components of `b`) are in this order: **forget $f$, input $i$, output $o$, candidate $\tilde c$**. It must return the pair `(h, c)` of step $t$.
+
+The code already computes the concatenated vector $[\mathbf{h}_{t-1}, \mathbf{x}_t]$ and the four pre-activations `a`. It is up to you to get the three sigmoids and the $\tanh$ from the four slices of `a`, and then write
+
+$$
+\mathbf{c}_t = \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\tilde{\mathbf{c}}_t, \qquad \mathbf{h}_t = \mathbf{o}_t\odot\tanh(\mathbf{c}_t)
+$$
+
+Press *Run* to try the example worked by hand in the lesson (expected $h = 0.5847$, $c = 1.2966$) and *Check* to run the tests. The tests also check that the function does not modify the arrays it receives: build `c` as a new array.
+
+</CodeExercise>
+
+</ExerciseGroup>

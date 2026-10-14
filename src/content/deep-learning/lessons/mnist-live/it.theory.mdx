@@ -1,0 +1,200 @@
+## Intuizione
+
+Nelle lezioni precedenti hai visto i pezzi di una rete convoluzionale: il filtro che scorre sull'immagine (lezione 4.1), il pooling che riduce le mappe e la catena convoluzione → ReLU → pooling → strato denso (lezione 4.3). Qui li trovi assemblati in una rete **vera**: ha 5 994 numeri, è già stata addestrata e gira nel tuo browser. Disegni una cifra e la rete risponde. Non c'è nulla di simulato.
+
+Per capire il laboratorio conviene separare due fasi della vita di una rete:
+
+- **Addestramento** (*training*): la rete vede molti esempi con la risposta giusta e aggiusta i propri parametri $\boldsymbol{\theta}$ con la discesa del gradiente (lezione 2.2) e la backpropagation (lezione 2.3), per rendere piccola la perdita $\mathcal{L}$ (lezione 2.1). Qui è stato fatto una volta sola, prima di pubblicare la pagina: 60 000 cifre MNIST, 10 epoche, circa due minuti su un portatile, con uno script NumPy. Nel browser non si addestra nulla.
+- **Inferenza** (*inference*): i parametri restano fermi e si fa solo il **passaggio in avanti** (*forward pass*), dall'immagine ai dieci punteggi. È ciò che fa il laboratorio quando disegni, in TypeScript puro e senza librerie di machine learning: circa 320 000 moltiplicazioni-somme per cifra, un attimo per un computer.
+
+Nel laboratorio vedi quattro cose. Il tuo disegno. L'immagine $28\times 28$ che entra davvero nella rete: non è il tuo disegno, è stato ritagliato, scalato e centrato (lo spiega la sezione sul pre-trattamento). Le dieci barre delle probabilità. E le **mappe di attivazione** (*feature maps*) di ogni strato; cliccando una mappa del primo strato vedi i 25 pesi del suo filtro.
+
+Nell'anteprima in cima alla pagina disegna una cifra e guarda le barre. Il resto della lezione risponde a quattro domande: che cosa calcola ogni strato? Perché il disegno viene ritoccato prima di entrare nella rete? Che cosa dicono davvero le probabilità? E perché la rete sbaglia, magari con grande sicurezza, quando la cifra è diversa da quelle su cui è stata addestrata?
+
+<Callout type="notation">
+
+- $n$ è il lato di un'immagine o di una mappa quadrata (in 4.1 era $H = W = n$), $k$ il lato del kernel, $C$ il numero di canali in ingresso e $C'$ quello dei filtri. Qui $k = 5$ in entrambe le convoluzioni, senza padding e con passo 1.
+- $\mathbf{X}\in\mathbb{R}^{28\times 28}$ è l'immagine in ingresso, con pixel tra 0 (nero) e 1 (bianco). $\mathbf{A}^{(1)}$ e $\mathbf{A}^{(2)}$ sono le mappe dopo la convoluzione e la ReLU del primo e del secondo strato; con la tilde, $\tilde{\mathbf{A}}^{(1)}$ e $\tilde{\mathbf{A}}^{(2)}$, le stesse dopo il pooling. L'apice tra parentesi numera gli strati, come in $\mathbf{W}^{(l)}$.
+- $\mathbf{f}\in\mathbb{R}^{256}$ è $\tilde{\mathbf{A}}^{(2)}$ appiattita in un vettore; $\mathbf{z}\in\mathbb{R}^{10}$ sono i **punteggi** (*logit*), uno per cifra; $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ le probabilità; $\hat c$ la cifra prevista e $c$ quella vera, come in 2.1.
+- $\boldsymbol{\theta}$ è il vettore di tutti i 5 994 parametri; $\mathcal{L}$ la perdita; $\eta$ il learning rate.
+- $(\bar x,\ \bar y)$ è il **baricentro** (*centre of mass*) dell'inchiostro, in coordinate di pixel che partono da 0.
+
+</Callout>
+
+## Formalizzazione
+
+La rete ha tre strati con parametri e due operazioni di pooling. Le dimensioni seguono la formula di 4.1 per una convoluzione senza padding, $n - k + 1$:
+
+- **Ingresso.** $\mathbf{X}$: un canale, $28\times 28$.
+- **Convoluzione 1.** $C' = 8$ filtri $5\times 5$ su $C = 1$ canale. Lato $28 - 5 + 1 = 24$; dopo la ReLU, $\mathbf{A}^{(1)}$ ha forma $8\times 24\times 24$.
+- **Pooling 1.** Massimo su finestre $2\times 2$ con passo 2: lato $24/2 = 12$, $\tilde{\mathbf{A}}^{(1)}$ ha forma $8\times 12\times 12$.
+- **Convoluzione 2.** $C' = 16$ filtri; ognuno guarda tutti gli $C = 8$ canali, quindi ha forma $8\times 5\times 5$. Lato $12 - 5 + 1 = 8$; dopo la ReLU, $\mathbf{A}^{(2)}$ ha forma $16\times 8\times 8$.
+- **Pooling 2.** Lato $8/2 = 4$: $\tilde{\mathbf{A}}^{(2)}$ ha forma $16\times 4\times 4$.
+- **Appiattimento** (*flatten*). I $16\cdot 4\cdot 4 = 256$ valori diventano il vettore $\mathbf{f}$, in ordine canale, riga, colonna.
+- **Strato denso.** $\mathbf{z} = \mathbf{W}^{(3)}\mathbf{f} + \mathbf{b}^{(3)}$ con $\mathbf{W}^{(3)}\in\mathbb{R}^{10\times 256}$: dieci punteggi.
+- **Softmax.** I punteggi diventano probabilità.
+
+Ogni strato convoluzionale applica la formula di 4.1, con tutti i canali in ingresso, e poi la ReLU. Per la mappa $c'$ del primo o del secondo strato (qui $X^{(c)}$ è il canale $c$ dell'ingresso dello strato: l'immagine $\mathbf{X}$ per $l = 1$, $\tilde{\mathbf{A}}^{(1)}$ per $l = 2$):
+
+$$
+A^{(l)}_{c',\,ij} = \max\!\Big(0,\ b^{(l)}_{c'} + \sum_{c=1}^{C}\sum_{u=0}^{4}\sum_{v=0}^{4} K^{(l)}_{c',\,c,\,u,\,v}\;X^{(c)}_{i+u,\;j+v}\Big)
+$$
+
+Il pooling prende il massimo di ogni finestra $2\times 2$ non sovrapposta: $\tilde A_{c,\,ij} = \max\{A_{c,\,2i+a,\,2j+b} : a, b\in\{0, 1\}\}$. Le dieci probabilità sono la **softmax** (lezione 2.1) dei punteggi, una per ogni cifra $k = 0, \dots, 9$, e la cifra prevista è quella più probabile:
+
+$$
+p_k = \frac{e^{z_k}}{\sum_{j=0}^{9} e^{z_j}}, \qquad \hat c = \arg\max_k\, p_k
+$$
+
+Durante l'addestramento ogni esempio con cifra vera $c$ costa $\ell = -\ln p_c$ (entropia incrociata, *cross-entropy*, lezione 2.1) e $\mathcal{L}$ è la media di $\ell$ sugli esempi; il gradiente rispetto ai punteggi è $\mathbf{p} - \mathbf{y}$, con $\mathbf{y}$ l'etichetta *one-hot*, e la backpropagation lo porta fino ai pesi delle convoluzioni. Ogni passo ha un mini-batch di 128 cifre (lezione 2.4): $\lceil 60\,000/128\rceil = 469$ passi per epoca, 4 690 in tutto, con Adam (lezione 2.5), un learning rate che scende a coseno da $10^{-3}$ a $3\cdot 10^{-5}$ (lezione 2.6) e pesi iniziali di He (lezione 2.7).
+
+### Il pre-trattamento MNIST
+
+Le cifre di MNIST (LeCun, Cortes, Burges) non sono semplici scansioni: furono normalizzate. La cifra è stata inserita in un riquadro $20\times 20$ mantenendo il rapporto tra altezza e larghezza, e il riquadro è stato collocato in un'immagine $28\times 28$ in modo che il baricentro dell'inchiostro cadesse nel centro. La rete ha visto soltanto cifre fatte così. Per disegnare con il mouse bisogna rifare lo stesso lavoro, ed è ciò che fa il laboratorio quando il pre-trattamento è acceso:
+
+1. **Ritaglia.** Cerca il rettangolo più piccolo che contiene tutto l'inchiostro (un pixel conta come inchiostro se supera circa il 10% della luminosità massima). Sia $w\times h$ la sua dimensione.
+2. **Scala.** Porta il lato lungo a 20 pixel mantenendo le proporzioni, con un fattore $s = 20/\max(w, h)$; le nuove dimensioni sono $sw$ e $sh$ arrotondate. Il ridimensionamento fa la media dell'area coperta da ogni nuovo pixel, per non perdere i tratti sottili.
+3. **Centra.** Incolla l'immagine al centro di una tela $28\times 28$, calcola il baricentro e trasla di un numero **intero** di pixel in modo che cada sul pixel 14.
+
+Il baricentro di un'immagine $I$ di $28\times 28$ pixel è la media delle posizioni pesata con la luminosità:
+
+$$
+\bar x = \frac{\sum_{i,j} j\; I_{ij}}{\sum_{i,j} I_{ij}}, \qquad \bar y = \frac{\sum_{i,j} i\; I_{ij}}{\sum_{i,j} I_{ij}}
+$$
+
+La traslazione intera, in colonne e in righe, è quindi
+
+$$
+\big(\operatorname{round}(14 - \bar x),\ \operatorname{round}(14 - \bar y)\big)
+$$
+
+Il numero 14 non è un'invenzione: lo script che addestra la rete misura il baricentro delle 60 000 cifre di addestramento e trova in media $(14.007,\ 13.996)$, con deviazione standard $0.29$ in entrambe le direzioni. Non è il centro geometrico della griglia, che con gli indici da 0 a 27 sarebbe 13.5: i dati dicono 14. Lo stesso script misura anche il lato lungo del riquadro: è al più 20 pixel in tutte le 60 000 cifre e vale 20.0 in media.
+
+Un esempio numerico del passo 2. Se l'inchiostro occupa $100\times 150$ pixel del disegno, il lato lungo è 150 e $s = 20/150 = 0.1\overline{3}$. La larghezza diventa $100\cdot 0.1\overline{3} = 13.\overline{3}$, cioè 13 pixel, e l'altezza 20. Nella tela $28\times 28$ il rettangolo $13\times 20$ viene incollato con l'angolo in alto a sinistra in colonna $\lfloor(28 - 13)/2\rfloor = 7$ e riga $\lfloor(28 - 20)/2\rfloor = 4$; poi la traslazione intera sistema il baricentro.
+
+Se spegni il pre-trattamento nel laboratorio, il disegno viene solo ridotto a $28\times 28$: ogni pixel della rete è la media di un blocco $10\times 10$ del disegno. Su una cifra di MNIST non cambia nulla (è già ritagliata e centrata); su un tuo disegno cambia tutto.
+
+<Callout type="insight">
+
+**Addestramento e inferenza fanno conti diversi con gli stessi numeri.** In addestramento i pesi cambiano a ogni passo e servono i gradienti; in inferenza i pesi sono costanti e basta il passaggio in avanti. Disegnare nel laboratorio non modifica neppure uno dei 5 994 parametri: se disegni un 7 storto e la rete sbaglia, non impara dall'errore. Per imparare, dovrebbe rifare un passo di addestramento con la risposta giusta.
+
+</Callout>
+
+## Derivazione
+
+Quattro conti spiegano quasi tutto ciò che vedi nel laboratorio: quanti parametri servono (1), che cosa calcola un filtro del primo strato (2), che cosa significa una probabilità del 48% (3) e perché una cifra spostata mette in crisi la rete (4).
+
+### Passo 1: dimensioni, parametri e costo
+
+Una convoluzione con $C'$ filtri $k\times k$ su $C$ canali ha $C'(Ck^2 + 1)$ parametri, con il bias (formula di 4.1). Per i tre strati:
+
+$$
+\underbrace{8\,(1\cdot 25 + 1)}_{\text{conv. 1}} = 208, \qquad \underbrace{16\,(8\cdot 25 + 1)}_{\text{conv. 2}} = 3216, \qquad \underbrace{10\cdot 256 + 10}_{\text{denso}} = 2570
+$$
+
+La somma è $208 + 3216 + 2570 = 5994$: tutta la «conoscenza» della rete. Un MLP (lezione 1.3) con un solo strato nascosto da 256 unità, $784\to 256\to 10$, ne avrebbe $784\cdot 256 + 256 + 256\cdot 10 + 10 = 203\,530$, circa 34 volte di più: la condivisione dei pesi e la località dei kernel (lezione 4.1) fanno il lavoro.
+
+Il costo di un passaggio in avanti si conta in moltiplicazioni-somme. Ogni uscita della prima convoluzione ne richiede 25, e le uscite sono $8\cdot 24\cdot 24$; ogni uscita della seconda ne richiede $8\cdot 25 = 200$, e sono $16\cdot 8\cdot 8$; il denso ne fa $10\cdot 256$:
+
+$$
+8\cdot 24\cdot 24\cdot 25 + 16\cdot 8\cdot 8\cdot 200 + 2560 = 115\,200 + 204\,800 + 2560 = 322\,560
+$$
+
+Poco più di trecentomila operazioni: per questo il laboratorio ricalcola tutto a ogni movimento del mouse.
+
+C'è un ultimo numero. Le due operazioni di pooling hanno passo 2 e le convoluzioni passo 1, quindi le celle della griglia finale $4\times 4$ distano 4 pixel dell'immagine. Il campo recettivo (lezione 4.2) di una cella finale cresce così: 5 dopo la prima convoluzione, 6 dopo il primo pooling, $6 + 4\cdot 2 = 14$ dopo la seconda convoluzione, 16 dopo il secondo pooling. Ogni cella finale guarda un quadrato di $16\times 16$ pixel, e $16 + 3\cdot 4 = 28$: le quattro celle di una riga coprono esattamente la larghezza dell'immagine.
+
+### Passo 2: cosa calcola un filtro del primo strato
+
+Per la lezione 4.1, un'uscita del primo strato è un prodotto scalare tra il kernel e il pezzo di immagine, più il bias, e poi la ReLU lascia passare solo i valori positivi:
+
+$$
+a = \max\!\big(0,\ \mathbf{k}^{\top}\mathbf{p} + b\big)
+$$
+
+Il filtro si «accende» quando il pezzo $\mathbf{p}$ somiglia abbastanza al disegno dei pesi da superare la soglia $-b$. Un esempio da fare a mano: il kernel $5\times 5$ che ha ogni riga uguale a $(-1,\ 0,\ 2,\ 0,\ -1)$ e bias $b = -1$. I pesi sommano a zero, quindi non risponde alle zone uniformi (lezione 4.1). Lo proviamo su cinque pezzi di cifra (1 = inchiostro, 0 = sfondo):
+
+- **Tratto verticale al centro**, una colonna di cinque 1 nella colonna centrale: $\mathbf{k}^{\top}\mathbf{p} = 5\cdot 2 = 10$, dopo il bias e la ReLU $a = \max(0,\ 10 - 1) = 9$.
+- **Tratto verticale largo tre pixel**, colonne 1, 2 e 3: ogni riga dà $0 + 2 + 0 = 2$, in totale 10 come prima, $a = 9$.
+- **Tratto orizzontale** al centro, una riga di cinque 1: vale $-1 + 0 + 2 + 0 - 1 = 0$, quindi $a = \max(0,\ 0 - 1) = 0$.
+- **Tratto verticale sul bordo sinistro**, colonna 0: $5\cdot(-1) = -5$, $a = 0$.
+- **Tutto inchiostro**, venticinque 1: ogni riga dà 0, quindi $a = 0$.
+
+Il filtro è selettivo: ama un tratto verticale al centro, qualunque sia il suo spessore, e ignora tratti orizzontali, tratti sui lati e zone uniformi. Sulla mappa di attivazione, l'uscita sarà accesa lungo i tratti verticali dell'immagine.
+
+I filtri veri, però, non sono così ordinati. Nessuno li ha disegnati: la discesa del gradiente ha trovato i valori che riducono la perdita, e non c'è motivo che siano leggibili da una persona. Nel laboratorio, cliccando le otto mappe del primo strato, ne leggi due senza fatica:
+
+- La **mappa 3** ha 18 pesi positivi su 25 e somma 4.45: risponde alla *quantità* di inchiostro nel pezzo $5\times 5$, ed è quasi una copia sfocata della cifra.
+- La **mappa 2** ha pesi positivi nelle prime due righe (somma $+2.3$) e negativi nelle ultime due (somma $-4.5$): si accende dove c'è inchiostro sopra e sfondo sotto, per esempio nell'estremità inferiore di un tratto.
+
+Le altre sei sono più confuse, e va bene così. Non sforzarti di dare un nome a ogni filtro: la rete non è stata addestrata per essere interpretabile, ma per ridurre $\mathcal{L}$.
+
+### Passo 3: quanto vale una differenza di punteggi
+
+Dalla definizione di softmax, il denominatore è lo stesso per tutte le cifre e nel rapporto si cancella:
+
+$$
+\frac{p_i}{p_j} = \frac{e^{z_i}/\sum_m e^{z_m}}{e^{z_j}/\sum_m e^{z_m}} = e^{z_i - z_j}
+$$
+
+Quello che conta è la **differenza** tra i punteggi, non i punteggi. Ne seguono due fatti.
+
+Primo: sommando la stessa costante $a$ a tutti i punteggi le probabilità non cambiano, perché $e^{z_k + a} = e^{a}\,e^{z_k}$ compare identico in numeratore e denominatore. È il trucco con cui si evita l'overflow, sottraendo il massimo (lezione 2.1).
+
+Secondo: due barre alla pari significano due punteggi quasi uguali. Nella cifra ambigua del laboratorio (un 4 con la parte alta chiusa) i punteggi sono $z_9 = 3.239$ e $z_4 = 3.225$: la differenza è $0.014$ e il rapporto $e^{0.014}\approx 1.014$. Le probabilità sono 48.3% e 47.6%, e le altre otto cifre si dividono il restante 4% circa. Per una cifra pulita, il 7 di esempio ha $z_7 = 14.701$ contro $1.187$ del secondo punteggio più alto: la differenza è $13.5$ e il rapporto vale circa $e^{13.5}\approx 7\cdot 10^5$, così $p_7 > 0.99999$. Un punteggio alto *rispetto agli altri* è tutto ciò che serve per una probabilità vicina a 1.
+
+Poiché le probabilità sommano sempre a 1, la rete non ha la risposta «nessuna delle dieci»: davanti a uno scarabocchio dà comunque la sua scelta migliore tra le dieci cifre, e può darla con una probabilità alta.
+
+### Passo 4: perché spostare la cifra rompe la rete
+
+Per la lezione 4.1, le convoluzioni sono equivarianti alla traslazione: se l'ingresso si sposta di $s$ pixel, le mappe si spostano di $s$ pixel. Il pooling, con passo 2, dimezza le distanze: dopo due pooling le mappe finali si sono spostate di circa $s/4$ celle della griglia $4\times 4$. Un pixel di spostamento sono un quarto di cella, e il massimo su finestre $2\times 2$ assorbe in parte la differenza; quattro pixel sono una cella intera.
+
+Lo strato denso, però, non è equivariante: il peso $W^{(3)}_{k,\,(c,\,y,\,x)}$ è legato alla cella $(y, x)$ della mappa $c$. Se la cifra si sposta di una cella, le attivazioni finiscono sotto pesi pensati per altre posizioni, e i punteggi cambiano. I numeri misurati dallo script sulle 10 000 cifre del test, spostate verso destra di $s$ pixel (le colonne che si liberano a sinistra restano nere, ciò che esce a destra viene perso):
+
+- $s = 0$: 98.77% di risposte giuste
+- $s = 1$: 98.03%
+- $s = 2$: 95.34%
+- $s = 3$: 85.16%
+- $s = 4$: 62.35%
+- $s = 5$: 40.59%
+- $s = 6$: 27.07%
+
+Con uno o due pixel la perdita è piccola; a quattro, una cella intera, la rete sbaglia più di una volta su tre. È un caso di **spostamento di distribuzione** (*distribution shift*): gli esempi a cui viene applicata la rete non assomigliano a quelli su cui è stata addestrata. Il pre-trattamento è la cura più semplice, perché riporta l'ingresso nella distribuzione di addestramento: con il pre-trattamento acceso, la stessa cifra spostata con gli slider dà esattamente la stessa immagine $28\times 28$, e quindi esattamente le stesse probabilità (finché il disegno non esce dal riquadro).
+
+<Callout type="mistake">
+
+**Una probabilità alta non è una garanzia di correttezza.** La softmax misura quanto un punteggio supera gli altri, non quanto l'ingresso assomigli a ciò che la rete conosce. Nello scenario *Difficile* del laboratorio un 2 sottile e fuori centro, con il pre-trattamento spento, riceve «5» con il 92.3%; con un tratto più spesso, restando fuori centro, la rete diventa *più* sicura (98.2%) e resta sbagliata. Le probabilità sono attendibili solo per ingressi simili a quelli di addestramento.
+
+</Callout>
+
+## Quando la rete sbaglia
+
+Quanto è brava la rete? Sulle 10 000 cifre del test, che non ha mai visto durante l'addestramento (lezione 3.1), indovina il **98.77%**: 123 errori. Prima dell'addestramento era all'11.02%, cioè poco sopra il caso (10%); dopo la prima epoca era già al 96.70%. L'accuratezza sulle cifre di addestramento, misurata durante l'ultima epoca, è 98.79%: i due valori sono quasi uguali, quindi non c'è sovradattamento. Non tutte le cifre sono uguali: lo 0 è riconosciuto nel 99.69% dei casi, il 6 soltanto nel 97.70% e il 9 nel 97.92%.
+
+Gli errori si dividono in due famiglie. La prima sono le cifre **davvero ambigue**, come il 4 chiuso che somiglia a un 9 o il 7 con un lungo tratto verticale che somiglia a un 1: le sei cifre ambigue del laboratorio hanno due barre che da sole si spartiscono più del 90% e, quando sono vicine, la risposta dipende da una piccola differenza di punteggio (passo 3). Qui un essere umano esiterebbe quanto la rete. La seconda famiglia sono gli ingressi **fuori distribuzione**, come la cifra spostata del passo 4: qui la rete sbaglia anche quando una persona non avrebbe dubbi, e non se ne accorge.
+
+Le mappe di attivazione ti mostrano *dove* nell'immagine ogni filtro si accende, strato per strato. Nelle mappe del primo strato riconosci la forma della cifra, filtrata in modi diversi. In quelle del secondo strato è più difficile: ogni pixel riassume un pezzo di $14\times 14$ pixel dell'ingresso (campo recettivo) e non ha un'interpretazione semplice. Nessuna mappa dice «questo è un 7»: la decisione è presa dallo strato denso, che combina le 256 attivazioni finali con i suoi 2 570 parametri.
+
+I tre scenari del [laboratorio completo](#lab) seguono questa storia. **Facile** (*Una cifra pulita*): una cifra come quelle dell'addestramento, con una barra a quasi 100%; sposta la cifra e osserva che, con il pre-trattamento, nulla cambia. **Medio** (*Una cifra ambigua*): due barre alla pari, e una probabilità che misura l'incertezza della rete. **Difficile** (*Fuori centro, senza pre-trattamento*): una risposta sbagliata e sicura, che si corregge ricentrando il disegno. Usa «Provalo» e poi disegna le tue cifre: prova un 1 molto piccolo in un angolo, un 8 enorme che riempie il riquadro, poi la stessa cifra con il pre-trattamento spento.
+
+<Callout type="deep-dive" title="La convoluzione come un solo prodotto di matrici">
+
+Lo script di addestramento non scorre il kernel pixel per pixel: costruisce la matrice dei pezzi (*im2col*) e fa una moltiplicazione. Nel primo strato ogni uscita usa un pezzo $5\times 5$, scritto come riga di 25 numeri; le $24\cdot 24 = 576$ posizioni danno una matrice $\mathbf{P}\in\mathbb{R}^{576\times 25}$, e gli 8 kernel, scritti come colonne, una matrice $\mathbf{K}\in\mathbb{R}^{25\times 8}$. Allora
+
+$$
+\mathbf{Y} = \mathbf{P}\mathbf{K} + \mathbf{1}\mathbf{b}^{\top}\in\mathbb{R}^{576\times 8}
+$$
+
+e ogni colonna, rimessa in forma $24\times 24$, è una mappa. È la stessa cosa del prodotto scalare di 4.1, calcolato per tutte le posizioni e tutti i filtri insieme; è anche il motivo per cui le librerie possono appoggiarsi a moltiplicazioni di matrici molto ottimizzate. Nel secondo strato i pezzi sono lunghi $8\cdot 25 = 200$ e la matrice dei kernel è $200\times 16$. La retropropagazione usa le trasposte: il gradiente dei pesi è $\mathbf{P}^{\top}$ per il gradiente delle uscite, come per uno strato denso (lezione 2.3).
+
+</Callout>
+
+## Riepilogo
+
+- La rete del laboratorio è una piccola CNN: $28\times 28\to$ convoluzione $5\times 5$ (8 filtri) → ReLU → pooling → convoluzione $5\times 5$ (16 filtri) → ReLU → pooling → 256 valori → 10 punteggi → softmax. Ha 5 994 parametri e costa circa 320 000 moltiplicazioni-somme per cifra.
+- **Addestramento** e **inferenza** sono fasi distinte: i pesi vengono trovati una volta con la discesa del gradiente; nel browser si fa solo il passaggio in avanti. Disegnare non cambia i pesi.
+- Il disegno va riportato al formato di MNIST: ritaglio, scala a 20 pixel sul lato lungo, centratura del baricentro in $28\times 28$. Senza questo passaggio le cifre sono fuori da ciò che la rete ha visto.
+- La softmax dà $p_i/p_j = e^{z_i - z_j}$: due barre alla pari significano due punteggi quasi uguali. Una probabilità alta dice che un punteggio supera gli altri, non che l'ingresso sia familiare.
+- Le mappe di attivazione mostrano dove ogni filtro si accende; i filtri appresi, a differenza di quello disegnato a mano nell'esempio, spesso non sono leggibili.
+- Le convoluzioni sono equivarianti alla traslazione, ma lo strato denso no: spostando le cifre di 4 pixel l'accuratezza scende dal 98.77% al 62.35%. Il rimedio è il pre-trattamento oppure dati di addestramento più vari (data augmentation, lezione 3.6).
+- Sulle 10 000 cifre del test la rete indovina il 98.77%, con 123 errori: alcuni su cifre davvero ambigue, altri su ingressi fuori distribuzione.

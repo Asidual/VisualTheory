@@ -1,0 +1,246 @@
+import starter from './code/pool.starter.py?raw';
+import solution from './code/pool.solution.py?raw';
+import tests from './code/pool.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una mappa $6\times 28\times 28$ (canali, righe, colonne) passa per un pooling $2\times 2$ con passo $2$. Che forma ha l'uscita e quanti parametri aggiunge il pooling?"
+  options={[
+    {
+      text: "$6\\times 14\\times 14$, nessun parametro.",
+      correct: true,
+      explanation: "Giusto: ogni canale è trattato da solo, quindi i canali restano 6, e il lato diventa $\\lfloor (28-2)/2\\rfloor + 1 = 14$. Il massimo e la media sono funzioni fisse: non c'è nulla da imparare."
+    },
+    {
+      text: "$12\\times 14\\times 14$, nessun parametro.",
+      explanation: "No: il pooling non mescola né moltiplica i canali. Il numero di canali lo decide la convoluzione, cioè il numero di kernel."
+    },
+    {
+      text: "$6\\times 27\\times 27$, nessun parametro.",
+      explanation: "No: $28 - 2 + 1 = 27$ sarebbe il risultato con passo 1, cioè con finestre sovrapposte. Con passo $2$ le finestre non si sovrappongono e il lato si dimezza."
+    },
+    {
+      text: "$6\\times 14\\times 14$, con $6\\cdot(4+1) = 30$ parametri (un kernel $2\\times 2$ e un bias per canale).",
+      explanation: "No: sarebbe una convoluzione con passo che impara i suoi pesi. Il max e la media pooling non hanno né pesi né bias."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Dopo la ReLU, una mappa ha un'unica attivazione isolata (valore $3$, tutte le altre celle $0$) nella colonna $j$, contando da $0$. Con max pooling $2\times 2$ e passo $2$ la si sposta di una colonna a destra. Quando l'uscita resta identica?"
+  options={[
+    {
+      text: "Sempre: il massimo non dipende dalla posizione.",
+      explanation: "No: il massimo è indifferente alla posizione *dentro* una finestra, ma una finestra copre solo due colonne. Se l'attivazione passa alla finestra vicina, il $3$ cambia cella."
+    },
+    {
+      text: "Solo se $j$ è pari: le colonne $j$ e $j+1$ stanno nella stessa finestra.",
+      correct: true,
+      explanation: "Giusto: le finestre sono le coppie di colonne $(0,1), (2,3), (4,5),\\dots$. Da $j=4$ a $j=5$ si resta nella finestra $(4,5)$ e l'uscita è identica; da $j=5$ a $j=6$ il $3$ passa dalla finestra $(4,5)$ alla $(6,7)$ e la sua cella nell'uscita cambia. Per $j$ uniforme l'uscita resta identica la metà delle volte."
+    },
+    {
+      text: "Solo se $j$ è dispari.",
+      explanation: "No: se $j$ è dispari, $j+1$ è pari e inizia la finestra successiva, quindi l'attivazione cambia finestra. È il caso in cui l'uscita cambia."
+    },
+    {
+      text: "Mai: spostare l'ingresso cambia sempre l'uscita.",
+      explanation: "No: questo è vero senza pooling, dove ogni cella corrisponde a una posizione. Il pooling rende l'uscita indifferente agli spostamenti che non attraversano il confine tra due finestre."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul pooling sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Max e average pooling non hanno parametri da imparare.",
+      correct: true,
+      explanation: "Corretto: sono funzioni fisse (massimo e media) della finestra. I parametri di una CNN stanno nelle convoluzioni e negli strati completamente connessi."
+    },
+    {
+      text: "Agisce su ogni canale separatamente, senza mescolare i canali.",
+      correct: true,
+      explanation: "Corretto: $P^{(c)}$ dipende solo da $A^{(c)}$. Una convoluzione, invece, somma i contributi di tutti i canali in ingresso."
+    },
+    {
+      text: "Con il max pooling il gradiente arriva solo alla cella che contiene il massimo di ogni finestra.",
+      correct: true,
+      explanation: "Corretto: la derivata locale del massimo vale $1$ nella posizione del massimo e $0$ altrove. Per la media, invece, il gradiente si divide in parti uguali, $1/q^2$ a cella."
+    },
+    {
+      text: "Rende la rete esattamente invariante a qualunque traslazione dell'immagine.",
+      explanation: "No: dà una tolleranza parziale a spostamenti più piccoli della finestra, che dipende dall'allineamento con la griglia. Uno spostamento pari alla finestra sposta la mappa di una cella."
+    },
+    {
+      text: "Dimezza il numero di canali, oltre al lato delle mappe.",
+      explanation: "No: i canali non cambiano. Si riducono righe e colonne, per un fattore $q$ ciascuna."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Gli ultimi strati convoluzionali producono mappe $16\times 5\times 5$, seguite da uno strato denso con $120$ neuroni. Quanti parametri ha lo strato denso se si appiattisce, e quanti se si usa il global average pooling?"
+  options={[
+    {
+      text: "$48120$ con l'appiattimento, $2040$ con il global average pooling.",
+      correct: true,
+      explanation: "Giusto: l'appiattimento dà $F = 16\\cdot25 = 400$ ingressi e $120\\cdot(400+1) = 48120$ parametri; il global average pooling dà $F = 16$ ingressi (uno per canale) e $120\\cdot(16+1) = 2040$ parametri."
+    },
+    {
+      text: "$48000$ con l'appiattimento, $1920$ con il global average pooling.",
+      explanation: "No: $120\\cdot400$ e $120\\cdot16$ contano solo i pesi. Ogni neurone ha anche un bias, quindi i parametri sono $120\\cdot(400+1)$ e $120\\cdot(16+1)$."
+    },
+    {
+      text: "$400$ con l'appiattimento, $16$ con il global average pooling.",
+      explanation: "No: $400$ e $16$ sono le lunghezze del vettore in ingresso, $F$. I parametri sono $120(F+1)$, uno per ogni coppia ingresso-neurone più il bias di ogni neurone."
+    },
+    {
+      text: "$48120$ in entrambi i casi: il pooling medio globale non cambia lo strato denso.",
+      explanation: "No: cambia il numero di ingressi dello strato, da $400$ a $16$. Il prezzo è che la rete non sa più in quale posizione si trovano le feature, solo quanto sono presenti."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Pooling a mano, prima e dopo uno spostamento">
+
+Considera la mappa (già dopo la ReLU)
+
+$$
+\mathbf{A}=\begin{bmatrix}1&3&2&0\\4&2&1&1\\0&1&5&2\\2&0&3&4\end{bmatrix}
+$$
+
+**(a)** Calcola il max pooling e l'average pooling con finestra $2\times 2$ e passo $2$.
+
+**(b)** Sposta $\mathbf{A}$ di una colonna a destra: ogni colonna scorre di un posto, la prima diventa tutta $0$ e l'ultima esce dalla mappa. Chiama $\mathbf{S}$ il risultato e ripeti il calcolo di (a).
+
+**(c)** Quanti dei $4$ valori sono uguali prima e dopo lo spostamento, con il massimo e con la media?
+
+<Hint>
+
+La mappa spostata ha per righe $(0, 1, 3, 2)$, $(0, 4, 2, 1)$, $(0, 0, 1, 5)$, $(0, 2, 0, 3)$. Le finestre sono sempre gli stessi quattro quadrati: non si spostano con la mappa.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le quattro finestre contengono $\{1,3,4,2\}$, $\{2,0,1,1\}$, $\{0,1,2,0\}$, $\{5,2,3,4\}$. Massimi e medie (somma diviso $4$):
+
+$$
+\max\text{-pool}(\mathbf{A})=\begin{bmatrix}4&2\\2&5\end{bmatrix},
+\qquad
+\text{avg-pool}(\mathbf{A})=\begin{bmatrix}10/4&4/4\\3/4&14/4\end{bmatrix}=\begin{bmatrix}2.5&1\\0.75&3.5\end{bmatrix}
+$$
+
+**(b)** La mappa spostata è
+
+$$
+\mathbf{S}=\begin{bmatrix}0&1&3&2\\0&4&2&1\\0&0&1&5\\0&2&0&3\end{bmatrix}
+$$
+
+Le finestre contengono $\{0,1,0,4\}$, $\{3,2,2,1\}$, $\{0,0,0,2\}$, $\{1,5,0,3\}$. Quindi
+
+$$
+\max\text{-pool}(\mathbf{S})=\begin{bmatrix}4&3\\2&5\end{bmatrix},
+\qquad
+\text{avg-pool}(\mathbf{S})=\begin{bmatrix}5/4&8/4\\2/4&9/4\end{bmatrix}=\begin{bmatrix}1.25&2\\0.5&2.25\end{bmatrix}
+$$
+
+**(c)** Con il massimo, $4$, $2$ e $5$ restano uguali e solo il valore in alto a destra cambia (da $2$ a $3$): **3 su 4**. Con la media i quattro valori passano da $2.5, 1, 0.75, 3.5$ a $1.25, 2, 0.5, 2.25$: **nessuno** è uguale. Il massimo tollera lo spostamento quando il valore più forte di una finestra resta nella stessa finestra (il $4$, il $5$ e il $2$ in basso a sinistra restano al loro posto); cambia solo dove un valore forte attraversa il confine tra due finestre, come il $3$, che entra nella finestra in alto a destra e ne cambia il massimo. La media cambia non appena una finestra riceve o perde anche un solo valore.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Contare i parametri di LeNet-5">
+
+Usa questa variante di LeNet-5 (quella di *Dive into Deep Learning*): ingresso $1\times 28\times 28$; C1 con $6$ kernel $5\times 5$ e padding $2$; pooling $2\times 2$ con passo $2$ (S2); C3 con $16$ kernel $5\times 5$ senza padding, collegati a tutti i $6$ canali; pooling $2\times 2$ con passo $2$ (S4); appiattimento; strati densi $400\to 120\to 84\to 10$. Ogni kernel e ogni neurone ha un bias.
+
+**(a)** Scrivi la forma $C\times H\times W$ dopo ciascuno dei quattro strati C1, S2, C3, S4.
+
+**(b)** Conta i parametri di C1, C3 e dei tre strati densi.
+
+**(c)** Qual è il totale e quale frazione sta negli strati densi?
+
+**(d)** Se l'appiattimento fosse sostituito dal global average pooling (così il primo strato denso ha $16$ ingressi), quanti parametri avrebbe la rete?
+
+<Hint>
+
+La dimensione di una convoluzione è $\lfloor (n + 2p - k)/s\rfloor + 1$. Una convoluzione ha $C_\text{out}(C_\text{in}k^2 + 1)$ parametri, uno strato denso $d_\text{out}(d_\text{in} + 1)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** C1: $\lfloor (28 + 4 - 5)/1\rfloor + 1 = 28$, quindi $6\times 28\times 28$. S2: $6\times 14\times 14$. C3: $14 - 5 + 1 = 10$, quindi $16\times 10\times 10$. S4: $16\times 5\times 5$. L'appiattimento dà $16\cdot 5\cdot 5 = 400$ valori.
+
+**(b)** Convoluzioni (ogni kernel ha $C_\text{in}\cdot 25$ pesi più 1 bias):
+
+$$
+\text{C1: } 6\cdot(1\cdot25+1) = 156, \qquad \text{C3: } 16\cdot(6\cdot25+1) = 16\cdot151 = 2416
+$$
+
+Strati densi ($d_\text{out}(d_\text{in}+1)$):
+
+$$
+400\to120:\ 120\cdot401 = 48120, \qquad 120\to84:\ 84\cdot121 = 10164, \qquad 84\to10:\ 10\cdot85 = 850
+$$
+
+Il pooling non ha parametri.
+
+**(c)** Totale: $156 + 2416 + 48120 + 10164 + 850 = 61706$. Le convoluzioni ne hanno $156 + 2416 = 2572$ e i tre strati densi $48120 + 10164 + 850 = 59134$, cioè $59134/61706\approx 0.958$: il $95.8\%$ dei parametri sta negli strati densi (il solo primo, $48120$, ne vale il $78.0\%$).
+
+**(d)** Con il global average pooling il primo strato denso ha $16$ ingressi: $120\cdot(16+1) = 2040$ parametri, cioè $48120 - 2040 = 46080$ in meno. Totale: $61706 - 46080 = 15626$. (Convenzione: questa è la variante d2l.ai. Nella versione originale del 1998 C3 ha una tabella di connessione e vale $1516$, e S2 e S4 hanno $12$ e $32$ parametri addestrabili, per un totale di $60000$ parametri addestrabili.)
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La rete del laboratorio senza e con il pooling">
+
+La rete del laboratorio prende un'immagine $1\times 16\times 16$, usa $4$ kernel $3\times 3$ (senza padding, passo $1$), la ReLU, poi appiattisce e usa uno strato denso verso $3$ classi.
+
+**(a)** Quanti parametri ha la rete se **non** c'è pooling?
+
+**(b)** Quanti ne ha se tra la ReLU e l'appiattimento c'è un pooling $2\times 2$ con passo $2$?
+
+**(c)** Di quante volte si riducono i parametri dello strato denso, e perché non è esattamente $4$?
+
+<Hint>
+
+La convoluzione ha lato $16 - 3 + 1 = 14$. Con il pooling il lato diventa $7$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Convoluzione: $4\cdot(1\cdot9+1) = 40$ parametri. Dopo la ReLU le mappe sono $4\times14\times14$, quindi $F = 4\cdot196 = 784$ e lo strato denso ha $3\cdot(784+1) = 2355$ parametri. Totale: $40 + 2355 = 2395$.
+
+**(b)** Con il pooling le mappe sono $4\times7\times7$, $F = 4\cdot49 = 196$ e lo strato denso ha $3\cdot(196+1) = 591$ parametri. La convoluzione resta a $40$. Totale: $40 + 591 = 631$.
+
+**(c)** Lo strato denso passa da $2355$ a $591$ parametri: $2355/591\approx 3.98$ volte meno. Gli ingressi si riducono esattamente di un fattore $4$ ($784\to196$), ma i bias (3 in tutto, uno per classe) non si riducono, quindi il rapporto è appena sotto $4$. Il pooling non ha parametri propri, ma decide quanti ne ha lo strato che segue.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il pooling 2D con NumPy" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `pool2d(x, q, mode)` che applica il pooling $q\times q$ con passo $q$ (finestre che non si sovrappongono) a una matrice 2D `x` e restituisce la mappa di forma `(H // q, W // q)`. Con `mode="max"` ogni cella è il massimo della finestra, con `mode="avg"` è la media; con qualunque altro valore deve sollevare `ValueError`. Le righe e colonne in eccesso, se `H` o `W` non sono multipli di `q`, vengono ignorate. **Non modificare `x`.**
+
+I cicli e l'estrazione della finestra sono già scritti: devi sostituire la riga di prova con la riduzione della finestra a un solo numero. Premi *Esegui* per provare la mappa $4\times 4$ della lezione, dove devi ottenere `[[4, 2], [2, 5]]` con il massimo e `[[2.5, 1], [0.75, 3.5]]` con la media, e *Verifica* per lanciare i test.
+
+Poi sperimenta: sposta la mappa di una colonna e confronta quanti valori restano uguali con il massimo e con la media, come nell'esercizio carta e penna.
+
+</CodeExercise>
+
+</ExerciseGroup>

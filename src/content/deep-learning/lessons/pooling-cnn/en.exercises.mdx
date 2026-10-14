@@ -1,0 +1,246 @@
+import starter from './code/pool.starter.py?raw';
+import solution from './code/pool.solution.py?raw';
+import tests from './code/pool.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A $6\times 28\times 28$ map (channels, rows, columns) goes through $2\times 2$ pooling with stride $2$. What is the shape of the output, and how many parameters does the pooling add?"
+  options={[
+    {
+      text: "$6\\times 14\\times 14$, no parameters.",
+      correct: true,
+      explanation: "Right: each channel is treated on its own, so the channels stay 6, and the side becomes $\\lfloor (28-2)/2\\rfloor + 1 = 14$. The maximum and the mean are fixed functions: there is nothing to learn."
+    },
+    {
+      text: "$12\\times 14\\times 14$, no parameters.",
+      explanation: "No: pooling neither mixes nor multiplies channels. The number of channels is decided by the convolution, that is by the number of kernels."
+    },
+    {
+      text: "$6\\times 27\\times 27$, no parameters.",
+      explanation: "No: $28 - 2 + 1 = 27$ would be the result with stride 1, that is with overlapping windows. With stride $2$ the windows do not overlap and the side halves."
+    },
+    {
+      text: "$6\\times 14\\times 14$, with $6\\cdot(4+1) = 30$ parameters (one $2\\times 2$ kernel and one bias per channel).",
+      explanation: "No: that would be a strided convolution that learns its weights. Max and average pooling have neither weights nor biases."
+    }
+  ]}
+/>
+
+<Quiz
+  question="After the ReLU, a map has a single isolated activation (value $3$, all other cells $0$) in column $j$, counting from $0$. With $2\times 2$ max pooling and stride $2$ it is moved one column to the right. When does the output stay identical?"
+  options={[
+    {
+      text: "Always: the maximum does not depend on the position.",
+      explanation: "No: the maximum ignores the position *inside* a window, but a window covers only two columns. If the activation moves to the neighboring window, the $3$ changes cell."
+    },
+    {
+      text: "Only if $j$ is even: columns $j$ and $j+1$ are in the same window.",
+      correct: true,
+      explanation: "Right: the windows are the column pairs $(0,1), (2,3), (4,5),\\dots$. From $j=4$ to $j=5$ we stay in window $(4,5)$ and the output is identical; from $j=5$ to $j=6$ the $3$ moves from window $(4,5)$ to window $(6,7)$ and its cell in the output changes. For uniform $j$ the output stays identical half of the time."
+    },
+    {
+      text: "Only if $j$ is odd.",
+      explanation: "No: if $j$ is odd, $j+1$ is even and starts the next window, so the activation changes window. This is the case in which the output changes."
+    },
+    {
+      text: "Never: shifting the input always changes the output.",
+      explanation: "No: this is true without pooling, where each cell corresponds to a position. Pooling makes the output indifferent to shifts that do not cross the border between two windows."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about pooling are correct? Select all that apply."
+  options={[
+    {
+      text: "Max and average pooling have no parameters to learn.",
+      correct: true,
+      explanation: "Correct: they are fixed functions (maximum and mean) of the window. The parameters of a CNN sit in the convolutions and in the fully connected layers."
+    },
+    {
+      text: "It acts on each channel separately, without mixing channels.",
+      correct: true,
+      explanation: "Correct: $P^{(c)}$ depends only on $A^{(c)}$. A convolution, instead, adds up the contributions of all the input channels."
+    },
+    {
+      text: "With max pooling the gradient reaches only the cell that holds the maximum of each window.",
+      correct: true,
+      explanation: "Correct: the local derivative of the maximum is $1$ at the position of the maximum and $0$ elsewhere. For the average, instead, the gradient is split equally, $1/q^2$ per cell."
+    },
+    {
+      text: "It makes the network exactly invariant to any translation of the image.",
+      explanation: "No: it gives a partial tolerance to shifts smaller than the window, which depends on the alignment with the grid. A shift equal to the window moves the map by one cell."
+    },
+    {
+      text: "It halves the number of channels, as well as the side of the maps.",
+      explanation: "No: the channels do not change. Rows and columns are reduced, by a factor $q$ each."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The last convolutional layers produce $16\times 5\times 5$ maps, followed by a dense layer with $120$ neurons. How many parameters does the dense layer have if you flatten, and how many if you use global average pooling?"
+  options={[
+    {
+      text: "$48120$ with flatten, $2040$ with global average pooling.",
+      correct: true,
+      explanation: "Right: flatten gives $F = 16\\cdot25 = 400$ inputs and $120\\cdot(400+1) = 48120$ parameters; global average pooling gives $F = 16$ inputs (one per channel) and $120\\cdot(16+1) = 2040$ parameters."
+    },
+    {
+      text: "$48000$ with flatten, $1920$ with global average pooling.",
+      explanation: "No: $120\\cdot400$ and $120\\cdot16$ count only the weights. Each neuron also has a bias, so the parameters are $120\\cdot(400+1)$ and $120\\cdot(16+1)$."
+    },
+    {
+      text: "$400$ with flatten, $16$ with global average pooling.",
+      explanation: "No: $400$ and $16$ are the lengths of the input vector, $F$. The parameters are $120(F+1)$, one for every input-neuron pair plus the bias of each neuron."
+    },
+    {
+      text: "$48120$ in both cases: global average pooling does not change the dense layer.",
+      explanation: "No: it changes the number of inputs of the layer, from $400$ to $16$. The price is that the network no longer knows at which position the features are, only how much they are present."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Pooling by hand, before and after a shift">
+
+Consider the map (already after the ReLU)
+
+$$
+\mathbf{A}=\begin{bmatrix}1&3&2&0\\4&2&1&1\\0&1&5&2\\2&0&3&4\end{bmatrix}
+$$
+
+**(a)** Compute max pooling and average pooling with a $2\times 2$ window and stride $2$.
+
+**(b)** Shift $\mathbf{A}$ one column to the right: every column moves one place over, the first becomes all $0$ and the last falls off the map. Call the result $\mathbf{S}$ and repeat the calculation of (a).
+
+**(c)** How many of the $4$ values are equal before and after the shift, with the maximum and with the mean?
+
+<Hint>
+
+The shifted map has rows $(0, 1, 3, 2)$, $(0, 4, 2, 1)$, $(0, 0, 1, 5)$, $(0, 2, 0, 3)$. The windows are always the same four squares: they do not move with the map.
+
+</Hint>
+
+<Solution>
+
+**(a)** The four windows contain $\{1,3,4,2\}$, $\{2,0,1,1\}$, $\{0,1,2,0\}$, $\{5,2,3,4\}$. Maxima and means (sum divided by $4$):
+
+$$
+\max\text{-pool}(\mathbf{A})=\begin{bmatrix}4&2\\2&5\end{bmatrix},
+\qquad
+\text{avg-pool}(\mathbf{A})=\begin{bmatrix}10/4&4/4\\3/4&14/4\end{bmatrix}=\begin{bmatrix}2.5&1\\0.75&3.5\end{bmatrix}
+$$
+
+**(b)** The shifted map is
+
+$$
+\mathbf{S}=\begin{bmatrix}0&1&3&2\\0&4&2&1\\0&0&1&5\\0&2&0&3\end{bmatrix}
+$$
+
+The windows contain $\{0,1,0,4\}$, $\{3,2,2,1\}$, $\{0,0,0,2\}$, $\{1,5,0,3\}$. So
+
+$$
+\max\text{-pool}(\mathbf{S})=\begin{bmatrix}4&3\\2&5\end{bmatrix},
+\qquad
+\text{avg-pool}(\mathbf{S})=\begin{bmatrix}5/4&8/4\\2/4&9/4\end{bmatrix}=\begin{bmatrix}1.25&2\\0.5&2.25\end{bmatrix}
+$$
+
+**(c)** With the maximum, $4$, $2$ and $5$ stay the same and only the top-right value changes (from $2$ to $3$): **3 out of 4**. With the mean the four values go from $2.5, 1, 0.75, 3.5$ to $1.25, 2, 0.5, 2.25$: **none** is equal. The maximum tolerates the shift when the strongest value of a window stays in the same window (the $4$, the $5$ and the $2$ at the bottom left stay in place); it changes only where a strong value crosses the border between two windows, like the $3$, which enters the top-right window and changes its maximum. The mean changes as soon as a window receives or loses even a single value.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Counting the parameters of LeNet-5">
+
+Use this variant of LeNet-5 (the one in *Dive into Deep Learning*): input $1\times 28\times 28$; C1 with $6$ kernels $5\times 5$ and padding $2$; $2\times 2$ pooling with stride $2$ (S2); C3 with $16$ kernels $5\times 5$ without padding, connected to all $6$ channels; $2\times 2$ pooling with stride $2$ (S4); flatten; dense layers $400\to 120\to 84\to 10$. Every kernel and every neuron has a bias.
+
+**(a)** Write the shape $C\times H\times W$ after each of the four layers C1, S2, C3, S4.
+
+**(b)** Count the parameters of C1, C3 and of the three dense layers.
+
+**(c)** What is the total, and what fraction sits in the dense layers?
+
+**(d)** If the flatten were replaced by global average pooling (so the first dense layer has $16$ inputs), how many parameters would the network have?
+
+<Hint>
+
+The size of a convolution is $\lfloor (n + 2p - k)/s\rfloor + 1$. A convolution has $C_\text{out}(C_\text{in}k^2 + 1)$ parameters, a dense layer $d_\text{out}(d_\text{in} + 1)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** C1: $\lfloor (28 + 4 - 5)/1\rfloor + 1 = 28$, so $6\times 28\times 28$. S2: $6\times 14\times 14$. C3: $14 - 5 + 1 = 10$, so $16\times 10\times 10$. S4: $16\times 5\times 5$. Flatten gives $16\cdot 5\cdot 5 = 400$ values.
+
+**(b)** Convolutions (each kernel has $C_\text{in}\cdot 25$ weights plus 1 bias):
+
+$$
+\text{C1: } 6\cdot(1\cdot25+1) = 156, \qquad \text{C3: } 16\cdot(6\cdot25+1) = 16\cdot151 = 2416
+$$
+
+Dense layers ($d_\text{out}(d_\text{in}+1)$):
+
+$$
+400\to120:\ 120\cdot401 = 48120, \qquad 120\to84:\ 84\cdot121 = 10164, \qquad 84\to10:\ 10\cdot85 = 850
+$$
+
+Pooling has no parameters.
+
+**(c)** Total: $156 + 2416 + 48120 + 10164 + 850 = 61706$. The convolutions have $156 + 2416 = 2572$ and the three dense layers $48120 + 10164 + 850 = 59134$, that is $59134/61706\approx 0.958$: $95.8\%$ of the parameters sit in the dense layers (the first one alone, $48120$, accounts for $78.0\%$).
+
+**(d)** With global average pooling the first dense layer has $16$ inputs: $120\cdot(16+1) = 2040$ parameters, that is $48120 - 2040 = 46080$ fewer. Total: $61706 - 46080 = 15626$. (Convention: this is the d2l.ai variant. In the 1998 original C3 has a connection table and is worth $1516$, and S2 and S4 have $12$ and $32$ trainable parameters, for $60000$ trainable parameters in all.)
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The lab's network without and with pooling">
+
+The lab's network takes a $1\times 16\times 16$ image, uses $4$ kernels $3\times 3$ (no padding, stride $1$), the ReLU, then flattens and uses a dense layer towards $3$ classes.
+
+**(a)** How many parameters does the network have if there is **no** pooling?
+
+**(b)** How many if there is a $2\times 2$ pooling with stride $2$ between the ReLU and the flatten?
+
+**(c)** By what factor do the parameters of the dense layer shrink, and why is it not exactly $4$?
+
+<Hint>
+
+The convolution has side $16 - 3 + 1 = 14$. With pooling the side becomes $7$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Convolution: $4\cdot(1\cdot9+1) = 40$ parameters. After the ReLU the maps are $4\times14\times14$, so $F = 4\cdot196 = 784$ and the dense layer has $3\cdot(784+1) = 2355$ parameters. Total: $40 + 2355 = 2395$.
+
+**(b)** With pooling the maps are $4\times7\times7$, $F = 4\cdot49 = 196$ and the dense layer has $3\cdot(196+1) = 591$ parameters. The convolution stays at $40$. Total: $40 + 591 = 631$.
+
+**(c)** The dense layer goes from $2355$ to $591$ parameters: $2355/591\approx 3.98$ times fewer. The inputs shrink by exactly a factor $4$ ($784\to196$), but the biases (3 in all, one per class) do not shrink, so the ratio is just below $4$. Pooling has no parameters of its own, but it decides how many the next layer has.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement 2D pooling with NumPy" starter={starter} solution={solution} tests={tests}>
+
+Write the function `pool2d(x, q, mode)` that applies $q\times q$ pooling with stride $q$ (non-overlapping windows) to a 2D matrix `x` and returns the map of shape `(H // q, W // q)`. With `mode="max"` every cell is the maximum of its window, with `mode="avg"` it is the mean; with any other value it must raise `ValueError`. The extra rows and columns, if `H` or `W` are not multiples of `q`, are ignored. **Do not modify `x`.**
+
+The loops and the extraction of the window are already written: you must replace the placeholder line with the reduction of the window to a single number. Press *Run* to try the lesson's $4\times 4$ map, where you must get `[[4, 2], [2, 5]]` with the maximum and `[[2.5, 1], [0.75, 3.5]]` with the mean, and *Check* to run the tests.
+
+Then experiment: shift the map by one column and compare how many values stay the same with the maximum and with the mean, as in the pen-and-paper exercise.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,6 +1,6 @@
 ---
 tags: [progetto, stato]
-aggiornato: 2026-10-13
+aggiornato: 2026-10-14
 ---
 
 # Stato attuale
@@ -10,10 +10,10 @@ aggiornato: 2026-10-13
 |---|---|
 | Piattaforma (layout, template, componenti, i18n) | ✅ completa |
 | Home, mappa dell'area, pagina Notazione | ✅ IT + EN |
-| Lezioni pubblicate | ✅ **27/52**: percorso MVP, Moduli 0, 1 e 2 completi, Modulo 3 fino alla 3.5 (regolarizzazione e architettura) |
-| Laboratori interattivi | ✅ 27, ciascuno con 3 scenari ed esempi guidati verificati da test |
-| Esercizi di codice eseguibili (Pyodide) | ✅ 33, tutti verificati nel vero Pyodide |
-| Dati precalcolati | ✅ space-warping, overfitting, word-embeddings, residual-connections (paesaggi della loss) |
+| Lezioni pubblicate | ✅ **36/52**: percorso MVP, Moduli 0, 1 e 2 completi, Modulo 3 fino alla 3.5, CNN 4.1–4.4, reti ricorrenti 5.1–5.2, tokenizzazione 6.2 e Transformer 7.1–7.5 |
+| Laboratori interattivi | ✅ 36, ciascuno con 3 scenari ed esempi guidati verificati da test |
+| Esercizi di codice eseguibili (Pyodide) | ✅ 46, tutti verificati nel vero Pyodide |
+| Dati precalcolati | ✅ space-warping, overfitting, word-embeddings, residual-connections (paesaggi della loss), mnist-live (pesi di una CNN addestrata su MNIST con NumPy, 92 KB; il dataset resta fuori dal repository) |
 | Aree Reinforcement Learning e Frontiera | 🕓 visibili in home come "In arrivo" |
 | Blocco «In breve» (spiegazione semplice + esempio) | ✅ in tutte le lezioni |
 | Skill `scrivi-lezione` | ✅ `.claude/skills/scrivi-lezione/` |
@@ -21,14 +21,14 @@ aggiornato: 2026-10-13
 | Deploy pubblico | ⏳ non ancora (solo locale) |
 | Repository git | ✅ [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main` (primo commit `b16c5f2`) |
 
-## Verifiche (ultima esecuzione: 13 ottobre 2026, dopo la 1.5 e il Modulo 3)
+## Verifiche (ultima esecuzione: 14 ottobre 2026, dopo le lezioni 6.2 e 7.2–7.4)
 | Verifica | Risultato |
 |---|---|
 | `astro check` (tipi) | 0 errori, 0 avvisi |
-| Vitest (unitari) | **113 file, 2681 test** superati |
-| `astro build` | **61 pagine** (27 lezioni × 2 lingue + home, area, notazione, redirect) |
-| Playwright end-to-end (esclusi i lenti) | **985 test** superati |
-| Esercizi di codice nel vero Pyodide | **33/33** (`verify-pyodide.mjs`): soluzioni OK, versioni di partenza falliscono |
+| Vitest (unitari) | **148 file, 3572 test** superati |
+| `astro build` | **79 pagine** (36 lezioni × 2 lingue + home, area, notazione, redirect) |
+| Playwright end-to-end (esclusi i lenti) | **1176 test** superati all’ultima esecuzione completa (lotto 4.2–5.2); con 6.2 e 7.2–7.4 sono 1340, esecuzione in corso al momento del commit |
+| Esercizi di codice nel vero Pyodide | **46/46** (`verify-pyodide.mjs`): soluzioni OK, versioni di partenza falliscono |
 
 ## Peso delle pagine (gzip)
 - JS iniziale escluse le isole dei laboratori: circa **71 KB** (React, circa 67 KB, più il quiz). L'obiettivo era meno di 100 KB.

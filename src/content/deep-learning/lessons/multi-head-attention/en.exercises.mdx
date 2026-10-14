@@ -1,0 +1,270 @@
+import starter from './code/mha.starter.py?raw';
+import solution from './code/mha.solution.py?raw';
+import tests from './code/mha.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Why does attention use $h$ heads in parallel instead of a single wide head?"
+  options={[
+    {
+      text: "Because each head has its own softmax: different relations (for example “previous token” and “same word”) can each have their own distribution of weights, instead of adding their scores into one distribution where they compete.",
+      correct: true,
+      explanation: "Right: a wide head computes $\\sum_m \\mathbf{q}_{i,m}^{\\top}\\mathbf{k}_{j,m}$, that is, it adds the scores of the subspaces before a single softmax. With $h$ heads the $h$ distributions stay separate and then the outputs are concatenated."
+    },
+    {
+      text: "Because with more heads the model has many more parameters and is therefore more powerful.",
+      explanation: "No: with $d_k = d_{\\text{model}}/h$ the number of parameters is $4d_{\\text{model}}^2$ (plus biases) for any $h$. The benefit does not come from extra parameters."
+    },
+    {
+      text: "Because a single head cannot compute the product $\\mathbf{Q}\\mathbf{K}^{\\top}$ when $d_{\\text{model}}$ is large.",
+      explanation: "No: the product is computed perfectly well with $h = 1$ (that is lesson 7.1). The problem is that there is only one distribution of weights per token."
+    },
+    {
+      text: "Because averaging the outputs of the heads reduces the noise in the attention weights.",
+      explanation: "No: the outputs are not averaged, they are placed side by side (concatenation) and then $\\mathbf{W}_O$ mixes them. The purpose is to keep different patterns apart, not to reduce noise."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A sequence has $n = 6$ tokens, with $d_{\text{model}} = 64$ and $h = 8$ heads ($d_k = d_v = 8$). What shapes do the tensors of one head and the concatenation have?"
+  options={[
+    {
+      text: "$\\mathbf{Q}_m$: $6\\times 8$; $\\mathbf{A}_m$: $6\\times 6$; $\\mathrm{head}_m$: $6\\times 8$; concatenation: $6\\times 64$.",
+      correct: true,
+      explanation: "Right: $\\mathbf{Q}_m = \\mathbf{X}\\mathbf{W}_{Q,m}$ is $(6\\times 64)(64\\times 8) = 6\\times 8$; $\\mathbf{Q}_m\\mathbf{K}_m^{\\top}$ is $(6\\times 8)(8\\times 6) = 6\\times 6$; $\\mathbf{A}_m\\mathbf{V}_m$ is $(6\\times 6)(6\\times 8) = 6\\times 8$; eight heads side by side give $6\\times 64$."
+    },
+    {
+      text: "$\\mathbf{Q}_m$: $6\\times 64$; $\\mathbf{A}_m$: $6\\times 6$; $\\mathrm{head}_m$: $6\\times 64$; concatenation: $6\\times 512$.",
+      explanation: "No: that would be the case where every head keeps $d_k = d_{\\text{model}}$. In standard attention $d_k = d_{\\text{model}}/h = 8$."
+    },
+    {
+      text: "$\\mathbf{Q}_m$: $8\\times 8$; $\\mathbf{A}_m$: $8\\times 8$; $\\mathrm{head}_m$: $8\\times 8$; concatenation: $8\\times 64$.",
+      explanation: "No: the matrices have one row per token ($n = 6$), not per head. The number of heads $h$ only shows up in the width of the concatenation."
+    },
+    {
+      text: "$\\mathbf{Q}_m$: $6\\times 8$; $\\mathbf{A}_m$: $8\\times 8$; $\\mathrm{head}_m$: $6\\times 8$; concatenation: $6\\times 8$.",
+      explanation: "No: $\\mathbf{A}_m$ has one row and one column per token, so it is $6\\times 6$; and the concatenation of $h = 8$ blocks of width 8 has $64$ columns, not $8$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="You go from $h = 8$ to $h = 16$ heads, with $d_{\text{model}} = 512$ and $d_k = d_{\text{model}}/h$ (and $n$ fixed). Which statements are true?"
+  options={[
+    {
+      text: "$d_k$ halves, from 64 to 32.",
+      correct: true,
+      explanation: "Correct: $512/8 = 64$ and $512/16 = 32$."
+    },
+    {
+      text: "The attention weights to keep in memory double.",
+      correct: true,
+      explanation: "Correct: there are $h$ matrices of $n\\times n$, so $h\\,n^2$ numbers: twice as many with $h = 16$."
+    },
+    {
+      text: "The number of parameters doubles.",
+      explanation: "False: it stays $4\\cdot 512^2 + 4\\cdot 512 = 1\\,050\\,624$. Each head gets narrower by exactly as much as the heads get more numerous."
+    },
+    {
+      text: "The multiply-adds for the scores $\\mathbf{Q}_m\\mathbf{K}_m^{\\top}$ (over all heads) double.",
+      explanation: "False: each head costs $n^2 d_k$ and there are $h$ of them, so $h\\,n^2 d_k = n^2 d_{\\text{model}}$, independent of $h$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What does the output projection $\mathbf{W}_O$ do?"
+  options={[
+    {
+      text: "It multiplies the concatenation of the heads ($n\\times h d_v$) and mixes the columns of different heads, bringing everything back to $d_{\\text{model}}$ columns; it is equivalent to adding the contributions $\\mathrm{head}_m\\mathbf{W}_{O,m}$.",
+      correct: true,
+      explanation: "Right: cutting $\\mathbf{W}_O$ into blocks of rows, block multiplication gives $\\sum_m \\mathrm{head}_m\\mathbf{W}_{O,m}$: each head is carried into the common space and the contributions add up."
+    },
+    {
+      text: "It computes the attention weights of each head, in place of the softmax.",
+      explanation: "No: the weights come from $\\operatorname{softmax}(\\mathbf{Q}_m\\mathbf{K}_m^{\\top}/\\sqrt{d_k})$, before the concatenation. $\\mathbf{W}_O$ acts afterwards."
+    },
+    {
+      text: "It is applied to each head separately, before concatenating, to reduce $d_v$.",
+      explanation: "No: it is applied once, to the concatenation that has already been formed. The per-head reduction of dimension is done by $\\mathbf{W}_{V,m}$ (and $\\mathbf{W}_{Q,m}$, $\\mathbf{W}_{K,m}$)."
+    },
+    {
+      text: "It is superfluous when $h\\,d_v = d_{\\text{model}}$, because the concatenation already has the right dimension.",
+      explanation: "No: having the right dimension is not enough. Without $\\mathbf{W}_O$ each group of $d_v$ columns of the output depends on a single head; the multiplication mixes them."
+    }
+  ]}
+/>
+
+<Quiz
+  question="An analysis finds that, in a trained model, one head gives on average 70% of its weight to the previous word. What can you conclude, with care?"
+  options={[
+    {
+      text: "That this head behaves like a “previous token” head and is a good candidate for a specific role; to say that it causes a behavior of the model you need interventions, for example switching it off and measuring what changes.",
+      correct: true,
+      explanation: "Right: an attention map says where information can come from, not that the head uses it in a decisive way. Causal evidence comes from interventions such as ablation."
+    },
+    {
+      text: "That the model understands grammar thanks to that head.",
+      explanation: "No: that is too big a leap. The map describes a pattern of weights; it does not explain by itself what the model “understands”."
+    },
+    {
+      text: "That all the heads of the same layer do the same thing.",
+      explanation: "No: nothing forces that; heads start from different random initializations and in general specialize in different things."
+    },
+    {
+      text: "That the head can be removed with no consequences, because it only looks at the neighboring word.",
+      explanation: "No: in some models many heads can be removed with little loss, but you cannot infer from the map alone that a specific head is useless. It has to be measured."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The shapes of multi-head attention">
+
+A multi-head attention layer processes $n = 10$ tokens with $d_{\text{model}} = 512$ and $h = 8$ heads, with $d_k = d_v = d_{\text{model}}/h$.
+
+**(a)** What is $d_k$? What shape do $\mathbf{Q}_m$, $\mathbf{K}_m$, $\mathbf{V}_m$ of one head have?
+
+**(b)** What shape do $\mathbf{A}_m$, $\mathrm{head}_m$, the concatenation, $\mathbf{W}_O$ and the output have?
+
+**(c)** How many parameters do $\mathbf{W}_Q$, $\mathbf{W}_K$, $\mathbf{W}_V$, $\mathbf{W}_O$ have, and how many biases are there? How many parameters in total?
+
+**(d)** Repeat (a)–(c) with $h = 16$: what changes and what does not? How many attention weights are kept in memory with $h = 8$ and with $h = 16$?
+
+**(e)** How many parameters would the four matrices have if each of the $8$ heads kept $d_k = 512$?
+
+<Hint>
+
+The complete $\mathbf{W}_Q$ is the union of the $h$ matrices $\mathbf{W}_{Q,m}$ of shape $d_{\text{model}}\times d_k$. The attention weights are $h$ matrices of $n\times n$. The biases are one per column of $\mathbf{Q}$, $\mathbf{K}$, $\mathbf{V}$ and one per column of the output.
+
+</Hint>
+
+<Solution>
+
+**(a)** $d_k = d_v = 512/8 = 64$. Each head has $\mathbf{Q}_m$, $\mathbf{K}_m$, $\mathbf{V}_m$ of shape $10\times 64$.
+
+**(b)** $\mathbf{A}_m$ is $(10\times 64)(64\times 10) = 10\times 10$ (the softmax does not change the shape). $\mathrm{head}_m = \mathbf{A}_m\mathbf{V}_m$ is $(10\times 10)(10\times 64) = 10\times 64$. The concatenation of $8$ heads is $10\times(8\cdot 64) = 10\times 512$. $\mathbf{W}_O$ is $512\times 512$ and the output is $(10\times 512)(512\times 512) = 10\times 512$.
+
+**(c)** $\mathbf{W}_Q$ is the collection of $8$ blocks $512\times 64$, so $512\times 512 = 262\,144$ entries (indeed $8\cdot 512\cdot 64 = 262\,144$). The same for $\mathbf{W}_K$, $\mathbf{W}_V$ and $\mathbf{W}_O$. Without biases: $4\cdot 262\,144 = 1\,048\,576$. The biases are $512$ for each of the four projections: $4\cdot 512 = 2048$. Total
+
+$$
+4\cdot 512^2 + 4\cdot 512 = 1\,048\,576 + 2048 = 1\,050\,624
+$$
+
+**(d)** With $h = 16$: $d_k = 512/16 = 32$ and $\mathbf{Q}_m$, $\mathbf{K}_m$, $\mathbf{V}_m$, $\mathrm{head}_m$ are $10\times 32$; $\mathbf{A}_m$ stays $10\times 10$; the concatenation is $10\times(16\cdot 32) = 10\times 512$ and $\mathbf{W}_O$ stays $512\times 512$. The parameters **do not change**: $1\,050\,624$. The attention weights kept in memory are $h\,n^2$: $8\cdot 100 = 800$ with $h = 8$ and $16\cdot 100 = 1600$ with $h = 16$ (twice as many). The multiply-adds of $\mathbf{Q}_m\mathbf{K}_m^{\top}$ do not change either: with $h = 8$ they are $8\cdot 100\cdot 64 = 51\,200$, with $h = 16$ they are $16\cdot 100\cdot 32 = 51\,200$, that is $n^2 d_{\text{model}}$.
+
+**(e)** With $d_k = d_v = 512$ for each head, $\mathbf{W}_Q$ would be $512\times 4096 = 2\,097\,152$ entries (with $4096 = 8\cdot 512$ columns), and the same for $\mathbf{W}_K$, $\mathbf{W}_V$; $\mathbf{W}_O$ would be $4096\times 512 = 2\,097\,152$. In total $4\cdot 2\,097\,152 = 8\,388\,608$ without biases: eight times the earlier $1\,048\,576$. Dividing $d_k = d_{\text{model}}/h$ is what keeps the cost fixed.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Two heads by hand">
+
+Two tokens have $d_{\text{model}} = 4$, $h = 2$ (so $d_k = d_v = 2$) and
+
+$$
+\mathbf{X} = \begin{pmatrix} 1 & 0 & 2 & 0 \\ 0 & 1 & 0 & 2 \end{pmatrix}
+$$
+
+For simplicity $\mathbf{W}_Q = \mathbf{W}_K = \mathbf{W}_V = \mathbf{W}_O = \mathbf{I}_4$, so $\mathbf{Q} = \mathbf{K} = \mathbf{V} = \mathbf{X}$.
+
+**(a)** Which columns do head 1 and head 2 use? Write $\mathbf{Q}_1$ and $\mathbf{Q}_2$.
+
+**(b)** Compute the weights $\alpha_{11}, \alpha_{12}$ of the first token in head 1 and in head 2.
+
+**(c)** Compute the first row of the concatenation and of $\operatorname{MultiHead}(\mathbf{X})$.
+
+**(d)** Compare with a single head ($h = 1$, $d_k = 4$): weights and output of the first token.
+
+<Hint>
+
+Use $e^{0.7071}\approx 2.0281$ and $e^{2.8284}\approx 16.919$. With $\mathbf{W}_O = \mathbf{I}$ the output equals the concatenation. For $h = 1$ the score is $\mathbf{q}_1^{\top}\mathbf{k}_j/\sqrt{4}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Head 1 uses columns 1–2 and head 2 columns 3–4:
+
+$$
+\mathbf{Q}_1 = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix},\qquad \mathbf{Q}_2 = \begin{pmatrix} 2 & 0 \\ 0 & 2 \end{pmatrix}
+$$
+
+and the same for $\mathbf{K}_m$ and $\mathbf{V}_m$.
+
+**(b)** Head 1: $\mathbf{Q}_1\mathbf{K}_1^{\top} = \mathbf{I}_2$, so the first row of scores is $(1, 0)/\sqrt{2} = (0.7071, 0)$. Exponentials: $2.0281$ and $1$, sum $3.0281$. Weights $\alpha_{11} = 2.0281/3.0281 \approx 0.6698$, $\alpha_{12} \approx 0.3302$. Head 2: $\mathbf{Q}_2\mathbf{K}_2^{\top} = 4\mathbf{I}_2$, scores $(4, 0)/\sqrt{2} = (2.8284, 0)$, exponentials $16.919$ and $1$, sum $17.919$: $\alpha_{11} \approx 0.9442$, $\alpha_{12} \approx 0.0558$. Head 2 is much more decisive because its vectors are longer.
+
+**(c)** Row 1 of $\mathrm{head}_1$: $0.6698\,(1, 0) + 0.3302\,(0, 1)$, that is $(0.6698,\ 0.3302)$. Row 1 of $\mathrm{head}_2$: $0.9442\,(2, 0) + 0.0558\,(0, 2)$, that is $(1.8884,\ 0.1116)$. Row 1 of the concatenation is
+
+$$
+(0.6698,\ 0.3302,\ 1.8884,\ 0.1116)
+$$
+
+and since $\mathbf{W}_O = \mathbf{I}$ it is also row 1 of $\operatorname{MultiHead}(\mathbf{X})$.
+
+**(d)** With a single head the scores of the first token are $\mathbf{q}_1^{\top}\mathbf{k}_j/\sqrt{4}$: with $\mathbf{q}_1 = (1, 0, 2, 0)$ we get $\mathbf{q}_1^{\top}\mathbf{k}_1 = 1 + 4 = 5$ and $\mathbf{q}_1^{\top}\mathbf{k}_2 = 0$, so scores $(2.5, 0)$ and weights $\alpha_{11} = 1/(1 + e^{-2.5}) \approx 0.9241$, $\alpha_{12} \approx 0.0759$. The output is
+
+$
+0.9241\,(1, 0, 2, 0) + 0.0759\,(0, 1, 0, 2) \approx (0.9241,\ 0.0759,\ 1.8483,\ 0.1517)
+$
+
+With two heads the first block has weights $0.67/0.33$ and the second $0.94/0.06$; with a single head both blocks share the same distribution $0.92/0.08$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="What grows with h">
+
+A layer has $n = 2048$ tokens and $d_{\text{model}} = 1024$.
+
+**(a)** How many parameters does it have (with biases)? Do they depend on $h$?
+
+**(b)** How many multiply-adds does computing $\mathbf{Q}_m\mathbf{K}_m^{\top}$ in all the heads take, with $h = 8$ and with $h = 16$?
+
+**(c)** How many attention weights ($h$ matrices of $n\times n$) are kept in memory with $h = 8$ and with $h = 16$? How many MiB is that if each number takes 2 bytes?
+
+**(d)** With $h = 16$, what happens to the attention weights if $n$ doubles to 4096?
+
+<Hint>
+
+Each head costs $n^2 d_k$ multiply-adds for the scores. $1\ \text{MiB} = 2^{20}$ bytes.
+
+</Hint>
+
+<Solution>
+
+**(a)** $4\cdot 1024^2 = 4\,194\,304$ entries in the matrices and $4\cdot 1024 = 4096$ biases: $4\,198\,400$ parameters. They do **not** depend on $h$.
+
+**(b)** With $h = 8$: $d_k = 128$ and the cost is $8\cdot 2048^2\cdot 128 = 4\,294\,967\,296$. With $h = 16$: $d_k = 64$ and $16\cdot 2048^2\cdot 64 = 4\,294\,967\,296$. It is the same number, $n^2 d_{\text{model}} = 2048^2\cdot 1024 = 2^{32}$.
+
+**(c)** $8\cdot 2048^2 = 33\,554\,432$ weights with $h = 8$ and $16\cdot 2048^2 = 67\,108\,864$ with $h = 16$. At 2 bytes per number that is $67\,108\,864$ and $134\,217\,728$ bytes, that is $64$ MiB and $128$ MiB (per layer and per sequence).
+
+**(d)** It grows with $n^2$: $16\cdot 4096^2 = 268\,435\,456$ weights, four times those at $n = 2048$, that is $512$ MiB at 2 bytes per number. This is why the methods for long sequences (lesson 7.7) attack precisely $n^2$ and $h$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement multi-head attention" starter={starter} solution={solution} tests={tests}>
+
+Write the function `multi_head_attention(X, WQ, WK, WV, WO, h)`. It receives `X` of shape `(n, d_model)`, four `(d_model, d_model)` matrices and the number of heads `h`; it returns the pair `(output, weights)`, where `output` has shape `(n, d_model)` and `weights` has shape `(h, n, n)`.
+
+The skeleton already computes `Q = X @ WQ`, `K`, `V` and `d_k`. Three steps are missing: cut `Q`, `K`, `V` into `h` blocks of `d_k` columns (with `reshape(n, h, d_k)` and `transpose`), compute scores, a row-wise softmax and the product with `V` for each head, then place the head outputs side by side and multiply by `WO`. The function `softmax_rows` is already there. Press *Run* to see the weights and the output of the pen-and-paper example and *Check* for the tests.
+
+Then experiment: try `Q.reshape(h, n, d_k)` in place of `reshape(n, h, d_k).transpose(1, 0, 2)` and see which tests fail.
+
+</CodeExercise>
+
+</ExerciseGroup>

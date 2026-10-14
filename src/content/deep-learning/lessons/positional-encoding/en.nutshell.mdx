@@ -1,0 +1,9 @@
+“The dog bites the man” and “the man bites the dog” use the same words but say very different things. **Self-attention**, however, looks at the words as a bag: it compares every word with all the others, but it does not know which comes first and which comes after. If you shuffle the words, it simply shuffles the results.
+
+That is why each word also gets some information about its **position**. You can add to its vector a “position code” made of waves that oscillate at different speeds, or learn it as a table, or, as in the most recent models, rotate the vectors according to the position.
+
+<Example title="the clock hands">
+
+A clock has hands that turn at different speeds: the seconds fast, the minutes slower, the hours very slowly. One hand alone is ambiguous, because the seconds hand is back at the same spot every minute. Together, though, they tell the exact time. The position code does the same: every position in the sentence is a combination of fast and slow “hands”, and two different positions have different combinations. That is how the model knows that “dog” comes before “bites”.
+
+</Example>

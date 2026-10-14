@@ -1,0 +1,7 @@
+When a filter slides over an image, three practical questions remain: what happens at the borders, how fast it moves, and how far each output number "sees". **Padding** adds a border of zeros, so the map does not shrink and the pixels at the edge count. **Stride** makes the filter jump several cells at a time: the output is smaller and quicker to compute. In the end what matters is the **receptive field**: how much of the original image influences a single cell after several layers.
+
+<Example title="the postcard with a hole">
+
+You have a big poster and a postcard with a 3 centimeter hole. You look at the poster through the hole and note what you see on a sheet. If you move the postcard one centimeter at a time you make many notes; if you move it two, you make half as many. At the margins the hole sticks out of the poster: by gluing a white border around it you can center the hole even on the corner words. Now a friend looks at your sheet through an identical hole: each of their notes depends on a piece of your sheet, which in turn depends on a larger piece of the poster. That piece is their receptive field.
+
+</Example>

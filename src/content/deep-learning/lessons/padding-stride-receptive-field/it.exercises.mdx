@@ -1,0 +1,294 @@
+import starter from './code/padding.starter.py?raw';
+import solution from './code/padding.solution.py?raw';
+import tests from './code/padding.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Impili cinque convoluzioni $3\times 3$ con $p=0$, $s=1$, $d=1$ su una cifra $28\times 28$. Quanto è grande la mappa finale?"
+  options={[
+    {
+      text: "$18\\times 18$.",
+      correct: true,
+      explanation: "Giusto: senza padding ogni strato toglie $k-1=2$ righe e 2 colonne, quindi 28 → 26 → 24 → 22 → 20 → 18, cioè $28-5\\cdot2=18$."
+    },
+    {
+      text: "$23\\times 23$.",
+      explanation: "No: $23=28-5$ toglierebbe una sola riga e colonna per strato. Un kernel $3\\times3$ senza padding ne toglie $k-1=2$."
+    },
+    {
+      text: "$13\\times 13$.",
+      explanation: "No: $13=28-5\\cdot3$ toglierebbe $k=3$ per strato. La perdita è $k-1$, non $k$, perché la prima posizione della finestra conta già: $n-k+1$."
+    },
+    {
+      text: "$28\\times 28$.",
+      explanation: "Solo se ogni strato avesse il padding «same» $p=1$. Qui $p=0$, quindi la mappa si restringe a ogni strato."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Con stride $s=1$ e ingresso $n$, quali di queste scelte danno un'uscita di lato $n$ (cioè mantengono la dimensione)? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "$k=3$, $p=1$, $d=1$.",
+      correct: true,
+      explanation: "Corretto: $n_{\\text{out}}=n+2p-d(k-1)=n+2-2=n$."
+    },
+    {
+      text: "$k=5$, $p=2$, $d=1$.",
+      correct: true,
+      explanation: "Corretto: $n+4-4=n$. In generale, per $d=1$ e $k$ dispari, $p=(k-1)/2$."
+    },
+    {
+      text: "$k=3$, $p=2$, $d=2$.",
+      correct: true,
+      explanation: "Corretto: il kernel efficace è $d(k-1)+1=5$ e $n+4-4=n$. Con la dilatazione il padding «same» è $p=d(k-1)/2=2$."
+    },
+    {
+      text: "$k=3$, $p=1$, $d=2$.",
+      explanation: "No: il kernel efficace è $5\\times5$, quindi $n_{\\text{out}}=n+2-4=n-2$. Il padding $p=1$ basta per $d=1$, non per $d=2$."
+    },
+    {
+      text: "$k=4$, $p=1$, $d=1$.",
+      explanation: "No: $n_{\\text{out}}=n+2-3=n-1$. Con un kernel di lato pari $d(k-1)=3$ è dispari e nessun $p$ intero dà $2p=3$: gli zeri non si dividono in modo simmetrico."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Tre strati $3\times 3$ senza dilatazione hanno campo recettivo $r_3=7$ se tutti hanno stride 1. Se il *primo* strato ha stride 2 e gli altri due stride 1, quanto vale $r_3$?"
+  options={[
+    {
+      text: "$7$: lo stride non cambia il campo recettivo.",
+      explanation: "No: lo stride raddoppia il salto $j$ dopo il primo strato, quindi i due strati successivi aggiungono $(k-1)\\,d\\,j=4$ pixel ciascuno invece di $2$."
+    },
+    {
+      text: "$9$.",
+      explanation: "No: $9=3+3+3$ somma le dimensioni dei kernel. Il campo cresce di $k-1$ per strato (moltiplicato per il salto), non di $k$."
+    },
+    {
+      text: "$11$.",
+      correct: true,
+      explanation: "Giusto: $r_1=1+2=3$ con $j_1=2$; $r_2=3+2\\cdot2=7$; $r_3=7+2\\cdot2=11$. Il salto usato in ogni strato è quello accumulato *prima* di quello strato."
+    },
+    {
+      text: "$13$.",
+      explanation: "No: $13$ si ottiene se si conta lo stride del primo strato già nel suo contributo ($r_1=1+2\\cdot2=5$). Lo stride agisce sugli strati successivi, non su quello che lo contiene: $r_1=3$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché si usa la dilatazione in una CNN?"
+  options={[
+    {
+      text: "Per allargare il campo recettivo senza aggiungere pesi e senza ridurre la risoluzione della mappa.",
+      correct: true,
+      explanation: "Giusto: un kernel $3\\times3$ con $d=4$ legge una zona $9\\times9$ con gli stessi $9$ pesi, e con il padding $p=d(k-1)/2$ l'uscita ha la stessa dimensione dell'ingresso."
+    },
+    {
+      text: "Per ridurre le moltiplicazioni per posizione, perché un kernel dilatato ha meno pesi.",
+      explanation: "No: i pesi restano $k^2$ e le moltiplicazioni per posizione restano $k^2$. Cambia solo la distanza tra le celle lette."
+    },
+    {
+      text: "Per dimezzare l'uscita, come lo stride.",
+      explanation: "No: la dilatazione non salta posizioni della finestra, ne allarga la forma. Con il padding adatto l'uscita resta grande quanto l'ingresso."
+    },
+    {
+      text: "Per evitare di usare il padding.",
+      explanation: "No: al contrario, a parità di $k$ un kernel dilatato è più largo e serve più padding ($p=d(k-1)/2$) per mantenere la dimensione."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Tre strati con $k=3$, $s=1$ e dilatazioni $2,2,2$ su una riga. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Il campo recettivo vale $r_3=13$.",
+      correct: true,
+      explanation: "Corretto: $r_3=1+2\\cdot2+2\\cdot2+2\\cdot2=13$, perché ogni strato aggiunge $(k-1)\\,d\\,j=2\\cdot2\\cdot1=4$."
+    },
+    {
+      text: "Solo $7$ dei $13$ pixel compresi nel campo influenzano l'uscita.",
+      correct: true,
+      explanation: "Corretto: gli scostamenti sono i multipli pari $0,2,\\dots,12$. È l'effetto griglia (*gridding*): gli altri $6$ pixel stanno nel campo ma non contribuiscono."
+    },
+    {
+      text: "Se l'ultimo strato passa a $d=1$, il campo diventa $r_3=11$ e tutti i suoi $11$ pixel contribuiscono.",
+      correct: true,
+      explanation: "Corretto: gli scostamenti dei primi due strati sono $\\{0,2,4,6,8\\}$ e l'ultimo strato aggiunge $\\{0,1,2\\}$, che riempie i vuoti: si ottiene $0,\\dots,10$."
+    },
+    {
+      text: "Con dilatazioni $1,2,4$ il campo vale $15$ e nessun pixel al suo interno viene saltato.",
+      correct: true,
+      explanation: "Corretto: $r_3=1+2+4+8=15$ e $\\delta=1,2,4$ non supera mai il campo accumulato $r_{l-1}=1,3,7$, quindi non ci sono buchi."
+    },
+    {
+      text: "I buchi compaiono perché i pesi dilatati sono meno di quelli normali, quindi la rete ha meno parametri.",
+      explanation: "No: il numero di pesi non cambia. I buchi nascono perché le celle lette distano più di quanto il campo dello strato precedente riesca a coprire."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché il padding «same» aiuta a non perdere le informazioni di bordo?"
+  options={[
+    {
+      text: "Perché le finestre possono centrarsi anche sui pixel di bordo e questi entrano in più finestre: con $k=3$ un pixel d'angolo passa da 1 a 4 finestre.",
+      correct: true,
+      explanation: "Giusto: un pixel d'angolo è in $(p+1)^2$ finestre ($1$ con $p=0$, $4$ con $p=1$) e la finestra $(i,j)$ è centrata esattamente sul pixel $(i,j)$."
+    },
+    {
+      text: "Perché gli zeri aggiungono informazione sul contenuto dell'immagine.",
+      explanation: "No: gli zeri sono un riempimento, non informazione. Servono a far entrare i pixel veri in più finestre; semmai, un'uscita d'angolo legge meno pixel veri (4 su 9 con $k=3$)."
+    },
+    {
+      text: "Perché rende il bordo letto esattamente quanto il centro.",
+      explanation: "No: un pixel interno è in $k^2=9$ finestre e un angolo in $4$ con $p=1$. Per uguagliarli servirebbe il padding «full» $p=k-1$."
+    },
+    {
+      text: "Perché riduce il numero di pesi del kernel.",
+      explanation: "No: il padding non cambia i pesi, che restano $k^2$. Cambia la dimensione dell'uscita e quante volte ogni pixel viene letto."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="La dimensione dell'uscita">
+
+Una convoluzione ha ingresso $n=32$, kernel $k=5$, stride $s=2$, padding $p=1$, dilatazione $d=1$.
+
+**(a)** Calcola il lato $n_{\text{out}}$ dell'uscita.
+
+**(b)** Quante celle della riga con padding non sono lette da nessuna finestra? Sono pixel veri o zeri?
+
+**(c)** Con $s=1$ e $d=1$, quale padding $p$ mantiene la dimensione $32$ per $k=5$? E per un kernel $3\times3$ con dilatazione $d=3$?
+
+**(d)** Quanto vale $n_{\text{out}}$ per $k=3$, $d=3$, $p=0$, $s=1$?
+
+<Hint>
+
+Scrivi prima $N=n+2p-d(k-1)-1$, poi $n_{\text{out}}=\lfloor N/s\rfloor+1$. Per (b) l'avanzo è $N\bmod s$ e gli ultimi $p$ elementi della riga sono zeri.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $d=1$ e $k=5$ il numeratore è $N=32+2-4-1=29$, quindi
+
+$$
+n_{\text{out}}=\left\lfloor\frac{29}{2}\right\rfloor+1=\lfloor14.5\rfloor+1=14+1=15
+$$
+
+(è la formula $\lfloor(32+2-5)/2\rfloor+1$). L'uscita è $15\times15$.
+
+**(b)** La riga con padding ha $32+2=34$ celle. L'ultima finestra parte dalla cella $2\cdot14=28$ e legge le celle $28,\dots,32$. Restano la cella $33$, cioè $N\bmod s=29\bmod2=1$ cella. È l'ultimo zero del padding (le celle $0$ e $33$ sono zeri): non si perde nessun pixel vero.
+
+**(c)** Con $s=1$ e $d=1$ si ha $n_{\text{out}}=n+2p-(k-1)$, che vale $n$ se $2p=k-1$, cioè $p=2$ per $k=5$. Con $k=3$ e $d=3$ il kernel efficace è $d(k-1)+1=7$ e la condizione è $2p=d(k-1)=6$, quindi $p=3$. Verifica: $\lfloor(32+6-6-1)/1\rfloor+1=32$.
+
+**(d)** Senza padding $N=32+0-3\cdot2-1=25$, quindi $n_{\text{out}}=25+1=26$. Il kernel efficace $7\times7$ toglie $d(k-1)=6$ righe e colonne: $32-6=26$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il campo recettivo di una pila">
+
+Tre strati, con parametri $(k,s,d)$: strato 1 $(5,1,1)$, strato 2 $(3,2,1)$, strato 3 $(3,2,1)$. L'ingresso è una riga di $32$ pixel e ogni strato usa il padding «same» $p=d(k-1)/2$.
+
+**(a)** Calcola $r_l$ e $j_l$ per $l=1,2,3$ con la ricorrenza $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$, $j_l=j_{l-1}s_l$.
+
+**(b)** Quali scostamenti dell'ingresso influenzano un'uscita? Ci sono buchi?
+
+**(c)** Quanto sono lunghe le righe dopo ciascuno strato?
+
+**(d)** Se lo strato 3 avesse dilatazione $d=4$ (con $k=3$, $s=2$), quanto varrebbero $r_3$ e il numero di pixel che contribuiscono?
+
+<Hint>
+
+Per (b) usa $S_l=S_{l-1}\cup(S_{l-1}+\delta_l)\cup\dots$ con $\delta_l=d_l\,j_{l-1}$ e $k_l$ copie. Per (c) la dimensione con il padding «same» è $\lfloor(n-1)/s\rfloor+1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Si parte da $r_0=1$, $j_0=1$:
+
+$$
+\begin{aligned}
+r_1&=1+4\cdot1\cdot1=5, & j_1&=1\cdot1=1\\
+r_2&=5+2\cdot1\cdot1=7, & j_2&=1\cdot2=2\\
+r_3&=7+2\cdot1\cdot2=11, & j_3&=2\cdot2=4
+\end{aligned}
+$$
+
+Il campo finale è $r_3=11$ pixel e il salto è $j_3=4$.
+
+**(b)** Strato 1: $\delta_1=d_1j_0=1$ e $k_1=5$, quindi $S_1=\{0,1,2,3,4\}$. Strato 2: $\delta_2=d_2j_1=1$, $k_2=3$: $S_2=\{0,\dots,4\}\cup\{1,\dots,5\}\cup\{2,\dots,6\}=\{0,\dots,6\}$. Strato 3: $\delta_3=d_3j_2=1\cdot2=2$, $k_3=3$: $S_3=\{0,\dots,6\}\cup\{2,\dots,8\}\cup\{4,\dots,10\}=\{0,\dots,10\}$. Sono $11$ scostamenti consecutivi, uguali a $r_3$: nessun buco. Si poteva prevedere con la condizione sufficiente $\delta_l\le r_{l-1}$: $1\le1$, $1\le5$, $2\le7$.
+
+**(c)** Strato 1: $\lfloor31/1\rfloor+1=32$. Strato 2: $\lfloor31/2\rfloor+1=15+1=16$. Strato 3: $\lfloor15/2\rfloor+1=7+1=8$. Le righe sono 32 → 32 → 16 → 8 (uguale a $\lceil n/s\rceil$ a ogni passo).
+
+**(d)** Con $d_3=4$: $r_3=7+2\cdot4\cdot2=23$ e $\delta_3=d_3j_2=8$. Poiché $\delta_3=8>r_2=7$, le tre copie di $S_2=\{0,\dots,6\}$ traslate di $0,8,16$ non si toccano: $S_3=\{0,\dots,6\}\cup\{8,\dots,14\}\cup\{16,\dots,22\}$, in tutto $21$ pixel. Il campo è $23$ ma ne contribuiscono $21$: restano due buchi, i pixel $7$ e $15$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quante finestre vedono un pixel">
+
+Una riga di $n=5$ pixel viene filtrata con $k=3$, $s=1$, $d=1$.
+
+**(a)** Senza padding ($p=0$), quante finestre contengono ciascun pixel?
+
+**(b)** E con $p=1$?
+
+**(c)** In due dimensioni, in quante finestre cade il pixel d'angolo con $p=0$ e con $p=1$?
+
+**(d)** Con $p=2$ (padding «full») quanto vale $n_{\text{out}}$ e quante finestre contengono ciascun pixel?
+
+<Hint>
+
+La finestra che parte alla cella $a$ legge le celle $a,a+1,a+2$ della riga con padding; il pixel $x$ sta nella cella $x+p$. In 2D i conteggi dei due assi si moltiplicano.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $p=0$ le finestre partono da $a=0,1,2$ e coprono le celle $\{0,1,2\}$, $\{1,2,3\}$, $\{2,3,4\}$. I pixel $0,1,2,3,4$ compaiono rispettivamente in $1,2,3,2,1$ finestre. La somma è $9=3\cdot3$, cioè (finestre)·(pixel per finestra).
+
+**(b)** Con $p=1$ la riga con padding ha $7$ celle e le finestre partono da $a=0,\dots,4$ (cinque finestre). Il pixel $x$ sta nella cella $x+1$ ed è contenuto nelle finestre con $x+1-2\le a\le x+1$ e $0\le a\le4$: per $x=0$ sono $a\in\{0,1\}$, per $x=1,2,3$ sono tre, per $x=4$ sono $a\in\{3,4\}$. I conteggi sono $2,3,3,3,2$, somma $13$: delle $5\cdot3=15$ letture di cella, le altre due cadono sugli zeri.
+
+**(c)** In 2D si moltiplicano i conteggi dei due assi: con $p=0$ il pixel d'angolo è in $1\cdot1=1$ finestra, con $p=1$ in $2\cdot2=4$ ($=(p+1)^2$). Un pixel interno è in $3\cdot3=9$ finestre.
+
+**(d)** Con $p=2$: $n_{\text{out}}=5+4-3+1=7$. Le finestre partono da $a=0,\dots,6$ e ogni pixel $x$ (cella $x+2$) compare nelle finestre $x\le a\le x+2$, tutte valide: $3$ finestre per ogni pixel, $(3,3,3,3,3)$. Il bordo conta quanto il centro, a costo di un'uscita più grande dell'ingresso.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Dimensioni e campo recettivo" starter={starter} solution={solution} tests={tests}>
+
+Scrivi tre funzioni.
+
+**1.** `conv_output_size(n, k, p=0, s=1, d=1)` restituisce il lato dell'uscita di una convoluzione, $\max\!\big(0,\ \lfloor (n+2p-d(k-1)-1)/s\rfloor+1\big)$, come intero. Se il kernel non entra l'uscita è `0`, mai negativa.
+
+**2.** `receptive_field(layers)` riceve una lista di tuple `(k, s, d)` (una per strato) e restituisce `(r, j)`: il campo recettivo e il salto dell'ultimo strato, con $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$ e $j_l=j_{l-1}s_l$. Senza strati vale `(1, 1)`. La lista non deve essere modificata.
+
+**3.** `receptive_cells(layers)` restituisce la lista **ordinata e senza doppioni** degli scostamenti (in pixel dell'ingresso) che influenzano un'uscita. Parti da `{0}`: a ogni strato ogni scostamento `c` diventa i `k` scostamenti `c`, `c + d*j`, ..., `c + (k-1)*d*j`, dove `j` è il salto *prima* di quello strato.
+
+Premi *Esegui* per vedere i numeri della lezione ($n=32$, $k=5$, $s=2$, $p=1$ dà `15`) e *Verifica* per lanciare i test. Poi prova tu: dilatazioni `(3, 1, 2)` ripetute tre volte danno `[0, 2, 4, 6, 8, 10, 12]`, cioè 7 pixel su un campo di 13. Che cosa cambia se l'ultimo strato diventa `(3, 1, 1)`?
+
+</CodeExercise>
+
+</ExerciseGroup>

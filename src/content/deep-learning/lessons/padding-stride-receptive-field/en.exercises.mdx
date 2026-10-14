@@ -1,0 +1,294 @@
+import starter from './code/padding.starter.py?raw';
+import solution from './code/padding.solution.py?raw';
+import tests from './code/padding.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="You stack five $3\times 3$ convolutions with $p=0$, $s=1$, $d=1$ on a $28\times 28$ digit. How large is the final map?"
+  options={[
+    {
+      text: "$18\\times 18$.",
+      correct: true,
+      explanation: "Right: without padding every layer removes $k-1=2$ rows and 2 columns, so 28 → 26 → 24 → 22 → 20 → 18, that is $28-5\\cdot2=18$."
+    },
+    {
+      text: "$23\\times 23$.",
+      explanation: "No: $23=28-5$ would remove a single row and column per layer. A $3\\times3$ kernel without padding removes $k-1=2$."
+    },
+    {
+      text: "$13\\times 13$.",
+      explanation: "No: $13=28-5\\cdot3$ would remove $k=3$ per layer. The loss is $k-1$, not $k$, because the first window position already counts: $n-k+1$."
+    },
+    {
+      text: "$28\\times 28$.",
+      explanation: "Only if every layer had \"same\" padding $p=1$. Here $p=0$, so the map shrinks at every layer."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="With stride $s=1$ and input $n$, which of these choices give an output of side $n$ (that is, keep the size)? Select all that apply."
+  options={[
+    {
+      text: "$k=3$, $p=1$, $d=1$.",
+      correct: true,
+      explanation: "Correct: $n_{\\text{out}}=n+2p-d(k-1)=n+2-2=n$."
+    },
+    {
+      text: "$k=5$, $p=2$, $d=1$.",
+      correct: true,
+      explanation: "Correct: $n+4-4=n$. In general, for $d=1$ and odd $k$, $p=(k-1)/2$."
+    },
+    {
+      text: "$k=3$, $p=2$, $d=2$.",
+      correct: true,
+      explanation: "Correct: the effective kernel is $d(k-1)+1=5$ and $n+4-4=n$. With dilation the \"same\" padding is $p=d(k-1)/2=2$."
+    },
+    {
+      text: "$k=3$, $p=1$, $d=2$.",
+      explanation: "No: the effective kernel is $5\\times5$, so $n_{\\text{out}}=n+2-4=n-2$. Padding $p=1$ is enough for $d=1$, not for $d=2$."
+    },
+    {
+      text: "$k=4$, $p=1$, $d=1$.",
+      explanation: "No: $n_{\\text{out}}=n+2-3=n-1$. With an even-sided kernel $d(k-1)=3$ is odd and no integer $p$ gives $2p=3$: the zeros cannot be split symmetrically."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Three $3\times 3$ layers with no dilation have receptive field $r_3=7$ if they all have stride 1. If the *first* layer has stride 2 and the other two stride 1, what is $r_3$?"
+  options={[
+    {
+      text: "$7$: stride does not change the receptive field.",
+      explanation: "No: stride doubles the jump $j$ after the first layer, so the two following layers each add $(k-1)\\,d\\,j=4$ pixels instead of $2$."
+    },
+    {
+      text: "$9$.",
+      explanation: "No: $9=3+3+3$ adds up the kernel sizes. The field grows by $k-1$ per layer (times the jump), not by $k$."
+    },
+    {
+      text: "$11$.",
+      correct: true,
+      explanation: "Right: $r_1=1+2=3$ with $j_1=2$; $r_2=3+2\\cdot2=7$; $r_3=7+2\\cdot2=11$. The jump used in each layer is the one accumulated *before* that layer."
+    },
+    {
+      text: "$13$.",
+      explanation: "No: $13$ comes from counting the stride of the first layer already in its own contribution ($r_1=1+2\\cdot2=5$). Stride acts on the following layers, not on the layer that contains it: $r_1=3$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why is dilation used in a CNN?"
+  options={[
+    {
+      text: "To widen the receptive field without adding weights and without reducing the resolution of the map.",
+      correct: true,
+      explanation: "Right: a $3\\times3$ kernel with $d=4$ reads a $9\\times9$ area with the same $9$ weights, and with padding $p=d(k-1)/2$ the output has the same size as the input."
+    },
+    {
+      text: "To reduce the multiplications per position, because a dilated kernel has fewer weights.",
+      explanation: "No: the weights stay $k^2$ and so do the multiplications per position. Only the distance between the cells read changes."
+    },
+    {
+      text: "To halve the output, like stride.",
+      explanation: "No: dilation does not skip window positions, it widens the window's shape. With suitable padding the output stays as large as the input."
+    },
+    {
+      text: "To avoid using padding.",
+      explanation: "No: on the contrary, for the same $k$ a dilated kernel is wider and needs more padding ($p=d(k-1)/2$) to keep the size."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Three layers with $k=3$, $s=1$ and dilations $2,2,2$ on a row. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The receptive field is $r_3=13$.",
+      correct: true,
+      explanation: "Correct: $r_3=1+2\\cdot2+2\\cdot2+2\\cdot2=13$, because each layer adds $(k-1)\\,d\\,j=2\\cdot2\\cdot1=4$."
+    },
+    {
+      text: "Only $7$ of the $13$ pixels inside the field influence the output.",
+      correct: true,
+      explanation: "Correct: the offsets are the even multiples $0,2,\\dots,12$. This is the *gridding* effect: the other $6$ pixels lie in the field but do not contribute."
+    },
+    {
+      text: "If the last layer changes to $d=1$, the field becomes $r_3=11$ and all its $11$ pixels contribute.",
+      correct: true,
+      explanation: "Correct: the offsets of the first two layers are $\\{0,2,4,6,8\\}$ and the last layer adds $\\{0,1,2\\}$, which fills the gaps: you get $0,\\dots,10$."
+    },
+    {
+      text: "With dilations $1,2,4$ the field is $15$ and no pixel inside it is skipped.",
+      correct: true,
+      explanation: "Correct: $r_3=1+2+4+8=15$ and $\\delta=1,2,4$ never exceeds the accumulated field $r_{l-1}=1,3,7$, so there are no holes."
+    },
+    {
+      text: "The holes appear because dilated kernels have fewer weights, so the network has fewer parameters.",
+      explanation: "No: the number of weights does not change. The holes arise because the cells read are farther apart than the field of the previous layer can cover."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why does “same” padding help keep the border information?"
+  options={[
+    {
+      text: "Because windows can be centered even on border pixels and these enter more windows: with $k=3$ a corner pixel goes from 1 to 4 windows.",
+      correct: true,
+      explanation: "Right: a corner pixel is in $(p+1)^2$ windows ($1$ with $p=0$, $4$ with $p=1$) and window $(i,j)$ is centered exactly on pixel $(i,j)$."
+    },
+    {
+      text: "Because the zeros add information about the content of the image.",
+      explanation: "No: zeros are filler, not information. They make real pixels enter more windows; if anything, a corner output reads fewer real pixels (4 out of 9 with $k=3$)."
+    },
+    {
+      text: "Because it makes the border be read exactly as much as the center.",
+      explanation: "No: an interior pixel is in $k^2=9$ windows and a corner in $4$ with $p=1$. Equalizing them would take \"full\" padding $p=k-1$."
+    },
+    {
+      text: "Because it reduces the number of weights of the kernel.",
+      explanation: "No: padding does not change the weights, which stay $k^2$. It changes the output size and how many times each pixel is read."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The output size">
+
+A convolution has input $n=32$, kernel $k=5$, stride $s=2$, padding $p=1$, dilation $d=1$.
+
+**(a)** Compute the output side $n_{\text{out}}$.
+
+**(b)** How many cells of the padded row are read by no window? Are they real pixels or zeros?
+
+**(c)** With $s=1$ and $d=1$, which padding $p$ keeps the size $32$ for $k=5$? And for a $3\times3$ kernel with dilation $d=3$?
+
+**(d)** What is $n_{\text{out}}$ for $k=3$, $d=3$, $p=0$, $s=1$?
+
+<Hint>
+
+First write $N=n+2p-d(k-1)-1$, then $n_{\text{out}}=\lfloor N/s\rfloor+1$. For (b) the remainder is $N\bmod s$ and the last $p$ elements of the row are zeros.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $d=1$ and $k=5$ the numerator is $N=32+2-4-1=29$, so
+
+$$
+n_{\text{out}}=\left\lfloor\frac{29}{2}\right\rfloor+1=\lfloor14.5\rfloor+1=14+1=15
+$$
+
+(this is the formula $\lfloor(32+2-5)/2\rfloor+1$). The output is $15\times15$.
+
+**(b)** The padded row has $32+2=34$ cells. The last window starts at cell $2\cdot14=28$ and reads cells $28,\dots,32$. Cell $33$ is left, that is $N\bmod s=29\bmod2=1$ cell. It is the last padding zero (cells $0$ and $33$ are zeros): no real pixel is lost.
+
+**(c)** With $s=1$ and $d=1$ we have $n_{\text{out}}=n+2p-(k-1)$, which equals $n$ if $2p=k-1$, that is $p=2$ for $k=5$. With $k=3$ and $d=3$ the effective kernel is $d(k-1)+1=7$ and the condition is $2p=d(k-1)=6$, so $p=3$. Check: $\lfloor(32+6-6-1)/1\rfloor+1=32$.
+
+**(d)** Without padding $N=32+0-3\cdot2-1=25$, so $n_{\text{out}}=25+1=26$. The effective $7\times7$ kernel removes $d(k-1)=6$ rows and columns: $32-6=26$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The receptive field of a stack">
+
+Three layers, with parameters $(k,s,d)$: layer 1 $(5,1,1)$, layer 2 $(3,2,1)$, layer 3 $(3,2,1)$. The input is a row of $32$ pixels and every layer uses "same" padding $p=d(k-1)/2$.
+
+**(a)** Compute $r_l$ and $j_l$ for $l=1,2,3$ with the recurrence $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$, $j_l=j_{l-1}s_l$.
+
+**(b)** Which input offsets influence one output? Are there holes?
+
+**(c)** How long are the rows after each layer?
+
+**(d)** If layer 3 had dilation $d=4$ (with $k=3$, $s=2$), what would $r_3$ and the number of contributing pixels be?
+
+<Hint>
+
+For (b) use $S_l=S_{l-1}\cup(S_{l-1}+\delta_l)\cup\dots$ with $\delta_l=d_l\,j_{l-1}$ and $k_l$ copies. For (c) the size with "same" padding is $\lfloor(n-1)/s\rfloor+1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Start from $r_0=1$, $j_0=1$:
+
+$$
+\begin{aligned}
+r_1&=1+4\cdot1\cdot1=5, & j_1&=1\cdot1=1\\
+r_2&=5+2\cdot1\cdot1=7, & j_2&=1\cdot2=2\\
+r_3&=7+2\cdot1\cdot2=11, & j_3&=2\cdot2=4
+\end{aligned}
+$$
+
+The final field is $r_3=11$ pixels and the jump is $j_3=4$.
+
+**(b)** Layer 1: $\delta_1=d_1j_0=1$ and $k_1=5$, so $S_1=\{0,1,2,3,4\}$. Layer 2: $\delta_2=d_2j_1=1$, $k_2=3$: $S_2=\{0,\dots,4\}\cup\{1,\dots,5\}\cup\{2,\dots,6\}=\{0,\dots,6\}$. Layer 3: $\delta_3=d_3j_2=1\cdot2=2$, $k_3=3$: $S_3=\{0,\dots,6\}\cup\{2,\dots,8\}\cup\{4,\dots,10\}=\{0,\dots,10\}$. These are $11$ consecutive offsets, equal to $r_3$: no holes. This could be predicted with the sufficient condition $\delta_l\le r_{l-1}$: $1\le1$, $1\le5$, $2\le7$.
+
+**(c)** Layer 1: $\lfloor31/1\rfloor+1=32$. Layer 2: $\lfloor31/2\rfloor+1=15+1=16$. Layer 3: $\lfloor15/2\rfloor+1=7+1=8$. The rows are 32 → 32 → 16 → 8 (equal to $\lceil n/s\rceil$ at each step).
+
+**(d)** With $d_3=4$: $r_3=7+2\cdot4\cdot2=23$ and $\delta_3=d_3j_2=8$. Since $\delta_3=8>r_2=7$, the three copies of $S_2=\{0,\dots,6\}$ shifted by $0,8,16$ do not touch: $S_3=\{0,\dots,6\}\cup\{8,\dots,14\}\cup\{16,\dots,22\}$, $21$ pixels in all. The field is $23$ but $21$ contribute: two holes remain, pixels $7$ and $15$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="How many windows see a pixel">
+
+A row of $n=5$ pixels is filtered with $k=3$, $s=1$, $d=1$.
+
+**(a)** Without padding ($p=0$), how many windows contain each pixel?
+
+**(b)** And with $p=1$?
+
+**(c)** In two dimensions, how many windows contain the corner pixel with $p=0$ and with $p=1$?
+
+**(d)** With $p=2$ ("full" padding) what is $n_{\text{out}}$ and how many windows contain each pixel?
+
+<Hint>
+
+The window starting at cell $a$ reads cells $a,a+1,a+2$ of the padded row; pixel $x$ sits in cell $x+p$. In 2D the counts of the two axes multiply.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $p=0$ the windows start at $a=0,1,2$ and cover cells $\{0,1,2\}$, $\{1,2,3\}$, $\{2,3,4\}$. Pixels $0,1,2,3,4$ appear in $1,2,3,2,1$ windows respectively. The sum is $9=3\cdot3$, that is (windows)·(pixels per window).
+
+**(b)** With $p=1$ the padded row has $7$ cells and the windows start at $a=0,\dots,4$ (five windows). Pixel $x$ sits in cell $x+1$ and is contained in the windows with $x+1-2\le a\le x+1$ and $0\le a\le4$: for $x=0$ these are $a\in\{0,1\}$, for $x=1,2,3$ there are three, for $x=4$ these are $a\in\{3,4\}$. The counts are $2,3,3,3,2$, sum $13$: of the $5\cdot3=15$ cell reads, the other two fall on zeros.
+
+**(c)** In 2D the counts of the two axes multiply: with $p=0$ the corner pixel is in $1\cdot1=1$ window, with $p=1$ in $2\cdot2=4$ ($=(p+1)^2$). An interior pixel is in $3\cdot3=9$ windows.
+
+**(d)** With $p=2$: $n_{\text{out}}=5+4-3+1=7$. The windows start at $a=0,\dots,6$ and each pixel $x$ (cell $x+2$) appears in the windows $x\le a\le x+2$, all valid: $3$ windows for every pixel, $(3,3,3,3,3)$. The border counts as much as the center, at the cost of an output larger than the input.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Sizes and receptive field" starter={starter} solution={solution} tests={tests}>
+
+Write three functions.
+
+**1.** `conv_output_size(n, k, p=0, s=1, d=1)` returns the output side of a convolution, $\max\!\big(0,\ \lfloor (n+2p-d(k-1)-1)/s\rfloor+1\big)$, as an integer. If the kernel does not fit the output is `0`, never negative.
+
+**2.** `receptive_field(layers)` receives a list of `(k, s, d)` tuples (one per layer) and returns `(r, j)`: the receptive field and the jump of the last layer, with $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$ and $j_l=j_{l-1}s_l$. With no layers it is `(1, 1)`. The list must not be modified.
+
+**3.** `receptive_cells(layers)` returns the **sorted list without duplicates** of the offsets (in input pixels) that influence one output. Start from `{0}`: at every layer each offset `c` becomes the `k` offsets `c`, `c + d*j`, ..., `c + (k-1)*d*j`, where `j` is the jump *before* that layer.
+
+Press *Run* to see the lesson's numbers ($n=32$, $k=5$, $s=2$, $p=1$ gives `15`) and *Check* to run the tests. Then explore: dilations `(3, 1, 2)` repeated three times give `[0, 2, 4, 6, 8, 10, 12]`, that is 7 pixels in a field of 13. What changes if the last layer becomes `(3, 1, 1)`?
+
+</CodeExercise>
+
+</ExerciseGroup>

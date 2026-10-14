@@ -109,4 +109,46 @@ L'integrazione è passata al primo colpo, senza modifiche.
 **Mia verifica finale**
 - Lo stesso difetto degli esponenti c'era nel grafico a barre della 2.8: corretto allo stesso modo (`exponentText` e tspan rialzato al posto dei caratteri in apice).
 
+## Moduli 4 e 5, lezioni 4.2–4.4 e 5.1–5.2 (14 ottobre, 12 segnalazioni + 3 mie)
+L'agente di integrazione si è fermato senza attendere la fine dei test end-to-end: li ho rilanciati io nella verifica finale.
+
+**Matematica e contenuti**
+- 5.2: nella derivata della GRU a un'unità mancava il peso ricorrente del candidato (w_h); ora è scritto, con w_h = 1 nel laboratorio.
+- 5.2: notazione diversa dalla 5.1 (W_h, W_x, m, d, a_t contro W_hh, W_xh, n_h, n_x, z_t); ora riusa i simboli della 5.1 e il callout spiega che z_t qui è la porta di aggiornamento.
+- 5.1: ρ significava cose diverse nella 2.8 (fattore misurato per strato) e qui (scala di W_hh); il callout lo chiarisce.
+- 4.4: inglese britannico (centre, recognise) in un sito scritto in inglese americano.
+- 5.2: la docstring italiana di un test diceva chiusa la porta d'uscita, che invece è aperta.
+
+**Laboratori e interfaccia**
+- 4.4 (grave): tutte le mappe di attivazione erano rosse, verdi e nere invece che viridis: la tabella dei colori estraeva cifre decimali dai codici esadecimali. Ora usa `d3.rgb`, con un test sui colori agli estremi.
+- 5.2: un esempio guidato diceva di toccare il passo 1 «due volte», ma basta una (con due il flag sparisce); il badge riportava metà dello spostamento dell'uscita.
+- 4.3: i segni (cerchio = valore invariato, croce = cambiato) erano illeggibili sulle mappe piccole; numeri della tabella delle forme spezzati a capo su 360 px.
+- 4.2: nel tema notte le celle d'avanzo e quelle già calcolate avevano lo stesso colore.
+- 5.2: la tilde combinante di c̃ₜ nel font mono finiva staccata dalla lettera.
+
+**Mia verifica finale**
+- 4.4: altre grafie britanniche nei testi inglesi del laboratorio (`scenarios.ts`, `strings.ts`), non toccate dalla correzione.
+- 5.2: mancava il test end-to-end del laboratorio; scritto (`tests/e2e/labs/lstm-gru.spec.ts`).
+- Controllato che il dataset MNIST resti fuori dal repository (cache nella cartella temporanea di sistema): nel repo ci sono solo pesi e campioni, 92 KB.
+
+## Moduli 6 e 7, lezioni 6.2 e 7.2–7.4 (14 ottobre, 18 segnalazioni + 3 mie)
+L'integrazione ha corretto quattro test end-to-end (un'importazione inutilizzata, una frase attesa diversa da quella del laboratorio, un clic fuori schermo) e il test generico dei cursori di `lesson.spec.ts`, che si rompeva quando un cursore ne nasconde un altro (in 7.2 il cursore della parola sparisce se la dimensione del modello non è 8).
+
+**Matematica e contenuti**
+- 7.3: nella spiegazione di un esempio guidato un segnaposto era stato sostituito con un numero («qualunque sia 12» invece della posizione comune m = n).
+- 7.3: n era insieme il numero di token e una posizione, e m in 7.2 numerava le teste; la descrizione della curva del prodotto scalare faceva pensare a una discesa monotona fino a distanza 16.
+- 7.4: un quiz diceva che i token successivi cambiano «in qualunque stadio», falso prima della prima attenzione: ora la domanda parla dell'uscita del modello.
+- 7.2: una frase con due proposizioni attaccate e un esempio che chiamava «il» con due ruoli diversi.
+
+**Laboratori e interfaccia**
+- 7.2 e 7.4: nel tema notte le celle delle mappe erano disegnate con opacità 0.6 sullo sfondo scuro, quindi il giallo della legenda diventava verde oliva.
+- 7.2: la formula di MultiHead usciva dallo schermo su telefono; un readout andava a capo a metà; «divise in 1 blocchi» con una testa sola.
+- 7.4: con la maschera spenta varie etichette dicevano ancora «mascherata»; due stadi diversi avevano lo stesso nome nel cursore; «1 diversi»; 31.6% nel testo e 31.7% nel pannello (la riga include la LayerNorm finale); un valore spezzato su due righe a 360 px.
+- 7.3: numeri con precisione mista nella matrice di attenzione e nei testi degli esempi rispetto al readout.
+
+**Mia verifica finale**
+- 7.3: la correzione aveva chiamato L il numero di token, ma nel sito L è il numero di strati: ora è T, come la lunghezza delle sequenze in 5.1.
+- 7.3: anche qui le celle della matrice di attenzione avevano opacità 0.7 (stesso difetto di 7.2 e 7.4, fuori dai file dell'agente che l'aveva notato).
+- 7.3: il readout chiamava T il periodo 2π/ωₖ, in conflitto con la nuova T (numero di token): ora l'etichetta è solo 2π/ωₖ.
+
 Collegamenti: [[Metodo di sviluppo con agenti]] · [[Test e qualità]] · [[Lezioni apprese]]

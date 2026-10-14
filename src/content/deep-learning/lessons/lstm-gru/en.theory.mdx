@@ -1,0 +1,222 @@
+## Intuition
+
+A simple recurrent network (*RNN*, lesson 5.1) carries a single vector from one step to the next, the hidden state $\mathbf{h}_t$, and at every step it **rewrites it entirely**: it multiplies it by a matrix, adds the new input, and squashes the result with a $\tanh$. To remember at step 30 something that arrived at step 1, that piece of information must survive 29 rewrites in a row. This is the product of many factors from lesson 2.8: if each one is just below 1, the signal (and the gradient) vanishes exponentially; if it is above 1, it explodes.
+
+The idea behind **LSTM** and **GRU** is to separate two jobs that the simple RNN mixes: *keeping* and *computing*. Next to the hidden state there is a lane reserved for memory, the **cell state** $\mathbf{c}_t$, which is not rewritten but *touched up*: at every step a part of it is erased (by multiplying by a number between 0 and 1) and a new part is written (by adding). Three **gates**, that is, vectors of numbers between 0 and 1 produced by a sigmoid, control the three operations:
+
+- the **forget gate** $\mathbf{f}_t$ decides how much of the previous memory to keep;
+- the **input gate** $\mathbf{i}_t$ decides how much of the new content to write;
+- the **output gate** $\mathbf{o}_t$ decides how much of the memory to show to the outside, as $\mathbf{h}_t$.
+
+If $\mathbf{f}_t \approx 1$ and $\mathbf{i}_t \approx 0$, the memory crosses the step unchanged, and so does the gradient flowing back: no matrix, no $\tanh$ in between. It is the same idea as residual connections (lesson 3.5), where $\mathbf{x} + F(\mathbf{x})$ has derivative $1 + F'(\mathbf{x})$ and not just $F'(\mathbf{x})$: here the sum is $\mathbf{c}_t = \mathbf{f}_t\odot\mathbf{c}_{t-1} + \dots$ and the factor “$1$” becomes a factor “$\mathbf{f}_t$” that the network learns to keep close to 1 when needed. The **GRU** (*gated recurrent unit*) is the slimmer version: a single memory lane and two gates.
+
+In the preview at the top of the page, a one-unit LSTM cell receives a sequence of eight steps: at step 1 a *flag* (a value $+1$), then noise, and at the last step the request “what do you remember?”. Move the bias $\beta$ of the forget gate and watch the line of $\mathbf{c}_t$: with the valve open the flag reaches the end, with the valve closed it is erased at every step. The rest of the lesson explains the equations, why the gradient survives, and where the advantage ends.
+
+<Callout type="notation">
+
+- $t$ is the step in the sequence and $T$ its length; $\mathbf{x}_t\in\mathbb{R}^{d}$ is the input at step $t$, $\mathbf{h}_t\in\mathbb{R}^{m}$ the hidden state and $\mathbf{c}_t\in\mathbb{R}^{m}$ the cell state. $m$ is the number of units of the cell (its size). The subscript $t$ is **time**, like the iteration index in lesson 2.2; layers use the superscript $(l)$.
+- $\sigma(a) = 1/(1+e^{-a})$ is the sigmoid, with values in $(0, 1)$; $\tanh$ has values in $(-1, 1)$; $\odot$ is the element-wise product; $[\mathbf{h}_{t-1}, \mathbf{x}_t]$ is the concatenation of the two vectors, with $m + d$ components.
+- LSTM: $\mathbf{f}_t$, $\mathbf{i}_t$, $\mathbf{o}_t$ are the forget, input and output gates; $\tilde{\mathbf{c}}_t$ is the **candidate** (the new content that could be written). Each gate has its own matrix $\mathbf{W}_f, \mathbf{W}_i, \mathbf{W}_o, \mathbf{W}_c$ of size $m\times(m+d)$ and its own bias $\mathbf{b}_f, \dots$.
+- GRU: $\mathbf{z}_t$ is the update gate, $\mathbf{r}_t$ the reset gate, $\tilde{\mathbf{h}}_t$ the candidate. **Careful**: in lessons 2.3 and 2.8 $\mathbf{z}^{(l)}$ (with the superscript) was the pre-activation of a layer; here $\mathbf{z}_t$ (with the subscript) is a gate. In lesson 5.1 $\mathbf{z}_t$ with the subscript was also the pre-activation of the state: here that role is played by $\mathbf{a}_t$, because $\mathbf{z}_t$ is the GRU update gate.
+- Compared with lesson 5.1: $m = n_h$ and $d = n_x$; the matrices of the simple cell are $\mathbf{W}_{hh}$ (state to state) and $\mathbf{W}_{xh}$ (input to state) as there; $\mathbf{W}_h$ without the double index is instead the GRU candidate matrix.
+- In the lab the cell has one unit ($m = 1$), so vectors and matrices become numbers: $f_t$, $c_t$, $h_t$.
+
+</Callout>
+
+## Formalization
+
+### The starting point: the simple cell
+
+The simple recurrent cell of lesson 5.1 updates its state like this:
+
+$$
+\mathbf{h}_t = \tanh\big(\mathbf{W}_{hh}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t + \mathbf{b}\big) = \tanh\big(\mathbf{W}[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}\big)
+$$
+
+where $\mathbf{W} = [\mathbf{W}_{hh}\ \ \mathbf{W}_{xh}]$ puts the two matrices side by side. The second form, with the concatenation, is handy because LSTM and GRU use it for every gate.
+
+### The LSTM equations
+
+The LSTM (Hochreiter and Schmidhuber, 1997; the forget gate was added by Gers, Schmidhuber and Cummins in 2000) computes, at every step $t$:
+
+$$
+\begin{aligned}
+\mathbf{f}_t &= \sigma\big(\mathbf{W}_f[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_f\big) && \text{(forget)}\\
+\mathbf{i}_t &= \sigma\big(\mathbf{W}_i[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_i\big) && \text{(input)}\\
+\mathbf{o}_t &= \sigma\big(\mathbf{W}_o[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_o\big) && \text{(output)}\\
+\tilde{\mathbf{c}}_t &= \tanh\big(\mathbf{W}_c[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_c\big) && \text{(candidate)}\\
+\mathbf{c}_t &= \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\tilde{\mathbf{c}}_t && \text{(cell state)}\\
+\mathbf{h}_t &= \mathbf{o}_t\odot\tanh(\mathbf{c}_t) && \text{(hidden state)}
+\end{aligned}
+$$
+
+The first four rows all read the same thing, $[\mathbf{h}_{t-1}, \mathbf{x}_t]$, with four different matrices. The last two are the heart: $\mathbf{c}_t$ is a sum of two pieces, what is **kept** ($\mathbf{f}_t\odot\mathbf{c}_{t-1}$) and what is **written** ($\mathbf{i}_t\odot\tilde{\mathbf{c}}_t$), while $\mathbf{h}_t$ is the part of the memory the output gate lets out, compressed by the $\tanh$. The state $\mathbf{h}_t$ is what the rest of the network reads (and what step $t+1$ receives); $\mathbf{c}_t$ stays internal.
+
+The original 1997 paper had no forget gate: it was as if $\mathbf{f}_t = \mathbf{1}$, and the path $\mathbf{c}_{t-1}\to\mathbf{c}_t$ was called the *constant error carousel*. Gers and colleagues made that factor learnable, so the cell can also wipe its memory when it is no longer needed.
+
+### One step worked by hand
+
+Take a cell with one unit and a scalar input ($m = d = 1$). The known values are $h_{t-1} = 0.5$, $x_t = 1$, $c_{t-1} = 0.8$. Each gate has two weights, one on $h_{t-1}$ and one on $x_t$, plus a bias:
+
+$$
+\begin{aligned}
+f_t &= \sigma(1.0\cdot 0.5 + 2.0\cdot 1 - 0.5) = \sigma(2.0) = 0.8808\\
+i_t &= \sigma(0.5\cdot 0.5 + 1.0\cdot 1 + 0) = \sigma(1.25) = 0.7773\\
+\tilde{c}_t &= \tanh(1.0\cdot 0.5 + 1.0\cdot 1 - 0.5) = \tanh(1.0) = 0.7616\\
+o_t &= \sigma(0.5\cdot 0.5 + 0.5\cdot 1 + 0) = \sigma(0.75) = 0.6792
+\end{aligned}
+$$
+
+Then the cell state and the hidden state:
+
+$$
+c_t = 0.8808\cdot 0.8 + 0.7773\cdot 0.7616 = 0.7046 + 0.5920 = 1.2966, \qquad h_t = 0.6792\cdot\tanh(1.2966) = 0.6792\cdot 0.8609 = 0.5847
+$$
+
+Read it like this: of the old memory $0.8$, 88% is kept ($0.7046$), the new content is written at 78% ($0.5920$), and the output gate lets 68% of the compressed result through. Note that $c_t = 1.2966$ is larger than 1: the cell state is **not** bounded, which is why $\mathbf{h}_t$ goes through the $\tanh$.
+
+### The GRU
+
+The GRU (Cho and colleagues, 2014) merges the cell state and the hidden state into a single vector $\mathbf{h}_t$ and uses two gates:
+
+$$
+\begin{aligned}
+\mathbf{z}_t &= \sigma\big(\mathbf{W}_z[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_z\big) && \text{(update)}\\
+\mathbf{r}_t &= \sigma\big(\mathbf{W}_r[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_r\big) && \text{(reset)}\\
+\tilde{\mathbf{h}}_t &= \tanh\big(\mathbf{W}_h[\mathbf{r}_t\odot\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_h\big) && \text{(candidate)}\\
+\mathbf{h}_t &= (\mathbf{1} - \mathbf{z}_t)\odot\mathbf{h}_{t-1} + \mathbf{z}_t\odot\tilde{\mathbf{h}}_t && \text{(new state)}
+\end{aligned}
+$$
+
+The last row is a **weighted average** of the old state and the candidate, with weights $1 - \mathbf{z}_t$ and $\mathbf{z}_t$ that add up to 1: a single gate decides both how much to keep and how much to write. The reset gate $\mathbf{r}_t$ acts only on the candidate: if $\mathbf{r}_t\approx\mathbf{0}$ the candidate is computed as if $\mathbf{h}_{t-1}$ were zero, that is, one “starts afresh” using only the input. Since the sum is between $\mathbf{h}_{t-1}\in(-1,1)$ and $\tilde{\mathbf{h}}_t\in(-1,1)$ with non-negative weights, $\mathbf{h}_t$ also stays in $(-1, 1)$.
+
+Watch the convention: the original paper, PyTorch and Keras write $\mathbf{h}_t = \mathbf{z}_t\odot\mathbf{h}_{t-1} + (\mathbf{1}-\mathbf{z}_t)\odot\tilde{\mathbf{h}}_t$, with $\mathbf{z}_t$ on the old state. Here we use the opposite writing, in which $\mathbf{z}_t$ weights the candidate and “high gate” means “update a lot”, as the name suggests. The two are the same cell with $\mathbf{z}_t$ renamed $\mathbf{1}-\mathbf{z}_t$: when you compare these formulas with a library's code, check which one is in use.
+
+### How many parameters
+
+Each block has an $m\times(m+d)$ matrix and a bias of $m$ components, that is, $m(m+d) + m = m(m+d+1)$ parameters. The simple cell has one block, the GRU three ($\mathbf{z}$, $\mathbf{r}$, candidate), the LSTM four ($\mathbf{f}$, $\mathbf{i}$, $\mathbf{o}$, candidate):
+
+$$
+N_{\text{RNN}} = m(m+d+1), \qquad N_{\text{GRU}} = 3\,m(m+d+1), \qquad N_{\text{LSTM}} = 4\,m(m+d+1)
+$$
+
+With $d = 128$ and $m = 256$ this gives $98{,}560$, $295{,}680$ and $394{,}240$ parameters. A GRU therefore has 75% of the parameters of an LSTM of the same size. (PyTorch keeps *two* bias vectors per block, so the count there is $4m(m+d+2)$ for the LSTM; the 4 : 3 : 1 proportion does not change.)
+
+## Derivation
+
+Here we show why the LSTM and the GRU resist vanishing gradients. The comparison is between the derivative of the state at step $T$ with respect to the state at step $1$ (that is, how much the distant past still matters) in the three kinds of cell.
+
+### Step 1: the simple cell
+
+For $\mathbf{h}_t = \tanh(\mathbf{a}_t)$ with $\mathbf{a}_t = \mathbf{W}_{hh}\mathbf{h}_{t-1} + \mathbf{W}_{xh}\mathbf{x}_t + \mathbf{b}$, the chain rule gives
+
+$$
+\frac{\partial\mathbf{h}_t}{\partial\mathbf{h}_{t-1}} = \operatorname{diag}\big(1 - \mathbf{h}_t^{2}\big)\,\mathbf{W}_{hh}
+$$
+
+where the square is element-wise (the derivative of $\tanh$ is $1 - \tanh^2$). Chaining the steps from $2$ to $T$:
+
+$$
+\frac{\partial\mathbf{h}_T}{\partial\mathbf{h}_1} = \prod_{k=2}^{T}\operatorname{diag}\big(1 - \mathbf{h}_k^{2}\big)\,\mathbf{W}_{hh} \qquad\Longrightarrow\qquad \left\|\frac{\partial\mathbf{h}_T}{\partial\mathbf{h}_1}\right\| \le \big(\gamma\,\|\mathbf{W}_{hh}\|_2\big)^{T-1}
+$$
+
+where $\gamma\le 1$ is the maximum of $1-h^2$ and $\|\mathbf{W}_{hh}\|_2$ is the spectral norm (the largest stretch $\mathbf{W}_{hh}$ can give to a vector). It is the product of $T - 1$ factors from lesson 2.8, with the same matrix repeated: if $\gamma\|\mathbf{W}_{hh}\|_2 < 1$ the bound decreases exponentially. In the scalar case with $w = 0.9$ the factor is at most $0.9$, so $0.9^{29} \approx 0.047$ is already the *best* case (state near 0, $\tanh'\approx 1$). With the real states of the lab, often close to $\pm 1$ where $1 - h^2$ is small, at 30 steps the product is about $3\cdot 10^{-12}$.
+
+### Step 2: the additive path of the LSTM
+
+In the LSTM the state that carries memory is $\mathbf{c}_t = \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\tilde{\mathbf{c}}_t$. Differentiating with respect to $\mathbf{c}_{t-1}$, the first term gives directly $\operatorname{diag}(\mathbf{f}_t)$; the second does not contain $\mathbf{c}_{t-1}$ if we look at it as a function of the quantities of the step alone. In general $\mathbf{f}_t$, $\mathbf{i}_t$ and $\tilde{\mathbf{c}}_t$ depend on $\mathbf{h}_{t-1} = \mathbf{o}_{t-1}\odot\tanh(\mathbf{c}_{t-1})$, and hence indirectly on $\mathbf{c}_{t-1}$: we see this in the deep-dive box. The point is that the direct term is always there, and it equals
+
+$$
+\frac{\partial\mathbf{c}_t}{\partial\mathbf{c}_{t-1}} = \operatorname{diag}(\mathbf{f}_t) + (\text{terms that go through } \mathbf{h}_{t-1})
+$$
+
+The direct term **contains neither a matrix nor a $\tanh$**: it is just the forget gate. If we neglect the indirect terms (in the lab they are exactly zero, because the gates do not read $\mathbf{h}_{t-1}$), the product over $T - 1$ steps is
+
+$$
+\frac{\partial\mathbf{c}_T}{\partial\mathbf{c}_1} = \prod_{k=2}^{T}\operatorname{diag}(\mathbf{f}_k)
+$$
+
+A product of numbers in $(0,1)$ can still vanish, but with much finer control: if the network keeps $f_k$ close to 1, the product stays close to 1. With $f = 0.9975$ for 29 steps, $0.9975^{29} \approx 0.93$; with $f = 0.9$, $0.9^{29} \approx 0.047$; with $f = 0.5$, $0.5^{29} \approx 1.9\cdot 10^{-9}$. At the limit $\mathbf{f}_t = \mathbf{1}$ the derivative is exactly $\mathbf{1}$ at every step, as in the 1997 carousel. It is the same mechanism as residual connections: $\mathbf{x} + F(\mathbf{x})$ has derivative $\mathbf{I} + \partial F/\partial\mathbf{x}$ (lesson 3.5), and the forget gate is a weight on the shortcut that the network decides, step by step, how close to 1 to keep.
+
+This is why in practice the bias of the forget gate is initialized with a positive value (Jozefowicz and colleagues, 2015, suggest $\mathbf{b}_f = \mathbf{1}$): at the start $\sigma(1) \approx 0.73$ and the cell starts with a memory that is not wiped out completely. For long sequences $0.73^{T}$ is still small; it is training that pushes $\mathbf{f}_t$ toward 1 where remembering is needed.
+
+<Callout type="deep-dive" title="The full Jacobian of cₜ with respect to cₜ₋₁">
+
+With $\mathbf{h}_{t-1} = \mathbf{o}_{t-1}\odot\tanh(\mathbf{c}_{t-1})$, and holding fixed the quantities of step $t-1$ that do not depend on $\mathbf{c}_{t-1}$ (in particular $\mathbf{o}_{t-1}$, which depends on $\mathbf{h}_{t-2}$), we have $\partial\mathbf{h}_{t-1}/\partial\mathbf{c}_{t-1} = \operatorname{diag}(\boldsymbol{\kappa})$ with $\boldsymbol{\kappa} = \mathbf{o}_{t-1}\odot(1 - \tanh^2\mathbf{c}_{t-1})$. Write $\mathbf{W}_f^{h}$, $\mathbf{W}_i^{h}$, $\mathbf{W}_c^{h}$ for the columns of the three matrices that multiply $\mathbf{h}_{t-1}$. Since $\sigma' = \sigma(1-\sigma)$ and $\tanh' = 1-\tanh^2$, differentiating $\mathbf{c}_t = \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\tilde{\mathbf{c}}_t$ with respect to $\mathbf{h}_{t-1}$ gives
+
+$$
+\frac{\partial\mathbf{c}_t}{\partial\mathbf{h}_{t-1}} = \operatorname{diag}\big(\mathbf{c}_{t-1}\odot\mathbf{f}_t\odot(1-\mathbf{f}_t)\big)\mathbf{W}_f^{h} + \operatorname{diag}\big(\tilde{\mathbf{c}}_t\odot\mathbf{i}_t\odot(1-\mathbf{i}_t)\big)\mathbf{W}_i^{h} + \operatorname{diag}\big(\mathbf{i}_t\odot(1-\tilde{\mathbf{c}}_t^{2})\big)\mathbf{W}_c^{h}
+$$
+
+and therefore, composing with $\operatorname{diag}(\boldsymbol{\kappa})$ and adding the direct term,
+
+$$
+\frac{\partial\mathbf{c}_t}{\partial\mathbf{c}_{t-1}} = \operatorname{diag}(\mathbf{f}_t) + \frac{\partial\mathbf{c}_t}{\partial\mathbf{h}_{t-1}}\operatorname{diag}(\boldsymbol{\kappa})
+$$
+
+The second term contains matrices, and it can make the gradient grow or shrink as in an RNN; but it does not cancel the first, and when the gates are nearly saturated ($\mathbf{f}_t(1-\mathbf{f}_t)\approx 0$ and the same for $\mathbf{i}_t$) two of the three addends are almost zero.
+
+</Callout>
+
+### Step 3: the GRU
+
+For the GRU, $\mathbf{h}_t = (\mathbf{1}-\mathbf{z}_t)\odot\mathbf{h}_{t-1} + \mathbf{z}_t\odot\tilde{\mathbf{h}}_t$. The direct term of the derivative with respect to $\mathbf{h}_{t-1}$ is $\operatorname{diag}(\mathbf{1}-\mathbf{z}_t)$, and there are terms going through $\mathbf{z}_t$, $\mathbf{r}_t$ and the candidate. If the gates do not read $\mathbf{h}_{t-1}$ (as in the lab), only the candidate is left, which depends on $\mathbf{h}_{t-1}$ through $\mathbf{r}_t\odot\mathbf{h}_{t-1}$: for one unit, with $w_h$ the weight of $r_t h_{t-1}$ in the candidate,
+
+$$
+\frac{\partial h_t}{\partial h_{t-1}} = (1 - z_t) + z_t\,(1 - \tilde{h}_t^{2})\,w_h\,r_t
+$$
+
+The first term is the “nearly identity” part, as in the LSTM; the second goes through the $\tanh$ of the candidate. If $z_t\approx 0$ (memory closed to writing) the derivative is about $1$.
+
+An important difference from the LSTM: in the GRU **the same gate** controls keeping and writing, because the two weights add up to 1. If the memory is closed ($1 - z_t\to 0$), the write gate opens ($z_t\to 1$) and the state follows the input. In the LSTM the two gates are independent: with $f_t\approx 0$ and $i_t\approx 0$ the cell empties *without* letting anything in. You can see this in the *Medium* scenario of the lab.
+
+### Step 4: the numbers of the lab
+
+The lab cell has one unit and hand-set weights, with gates that read only the input $\mathbf{x}_t = (v, s, a)$: $v$ is the value (a flag $\pm1$ or noise in $[-1,1]$), $s = 1$ when the step carries a flag, $a = 1$ only at the last step (the request). The weights are
+
+$$
+f_t = \sigma(\beta - 8s_t),\qquad i_t = \sigma(12s_t - 6),\qquad o_t = \sigma(12a_t - 6),\qquad \tilde{c}_t = \tanh(2v_t)
+$$
+
+The bias $\beta$ is the slider. The input gate opens only on flags ($\sigma(6) = 0.9975$ with $s = 1$, $\sigma(-6) = 0.0025$ with $s = 0$), the output gate only at the request. The forget gate equals $\sigma(\beta)$ on noise steps and narrows on flags ($-8s_t$): a new flag overwrites the old one. In the *Easy* scenario ($\beta = 6$, eight steps, flag $+1$ at step 1):
+
+- step 1: $f_1 = \sigma(-2) = 0.1192$ (there is nothing to forget), $i_1 = 0.9975$, $\tilde{c}_1 = \tanh 2 = 0.9640$ and $c_1 = 0.1192\cdot 0 + 0.9975\cdot 0.9640 = 0.9616$;
+- steps 2–8: $f_t = \sigma(6) = 0.9975$ and $i_t = 0.0025$. Without noise each of the 7 steps multiplies by $0.9975$, so $c_8 \approx 0.9616\cdot 0.9975^{7} = 0.9451$; with the lab's noise $c_8 = 0.9455$ (the noise gets in by a few thousandths);
+- output at step 8: $o_8 = \sigma(12\cdot 1 - 6) = 0.9975$ and $h_8 = 0.9975\cdot\tanh(0.9455) = 0.9975\cdot 0.7377 = 0.7359$. Before the request $o_t = 0.0025$ and $h_t\approx 0.002$: the memory is in the cell, but the output gate hides it.
+
+The lab does not measure “success” by looking only at $h_T$ (a GRU that forgets still emits a number, that of the recent noise), but by **flipping the last flag and replaying the run**: $\Delta h_T$ is half the difference between the two outputs, with the sign of the flag. Here $\Delta h_T = 0.7357 \approx h_T$; with the forget valve closed it is almost $0$ even though $h_T$ is not.
+
+In the sensitivity chart, for the comparison plain RNN $h_t = \tanh(w\,h_{t-1} + 2v_t)$ the factor is $w(1-h_t^2)$; for the LSTM $f_t$; for the GRU $(1-z_t) + z_t(1-\tilde{h}_t^2)\,w_h\,r_t$, with $w_h = 1$ in the lab. At 30 steps with $\beta = 6$ and $w = 0.9$: RNN $3.1\cdot 10^{-12}$, LSTM $0.93$, GRU $0.96$. With $w = 1.5$ the RNN rises to $9.9\cdot 10^{-7}$; over the whole slider range the best value (near $w = 1.45$) is about $1.3\cdot 10^{-6}$, because a large weight pushes $\tanh$ into saturation, where $1-h^2$ is small. With $\beta = 3$ we have $f = \sigma(3) = 0.9526$ and the LSTM falls to $0.9526^{29} = 0.244$; with $\beta = 1$, $f = 0.7311$ and the value is $0.7311^{29} \approx 1.1\cdot 10^{-4}$.
+
+<Callout type="mistake">
+
+**Believing the LSTM solves the gradient problem by construction.** It makes it *solvable*: the LSTM has a path where the per-step factor is $f_t$ and the network can keep it close to 1, but it is not forced to. With $f = 0.95$, a value that looks “almost 1”, 29 steps leave $0.95^{29} = 0.23$, and 90 steps leave $0.95^{90} \approx 0.01$. If the network does not learn to keep $f_t$ high where needed (or if the indirect terms of the Jacobian amplify), even the LSTM forgets or explodes: *gradient clipping* (lesson 2.8) is used with LSTMs too.
+
+</Callout>
+
+<Callout type="mistake">
+
+**Confusing $\mathbf{h}_t$ with $\mathbf{c}_t$.** $\mathbf{c}_t$ is the internal memory, $\mathbf{h}_t$ is what the output gate lets out of it. In the lab, during the noise steps, $c_t\approx 0.95$ but $h_t\approx 0.002$: looking only at $h_t$ it would seem that the cell remembers nothing. In the GRU there is no such distinction: $\mathbf{h}_t$ is both memory and output.
+
+</Callout>
+
+## When things go wrong
+
+**Gates saturate.** The derivative of a sigmoid is $\sigma(1-\sigma)$, at most $1/4$ and nearly $0$ for gates that are very open or very closed, like those of the lab at $0.9975$ and $0.0025$ (there $\sigma' = 0.0025$). A saturated gate is stable but learns slowly: the gradient toward its weights is small.
+
+**The gradient can still explode.** The direct term is bounded by 1, but the full Jacobian contains matrices (deep-dive box), and LSTMs trained on long sequences still need clipping (lesson 2.8).
+
+**Memory has a practical ceiling.** Even with $f_t$ close to 1, a cell with $m$ units must compress the whole past into $m$ numbers. For very long sequences and very distant dependencies, an LSTM fades.
+
+**Computation is sequential.** The state $\mathbf{h}_t$ requires $\mathbf{h}_{t-1}$: the $T$ steps cannot be computed in parallel, and information between two distant positions must still cross many steps. Transformers (module 7, starting with self-attention, lesson 7.1) connect every pair of positions directly, with a path of length 1, and that is why they replaced LSTMs in most language tasks. LSTMs and GRUs remain in use where constant memory per step and streaming latency matter (on-device speech recognition, sensor time series, small models), and recurrent ideas have come back in recent compressed-state models. Lesson 5.3 will show how attention was born to relieve the bottleneck of the encoder-decoder architecture, built with cells of this kind.
+
+The [full lab](#lab) shows three situations. **Easy** (*The memory lane*): the flag reaches the end with $\beta = 6$; try flipping the sign, switching to the GRU and adding a second flag. **Medium** (*Close the forget valve*): lower $\beta$ and watch the memory fade ($\beta = 2$) and vanish ($\beta = -2$); with the GRU the output does not go to zero but no longer depends on the flag. **Hard** (*A long sequence*): at 30 steps the RNN is at $10^{-12}$ and the LSTM at $0.93$, until you close the valve a little.
+
+## Summary
+
+- A gated cell separates **keeping** from **computing**: the memory $\mathbf{c}_t$ is touched up, not rewritten, by $\mathbf{c}_t = \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\tilde{\mathbf{c}}_t$, and $\mathbf{h}_t = \mathbf{o}_t\odot\tanh(\mathbf{c}_t)$ is its visible part.
+- The three LSTM gates (forget, input, output) are sigmoids of $[\mathbf{h}_{t-1}, \mathbf{x}_t]$; the GRU has two gates (update and reset) and a single state, with $\mathbf{h}_t = (1-\mathbf{z}_t)\odot\mathbf{h}_{t-1} + \mathbf{z}_t\odot\tilde{\mathbf{h}}_t$.
+- The direct term of $\partial\mathbf{c}_t/\partial\mathbf{c}_{t-1}$ is $\operatorname{diag}(\mathbf{f}_t)$: no matrix, no $\tanh$. If $f_t$ stays close to 1 the product over many steps stays close to 1 (as in a residual connection, lesson 3.5); in a simple RNN it is a product of $w(1-h^2)$ and vanishes.
+- An $f_t$ only slightly below 1 is enough to forget: $0.95^{29}\approx 0.23$, $0.73^{29}\approx 10^{-4}$. The LSTM's advantage is that the network *can* keep $f_t$ close to 1, not that it always does.
+- Parameters: RNN $m(m+d+1)$, GRU $3m(m+d+1)$, LSTM $4m(m+d+1)$.
+- LSTM and GRU still compute sequentially and have a fixed-size memory: hence attention and Transformers (module 7).

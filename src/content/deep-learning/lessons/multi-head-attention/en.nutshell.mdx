@@ -1,0 +1,7 @@
+An **attention head** gives every word one single way of looking at the others. But understanding a word takes several things at once: who comes right before it, where the same word appeared already, where the sentence begins. One set of weights has to choose, and something gets lost. So the Transformer runs several heads in parallel: each one looks at the sentence in its own way, then the results are placed side by side and mixed into a single vector. This mechanism is called **multi-head attention**, and it does not cost more parameters than a single head, because each head works on a smaller slice of the numbers.
+
+<Example title="the reading group">
+
+Four friends read the same page of a novel, each with a highlighter and a job: one marks who has just spoken, one the words that repeat, one the start of each paragraph, one reads without preferences. The notebook is the same, split into four equal parts: more friends does not mean more paper. In the end they paste the four parts into one sheet and copy it out neatly. A single reader with a single highlighter would have to choose what to mark. In a Transformer every head is one of these readers and the neat copy is the output matrix.
+
+</Example>

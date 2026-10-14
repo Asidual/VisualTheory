@@ -1,0 +1,7 @@
+A **recurrent network** reads a sequence (words, sounds, measurements) one element at a time and carries a small memory along. The trouble is that at every step it rewrites the whole memory: after thirty steps, what was there at the start has almost vanished. **LSTM** and **GRU** fix this with **gates**: numbers between 0 and 1 that decide, at every step, how much of the memory to keep, how much new content to write, and how much to show. If the keep gate stays open, information crosses many steps almost intact.
+
+<Example title="the notebook">
+
+At the start of the evening someone gives you a code, then you chat for hours. If you try to hold it in your head, every new conversation nudges it a little, and by midnight it is gone. If you write it on a sheet of paper instead, you have three decisions to make: **what to write** (the code, not the chatter), **what to erase** (nothing, as long as you need it) and **when to read it back** (only when someone asks). An LSTM cell is that sheet with its three gates: one for writing, one for erasing, one for reading. The GRU is the version with fewer gates: a single one decides both how much to keep and how much to write.
+
+</Example>

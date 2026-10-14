@@ -1,0 +1,200 @@
+## Intuition
+
+In the previous lessons you met the pieces of a convolutional network: the filter that slides over the image (lesson 4.1), the pooling that shrinks the maps, and the chain convolution → ReLU → pooling → dense layer (lesson 4.3). Here you find them assembled into a **real** network: it has 5,994 numbers, it has already been trained, and it runs in your browser. You draw a digit and the network answers. Nothing is simulated.
+
+To understand the lab it helps to separate two phases in the life of a network:
+
+- **Training**: the network sees many examples with the right answer and adjusts its parameters $\boldsymbol{\theta}$ with gradient descent (lesson 2.2) and backpropagation (lesson 2.3), to make the loss $\mathcal{L}$ small (lesson 2.1). Here it was done once, before the page was published: 60,000 MNIST digits, 10 epochs, about two minutes on a laptop, with a NumPy script. Nothing is trained in the browser.
+- **Inference**: the parameters stay fixed and only the **forward pass** is computed, from the image to the ten scores. This is what the lab does when you draw, in plain TypeScript and without any machine-learning library: about 320,000 multiply-adds per digit, an instant for a computer.
+
+In the lab you see four things. Your drawing. The $28\times 28$ image that actually enters the network: it is not your drawing, it has been cropped, scaled and centerd (the section on preprocessing explains how). The ten probability bars. And the **feature maps** of every layer; clicking a map of the first layer shows the 25 weights of its filter.
+
+In the preview at the top of the page draw a digit and watch the bars. The rest of the lesson answers four questions: what does each layer compute? Why is the drawing touched up before it enters the network? What do the probabilities really say? And why does the network get it wrong, sometimes with great confidence, when the digit is unlike the ones it was trained on?
+
+<Callout type="notation">
+
+- $n$ is the side of a square image or map (in 4.1 it was $H = W = n$), $k$ the side of the kernel, $C$ the number of input channels and $C'$ the number of filters. Here $k = 5$ in both convolutions, with no padding and stride 1.
+- $\mathbf{X}\in\mathbb{R}^{28\times 28}$ is the input image, with pixels between 0 (black) and 1 (white). $\mathbf{A}^{(1)}$ and $\mathbf{A}^{(2)}$ are the maps after the convolution and the ReLU of the first and second layer; with a tilde, $\tilde{\mathbf{A}}^{(1)}$ and $\tilde{\mathbf{A}}^{(2)}$, the same maps after pooling. The superscript in parentheses numbers the layers, as in $\mathbf{W}^{(l)}$.
+- $\mathbf{f}\in\mathbb{R}^{256}$ is $\tilde{\mathbf{A}}^{(2)}$ flattened into a vector; $\mathbf{z}\in\mathbb{R}^{10}$ are the **scores** (*logits*), one per digit; $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ the probabilities; $\hat c$ the predicted digit and $c$ the true one, as in 2.1.
+- $\boldsymbol{\theta}$ is the vector of all 5,994 parameters; $\mathcal{L}$ the loss; $\eta$ the learning rate.
+- $(\bar x,\ \bar y)$ is the **center of mass** of the ink, in pixel coordinates that start at 0.
+
+</Callout>
+
+## Formalization
+
+The network has three layers with parameters and two pooling operations. The sizes follow the formula of 4.1 for a convolution without padding, $n - k + 1$:
+
+- **Input.** $\mathbf{X}$: one channel, $28\times 28$.
+- **Convolution 1.** $C' = 8$ filters $5\times 5$ on $C = 1$ channel. Side $28 - 5 + 1 = 24$; after the ReLU, $\mathbf{A}^{(1)}$ has shape $8\times 24\times 24$.
+- **Pooling 1.** Maximum over $2\times 2$ windows with stride 2: side $24/2 = 12$, $\tilde{\mathbf{A}}^{(1)}$ has shape $8\times 12\times 12$.
+- **Convolution 2.** $C' = 16$ filters; each looks at all $C = 8$ channels, so it has shape $8\times 5\times 5$. Side $12 - 5 + 1 = 8$; after the ReLU, $\mathbf{A}^{(2)}$ has shape $16\times 8\times 8$.
+- **Pooling 2.** Side $8/2 = 4$: $\tilde{\mathbf{A}}^{(2)}$ has shape $16\times 4\times 4$.
+- **Flatten.** The $16\cdot 4\cdot 4 = 256$ values become the vector $\mathbf{f}$, in channel, row, column order.
+- **Dense layer.** $\mathbf{z} = \mathbf{W}^{(3)}\mathbf{f} + \mathbf{b}^{(3)}$ with $\mathbf{W}^{(3)}\in\mathbb{R}^{10\times 256}$: ten scores.
+- **Softmax.** The scores become probabilities.
+
+Each convolutional layer applies the formula of 4.1, with all the input channels, and then the ReLU. For map $c'$ of the first or the second layer (here $X^{(c)}$ is channel $c$ of the layer's input: the image $\mathbf{X}$ for $l = 1$, $\tilde{\mathbf{A}}^{(1)}$ for $l = 2$):
+
+$$
+A^{(l)}_{c',\,ij} = \max\!\Big(0,\ b^{(l)}_{c'} + \sum_{c=1}^{C}\sum_{u=0}^{4}\sum_{v=0}^{4} K^{(l)}_{c',\,c,\,u,\,v}\;X^{(c)}_{i+u,\;j+v}\Big)
+$$
+
+Pooling takes the maximum of every non-overlapping $2\times 2$ window: $\tilde A_{c,\,ij} = \max\{A_{c,\,2i+a,\,2j+b} : a, b\in\{0, 1\}\}$. The ten probabilities are the **softmax** (lesson 2.1) of the scores, one for each digit $k = 0, \dots, 9$, and the predicted digit is the most probable one:
+
+$$
+p_k = \frac{e^{z_k}}{\sum_{j=0}^{9} e^{z_j}}, \qquad \hat c = \arg\max_k\, p_k
+$$
+
+During training each example with true digit $c$ costs $\ell = -\ln p_c$ (*cross-entropy*, lesson 2.1) and $\mathcal{L}$ is the mean of $\ell$ over the examples; the gradient with respect to the scores is $\mathbf{p} - \mathbf{y}$, with $\mathbf{y}$ the *one-hot* label, and backpropagation carries it all the way to the weights of the convolutions. Every step uses a mini-batch of 128 digits (lesson 2.4): $\lceil 60\,000/128\rceil = 469$ steps per epoch, 4,690 in total, with Adam (lesson 2.5), a learning rate that decreases along a cosine from $10^{-3}$ to $3\cdot 10^{-5}$ (lesson 2.6) and He initial weights (lesson 2.7).
+
+### The MNIST preprocessing
+
+The MNIST digits (LeCun, Cortes, Burges) are not plain scans: they were normalized. Each digit was fitted into a $20\times 20$ box keeping its aspect ratio, and the box was placed in a $28\times 28$ image so that the center of mass of the ink fell on the center. The network has only ever seen digits made like this. To draw with a mouse you must redo the same work, and this is what the lab does when preprocessing is on:
+
+1. **Crop.** Find the smallest rectangle that contains all the ink (a pixel counts as ink if it exceeds about 10% of the maximum brightness). Let $w\times h$ be its size.
+2. **Scale.** Bring the longer side to 20 pixels keeping the proportions, with a factor $s = 20/\max(w, h)$; the new sizes are $sw$ and $sh$ rounded. The resizing averages the area covered by each new pixel, so that thin strokes are not lost.
+3. **Center.** Paste the image in the middle of a $28\times 28$ canvas, compute the center of mass and translate by a **whole** number of pixels so that it lands on pixel 14.
+
+The center of mass of an image $I$ of $28\times 28$ pixels is the mean of the positions weighted by brightness:
+
+$$
+\bar x = \frac{\sum_{i,j} j\; I_{ij}}{\sum_{i,j} I_{ij}}, \qquad \bar y = \frac{\sum_{i,j} i\; I_{ij}}{\sum_{i,j} I_{ij}}
+$$
+
+The whole-pixel translation, in columns and in rows, is therefore
+
+$$
+\big(\operatorname{round}(14 - \bar x),\ \operatorname{round}(14 - \bar y)\big)
+$$
+
+The number 14 is not made up: the script that trains the network measures the center of mass of the 60,000 training digits and finds on average $(14.007,\ 13.996)$, with a standard deviation of $0.29$ in both directions. It is not the geometric center of the grid, which with indices from 0 to 27 would be 13.5: the data say 14. The same script also measures the longer side of the box: it is at most 20 pixels in all 60,000 digits and 20.0 on average.
+
+A numerical example of step 2. If the ink occupies $100\times 150$ pixels of the drawing, the longer side is 150 and $s = 20/150 = 0.1\overline{3}$. The width becomes $100\cdot 0.1\overline{3} = 13.\overline{3}$, that is 13 pixels, and the height 20. In the $28\times 28$ canvas the $13\times 20$ rectangle is pasted with its top-left corner at column $\lfloor(28 - 13)/2\rfloor = 7$ and row $\lfloor(28 - 20)/2\rfloor = 4$; then the whole-pixel translation fixes the center of mass.
+
+If you switch preprocessing off in the lab, the drawing is only reduced to $28\times 28$: every pixel of the network is the mean of a $10\times 10$ block of the drawing. On an MNIST digit nothing changes (it is already cropped and centerd); on your own drawing everything changes.
+
+<Callout type="insight">
+
+**Training and inference do different computations with the same numbers.** In training the weights change at every step and gradients are needed; in inference the weights are constant and the forward pass is enough. Drawing in the lab does not change a single one of the 5,994 parameters: if you draw a crooked 7 and the network gets it wrong, it does not learn from the mistake. To learn, it would have to take a training step again with the right answer.
+
+</Callout>
+
+## Derivation
+
+Four computations explain almost everything you see in the lab: how many parameters are needed (1), what a first-layer filter computes (2), what a 48% probability means (3), and why a shifted digit puts the network in trouble (4).
+
+### Step 1: sizes, parameters and cost
+
+A convolution with $C'$ filters $k\times k$ on $C$ channels has $C'(Ck^2 + 1)$ parameters, bias included (formula of 4.1). For the three layers:
+
+$$
+\underbrace{8\,(1\cdot 25 + 1)}_{\text{conv. 1}} = 208, \qquad \underbrace{16\,(8\cdot 25 + 1)}_{\text{conv. 2}} = 3216, \qquad \underbrace{10\cdot 256 + 10}_{\text{dense}} = 2570
+$$
+
+The sum is $208 + 3216 + 2570 = 5994$: all of the network's "knowledge". An MLP (lesson 1.3) with a single hidden layer of 256 units, $784\to 256\to 10$, would have $784\cdot 256 + 256 + 256\cdot 10 + 10 = 203\,530$, about 34 times more: weight sharing and the locality of the kernels (lesson 4.1) do the work.
+
+The cost of a forward pass is counted in multiply-adds. Every output of the first convolution needs 25 of them, and there are $8\cdot 24\cdot 24$ outputs; every output of the second needs $8\cdot 25 = 200$, and there are $16\cdot 8\cdot 8$; the dense layer does $10\cdot 256$:
+
+$$
+8\cdot 24\cdot 24\cdot 25 + 16\cdot 8\cdot 8\cdot 200 + 2560 = 115\,200 + 204\,800 + 2560 = 322\,560
+$$
+
+A little over three hundred thousand operations: this is why the lab recomputes everything at every mouse movement.
+
+One last number. The two poolings have stride 2 and the convolutions stride 1, so the cells of the final $4\times 4$ grid are 4 image pixels apart. The receptive field (lesson 4.2) of a final cell grows like this: 5 after the first convolution, 6 after the first pooling, $6 + 4\cdot 2 = 14$ after the second convolution, 16 after the second pooling. Every final cell looks at a $16\times 16$ square of pixels, and $16 + 3\cdot 4 = 28$: the four cells of a row cover exactly the width of the image.
+
+### Step 2: what a first-layer filter computes
+
+By lesson 4.1, an output of the first layer is a dot product between the kernel and the image patch, plus the bias, and then the ReLU lets only the positive values through:
+
+$$
+a = \max\!\big(0,\ \mathbf{k}^{\top}\mathbf{p} + b\big)
+$$
+
+The filter "lights up" when the patch $\mathbf{p}$ resembles the pattern of the weights enough to exceed the threshold $-b$. An example to do by hand: the $5\times 5$ kernel whose every row is $(-1,\ 0,\ 2,\ 0,\ -1)$, with bias $b = -1$. Its weights add up to zero, so it does not respond to uniform regions (lesson 4.1). We try it on five pieces of digit (1 = ink, 0 = background):
+
+- **Vertical stroke in the middle**, a column of five 1s in the central column: $\mathbf{k}^{\top}\mathbf{p} = 5\cdot 2 = 10$, after the bias and the ReLU $a = \max(0,\ 10 - 1) = 9$.
+- **Vertical stroke three pixels wide**, columns 1, 2 and 3: every row gives $0 + 2 + 0 = 2$, 10 in total as before, $a = 9$.
+- **Horizontal stroke** in the middle, a row of five 1s: it gives $-1 + 0 + 2 + 0 - 1 = 0$, so $a = \max(0,\ 0 - 1) = 0$.
+- **Vertical stroke on the left edge**, column 0: $5\cdot(-1) = -5$, $a = 0$.
+- **All ink**, twenty-five 1s: every row gives 0, so $a = 0$.
+
+The filter is selective: it loves a vertical stroke in the middle, whatever its thickness, and ignores horizontal strokes, strokes at the sides and uniform regions. On the activation map the output will be lit along the vertical strokes of the image.
+
+Real filters, however, are not so tidy. Nobody drew them: gradient descent found the values that reduce the loss, and there is no reason for them to be readable by a person. In the lab, clicking the eight maps of the first layer, you can read two of them without effort:
+
+- **Map 3** has 18 positive weights out of 25 and sums to 4.45: it responds to the *amount* of ink in the $5\times 5$ patch, and is almost a blurred copy of the digit.
+- **Map 2** has positive weights in the first two rows (sum $+2.3$) and negative ones in the last two (sum $-4.5$): it lights up where there is ink above and background below, for example at the lower end of a stroke.
+
+The other six are more confusing, and that is fine. Do not strain to name every filter: the network was not trained to be interpretable, but to reduce $\mathcal{L}$.
+
+### Step 3: what a difference of scores is worth
+
+From the definition of softmax, the denominator is the same for all digits and cancels in the ratio:
+
+$$
+\frac{p_i}{p_j} = \frac{e^{z_i}/\sum_m e^{z_m}}{e^{z_j}/\sum_m e^{z_m}} = e^{z_i - z_j}
+$$
+
+What matters is the **difference** between the scores, not the scores. Two facts follow.
+
+First: adding the same constant $a$ to all the scores leaves the probabilities unchanged, because $e^{z_k + a} = e^{a}\,e^{z_k}$ appears identically in numerator and denominator. This is the trick used to avoid overflow, by subtracting the maximum (lesson 2.1).
+
+Second: two bars level means two almost equal scores. In the lab's ambiguous digit (a 4 with a closed top) the scores are $z_9 = 3.239$ and $z_4 = 3.225$: the difference is $0.014$ and the ratio $e^{0.014}\approx 1.014$. The probabilities are 48.3% and 47.6%, and the other eight digits share the remaining 4% or so. For a clean digit, the sample 7 has $z_7 = 14.701$ against $1.187$ for the second-highest score: the difference is $13.5$ and the ratio is about $e^{13.5}\approx 7\cdot 10^5$, so $p_7 > 0.99999$. A high score *relative to the others* is all that is needed for a probability close to 1.
+
+Because the probabilities always add up to 1, the network has no "none of the ten" answer: facing a scribble it still gives its best choice among the ten digits, and it may give it with a high probability.
+
+### Step 4: why shifting the digit breaks the network
+
+By lesson 4.1, convolutions are translation equivariant: if the input moves by $s$ pixels, the maps move by $s$ pixels. Pooling, with stride 2, halves the distances: after two poolings the final maps have moved by about $s/4$ cells of the $4\times 4$ grid. One pixel of shift is a quarter of a cell, and the maximum over $2\times 2$ windows partly absorbs the difference; four pixels are one whole cell.
+
+The dense layer, however, is not equivariant: the weight $W^{(3)}_{k,\,(c,\,y,\,x)}$ is tied to cell $(y, x)$ of map $c$. If the digit moves by one cell, the activations land under weights meant for other positions, and the scores change. These are the numbers measured by the script on the 10,000 test digits, shifted to the right by $s$ pixels (the columns freed on the left stay black, what leaves on the right is lost):
+
+- $s = 0$: 98.77% correct
+- $s = 1$: 98.03%
+- $s = 2$: 95.34%
+- $s = 3$: 85.16%
+- $s = 4$: 62.35%
+- $s = 5$: 40.59%
+- $s = 6$: 27.07%
+
+With one or two pixels the loss is small; at four, one whole cell, the network is wrong more than once in three. This is a case of **distribution shift**: the examples the network is applied to do not resemble those it was trained on. Preprocessing is the simplest cure, because it brings the input back into the training distribution: with preprocessing on, the same digit shifted with the sliders gives exactly the same $28\times 28$ image, and therefore exactly the same probabilities (as long as the drawing does not leave the square).
+
+<Callout type="mistake">
+
+**A high probability is not a guarantee of correctness.** The softmax measures how much one score exceeds the others, not how much the input resembles what the network knows. In the *Hard* scenario of the lab a thin, off-center 2, with preprocessing off, gets "5" with 92.3%; with a thicker stroke, still off-center, the network becomes *more* confident (98.2%) and stays wrong. Probabilities are trustworthy only for inputs similar to the training ones.
+
+</Callout>
+
+## When the network is wrong
+
+How good is the network? On the 10,000 test digits, which it never saw during training (lesson 3.1), it gets **98.77%** right: 123 errors. Before training it was at 11.02%, barely above chance (10%); after the first epoch it was already at 96.70%. The accuracy on the training digits, measured during the last epoch, is 98.79%: the two values are almost equal, so there is no overfitting. Not all digits are alike: 0 is recognized in 99.69% of the cases, 6 only in 97.70% and 9 in 97.92%.
+
+The errors fall into two families. The first are the **truly ambiguous** digits, like the closed 4 that looks like a 9 or the 7 with a long vertical stroke that looks like a 1: the six ambiguous digits of the lab have two bars that together share more than 90% and, when they are close, the answer depends on a small difference of score (step 3). A human would hesitate as much as the network. The second family are the **out-of-distribution** inputs, like the shifted digit of step 4: here the network errs even when a person would have no doubt, and it does not notice.
+
+The feature maps show you *where* in the image each filter lights up, layer by layer. In the first-layer maps you recognize the shape of the digit, filtered in different ways. In the second-layer ones it is harder: each pixel looks at a $14\times 14$ patch of the input (receptive field) and has no simple interpretation. No map says "this is a 7": the decision is taken by the dense layer, which combines the final 256 activations with its 2,570 parameters.
+
+The three scenarios of the [full lab](#lab) follow this story. **Easy** (*A clean digit*): a digit like the training ones, with a bar at almost 100%; shift the digit and see that, with preprocessing, nothing changes. **Medium** (*An ambiguous digit*): two bars level, and a probability that measures the network's uncertainty. **Hard** (*Off-center, no preprocessing*): a wrong and confident answer, which is fixed by recentering the drawing. Use "Try it" and then draw your own digits: try a very small 1 in a corner, a huge 8 that fills the square, then the same digit with preprocessing off.
+
+<Callout type="deep-dive" title="The convolution as a single matrix product">
+
+The training script does not slide the kernel pixel by pixel: it builds the matrix of patches (*im2col*) and does one multiplication. In the first layer every output uses a $5\times 5$ patch, written as a row of 25 numbers; the $24\cdot 24 = 576$ positions give a matrix $\mathbf{P}\in\mathbb{R}^{576\times 25}$, and the 8 kernels, written as columns, a matrix $\mathbf{K}\in\mathbb{R}^{25\times 8}$. Then
+
+$$
+\mathbf{Y} = \mathbf{P}\mathbf{K} + \mathbf{1}\mathbf{b}^{\top}\in\mathbb{R}^{576\times 8}
+$$
+
+and every column, put back into $24\times 24$ shape, is a map. It is the same as the dot product of 4.1, computed for all positions and all filters at once; it is also why libraries can rely on very optimized matrix multiplications. In the second layer the patches are $8\cdot 25 = 200$ long and the kernel matrix is $200\times 16$. Backpropagation uses the transposes: the gradient of the weights is $\mathbf{P}^{\top}$ times the gradient of the outputs, as for a dense layer (lesson 2.3).
+
+</Callout>
+
+## Summary
+
+- The lab's network is a small CNN: $28\times 28\to$ convolution $5\times 5$ (8 filters) → ReLU → pooling → convolution $5\times 5$ (16 filters) → ReLU → pooling → 256 values → 10 scores → softmax. It has 5,994 parameters and costs about 320,000 multiply-adds per digit.
+- **Training** and **inference** are distinct phases: the weights are found once with gradient descent; in the browser only the forward pass is computed. Drawing does not change the weights.
+- The drawing must be brought to the MNIST format: crop, scale to 20 pixels on the longer side, center of mass in $28\times 28$. Without this step the digits lie outside what the network has seen.
+- The softmax gives $p_i/p_j = e^{z_i - z_j}$: two bars level mean two almost equal scores. A high probability says that one score exceeds the others, not that the input is familiar.
+- The feature maps show where each filter lights up; learned filters, unlike the hand-made one in the example, are often not readable.
+- Convolutions are translation equivariant, but the dense layer is not: shifting the digits by 4 pixels brings the accuracy down from 98.77% to 62.35%. The remedy is preprocessing or more varied training data (data augmentation, lesson 3.6).
+- On the 10,000 test digits the network is right 98.77% of the time, with 123 errors: some on truly ambiguous digits, others on out-of-distribution inputs.

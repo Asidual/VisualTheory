@@ -117,8 +117,12 @@ for (const lesson of lessons) {
         const sliders = lab.locator('input[type=range]');
         const total = await sliders.count();
         expect(total).toBeGreaterThanOrEqual(1);
+        // Pin each slider by its id: moving one slider may hide another (multi-head-attention hides the
+        // word slider when d_model is not the toy 8), which would shift positional indices.
+        const ids = await sliders.evaluateAll((els) => els.map((el) => el.id));
         for (let index = 0; index < total; index++) {
-          const slider = sliders.nth(index);
+          const slider = ids[index] ? lab.locator(`input[type=range][id="${ids[index]}"]`) : sliders.nth(index);
+          if ((await slider.count()) === 0) continue; // hidden by a slider moved earlier
           await expect(slider, `slider ${index + 1} needs an accessible name`).toHaveAccessibleName(/\S/);
           const text = async () => `${await slider.inputValue()}|${await slider.getAttribute('aria-valuetext')}`;
           for (const key of ['ArrowRight', 'ArrowLeft']) {

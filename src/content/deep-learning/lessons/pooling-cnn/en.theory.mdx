@@ -1,0 +1,179 @@
+## Intuition
+
+In lesson 4.1 a convolution turned an image into a **feature map**: almost as large as the image, with one number per position telling how much the kernel resembles the patch underneath. A real network produces many of them, one per kernel, and stacks them. This creates two problems.
+
+- **Too many numbers and too much precision.** Knowing that there is a vertical edge exactly at pixel $(6, 5)$ is of little use: to recognize a "1" it is enough to know that *somewhere nearby* there is a vertical stroke. If the network remembers the exact position, an image shifted by one pixel looks like a different image.
+- **A decision is needed at the end.** After so many maps somebody has to say "this is a 1, this is a 7": a list of scores, one per class.
+
+**Pooling** solves the first problem. It splits the map into non-overlapping windows, usually $2\times 2$, and summarizes each with one number: the **maximum** (*max pooling*, "is there a strong signal in this window?") or the **average** (*average pooling*, "how much signal is there on average?"). The map halves its side and has a quarter of the cells. Pooling has no weights to learn and works on each channel on its own.
+
+The second problem is solved by the final layer. Everything is **flattened** into a single vector and fed to a **fully connected layer** (the MLP layer of lesson 1.3), which produces a score for every class. The resulting design is the classic model of a convolutional network:
+
+- convolution, ReLU, pooling, repeated one or more times, while the resolution goes down and the channels go up;
+- flatten;
+- one or more fully connected layers;
+- softmax to turn the scores into probabilities.
+
+In the preview at the top of the page choose the pooling type and watch a $14\times 14$ map become $7\times 7$. In the full lab you walk through the whole pipeline stage by stage, hover over a pooled cell to see the window it comes from, shift the image by one pixel to see which values stay the same, and count the parameters of each layer, LeNet-5's too. One honest warning: the weights of the lab's final layer are built by hand, not trained. They are there to explain the flow; a really trained network comes in lesson 4.4.
+
+<Callout type="notation">
+
+- $n$, $k$, $p$, $s$ are as in lessons 4.1 and 4.2: input side, kernel side, padding and stride. Here the side of the pooling window is $q$ (in the lab $q = 2$) and the pooling stride is $s = q$.
+- The parenthesized superscript marks the **channel**, not the layer, as in lesson 4.1: $Y^{(c)}_{ij}$ is the map of channel $c$ after the convolution, with $c = 1, \dots, C'$ and $C'$ kernels. The indices $i, j$ start at 0.
+- $A^{(c)}_{ij} = \max(0, Y^{(c)}_{ij})$ is the map after the ReLU; $P^{(c)}_{ij}$ is the map after pooling, of side $H'$ and $W'$.
+- $\mathbf{f}$ is the flattened vector, of length $F = C'H'W'$. $\mathbf{W}$ and $\mathbf{b}$ are the weights and bias of the final layer, $m$ is the number of classes (the $K$ of lesson 2.1: here $m$ so as not to confuse it with the kernel $\mathbf{K}$), $\mathbf{z}$ are the scores (*logits*) and $\mathbf{p}$ the probabilities.
+- $|\boldsymbol{\theta}|$ is the total number of parameters.
+
+</Callout>
+
+## Formalization
+
+### Pooling
+
+Pooling with a $q\times q$ window and stride $s = q$ summarizes each window of the map $A^{(c)}$. **Max pooling** takes the maximum, **average pooling** the mean:
+
+$$
+P^{(c)}_{ij} = \max_{0\le u,v<q} A^{(c)}_{qi+u,\;qj+v}
+\qquad\text{or}\qquad
+P^{(c)}_{ij} = \frac{1}{q^2}\sum_{u=0}^{q-1}\sum_{v=0}^{q-1} A^{(c)}_{qi+u,\;qj+v}
+$$
+
+As for the convolution, the output side without padding is $\lfloor (n-q)/s\rfloor + 1$. With $q = s = 2$ and $n$ even it is $n/2$: the lab's $14\times 14$ map becomes $7\times 7$. The number of channels does not change, because each channel is treated on its own, and there are no parameters: weights, biases and kernels all live in the convolution.
+
+A numerical example. Take the $4\times 4$ map (already after the ReLU)
+
+$$
+\mathbf{A}=\begin{bmatrix}1&3&2&0\\4&2&1&1\\0&1&5&2\\2&0&3&4\end{bmatrix}
+$$
+
+With $q = 2$ the four windows are the four $2\times 2$ squares. The top-left window holds $1, 3, 4, 2$: the maximum is $4$ and the mean is $10/4 = 2.5$. Repeating for the other three windows:
+
+$$
+\max\text{-pool}(\mathbf{A})=\begin{bmatrix}4&2\\2&5\end{bmatrix},
+\qquad
+\text{avg-pool}(\mathbf{A})=\begin{bmatrix}2.5&1\\0.75&3.5\end{bmatrix}
+$$
+
+Max pooling keeps strong values, average pooling "dilutes" them with their neighbors. This is the behavior you see in the lab: in the *Easy* scenario an edge worth $3.2$ stays $3.2$ with the maximum and drops to $1.4$ with the average.
+
+An extreme case is **global average pooling**: the window is the whole map, so each channel becomes a single number, its mean,
+
+$$
+g^{(c)} = \frac{1}{H'W'}\sum_{i,j} A^{(c)}_{ij}
+$$
+
+For the map $\mathbf{A}$ above the sum of the sixteen values is $31$, so $g = 31/16 = 1.9375$.
+
+### From maps to a class
+
+After the last pooling all the cells of all the channels are laid out in a single vector (*flatten*), $\mathbf{f}\in\mathbb{R}^{F}$ with $F = C'H'W'$. The fully connected layer computes one score per class, and the softmax (lesson 2.1) turns them into probabilities:
+
+$$
+\mathbf{z} = \mathbf{W}\mathbf{f} + \mathbf{b},
+\qquad
+p_c = \frac{e^{z_c}}{\sum_{j=1}^{m} e^{z_j}}
+$$
+
+with $\mathbf{W}\in\mathbb{R}^{m\times F}$: as for any MLP layer (lesson 1.3) the parameters are $m(F+1)$. In the lab $C' = 3$, $H' = W' = 7$ and $m = 3$ classes: $F = 3\cdot 49 = 147$ and the shapes, stage by stage, are
+
+$$
+1\times16\times16 \;\to\; 3\times14\times14 \;\to\; 3\times14\times14 \;\to\; 3\times7\times7 \;\to\; 147 \;\to\; 3
+$$
+
+(input, convolution, ReLU, pooling, flatten, final layer). The parameters are $3\cdot(1\cdot 3^2 + 1) = 30$ in the convolution (three $3\times 3$ kernels with one bias each; the image has a single channel) and $3\cdot(147+1) = 444$ in the final layer, $474$ in all. Notice already where they sit: $444$ out of $474$ in the final layer, $93.7\%$.
+
+<Callout type="insight">
+
+Going through a classic CNN **the resolution goes down and the channels go up**: in LeNet-5 the side goes $28\to 14\to 10\to 5$ while the channels go $1\to 6\to 16$. Pooling cuts the cells per channel by a factor $q^2 = 4$ at each step; the number of kernels decides how many "different things" are looked at. A good sanity check for any network is to write the shape $C\times H\times W$ after every layer, exactly as you do for the matrices of an MLP.
+
+</Callout>
+
+### Counting parameters: LeNet-5
+
+LeNet-5 (LeCun and others, 1998) is the historical CNN for handwritten digits. Slightly different variants exist, so let us say right away **which one we use**: the one in *Dive into Deep Learning* (d2l.ai), that is a $28\times 28$ input with padding $p = 2$ (the same size as the original $32\times 32$), $2\times 2$ pooling with stride $2$ and no parameters, a C3 convolution connected to all 6 maps of S2, and an output made of a dense layer with 10 classes. With $5\times 5$ convolutions and $C_\text{in}$ input channels, a convolution with $C_\text{out}$ kernels has $C_\text{out}(C_\text{in}\cdot 25+1)$ parameters; a dense layer with $d_\text{out}$ outputs and $d_\text{in}$ inputs has $d_\text{out}(d_\text{in}+1)$.
+
+- C1, 6 kernels $5\times5$ on 1 channel: $6\cdot(25+1) = 156$ parameters, output $6\times28\times28$.
+- S2, $2\times2$ pooling: no parameters, output $6\times14\times14$.
+- C3, 16 kernels $5\times5$ on 6 channels: $16\cdot(6\cdot25+1) = 2416$ parameters, output $16\times10\times10$.
+- S4, $2\times2$ pooling: no parameters, output $16\times5\times5$.
+- Flatten: $16\cdot5\cdot5 = 400$ values.
+- F5, from 400 to 120: $120\cdot(400+1) = 48120$ parameters.
+- F6, from 120 to 84: $84\cdot(120+1) = 10164$ parameters.
+- Output, from 84 to 10: $10\cdot(84+1) = 850$ parameters.
+
+In total $156 + 2416 + 48120 + 10164 + 850 = 61706$ parameters. The two convolutions account for $156 + 2416 = 2572$ ($4.2\%$), the three dense layers for $59134$ ($95.8\%$); the 400-to-120 step alone accounts for $48120$, $78.0\%$ of the total. As in the lab's little network, **almost all the parameters sit in the layer that follows the flatten**.
+
+<Callout type="deep-dive" title="The LeNet-5 variants: why the numbers around do not agree">
+
+In the original paper: (1) S2 and S4 are not plain pooling, but a $2\times 2$ average multiplied by a coefficient and added to a bias, both trainable: $6\cdot 2 = 12$ and $16\cdot 2 = 32$ parameters. (2) C3 is not connected to all maps: a connection table makes the 16 maps see only some of the 6 of S2 (6 maps see 3 of them, 6 see 4, 3 see 4 non-contiguous ones, 1 sees all), so the parameters are $6\cdot(3\cdot25+1) + 6\cdot(4\cdot25+1) + 3\cdot(4\cdot25+1) + 1\cdot(6\cdot25+1) = 456 + 606 + 303 + 151 = 1516$ instead of $2416$. (3) C5 is a $5\times5$ convolution on 16 maps of size $5\times5$ that produces 120 maps of size $1\times1$: $120\cdot(16\cdot25+1) = 48120$, the same number as the dense layer F5. (4) The output is not a softmax but 10 RBF (*radial basis function*) units with 84 inputs each: $840$ values, fixed to $\pm 1$ and not trained. The trainable parameters are therefore $156 + 12 + 1516 + 32 + 48120 + 10164 = 60000$, the "about 60 thousand" found everywhere. Neither convention is wrong: you only have to say which one you use.
+
+</Callout>
+
+<Callout type="mistake">
+
+**Pooling does not make the network translation invariant.** It makes the output *almost* indifferent to shifts smaller than the window, and only if the maximum does not cross the border between two windows: in the lab, shifting the "1" by one pixel, with max pooling 20 values out of 38 stay the same, not all of them. With a shift equal to the window the pooled map moves by one cell instead of staying still. True invariance to larger shifts comes from stacking more layers and, above all, from data (lesson 3.6, *data augmentation*).
+
+</Callout>
+
+<Callout type="mistake">
+
+**"Pooling has no parameters, so it does not affect their number."** It certainly does: it decides how many inputs the next layer has. In the lab, removing the pooling takes the final layer from $444$ to $3\cdot(588+1) = 1767$ parameters, about 4 times more, because the maps are twice as wide in each direction. Another frequent error: forgetting the biases, which add 1 for each kernel and each neuron.
+
+</Callout>
+
+## Derivation
+
+We need four facts: when pooling makes the output insensitive to a small shift (1), how the gradient goes through pooling (2), what separates pooling from a strided convolution (3), and where the parameters sit, with the comparison between flatten and global average pooling (4).
+
+### Step 1: invariance to small shifts
+
+Let us start in one dimension. After the ReLU, a map has a single isolated activation of value $v>0$ at position $j$ and zero elsewhere. Max pooling with window $q$ divides the positions into blocks $\{0,\dots,q-1\}, \{q,\dots,2q-1\},\dots$: the activation falls in block $\lfloor j/q\rfloor$, and the output is $v$ in that block and $0$ in the others. Shifting the activation $d$ positions to the right, with $0\le d\le q$, the output does not change if and only if the new index falls in the same block:
+
+$$
+\left\lfloor \frac{j+d}{q}\right\rfloor = \left\lfloor \frac{j}{q}\right\rfloor
+\iff (j \bmod q) + d < q
+$$
+
+If the position stays in the same block the output is identical; otherwise the value $v$ moves to the neighboring cell. If $j \bmod q$ is uniform between $0$ and $q-1$, the fraction of positions for which the output does not change is $1 - d/q$. With $q = 2$ and $d = 1$ it is $1/2$: if column $j$ is even, going from $j$ to $j+1$ stays inside the block $\{j, j+1\}$; if it is odd it does not. In two dimensions, for shifts $d_x, d_y\le q$, the fractions multiply, $(1-d_x/q)(1-d_y/q)$: for $(1,1)$ and $q = 2$ it is $1/4$. For $d = q$ the value jumps by *exactly one cell*: $P'_{i+1} = P_i$ (same signal, translated map, at half the resolution).
+
+For an isolated activation average pooling too gives an output ($v/q$ in the same block) that does not change under the same conditions. The difference emerges with *wide* features, like edges. A vertical edge occupies in the ReLU map a band of $w = 2$ columns of amplitude $a$ (in the lab $a = 3.2$). A window touching the band with $c$ columns gives $a$ with the maximum and $a\cdot c/q$ with the average. If the band starts at an even column $j$, it sits entirely in one block: maximum $a$ and average $a$ in a single cell. After the shift by 1 the two columns end up in two different blocks, one in each: the maximum gives $a$ in *both* cells (one already was $a$, the other is new); the average gives $a/2$ in both (both change). With odd $j$ the reverse happens, with the same balance: the maximum always keeps one of the two active cells, the average none. This is the mechanism behind the lab's numbers: with the "1" shifted one pixel to the right, 20 values out of 38 stay the same with the maximum and only 3 out of 38 with the average (the image also has corners and a small flag, so the numbers are not exactly those of the one-band model).
+
+The general picture is therefore: pooling gives a **local** and **partial** tolerance to shifts, which depends on the alignment with the grid of windows. It is not invariance: an image shifted by 1 pixel can still change an output, and in unlucky cases the predicted class (in the lab, the diagonal shifted by $(1,1)$ stays "/" with the maximum but becomes "1" with the average).
+
+### Step 2: the gradient goes through pooling
+
+To train the network the gradient must flow backwards through pooling (lesson 2.3). Denote by $\bar{P}$ the gradient of the loss with respect to the output of a window, and by $\bar{A}_{uv}$ the one with respect to cell $(u,v)$ of the window. By the chain rule $\bar{A}_{uv} = \bar{P}\,\partial P/\partial A_{uv}$. For the maximum, $P = A_{u^*v^*}$ where $(u^*, v^*)$ is the position of the maximum, so the local derivative is $1$ at that position and $0$ elsewhere (with a tie, libraries pick one position). For the average $P = \frac{1}{q^2}\sum A_{uv}$ and the derivative is $1/q^2$ everywhere:
+
+$$
+\text{max:}\quad \bar{A}_{uv}=\begin{cases}\bar{P}&(u,v)=(u^*,v^*)\\0&\text{otherwise}\end{cases}
+\qquad
+\text{avg:}\quad \bar{A}_{uv}=\frac{\bar{P}}{q^2}
+$$
+
+With the window $\begin{bmatrix}1&3\\2&0\end{bmatrix}$ and $\bar{P} = 5$, max pooling sends $5$ to the cell holding the $3$ and $0$ to the other three; average pooling sends $5/4 = 1.25$ to each of the four. The gradient of max pooling is therefore *sparse*: only the winner of each window, and the piece of kernel that produced it, receives a learning signal. Before the pooling there is the ReLU, which lets the gradient through only where $Y>0$ ($\bar{Y} = \bar{A}\cdot[Y>0]$).
+
+### Step 3: average pooling is a strided convolution
+
+Average pooling is a special case of convolution. Take a $q\times q$ kernel with all weights equal to $1/q^2$ and apply it with stride $s = q$ to a single channel:
+
+$$
+Y_{ij} = \sum_{u,v=0}^{q-1} \frac{1}{q^2}\,A_{qi+u,\;qj+v} = P_{ij}
+$$
+
+which is exactly average pooling: a fixed filter, the same for everyone, with stride $q$. Max pooling instead is **not** a convolution, because it is not linear: with $\mathbf{a} = (1, 0)$ and $\mathbf{b} = (0, 1)$ we have $\max(\mathbf{a}+\mathbf{b}) = 1$ but $\max(\mathbf{a}) + \max(\mathbf{b}) = 2$. So pooling is a *downsampling* (resolution reduction) chosen in advance, while a **strided convolution** (lesson 4.2) is a *learned* downsampling. It costs parameters: to reduce 6 channels with a $2\times2$ kernel and stride 2, mixing the channels, you would need $6\cdot(6\cdot4+1) = 150$ parameters, and for 16 channels $16\cdot(16\cdot4+1) = 1040$. Many modern architectures use strided convolution in place of pooling (for example the "all-convolutional network" of Springenberg and others, 2015), others keep pooling for its simplicity and its tolerance to shifts.
+
+### Step 4: where the parameters sit
+
+A convolution with $C'$ kernels $k\times k$ on $C$ channels has $C'(Ck^2+1)$ parameters, **independent of the image size**. The final layer has $m(F+1)$ parameters with $F = C'H'W'$, hence **proportional to the area** of the map that precedes it. A pooling of side $q$ divides the area by $q^2$, and with it, almost, the number of parameters of the next layer (the "almost" is due to the biases). In the lab, with 3 kernels and 3 classes: without pooling $F = 588$ and $3\cdot589 = 1767$ parameters, with pooling $F = 147$ and $3\cdot148 = 444$; the ratio is $1767/444\approx 3.98$.
+
+Flatten has however a second cost: it keeps the position of every value, and in doing so it fixes the size of the input (a network trained on $28\times 28$ does not accept $32\times 32$ without changing the dense layer). The alternative is **global average pooling** (seen above): each channel becomes a single number and $F = C'$, independent of $H'$ and $W'$. In LeNet-5, replacing the flatten with global average pooling would mean going from $F = 400$ to $F = 16$: layer F5 would have $120\cdot(16+1) = 2040$ parameters instead of $48120$, that is $46080$ fewer. In exchange the network no longer knows *where* the features are, only *how much* they are present. The lab builds the weights of the final layer by comparing the position of the features with that of three prototypes: with global average pooling it could not tell one digit from another that uses the same strokes in different places.
+
+## Summary
+
+- **Pooling** summarizes each $q\times q$ window (stride $q$) with one number: the maximum or the mean. It has no parameters, works on each channel on its own and takes the side from $n$ to $\lfloor (n-q)/q\rfloor + 1$, that is $n/2$ for $q = 2$ and $n$ even. Example: the lesson's $4\times4$ map gives $\begin{bmatrix}4&2\\2&5\end{bmatrix}$ with the maximum and $\begin{bmatrix}2.5&1\\0.75&3.5\end{bmatrix}$ with the mean.
+- Max pooling keeps strong signals and discards the exact position inside the window; the average dilutes them but preserves the total. **Global average pooling** reduces each channel to one number.
+- Pooling gives a **partial and local** tolerance to small shifts (for $q = 2$ and an isolated activation, half of the positions leave the output unchanged after a shift of 1), not true invariance; with a shift equal to the window the map moves by one cell.
+- In backpropagation max pooling sends all the gradient to the position of the maximum, the average divides it by $q^2$. Average pooling is a fixed convolution with stride $q$; max pooling is not. A strided convolution is a downsampling that is learned, at the cost of parameters.
+- The classic CNN is convolution, ReLU, pooling (repeated, with the resolution going down and the channels going up), then flatten, a fully connected layer and softmax: $\mathbf{z} = \mathbf{W}\mathbf{f} + \mathbf{b}$, $p_c = e^{z_c}/\sum_j e^{z_j}$.
+- Parameters: convolution $C'(Ck^2+1)$, dense layer $m(F+1)$. In the lab's network $30 + 444 = 474$; in LeNet-5 (d2l.ai variant) $156 + 2416 + 48120 + 10164 + 850 = 61706$, with $95.8\%$ in the dense layers. In LeCun's original variant the trainable parameters are 60000.
+- Next step: a really trained CNN applied to a digit you draw, in lesson 4.4 (**Draw a digit**); the history of architectures after LeNet in lesson 4.5.

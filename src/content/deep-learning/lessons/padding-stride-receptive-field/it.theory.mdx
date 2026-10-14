@@ -1,0 +1,224 @@
+## Intuizione
+
+Nella lezione 4.1 (*La convoluzione*) il kernel scorreva sull'immagine e produceva una mappa più piccola: $(H-k+1)\times(W-k+1)$. Sembra un dettaglio, ma si accumula. Impilando dieci convoluzioni $3\times 3$ senza correzioni, una cifra $28\times 28$ diventa $8\times 8$, perché ogni strato toglie due righe e due colonne. Inoltre i pixel di bordo sono letti da poche finestre: in un angolo un pixel finisce in una sola finestra, uno al centro in nove.
+
+Tre «manopole» della convoluzione risolvono problemi diversi:
+
+- il **padding** (*padding*, riempimento) aggiunge un anello di zeri attorno all'ingresso. L'uscita non si rimpicciolisce e i pixel di bordo entrano in più finestre;
+- lo **stride** (*stride*, passo) fa saltare la finestra di $s$ celle invece di una. L'uscita è più piccola e costa meno da calcolare;
+- la **dilatazione** (*dilation*) distanzia di $d$ le celle lette dal kernel invece di tenerle adiacenti. Il kernel «vede» più lontano con gli stessi pesi.
+
+A queste si aggiunge una domanda che riguarda l'intera rete: quali pixel dell'ingresso influenzano una singola cella dell'uscita dopo più strati? È il **campo recettivo** (*receptive field*), il «quanto vede» di un'unità. Un neurone di un MLP (lezione 1.3) vede tutto l'ingresso; in una CNN un'unità vede solo una finestra, e la finestra cresce con la profondità, a un ritmo che dipende proprio da $k$, $s$ e $d$.
+
+Nell'anteprima in cima alla pagina cambia lo stride: la finestra salta di $s$ celle e l'uscita si accorcia. Il resto della lezione risponde a tre domande: quanto è grande l'uscita? Perché il padding conserva le informazioni di bordo? Quanto è grande il campo recettivo, e quando contiene dei buchi?
+
+<Callout type="notation">
+
+- $n$ è il lato dell'ingresso (immagine quadrata $n\times n$; per immagini $H\times W$ le formule valgono separatamente per righe e colonne, come nella 4.1), $k$ il lato del kernel, $p$ il **padding** (righe e colonne di zeri su *ciascun* lato), $s$ lo **stride**, $d$ la **dilatazione** ($d=1$ è la convoluzione normale).
+- $n_{\text{out}}$ è il lato dell'uscita; $k_{\text{eff}}=d(k-1)+1$ è il lato del kernel **efficace** (*effective kernel*), cioè l'estensione occupata dai $k$ pesi.
+- Per una pila di $L$ strati, $l=1,\dots,L$ numera gli strati e $l=0$ è l'ingresso. Qui $l$ è un pedice di strato (non una posizione di pixel come $i,j$ nella 4.1): $k_l$, $s_l$, $d_l$ sono i parametri dello strato $l$.
+- $r_l$ è il **campo recettivo** di un'unità dello strato $l$, misurato in pixel dell'ingresso lungo un asse; $j_l$ è il **salto** (*jump*), la distanza in pixel dell'ingresso tra due unità vicine dello strato $l$. Per l'ingresso, $r_0=1$ e $j_0=1$.
+- $\lfloor x\rfloor$ è la parte intera inferiore (*floor*): $\lfloor 14.5\rfloor=14$ e $\lfloor -0.5\rfloor=-1$.
+
+</Callout>
+
+## Formalizzazione
+
+### La dimensione dell'uscita
+
+Prendiamo un ingresso $n\times n$, un kernel $k\times k$, $p$ righe e colonne di zeri su ciascun lato, stride $s$ e dilatazione $d$. Il lato dell'uscita è
+
+$$
+n_{\text{out}} = \left\lfloor \frac{n + 2p - d(k-1) - 1}{s} \right\rfloor + 1
+$$
+
+e la mappa è $n_{\text{out}}\times n_{\text{out}}$. La formula ha senso se $n+2p\ge d(k-1)+1$, cioè se il kernel efficace entra almeno una volta nell'ingresso con il padding. Altrimenti l'uscita è vuota: nel laboratorio una combinazione così viene spiegata, non nascosta. Il numero di canali non compare: decide quanti pesi servono, non quanto è grande la mappa.
+
+Per $p=0$, $s=1$, $d=1$ la formula dà $n-k+1$, la dimensione vista nella lezione 4.1. Un esempio con tutte le manopole: ingresso $32$, $k=5$, $s=2$, $p=1$, $d=1$:
+
+$$
+n_{\text{out}} = \left\lfloor \frac{32 + 2 - 5}{2} \right\rfloor + 1 = \lfloor 14.5\rfloor + 1 = 14 + 1 = 15
+$$
+
+### Padding: «valid», «same», «full»
+
+Tre scelte hanno un nome, perché sono le più usate:
+
+- **valid** (*valid*): $p=0$. La finestra sta sempre dentro l'immagine e l'uscita si restringe di $d(k-1)$ per asse: con $d=1$ è $n-k+1$.
+- **same** (*same*): il padding che, con $s=1$, mantiene $n_{\text{out}}=n$. Si ottiene con $p=d(k-1)/2$; per $d=1$ vuol dire $p=1$ per $k=3$, $p=2$ per $k=5$, $p=3$ per $k=7$. Se $d(k-1)$ è dispari (per esempio un kernel di lato pari con $d=1$) gli zeri non si dividono in modo simmetrico tra i due lati: è una delle ragioni per cui i kernel hanno quasi sempre lato dispari.
+- **full** (*full*): $p=k-1$ (con $d=1$). L'uscita è più grande dell'ingresso, $n+k-1$, e ogni pixel viene letto da $k$ finestre per asse.
+
+Gli zeri sono la scelta più comune; esistono anche padding che ripetono o riflettono i pixel di bordo, per non introdurre valori artificiali.
+
+### Stride
+
+Con stride $s$ la finestra si sposta di $s$ celle e l'uscita ha circa $n/s$ celle per lato. Con il padding «same» il valore esatto è $n_{\text{out}}=\lceil n/s\rceil$ (lo dimostriamo nella Derivazione). Il numero di posizioni da calcolare scende di circa $s^2$: con $n=32$, $k=5$, $p=1$ si passa da $30\times 30=900$ posizioni con $s=1$ a $15\times 15=225$ con $s=2$, quattro volte di meno. Uno stride $2$ è quindi un modo per ridurre la risoluzione *imparando* il filtro; la lezione 4.3 lo confronta con il pooling.
+
+Se $s>k_{\text{eff}}$ la finestra salta anche celle interne dell'ingresso, che nessuna posizione legge: è raro e di solito indesiderato.
+
+### Dilatazione
+
+Con dilatazione $d$ i $k$ pesi di ogni asse leggono celle distanti $d$ tra loro. Il kernel efficace occupa
+
+$$
+k_{\text{eff}} = d(k-1) + 1
+$$
+
+celle per asse, ma i pesi restano $k^2$ e le moltiplicazioni per posizione restano $k^2$. Con $k=3$: $d=1$ dà $k_{\text{eff}}=3$, $d=2$ dà $5$, $d=4$ dà $9$. In due dimensioni il kernel $3\times 3$ con $d=4$ occupa un quadrato $9\times 9$ ma legge solo 9 delle sue 81 celle. Nella formula dell'uscita $k_{\text{eff}}$ prende il posto di $k$: $d(k-1)+1=k_{\text{eff}}$.
+
+<Callout type="insight">
+
+**Stride e dilatazione allargano in modi diversi.** Lo stride cambia *dove* si mette la finestra (posizioni più rade: uscita più piccola). La dilatazione cambia *come* è fatta la finestra (celle più distanti: con il padding giusto l'uscita resta grande quanto l'ingresso). Il campo recettivo cresce con entrambi, ma solo la dilatazione lo fa senza perdere risoluzione.
+
+</Callout>
+
+<Callout type="mistake">
+
+**Usare $k$ al posto di $k_{\text{eff}}$.** Con $n=32$, $k=3$, $p=1$, $s=1$ e $d=2$ l'uscita è $\lfloor(32+2-4-1)/1\rfloor+1=30$, non $32$: il kernel efficace è $5\times 5$ e per mantenere la dimensione servirebbe $p=2$. Un altro errore frequente è arrotondare per eccesso: la formula usa la parte intera *inferiore*, e le celle dell'avanzo (quando il numeratore non è un multiplo di $s$) restano fuori da ogni finestra.
+
+</Callout>
+
+### Campo recettivo e salto
+
+Il campo recettivo $r_l$ è l'estensione, in pixel dell'ingresso lungo un asse, dei pixel che possono influenzare un'unità dello strato $l$. Il salto $j_l$ è la distanza in pixel dell'ingresso tra due unità vicine dello strato $l$. Partendo da $r_0=1$ e $j_0=1$ (un pixel vede solo sé stesso, e i pixel sono adiacenti):
+
+$$
+r_l = r_{l-1} + (k_l-1)\,d_l\,j_{l-1}, \qquad j_l = j_{l-1}\,s_l
+$$
+
+Il salto è il prodotto degli stride: $j_l=s_1s_2\cdots s_l$. In forma chiusa, $r_L=1+\sum_{l=1}^{L}(k_l-1)\,d_l\,j_{l-1}$: ogni strato aggiunge $(k_l-1)\,d_l$ passi, ciascuno lungo quanto il salto già accumulato. Per questo uno stride messo presto fa crescere il campo più in fretta di uno messo tardi. La formula è la stessa per righe e colonne, quindi in due dimensioni il campo è un quadrato $r_L\times r_L$.
+
+Due casi limite aiutano a farsi un'idea:
+
+- **Nessuno stride, nessuna dilatazione**: $r_L=1+L(k-1)$, una crescita *lineare*. Con $k=3$ è $2L+1$: per un campo di almeno $224$ pixel (il lato di un'immagine tipica) servono $112$ strati.
+- **Salto che raddoppia** (stride $2$ in ogni strato, oppure dilatazioni $1,2,4,\dots$ con $s=1$), con $k=3$: $r_L=2^{L+1}-1$, una crescita *esponenziale*. Bastano $L=7$ strati per superare $224$ ($r_7=255$).
+
+### Un esempio con i numeri
+
+Tre strati con padding $p_1=1$, $p_2=1$, $p_3=2$ su un ingresso $32$:
+
+- strato 1: $k_1=3$, $s_1=1$, $d_1=1$;
+- strato 2: $k_2=3$, $s_2=2$, $d_2=1$;
+- strato 3: $k_3=3$, $s_3=1$, $d_3=2$.
+
+Le dimensioni seguono la formula dell'uscita strato per strato:
+
+$$
+n_1=\left\lfloor\frac{32+2-2-1}{1}\right\rfloor+1=32,\quad
+n_2=\left\lfloor\frac{32+2-2-1}{2}\right\rfloor+1=\lfloor 15.5\rfloor+1=16,\quad
+n_3=\left\lfloor\frac{16+4-4-1}{1}\right\rfloor+1=16
+$$
+
+Il campo recettivo e il salto seguono la ricorsione:
+
+$$
+\begin{aligned}
+r_1&=1+2\cdot 1\cdot 1=3, & j_1&=1\\
+r_2&=3+2\cdot 1\cdot 1=5, & j_2&=2\\
+r_3&=5+2\cdot 2\cdot 2=13, & j_3&=2
+\end{aligned}
+$$
+
+Una cella della mappa finale $16\times 16$ dipende quindi da un quadrato $13\times 13$ dell'immagine originale $32\times 32$, e due celle vicine della mappa finale sono a $j_3=2$ pixel di distanza. Nel terzo strato la dilatazione $d_3=2$ agisce su unità distanti $j_2=2$ pixel, quindi i suoi pesi leggono celle a $d_3\,j_2=4$ pixel l'una dall'altra: è il termine $2\cdot 2\cdot 2=8$ che si somma a $r_2=5$.
+
+<Callout type="mistake">
+
+**Il campo recettivo non è la somma dei kernel.** Tre strati $3\times 3$ senza stride hanno $r_3=1+3\cdot 2=7$, non $9$: ogni strato aggiunge $k-1$, perché le finestre vicine si sovrappongono. E lo stride di uno strato non ingrandisce il *suo* campo, ma quello degli strati che vengono dopo: tre strati $3\times 3$ con stride $2$ nel primo hanno $r_3=11$, con stride $2$ nell'ultimo $r_3=7$.
+
+</Callout>
+
+## Derivazione
+
+Giustifichiamo in cinque passi la formula dell'uscita (1), la dimensione con il padding «same» (2), il ruolo del padding sui bordi (3), la ricorrenza del campo recettivo (4) e, per finire, l'effetto della dilatazione e dei buchi, con uno sguardo al campo recettivo *effettivo* (5).
+
+### Passo 1: contare le posizioni della finestra
+
+Le righe e le colonne sono indipendenti, quindi ragioniamo su un solo asse. Con il padding la riga ha $n+2p$ celle, numerate da $0$. Una finestra che parte alla cella $a$ legge le celle $a,\ a+d,\ \dots,\ a+d(k-1)$; l'ultima deve stare nella riga:
+
+$$
+a + d(k-1) \le n+2p-1 \iff a \le N, \qquad N := n+2p-d(k-1)-1
+$$
+
+Con stride $s$ le partenze possibili sono $a=0,\ s,\ 2s,\ \dots,\ ts$ con $ts\le N$. Se $N\ge0$ il valore massimo è $t=\lfloor N/s\rfloor$ e le posizioni sono $t+1$:
+
+$$
+n_{\text{out}}=\left\lfloor\frac{N}{s}\right\rfloor+1
+$$
+
+che è la formula. Se $N<0$ non entra nessuna finestra: $\lfloor N/s\rfloor\le-1$, la formula dà un valore $\le 0$ e l'uscita è vuota (nel laboratorio si disegna zero celle e si mostra il valore della formula). In due dimensioni la finestra si muove in modo indipendente su righe e colonne, quindi le posizioni sono $n_{\text{out}}^2$.
+
+Se $N$ non è un multiplo di $s$ resta un **avanzo**: l'ultima finestra termina alla cella $s\lfloor N/s\rfloor+d(k-1)$, e dopo di essa rimangono $N-s\lfloor N/s\rfloor=N \bmod s$ celle che nessuna finestra legge. Gli ultimi $p$ elementi della riga sono zeri di padding, quindi i pixel *veri* ignorati sono $\max(0,\ (N\bmod s)-p)$. Per $n=32$, $k=5$, $s=2$, $p=1$: $N=29$, $N\bmod 2=1$, $p=1$, quindi l'unica cella non letta è l'ultimo zero e non si perde nessun pixel vero. Per $n=8$, $k=3$, $s=2$, $p=0$: $N=5$, avanzo $1$, e l'ultima colonna e l'ultima riga di pixel veri non vengono mai lette; l'uscita è $\lfloor5/2\rfloor+1=3$.
+
+### Passo 2: «same» e stride
+
+Con $s=1$ la formula diventa $n_{\text{out}}=n+2p-d(k-1)$, che vale $n$ se e solo se $2p=d(k-1)$, cioè $p=d(k-1)/2$ (intero se $k$ è dispari). Con questo padding e uno stride $s$ qualsiasi si ha $N=n-1$, quindi
+
+$$
+n_{\text{out}}=\left\lfloor\frac{n-1}{s}\right\rfloor+1=\left\lceil\frac{n}{s}\right\rceil
+$$
+
+L'ultima uguaglianza vale per ogni intero $n\ge1$: scrivendo $n=qs+\rho$ con $1\le\rho\le s$, si ha $\lceil n/s\rceil=q+1$ e $\lfloor(n-1)/s\rfloor=\lfloor(qs+\rho-1)/s\rfloor=q$, perché $0\le\rho-1\le s-1$. Con $n=25$ e $s=2$ si ottiene $13$, con $n=32$ e $s=2$ si ottiene $16$.
+
+### Passo 3: perché il padding conserva i bordi
+
+Contiamo quante finestre contengono un dato pixel, su una riga con $s=1$, $d=1$. Il pixel $x$ (numerato da $0$) occupa la cella $x+p$ della riga con padding; le finestre partono da $a=0,\dots,n+2p-k$. La finestra $a$ contiene la cella $x+p$ se $a\le x+p\le a+k-1$, cioè se $x+p-k+1\le a\le x+p$. Per il pixel di bordo $x=0$ e $p\le k-1$ il limite sinistro è $\le0$, quindi $a$ va da $0$ a $p$ (nell'ipotesi $n+p\ge k$): sono $p+1$ finestre. Per un pixel lontano dai bordi sono $k$. In due dimensioni i conteggi dei due assi si moltiplicano: il pixel d'angolo è in $(p+1)^2$ finestre, uno interno in $k^2$. Con $k=3$:
+
+$$
+p=0:\ 1\text{ finestra},\qquad p=1:\ 4\text{ finestre},\qquad p=2:\ 9\text{ finestre},\qquad \text{pixel interno: } 9
+$$
+
+Su una riga di $5$ pixel e $k=3$ i conteggi pixel per pixel sono $(1,2,3,2,1)$ con $p=0$ e $(2,3,3,3,2)$ con $p=1$. Il padding non rende il bordo *uguale* al centro (serve $p=k-1$, il padding «full»), ma impedisce che i pixel di bordo contino così poco da sparire dopo pochi strati.
+
+C'è un secondo effetto, geometrico. Senza padding la finestra $(i,j)$ è centrata sul pixel $(i+\tfrac{k-1}{2},\ j+\tfrac{k-1}{2})$: nessuna uscita è centrata sul bordo, e un oggetto che tocca il margine dell'immagine non ha mai un'uscita «sua». Con $p=(k-1)/2$ la finestra $(i,j)$ è centrata esattamente sul pixel $(i,j)$, bordo compreso, e la mappa resta allineata all'immagine. Il prezzo è che gli zeri non sono informazione: un'uscita d'angolo con $k=3$ legge $4$ pixel veri su $9$ (gli altri cinque sono zeri). Gli strati successivi possono sfruttare la presenza degli zeri per capire dove si trova il bordo.
+
+### Passo 4: la ricorrenza del campo recettivo
+
+Dimostriamo $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$ per induzione, su un asse. Per $l=0$ vale $r_0=1$, $j_0=1$.
+
+Sia vero per lo strato $l-1$: ogni unità di quello strato ha un campo di $r_{l-1}$ pixel, e due unità vicine distano $j_{l-1}$ pixel dell'ingresso. Un'unità dello strato $l$ legge $k_l$ unità dello strato $l-1$, distanziate di $d_l$ posizioni di quello strato, cioè di $d_l\,j_{l-1}$ pixel. Le unità lette più lontane tra loro sono la prima e l'ultima, a distanza $\Delta=(k_l-1)\,d_l\,j_{l-1}$ pixel. Se il campo della prima copre i pixel da $a$ a $a+r_{l-1}-1$, quello dell'ultima copre da $a+\Delta$ a $a+\Delta+r_{l-1}-1$, e l'unione si estende da $a$ a $a+\Delta+r_{l-1}-1$: sono $\Delta+r_{l-1}$ pixel. Questo è $r_l$.
+
+Per il salto: due unità vicine dello strato $l$ partono da posizioni dello strato $l-1$ distanti $s_l$ unità, cioè $s_l\,j_{l-1}$ pixel, quindi $j_l=s_l\,j_{l-1}$. Il campo recettivo non dipende dal padding: gli zeri non cambiano quali celle reali sono lette (cambiano solo, ai bordi, quante delle celle lette sono reali).
+
+### Passo 5: dilatazione e buchi
+
+$r_l$ misura l'*estensione*, non quanti pixel contribuiscono. Chiamiamo $S_l$ l'insieme degli scostamenti, in pixel dell'ingresso, dei pixel che influenzano un'unità dello strato $l$. Per quanto visto nel passo 4, l'unità legge $k_l$ unità a distanza $\delta_l=d_l\,j_{l-1}$ pixel una dall'altra, ognuna con il proprio insieme $S_{l-1}$:
+
+$$
+S_l=\bigcup_{u=0}^{k_l-1}\big(S_{l-1}+u\,\delta_l\big),\qquad S_0=\{0\}
+$$
+
+Se $S_{l-1}$ è un intervallo di $r_{l-1}$ pixel consecutivi e $\delta_l\le r_{l-1}$, le $k_l$ copie traslate si sovrappongono o si toccano e $S_l$ è ancora un intervallo: nessun buco. Questa condizione è sufficiente, non necessaria.
+
+Con $k=3$ e dilatazioni $d=1,2,4$ (senza stride) si ha $\delta=1,2,4$ e $r_{l-1}=1,3,7$: la condizione vale a ogni strato e gli $r_3=15$ pixel contribuiscono tutti. Con $d=2,2,2$ già al primo strato $\delta_1=2>r_0=1$: $S_1=\{0,2,4\}$ ha un buco, e poiché ogni strato successivo trasla di multipli di $2$, $S_3=\{0,2,4,6,8,10,12\}$: solo $7$ pixel dei $r_3=13$ contribuiscono, quelli con la stessa parità. È l'**effetto griglia** (*gridding*): l'uscita ignora metà dei pixel nel suo campo. Cambiando l'ultimo strato in $d=1$ si ottiene $S_3=S_2+\{0,1,2\}=\{0,\dots,10\}$, intervallo pieno con $r_3=11$: la condizione non era necessaria, perché i buchi di $S_2$ sono larghi $1$ e i tre pesi dell'ultimo strato li riempiono.
+
+Nel laboratorio queste tre pile si provano con gli esempi guidati dello scenario *Difficile*.
+
+<Callout type="deep-dive" title="Il campo recettivo effettivo è più piccolo di r">
+
+Anche senza buchi, i pixel nel campo non pesano allo stesso modo. Prendiamo una riga, tre strati con kernel $(1,1,1)$ e $s=1$, $d=1$ (tutti i pesi uguali, per semplicità). Il contributo di ogni pixel dell'ingresso all'uscita è la convoluzione dei tre kernel, cioè i coefficienti di $(1+x+x^2)^3$:
+
+$$
+(1,\ 3,\ 6,\ 7,\ 6,\ 3,\ 1), \qquad \text{somma } 27
+$$
+
+Il pixel centrale pesa $7/27\approx 0.26$, quelli ai due estremi del campo $1/27\approx 0.04$: sette volte meno. La varianza di una posizione scelta con questi pesi è $\sum_x w_x x^2/27=54/27=2$, cioè $3\cdot\tfrac23$ (ogni strato aggiunge la varianza $\tfrac23$ del kernel uniforme su $\{-1,0,1\}$), quindi la deviazione standard è $\sqrt2\approx1.41$ pixel, mentre il campo si estende per $\pm3$. In generale la deviazione standard cresce come $\sqrt{L}$ mentre il campo teorico cresce come $L$: la parte che pesa davvero è molto più stretta di $r$. Con pesi appresi il quadro è meno regolare, ma l'effetto è noto in letteratura come *campo recettivo effettivo* ed è una ragione per cui $r$ è un limite superiore, non una misura di «quanto vede» la rete.
+
+</Callout>
+
+## Il laboratorio e le reti
+
+Il laboratorio ha due viste. *Una convoluzione* mostra l'ingresso con l'anello di zeri, i $k\times k$ punti letti dal kernel (distanziati di $d$) e l'uscita che si riempie posizione per posizione; sotto, la formula $n_{\text{out}}$ con i tuoi numeri e, se la combinazione non entra esattamente o produce un'uscita vuota, il motivo. *Pila di strati* disegna una riga per strato e, cliccando una cella dell'ultimo strato, evidenzia da quali celle dipende fino all'ingresso, con $r$, $J=j_L$ e il numero di pixel *viste* e di *buchi*. Per semplicità ogni strato della pila usa il padding «same» $p=d(k-1)/2$ con $k$ dispari.
+
+I tre scenari seguono la lezione. *Facile*: il padding «same» e i suoi limiti (passo 1 e 2). *Medio*: lo stride dimezza l'uscita e fa crescere più in fretta il campo, a seconda dell'ordine degli strati (passo 4). *Difficile*: la dilatazione allarga il campo senza pesi aggiuntivi, ma può lasciare buchi (passo 5).
+
+Una rete moderna è una pila di questi strati, con un'attivazione (lezione 1.2) dopo ogni convoluzione. Il campo recettivo guida le scelte di progetto: per riconoscere un oggetto grande come tutta l'immagine, almeno l'ultimo strato deve avere un campo di quella dimensione. Con kernel $3\times 3$ e senza stride servirebbero $112$ strati per arrivare a $224$ pixel; reti così profonde si addestrano grazie alle connessioni residue (lezione 3.5), ma conviene anche crescere più in fretta con stride e pooling (lezione 4.3) o con dilatazioni, come fanno le reti per segmentazione e per l'audio. L'architettura completa di una CNN è il tema della lezione 4.3; nella 4.4 vedrai le mappe intermedie di una piccola CNN su una cifra disegnata da te.
+
+## Riepilogo
+
+- La dimensione dell'uscita è $n_{\text{out}}=\lfloor(n+2p-d(k-1)-1)/s\rfloor+1$, uguale per righe e colonne; per $n=32$, $k=5$, $s=2$, $p=1$ vale $15$. Se $n+2p<d(k-1)+1$ l'uscita è vuota.
+- **Valid**: $p=0$, la mappa si restringe di $d(k-1)$. **Same**: $p=d(k-1)/2$ ($k$ dispari) mantiene la dimensione con $s=1$ e dà $\lceil n/s\rceil$ con stride $s$. Quando $n+2p-d(k-1)-1$ non è un multiplo di $s$ restano celle non lette.
+- Il padding non aggiunge informazione: conserva i bordi. Un pixel d'angolo passa da $1$ a $(p+1)^2$ finestre, e le uscite restano allineate ai pixel dell'immagine.
+- Lo stride riduce l'uscita di circa $s$ per asse e i calcoli di circa $s^2$. La dilatazione porta il kernel efficace a $d(k-1)+1$ senza nuovi pesi.
+- Il campo recettivo segue $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$ e $j_l=j_{l-1}s_l$: cresce linearmente senza stride, esponenzialmente se il salto raddoppia. Tre strati $3\times 3$: $r=7$; stride $2$ nel primo strato: $r=11$; dilatazioni $1,2,4$: $r=15$.
+- $r$ è un'estensione: con dilatazioni mal scelte (per esempio $2,2,2$) solo $7$ dei $13$ pixel nel campo contribuiscono (effetto griglia), e il campo effettivo è comunque più stretto di $r$.
+- Prossimo passo: **pooling e architettura CNN completa** (lezione 4.3).

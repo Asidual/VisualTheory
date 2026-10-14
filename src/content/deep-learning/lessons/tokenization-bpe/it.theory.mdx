@@ -1,0 +1,161 @@
+## Intuizione
+
+Un word embedding (lezione 6.1) associa un vettore a ogni elemento di un vocabolario. Ma che cosa è un «elemento»? Una rete riceve numeri interi, non testo: prima di tutto la frase va tagliata in pezzi, e a ogni pezzo va dato un numero. I pezzi si chiamano **token** (*token*). Ci sono due scelte ovvie, entrambe cattive.
+
+- **Tagliare in lettere.** Il vocabolario è minuscolo (un centinaio di simboli), nessuna parola è «sconosciuta», ma le sequenze diventano lunghissime: «tokenizzazione» sono 14 token. Il costo della self-attention (lezione 7.1) cresce come il quadrato della lunghezza, e ogni lettera da sola porta pochissimo significato.
+- **Tagliare in parole.** Le sequenze sono corte, ma serve una voce per ogni forma: *walk*, *walks*, *walked*, *walking*… sono quattro righe di una tabella di embedding già enorme. E le parole che il vocabolario non contiene (nomi, errori di battitura, parole nuove) non si possono scrivere: si buttano in un unico token «sconosciuto» che cancella l'informazione.
+
+La soluzione sta nel mezzo: i **sotto-parola** (*subword*). Le parole frequenti sono un token solo; le rare si spezzano in pezzi frequenti, e in caso estremo in lettere, così che *qualunque* testo si può scrivere. Resta da decidere *quali* pezzi tenere, e qui entra il **BPE** (*byte-pair encoding*, «codifica a coppie di byte»): invece di scegliere a mano, lo si lascia imparare dai dati. Si parte dalle lettere e si ripete una sola mossa: **trova la coppia di simboli adiacenti più frequente nel testo e incollala in un simbolo nuovo.** Dopo $k$ ripetizioni il vocabolario ha $k$ pezzi in più, e i pezzi più utili sono nati per primi.
+
+Nell'anteprima in cima alla pagina muovi $k$: le parole del corpus classico di Sennrich si ricompongono passo dopo passo, e il totale dei token scende. Il resto della lezione spiega *come* si sceglie la coppia, *perché* la scelta ripetuta funziona e quanto ci costa avere più pezzi.
+
+<Callout type="notation">
+
+- $\mathcal{V}$ è il **vocabolario** (*vocabulary*) e $|\mathcal{V}|$ la sua dimensione, come nella lezione 6.1; da qui in poi i suoi elementi sono **token**, cioè pezzi di testo, non per forza parole intere. $d$ è la dimensione dell'embedding (nella lezione 7.1 si chiama $d_{\text{model}}$) e $\mathbf{E}\in\mathbb{R}^{|\mathcal{V}|\times d}$ la matrice di embedding, una riga per token.
+- Un **simbolo** (*symbol*) è ciò che compare nelle parole durante l'addestramento: all'inizio un carattere oppure il marcatore di fine parola $\texttt{</w>}$; dopo qualche fusione anche i pezzi creati. Un token è un simbolo del vocabolario finale.
+- $w$ è un **tipo di parola** (una parola diversa dalle altre) e $f_w$ il suo conteggio nel testo. I suoi simboli sono $s_{w,1},\dots,s_{w,\ell_w}$ e l'ultimo è sempre $\texttt{</w>}$. $L=\sum_w f_w\,\ell_w$ è la **lunghezza del corpus** in token.
+- $c(a,b)$ è il conteggio della coppia di simboli $(a,b)$. Il passo $t$ fonde la coppia $m_t=(a_t,b_t)$, che ha **rango** $t$ e conteggio $c_t=c(a_t,b_t)$. Il vocabolario dopo $k$ fusioni è $\mathcal{V}_k$. L'indice $t$ numera i passi, come nelle lezioni sull'ottimizzazione; gli strati (apice tra parentesi) qui non compaiono.
+- $n$ è il numero di token di una sequenza, come nella lezione 7.1: le righe della matrice $\mathbf{X}$.
+
+</Callout>
+
+## Formalizzazione
+
+### Il testo come sequenze di simboli
+
+Il testo si divide in parole (nel laboratorio: minuscolo, tagliato sugli spazi, con la punteggiatura attaccata alla parola). Se «low» compare 5 volte, basta ricordare *una* volta la parola e il suo conteggio $f_w=5$: tutte le copie si comportano allo stesso modo. Ogni parola diventa la sequenza dei suoi caratteri più il **marcatore di fine parola** $\texttt{</w>}$ (*end-of-word marker*):
+
+$$
+\text{low}\ \longrightarrow\ \texttt{l o w </w>}
+$$
+
+Il marcatore dice dove finisce una parola e permette di distinguere *«est» in fondo a una parola* (come in «newest») da *«est» in mezzo* (come in «estate»): sono due situazioni diverse, `t </w>` contro `t a`. Il vocabolario iniziale $\mathcal{V}_0$ contiene i caratteri del testo e $\texttt{</w>}$. La lunghezza del corpus è la somma di tutti i simboli di tutte le copie, $L=\sum_w f_w\,\ell_w$.
+
+### Contare le coppie
+
+Il **conteggio di una coppia** $(a,b)$ somma, su tutte le parole, quante volte $a$ è seguito da $b$, pesando ogni parola con la sua frequenza:
+
+$$
+c(a,b)=\sum_{w} f_w\cdot\bigl|\{\,i:\ s_{w,i}=a,\ s_{w,i+1}=b\,\}\bigr|
+$$
+
+La coppia $(a,\texttt{</w>})$ conta «$a$ è l'ultimo simbolo di una parola». Le coppie si contano *dentro* ogni parola: nessuna coppia attraversa lo spazio tra due parole.
+
+### Un passo di BPE e l'algoritmo
+
+L'addestramento ripete, per $t=1,2,\dots$:
+
+1. calcola $c(a,b)$ per tutte le coppie adiacenti;
+2. scegli la coppia più frequente $(a_t,b_t)=\arg\max_{(a,b)} c(a,b)$, e sia $c_t$ il suo conteggio;
+3. sostituisci, in tutte le parole, ogni occorrenza di $a_t$ seguito da $b_t$ con il **simbolo nuovo** $a_tb_t$ (la concatenazione dei due), scorrendo ogni parola da sinistra a destra senza sovrapposizioni;
+4. aggiungi il simbolo nuovo al vocabolario: $\mathcal{V}_t=\mathcal{V}_{t-1}\cup\{a_tb_t\}$.
+
+Ci si ferma dopo un numero $k$ di fusioni deciso in anticipo (è l'iperparametro che fissa la dimensione del vocabolario) oppure, nel laboratorio, quando nessuna coppia compare almeno due volte o dopo 120 fusioni. L'**elenco ordinato delle fusioni** $m_1,\dots,m_k$ è tutto ciò che serve per tokenizzare dopo.
+
+**Regola di spareggio** (*tie rule*). Più coppie possono avere lo stesso conteggio massimo: l'algoritmo non dice quale scegliere, e scegliere diversamente dà un vocabolario diverso. In questa lezione vince la coppia **incontrata per prima** scorrendo le parole nell'ordine in cui compaiono la prima volta nel testo, e ogni parola da sinistra a destra. È la regola del laboratorio e dell'esercizio di codice (in Python un dizionario conserva l'ordine d'inserimento e `max` restituisce il primo massimo). Altre regole sono possibili, purché fisse, così che l'addestramento sia riproducibile.
+
+<Callout type="mistake">
+
+Quattro errori frequenti, nel calcolo a mano e nel codice:
+
+- **Non pesare con le frequenze.** La parola «newest» compare 6 volte: la coppia $(e,s)$ in essa vale 6, non 1. Contare ogni tipo di parola una volta sola dà conteggi sbagliati.
+- **Fondere occorrenze sovrapposte.** In `a a a` la coppia $(a,a)$ ha conteggio 2 (posizioni 1-2 e 2-3), ma si può fondere una volta sola: il risultato è `aa a`, non `aa aa`. Il conteggio conta le occorrenze, la fusione consuma simboli.
+- **Contare coppie tra una parola e la successiva.** Ogni parola si tratta da sola e finisce con $\texttt{</w>}$: la coppia (ultimo simbolo di una parola, primo della parola dopo) non esiste.
+- **Applicare le fusioni nell'ordine sbagliato.** Per tokenizzare un testo nuovo si applicano le fusioni nell'ordine del rango, non per frequenza nel testo nuovo e non per posizione nella parola (vedi Passo 3).
+
+</Callout>
+
+### Un esempio con i numeri
+
+È il livello *Facile* del laboratorio: il corpus classico di Sennrich, Haddow e Birch (2016) con $f_{\text{low}}=5$, $f_{\text{lower}}=2$, $f_{\text{newest}}=6$, $f_{\text{widest}}=3$, cioè 16 parole. Le parole diventano sequenze di simboli, e la lunghezza iniziale del corpus è $5\cdot4+2\cdot6+6\cdot7+3\cdot7=95$ token. Il vocabolario $\mathcal{V}_0$ ha 11 simboli: dieci lettere e $\texttt{</w>}$.
+
+Le 14 coppie adiacenti e i loro conteggi sono:
+
+- `l o` 7 (5 da low e 2 da lower), `o w` 7, `w </w>` 5, `w e` 8 (2 da lower e 6 da newest), `e r` 2, `r </w>` 2;
+- `n e` 6, `e w` 6, `e s` 9 (6 da newest e 3 da widest), `s t` 9, `t </w>` 9;
+- `w i` 3, `i d` 3, `d e` 3.
+
+**Fusione 1.** Il massimo è 9, ma tre coppie lo raggiungono: `e s`, `s t` e `t </w>`. Per la regola di spareggio vince la prima incontrata: «newest» viene prima di «widest», e dentro «newest» `e s` viene prima di `s t`. Si fonde `e s` in `es`: il corpus passa da 95 a 86 token. **Fusione 2.** Ora `es t` e `t </w>` valgono entrambi 9 (non più `s t`, che non esiste): vince `es t` per primo, e si ottiene `est`; 77 token. **Fusione 3.** Resta solo `est </w>` con 9: nasce `est</w>`, 68 token. In tre passi il suffisso «-est» è diventato un unico token, usato 6 + 3 = 9 volte, senza che nessuno l'abbia mai definito. Le fusioni successive sono `l o`, `lo w` (7 e 7), poi `n e`, `ne w`, `new est</w>` (6, 6, 6), e così via fino a 15 fusioni in tutto.
+
+### Tokenizzare un testo nuovo
+
+Dopo l'addestramento il testo da tokenizzare, anche mai visto, si spezza in caratteri e si applicano le fusioni **in ordine di rango**: prima $m_1$ ovunque sia possibile, poi $m_2$, e così via. Con tutte le 15 fusioni:
+
+- «lowest» (mai visto) → `l o w e s t </w>` → `low` e `est</w>`: due token al posto di sette simboli;
+- «newer» → `n e w e r </w>` → `new e r </w>`: quattro token. La coppia `e r` non è mai stata fusa: compare solo 2 volte, e quando il massimo era sceso a 2 la coppia `low e` (anch'essa 2) è venuta prima per ordine di comparsa. Così «lower» è diventata un token solo passando per `lowe`, mentre in «newer» `e` e `r` restano separati.
+
+Se un carattere non era mai comparso nell'addestramento, non c'è nessuna fusione che lo riguardi e non c'è un simbolo che lo rappresenti. I tokenizzatori reali risolvono il problema scrivendo il carattere con i suoi **byte** UTF-8 (per «é» sono due byte), come fa il laboratorio con i token `<0xC3>` e `<0xA9>`: così nessun testo è «sconosciuto». Si parla di un token sconosciuto solo quando non si usano i byte.
+
+### Vocabolario, id e costo
+
+Ogni token del vocabolario finale ha un **id**: la sua posizione nell'elenco dei simboli (il laboratorio mette prima $\texttt{</w>}$, poi i caratteri in ordine alfabetico, poi i pezzi nell'ordine delle fusioni). Una frase diventa una sequenza di $n$ interi; la matrice $\mathbf{E}$ della lezione 6.1 ne trasforma ciascuno in un vettore, e la matrice $\mathbf{X}$ della self-attention (lezione 7.1) ha $n$ righe, una per token. Dopo $k$ fusioni, senza duplicati, $|\mathcal{V}_k|=|\mathcal{V}_0|+k$. Il corpus classico passa da 11 a 26 simboli e da 95 a 16 token.
+
+Il costo ha due lati. **Più fusioni** significano sequenze più corte (attenzione meno cara, più testo in una finestra di contesto) ma tabelle $\mathbf{E}$ più grandi, e anche lo strato finale che assegna un punteggio a ogni token possibile ha $|\mathcal{V}|$ uscite (lezione 7.5). **Meno fusioni** fanno il contrario. Il Passo 4 lo calcola con i numeri.
+
+## Derivazione
+
+Tre domande: perché scegliere la coppia *più frequente* (e non una a caso)? Come cambiano i conteggi man mano che si fonde? Perché le fusioni vanno applicate in quest'ordine?
+
+### Passo 1: ogni fusione accorcia il corpus esattamente di $c_t$
+
+Sia $L_{t-1}$ la lunghezza prima del passo $t$. Fondere $(a,b)$ sostituisce due simboli con uno solo: ogni occorrenza sostituita toglie esattamente un simbolo, quindi $L_t=L_{t-1}-r_t$, dove $r_t$ è il numero di occorrenze *sostituite*, pesate con $f_w$. Se $a\neq b$ due occorrenze non possono sovrapporsi: una occorrenza in $i$ e una in $i+1$ richiederebbero $s_{i+1}=b$ e $s_{i+1}=a$ insieme. Quindi tutte le occorrenze vengono sostituite e $r_t=c_t$. Se invece $a=b$ in una serie di $m$ simboli uguali ci sono $m-1$ occorrenze sovrapposte ma se ne sostituiscono solo $\lfloor m/2\rfloor$ (per $m=3$: 2 occorrenze, 1 sostituzione), quindi $r_t\le c_t$.
+
+Per $a_t\neq b_t$ vale dunque
+
+$$
+L_t=L_{t-1}-c_t
+$$
+
+Controllo con i numeri: 95 → 86 → 77 → 68, ogni volta 9 token in meno. Scegliere la coppia con $c$ massimo è quindi la scelta che accorcia di più il corpus *in quel passo*: il BPE è una compressione **golosa** (*greedy*). L'idea è di Gage (1994), che comprimeva file sostituendo la coppia di byte più frequente con un byte non usato; Sennrich e colleghi (2016) l'hanno applicata al testo per tradurre anche parole rare.
+
+### Passo 2: i conteggi scelti non crescono
+
+Dopo la fusione di $(a_t,b_t)$ quali coppie hanno cambiato conteggio? Le coppie che non toccano le occorrenze sostituite restano uguali; quelle che le toccano possono solo perdere occorrenze. In ogni caso le coppie *vecchie* avevano già conteggio al più $c_t$, perché $c_t$ era il massimo. Le coppie *nuove* sono quelle che contengono il simbolo $a_tb_t$, cioè $(a_tb_t,z)$, $(z,a_tb_t)$ oppure $(a_tb_t,a_tb_t)$: ognuna usa almeno un'occorrenza del simbolo nuovo, che esiste in $r_t\le c_t$ copie, quindi il suo conteggio è al più $c_t$. Allora ogni conteggio dopo il passo è al più $c_t$, e in particolare
+
+$$
+c_{t+1}\le c_t
+$$
+
+Per il corpus classico i conteggi scelti sono 9, 9, 9, 7, 7, 6, 6, 6, 5, 3, 3, 3, 2, 2, 2: non crescono mai. La somma vale 79, e infatti $95-79=16$ è il numero di parole: alla fine ogni parola è un solo token. Conseguenza pratica: i **rendimenti sono decrescenti**. Ogni fusione costa un posto nel vocabolario e le prime risparmiano di più; l'ultima del corpus classico risparmia 2 token su 95. Il grafico del laboratorio, livello *Difficile*, mostra proprio una curva che scende sempre più piano.
+
+### Passo 3: la tokenizzazione segue l'ordine delle fusioni
+
+Una parola, durante l'addestramento, viene trasformata dalle fusioni $m_1,m_2,\dots$ in questo ordine, una dopo l'altra, e la trasformazione della parola dipende solo da lei e dalla sequenza delle fusioni (non dalle altre parole). Quindi, se tokenizziamo una parola già vista applicando $m_1,\dots,m_k$ nello stesso ordine, otteniamo **esattamente** lo stesso risultato che vedi nel corpus dopo $k$ fusioni: nel laboratorio, «newest» scritta nella frase e «newest» nel corpus hanno gli stessi chip. Per le parole nuove si applica la stessa ricetta, ed è l'unica procedura che resta coerente con l'addestramento.
+
+L'ordine conta quando due fusioni si sovrappongono. Supponi che le prime due fusioni siano $m_1=(b,c)$ e $m_2=(a,b)$ e di tokenizzare `a b c`. In ordine di rango si ottiene prima `a bc` e poi $m_2$ non è più applicabile: il risultato è `a` e `bc`. Applicando $m_2$ per prima si avrebbe `ab c`: un'altra tokenizzazione, mai prodotta dall'addestramento. In pratica si implementa con un ciclo equivalente: finché nella parola esiste una coppia che figura nell'elenco, si fonde ovunque quella di rango minimo. L'esercizio di codice usa la versione più semplice: scorre l'elenco delle fusioni una volta sola, in ordine, e le applica tutte.
+
+### Passo 4: lunghezza contro vocabolario
+
+Fissa $d=512$ e un testo di 1000 parole, 6000 caratteri contando gli spazi (che il tokenizzatore a caratteri conta come token). Tre tokenizzatori:
+
+- **a caratteri**, $|\mathcal{V}|\approx100$: $n=6000$, quindi $n^2=36\,000\,000$ punteggi di attenzione per testa e per strato, e $|\mathcal{V}|\,d=51\,200$ parametri nella tabella di embedding;
+- **BPE con 32 000 token**, circa 1.3 token per parola: $n=1300$, quindi $n^2=1\,690\,000$ e $|\mathcal{V}|\,d=16\,384\,000$;
+- **a parole intere**, $|\mathcal{V}|\approx200\,000$: $n=1000$, quindi $n^2=1\,000\,000$ e $|\mathcal{V}|\,d=102\,400\,000$.
+
+Il passaggio dai caratteri al BPE divide per 21 i punteggi di attenzione ($36\,000\,000/1\,690\,000\approx21.3$) con una tabella di 16 milioni di parametri; il passaggio successivo, alle parole intere, guadagna poco sulla lunghezza (1300 contro 1000) e moltiplica la tabella per più di 6. Il BPE sceglie un punto intermedio, e la dimensione del vocabolario è la manopola. I numeri esatti dipendono dal modello, ma l'andamento è questo.
+
+C'è anche un effetto sulle lingue. Se un tokenizzatore addestrato soprattutto sull'inglese spezza una frase italiana in 3.9 token per parola mentre la frase inglese equivalente ne usa 1.3, come nel livello *Difficile* del laboratorio, la frase costa tre volte i token (e se il prezzo è per token, tre volte il prezzo) e i punteggi di attenzione diventano circa $3^2=9$ volte più numerosi. Il vocabolario è lo stesso, ma i pezzi sono stati imparati dai testi inglesi.
+
+## Varianti, limiti e precisazioni
+
+**Spazio iniziale invece del marcatore finale.** Il marcatore $\texttt{</w>}$ è quello dell'articolo originale. I modelli moderni attaccano invece lo spazio all'*inizio* della parola (GPT-2 scrive «Ġcat» per « cat», SentencePiece scrive «▁cat»): così la parola non spende un simbolo in più per il marcatore. Cambiano i dettagli, non l'algoritmo; vale lo stesso per le espressioni regolari che separano lettere, cifre e punteggiatura *prima* del BPE, in modo che le fusioni non attraversino categorie diverse.
+
+**BPE a livello di byte.** GPT-2 non parte dai caratteri ma dai 256 possibili **byte**: il vocabolario iniziale contiene sempre tutto, e ogni stringa Unicode si può scrivere. Il vocabolario di GPT-2 ha 50 257 token: 256 byte, 50 000 fusioni e un token speciale di fine testo. Nel laboratorio solo i caratteri *mai visti* diventano byte (è l'idea del «ritorno ai byte», *byte fallback*, di SentencePiece).
+
+**WordPiece e Unigram, in breve.** WordPiece (usato da BERT) assomiglia al BPE ma sceglie la coppia che massimizza $c(a,b)/\bigl(c(a)\,c(b)\bigr)$, cioè quella più «sorprendente» rispetto alla frequenza dei suoi pezzi, e marca i pezzi interni a una parola con il prefisso `##`. Unigram (SentencePiece) fa il percorso inverso: parte da un vocabolario molto grande e toglie, a più riprese, i token la cui assenza peggiora meno la probabilità del corpus sotto un modello a unigrammi; può anche restituire più tokenizzazioni di una stessa parola, con probabilità diverse. Tutti e tre producono sotto-parola, e per l'uso a valle (id, embedding) sono equivalenti.
+
+**Numeri e altre lingue.** I numeri compaiono poco nei testi, e a seconda del tokenizzatore si spezzano cifra per cifra o a gruppi irregolari: nel laboratorio «1234567» costa una cifra per token (più il marcatore), qualunque sia $k$. Questo rende l'aritmetica più difficile del necessario. Per le lingue poco rappresentate nel corpus del tokenizzatore il fenomeno è lo stesso dell'italiano nel laboratorio: più token per parola, quindi costo maggiore e finestra di contesto che contiene meno testo. Nei tokenizzatori reali la distanza tra le lingue è di solito più piccola che nel nostro corpus giocattolo, ma la direzione è la stessa. Per questo i modelli si misurano e si fatturano in token e non in parole; per l'inglese, con i tokenizzatori in stile GPT, si dice orientativamente che un token vale circa tre quarti di una parola.
+
+**Il tokenizzatore è addestrato a parte.** Si addestra prima, su un corpus suo, poi resta fisso mentre il modello impara. Se i due insiemi di dati non coincidono, nel vocabolario possono entrare token che il modello non ha quasi mai visto (i «token difettosi», *glitch tokens*), con comportamenti anomali: lo racconta il video di Computerphile.
+
+**Che cosa semplifica il laboratorio.** Mette tutto in minuscolo, taglia solo sugli spazi (la punteggiatura resta attaccata alla parola), non separa lettere e cifre e lavora sui caratteri Unicode, non sui byte. I tokenizzatori reali mantengono maiuscole e punteggiatura come informazione.
+
+## Riepilogo
+
+- Un modello legge interi: il testo si taglia in **token**. Lettere e parole intere sono i due estremi (sequenze lunghe o vocabolario enorme con parole sconosciute); i **sotto-parola** stanno in mezzo.
+- Il **BPE** parte dai caratteri più il marcatore $\texttt{</w>}$ e ripete: conta le coppie adiacenti, **pesando con le frequenze delle parole**; fonde la più frequente (a pari merito, la prima per ordine di comparsa) in un simbolo nuovo, da sinistra a destra senza sovrapposizioni; aggiungila al vocabolario. Dopo $k$ fusioni $|\mathcal{V}_k|=|\mathcal{V}_0|+k$.
+- Per $a\ne b$ ogni fusione accorcia il corpus esattamente di $c_t$ e i conteggi scelti non crescono ($c_{t+1}\le c_t$): le prime fusioni valgono di più, i rendimenti sono decrescenti.
+- Per tokenizzare un testo nuovo si applicano le fusioni **nell'ordine del rango**. Una parola nuova si scompone sempre in pezzi noti; un carattere mai visto si scrive con i suoi byte, quindi non esiste un token sconosciuto.
+- Più fusioni: sequenze più corte (attenzione $\propto n^2$ più economica) ma tabelle di embedding e strato di uscita più grandi. In inglese un vocabolario di decine di migliaia di token porta a circa 1.3 token per parola; per altre lingue o per i numeri il costo è maggiore.
+- GPT-2 usa il BPE sui byte; WordPiece e Unigram sono varianti con lo stesso scopo.
+- Prossimi passi: i token diventano le righe di $\mathbf{X}$ nella **self-attention** (7.1), alla quale va aggiunta l'informazione sulla posizione (**7.3**); il modello produce un punteggio per ognuno dei $|\mathcal{V}|$ token e la **generazione** (7.5) ne sceglie uno.

@@ -1,0 +1,7 @@
+A language model reads neither letters nor words: it reads **numbers**. First the text has to be cut into small pieces, the **tokens**, and each piece gets a number. But how should it be cut? With single letters sentences become very long; with whole words you need a gigantic dictionary, and a new word has no place in it. The solution lies in between: common words stay whole, rare ones are split into pieces that occur often. The method that learns these pieces by looking at a lot of text is called **BPE** (*byte-pair encoding*): it starts from letters and, at every step, glues together the pair of symbols that most often sit side by side.
+
+<Example title="notes with abbreviations">
+
+You take notes in class and notice you write "that" dozens of times: you invent a one-stroke abbreviation. Then you see that this abbreviation and the next letter often occur together, so you invent another one for the pair. You keep going on the most frequent pair. In the end you have a small cheat sheet: frequent things take a single stroke, rare ones take a few abbreviations and a few loose letters. Even a word you have never seen can be written, with the pieces you already know. The tokenizer does the same job.
+
+</Example>

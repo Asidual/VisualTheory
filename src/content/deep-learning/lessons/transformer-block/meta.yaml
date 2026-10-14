@@ -1,0 +1,44 @@
+slug: transformer-block
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Un blocco Transformer è un flusso residuo che l'attenzione mascherata e l'MLP leggono e arricchiscono, ciascuno dopo una LayerNorm: impilando i blocchi si costruisce un modello di linguaggio."
+  en: "A Transformer block is a residual stream that masked attention and the MLP read from and add to, each after a LayerNorm: stacking blocks builds a language model."
+prerequisites: [self-attention, multi-head-attention, positional-encoding, normalization, residual-connections, mlp]
+knowledge:
+  it:
+    - "Self-attention: query, key, value e softmax sulle righe della matrice dei punteggi (lezione 7.1)"
+    - "Prodotto tra matrici e le sue dimensioni: (n × d)·(d × m) dà una matrice n × m"
+    - "Media e deviazione standard di un vettore, usate dalla LayerNorm (lezione 3.4)"
+  en:
+    - "Self-attention: query, key, value and the softmax over the rows of the score matrix (lesson 7.1)"
+    - "Matrix products and their shapes: (n × d)·(d × m) gives an n × m matrix"
+    - "Mean and standard deviation of a vector, used by LayerNorm (lesson 3.4)"
+lab: transformer-block
+videos:
+  - youtubeId: "kCc8FmEb1nY"
+    title: "Let's build GPT: from scratch, in code, spelled out."
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce in codice un Transformer decoder-only: attenzione mascherata, connessioni residue, LayerNorm e MLP in un blocco, poi i blocchi impilati. È lo stesso schema del laboratorio, ma addestrato su testo vero."
+      en: "Builds a decoder-only Transformer in code: masked attention, residual connections, LayerNorm and the MLP in one block, then the stacked blocks. It is the same layout as the lab, but trained on real text."
+  - youtubeId: "wjZofJX0v4M"
+    title: "Transformers, the tech behind LLMs | Deep Learning Chapter 5"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Il quadro d'insieme visivo: dai token agli embedding, la ripetizione di blocchi di attenzione e di MLP, fino alla distribuzione sulla parola successiva."
+      en: "The visual big picture: from tokens to embeddings, the repetition of attention blocks and MLPs, up to the distribution over the next word."
+readings:
+  - title: "Vaswani et al., Attention Is All You Need (2017), §3 Model Architecture"
+    url: "https://arxiv.org/abs/1706.03762"
+    kind: article
+  - title: "Elhage et al., A Mathematical Framework for Transformer Circuits (2021)"
+    url: "https://transformer-circuits.pub/2021/framework/index.html"
+    kind: article
+  - title: "Xiong et al., On Layer Normalization in the Transformer Architecture (2020)"
+    url: "https://arxiv.org/abs/2002.04745"
+    kind: article

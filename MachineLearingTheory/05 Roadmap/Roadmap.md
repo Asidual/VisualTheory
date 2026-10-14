@@ -46,10 +46,10 @@ Prima di lanciare altri agenti per capitolo conviene chiudere i punti che riguar
 - ✅ **Modulo 1**: 1.5 approssimazione universale (13/10).
 - ✅ **Modulo 2** (5, pubblicato il 13/10 con la skill `scrivi-lezione`): 2.4 SGD e mini-batch, 2.5 ottimizzatori (gara su Rosenbrock), 2.6 schedule del learning rate, 2.7 inizializzazione dei pesi, 2.8 gradienti che svaniscono o esplodono.
 - ✅ **Modulo 3** (13/10): 3.2 L1/L2, 3.3 dropout, 3.4 normalizzazione, 3.5 connessioni residue.
-- **Modulo 4**: 4.2 padding, stride e campo recettivo; 4.3 pooling; 4.4 MNIST nel browser (CNN precalcolata e mappe delle feature).
-- **Modulo 5**: 5.1 RNN, 5.2 LSTM e GRU.
-- **Modulo 6**: 6.2 tokenizzazione BPE.
-- **Modulo 7**: 7.2 multi-head, 7.3 codifica posizionale (RoPE), 7.4 blocco Transformer completo.
+- ✅ **Modulo 4** (14/10): 4.2 padding, stride, dilatazione e campo recettivo; 4.3 pooling e CNN completa; 4.4 MNIST nel browser (CNN addestrata in NumPy, inferenza in TypeScript, mappe delle feature).
+- ✅ **Modulo 5** (14/10): 5.1 RNN, 5.2 LSTM e GRU.
+- ✅ **Modulo 6** (14/10): 6.2 tokenizzazione BPE.
+- ✅ **Modulo 7** (14/10): 7.2 multi-head, 7.3 codifica posizionale (RoPE), 7.4 blocco Transformer completo.
 - **Modulo 8**: 8.1 VAE, 8.2 GAN, 8.3 diffusione.
 
 ## SP4: avanzati (13 lezioni) e nuove aree

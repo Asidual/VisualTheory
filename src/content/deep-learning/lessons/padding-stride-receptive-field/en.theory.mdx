@@ -1,0 +1,224 @@
+## Intuition
+
+In lesson 4.1 (*Convolution*) the kernel slid over the image and produced a smaller map: $(H-k+1)\times(W-k+1)$. It looks like a detail, but it adds up. Stack ten $3\times 3$ convolutions with no countermeasure and a $28\times 28$ digit becomes $8\times 8$, because every layer removes two rows and two columns. Border pixels are also read by few windows: a pixel in a corner falls in a single window, one in the middle in nine.
+
+Three "knobs" of the convolution solve different problems:
+
+- **padding** adds a ring of zeros around the input. The output does not shrink and border pixels enter more windows;
+- **stride** makes the window jump $s$ cells instead of one. The output is smaller and cheaper to compute;
+- **dilation** spaces the cells read by the kernel $d$ apart instead of keeping them adjacent. The kernel "sees" farther with the same weights.
+
+A question about the whole network comes on top of these: which input pixels influence a single output cell after several layers? This is the **receptive field**, the "how much it sees" of a unit. A neuron of an MLP (lesson 1.3) sees the whole input; in a CNN a unit sees only a window, and the window grows with depth, at a rate that depends precisely on $k$, $s$ and $d$.
+
+In the preview at the top of the page, change the stride: the window jumps $s$ cells and the output gets shorter. The rest of the lesson answers three questions: how large is the output? Why does padding preserve border information? How large is the receptive field, and when does it contain holes?
+
+<Callout type="notation">
+
+- $n$ is the input side (a square $n\times n$ image; for $H\times W$ images the formulas hold separately for rows and columns, as in 4.1), $k$ the kernel side, $p$ the **padding** (rows and columns of zeros on *each* side), $s$ the **stride**, $d$ the **dilation** ($d=1$ is the ordinary convolution).
+- $n_{\text{out}}$ is the output side; $k_{\text{eff}}=d(k-1)+1$ is the side of the **effective kernel**, that is, the extent occupied by the $k$ weights.
+- For a stack of $L$ layers, $l=1,\dots,L$ numbers the layers and $l=0$ is the input. Here $l$ is a layer subscript (not a pixel position like $i,j$ in 4.1): $k_l$, $s_l$, $d_l$ are the parameters of layer $l$.
+- $r_l$ is the **receptive field** of a unit of layer $l$, measured in input pixels along one axis; $j_l$ is the **jump**, the distance in input pixels between two neighboring units of layer $l$. For the input, $r_0=1$ and $j_0=1$.
+- $\lfloor x\rfloor$ is the floor (round down): $\lfloor 14.5\rfloor=14$ and $\lfloor -0.5\rfloor=-1$.
+
+</Callout>
+
+## Formalization
+
+### The output size
+
+Take an $n\times n$ input, a $k\times k$ kernel, $p$ rows and columns of zeros on each side, stride $s$ and dilation $d$. The output side is
+
+$$
+n_{\text{out}} = \left\lfloor \frac{n + 2p - d(k-1) - 1}{s} \right\rfloor + 1
+$$
+
+and the map is $n_{\text{out}}\times n_{\text{out}}$. The formula makes sense if $n+2p\ge d(k-1)+1$, that is, if the effective kernel fits at least once in the padded input. Otherwise the output is empty: in the lab such a combination is explained, not hidden. The number of channels does not appear: it decides how many weights are needed, not how large the map is.
+
+For $p=0$, $s=1$, $d=1$ the formula gives $n-k+1$, the size seen in lesson 4.1. An example using all the knobs: input $32$, $k=5$, $s=2$, $p=1$, $d=1$:
+
+$$
+n_{\text{out}} = \left\lfloor \frac{32 + 2 - 5}{2} \right\rfloor + 1 = \lfloor 14.5\rfloor + 1 = 14 + 1 = 15
+$$
+
+### Padding: "valid", "same", "full"
+
+Three choices have a name, because they are the most common:
+
+- **valid**: $p=0$. The window always stays inside the image and the output shrinks by $d(k-1)$ per axis: with $d=1$ it is $n-k+1$.
+- **same**: the padding that, with $s=1$, keeps $n_{\text{out}}=n$. It is obtained with $p=d(k-1)/2$; for $d=1$ this means $p=1$ for $k=3$, $p=2$ for $k=5$, $p=3$ for $k=7$. If $d(k-1)$ is odd (for example an even-sided kernel with $d=1$) the zeros cannot be split symmetrically between the two sides: this is one of the reasons why kernels almost always have an odd side.
+- **full**: $p=k-1$ (with $d=1$). The output is larger than the input, $n+k-1$, and every pixel is read by $k$ windows per axis.
+
+Zeros are the most common choice; there are also paddings that repeat or reflect the border pixels, to avoid introducing artificial values.
+
+### Stride
+
+With stride $s$ the window moves $s$ cells at a time and the output has about $n/s$ cells per side. With "same" padding the exact value is $n_{\text{out}}=\lceil n/s\rceil$ (we prove it in the Derivation). The number of positions to compute drops by about $s^2$: with $n=32$, $k=5$, $p=1$ it goes from $30\times 30=900$ positions with $s=1$ to $15\times 15=225$ with $s=2$, four times fewer. A stride of $2$ is therefore a way to reduce the resolution while *learning* the filter; lesson 4.3 compares it with pooling.
+
+If $s>k_{\text{eff}}$ the window also skips interior cells of the input, which no position reads: this is rare and usually unwanted.
+
+### Dilation
+
+With dilation $d$ the $k$ weights along each axis read cells that are $d$ apart. The effective kernel occupies
+
+$$
+k_{\text{eff}} = d(k-1) + 1
+$$
+
+cells per axis, but the weights remain $k^2$ and so do the multiplications per position. With $k=3$: $d=1$ gives $k_{\text{eff}}=3$, $d=2$ gives $5$, $d=4$ gives $9$. In two dimensions a $3\times 3$ kernel with $d=4$ occupies a $9\times 9$ square but reads only 9 of its 81 cells. In the output formula $k_{\text{eff}}$ takes the place of $k$: $d(k-1)+1=k_{\text{eff}}$.
+
+<Callout type="insight">
+
+**Stride and dilation widen in different ways.** Stride changes *where* the window is placed (sparser positions: smaller output). Dilation changes *how* the window is made (cells farther apart: with the right padding the output stays as large as the input). The receptive field grows with both, but only dilation does it without losing resolution.
+
+</Callout>
+
+<Callout type="mistake">
+
+**Using $k$ instead of $k_{\text{eff}}$.** With $n=32$, $k=3$, $p=1$, $s=1$ and $d=2$ the output is $\lfloor(32+2-4-1)/1\rfloor+1=30$, not $32$: the effective kernel is $5\times 5$ and keeping the size would need $p=2$. Another frequent error is rounding up: the formula uses the *floor*, and the cells of the remainder (when the numerator is not a multiple of $s$) stay outside every window.
+
+</Callout>
+
+### Receptive field and jump
+
+The receptive field $r_l$ is the extent, in input pixels along one axis, of the pixels that can influence a unit of layer $l$. The jump $j_l$ is the distance in input pixels between two neighboring units of layer $l$. Starting from $r_0=1$ and $j_0=1$ (a pixel sees only itself, and pixels are adjacent):
+
+$$
+r_l = r_{l-1} + (k_l-1)\,d_l\,j_{l-1}, \qquad j_l = j_{l-1}\,s_l
+$$
+
+The jump is the product of the strides: $j_l=s_1s_2\cdots s_l$. In closed form, $r_L=1+\sum_{l=1}^{L}(k_l-1)\,d_l\,j_{l-1}$: each layer adds $(k_l-1)\,d_l$ steps, each as long as the jump accumulated so far. That is why a stride placed early makes the field grow faster than one placed late. The formula is the same for rows and columns, so in two dimensions the field is an $r_L\times r_L$ square.
+
+Two limit cases give an idea:
+
+- **No stride, no dilation**: $r_L=1+L(k-1)$, *linear* growth. With $k=3$ it is $2L+1$: a field of at least $224$ pixels (the side of a typical image) takes $112$ layers.
+- **Doubling jump** (stride $2$ in every layer, or dilations $1,2,4,\dots$ with $s=1$), with $k=3$: $r_L=2^{L+1}-1$, *exponential* growth. $L=7$ layers are enough to exceed $224$ ($r_7=255$).
+
+### A worked example
+
+Three layers with padding $p_1=1$, $p_2=1$, $p_3=2$ on an input of $32$:
+
+- layer 1: $k_1=3$, $s_1=1$, $d_1=1$;
+- layer 2: $k_2=3$, $s_2=2$, $d_2=1$;
+- layer 3: $k_3=3$, $s_3=1$, $d_3=2$.
+
+The sizes follow the output formula layer by layer:
+
+$$
+n_1=\left\lfloor\frac{32+2-2-1}{1}\right\rfloor+1=32,\quad
+n_2=\left\lfloor\frac{32+2-2-1}{2}\right\rfloor+1=\lfloor 15.5\rfloor+1=16,\quad
+n_3=\left\lfloor\frac{16+4-4-1}{1}\right\rfloor+1=16
+$$
+
+The receptive field and the jump follow the recurrence:
+
+$$
+\begin{aligned}
+r_1&=1+2\cdot 1\cdot 1=3, & j_1&=1\\
+r_2&=3+2\cdot 1\cdot 1=5, & j_2&=2\\
+r_3&=5+2\cdot 2\cdot 2=13, & j_3&=2
+\end{aligned}
+$$
+
+One cell of the final $16\times 16$ map therefore depends on a $13\times 13$ square of the original $32\times 32$ image, and two neighboring cells of the final map are $j_3=2$ pixels apart. In the third layer the dilation $d_3=2$ acts on units that are $j_2=2$ pixels apart, so its weights read cells $d_3\,j_2=4$ pixels from one another: this is the term $2\cdot 2\cdot 2=8$ added to $r_2=5$.
+
+<Callout type="mistake">
+
+**The receptive field is not the sum of the kernels.** Three $3\times 3$ layers with no stride have $r_3=1+3\cdot 2=7$, not $9$: each layer adds $k-1$, because neighboring windows overlap. And the stride of a layer does not enlarge *its own* field, but that of the layers that come after: three $3\times 3$ layers with stride $2$ in the first have $r_3=11$, with stride $2$ in the last $r_3=7$.
+
+</Callout>
+
+## Derivation
+
+We justify, in five steps, the output formula (1), the size with "same" padding (2), the role of padding at the borders (3), the recurrence of the receptive field (4) and, finally, the effect of dilation and holes, with a glance at the *effective* receptive field (5).
+
+### Step 1: counting the window positions
+
+Rows and columns are independent, so we reason along a single axis. With padding the row has $n+2p$ cells, numbered from $0$. A window starting at cell $a$ reads cells $a,\ a+d,\ \dots,\ a+d(k-1)$; the last one must be in the row:
+
+$$
+a + d(k-1) \le n+2p-1 \iff a \le N, \qquad N := n+2p-d(k-1)-1
+$$
+
+With stride $s$ the possible starts are $a=0,\ s,\ 2s,\ \dots,\ ts$ with $ts\le N$. If $N\ge0$ the largest value is $t=\lfloor N/s\rfloor$ and there are $t+1$ positions:
+
+$$
+n_{\text{out}}=\left\lfloor\frac{N}{s}\right\rfloor+1
+$$
+
+which is the formula. If $N<0$ no window fits: $\lfloor N/s\rfloor\le-1$, the formula gives a value $\le 0$ and the output is empty (the lab draws zero cells and shows the value of the formula). In two dimensions the window moves independently along rows and columns, so there are $n_{\text{out}}^2$ positions.
+
+If $N$ is not a multiple of $s$ a **remainder** is left: the last window ends at cell $s\lfloor N/s\rfloor+d(k-1)$, and after it there remain $N-s\lfloor N/s\rfloor=N \bmod s$ cells that no window reads. The last $p$ elements of the row are padding zeros, so the *real* pixels that are ignored are $\max(0,\ (N\bmod s)-p)$. For $n=32$, $k=5$, $s=2$, $p=1$: $N=29$, $N\bmod 2=1$, $p=1$, so the only unread cell is the last zero and no real pixel is lost. For $n=8$, $k=3$, $s=2$, $p=0$: $N=5$, remainder $1$, and the last column and the last row of real pixels are never read; the output is $\lfloor5/2\rfloor+1=3$.
+
+### Step 2: "same" and stride
+
+With $s=1$ the formula becomes $n_{\text{out}}=n+2p-d(k-1)$, which equals $n$ if and only if $2p=d(k-1)$, that is, $p=d(k-1)/2$ (an integer if $k$ is odd). With this padding and any stride $s$ we have $N=n-1$, hence
+
+$$
+n_{\text{out}}=\left\lfloor\frac{n-1}{s}\right\rfloor+1=\left\lceil\frac{n}{s}\right\rceil
+$$
+
+The last equality holds for every integer $n\ge1$: writing $n=qs+\rho$ with $1\le\rho\le s$, we have $\lceil n/s\rceil=q+1$ and $\lfloor(n-1)/s\rfloor=\lfloor(qs+\rho-1)/s\rfloor=q$, because $0\le\rho-1\le s-1$. With $n=25$ and $s=2$ we get $13$, with $n=32$ and $s=2$ we get $16$.
+
+### Step 3: why padding preserves borders
+
+Let us count how many windows contain a given pixel, on a row with $s=1$, $d=1$. Pixel $x$ (numbered from $0$) sits at cell $x+p$ of the padded row; the windows start at $a=0,\dots,n+2p-k$. Window $a$ contains cell $x+p$ if $a\le x+p\le a+k-1$, that is, if $x+p-k+1\le a\le x+p$. For the border pixel $x=0$ and $p\le k-1$ the left limit is $\le0$, so $a$ goes from $0$ to $p$ (assuming $n+p\ge k$): that is $p+1$ windows. For a pixel far from the borders it is $k$. In two dimensions the counts of the two axes multiply: the corner pixel is in $(p+1)^2$ windows, an interior one in $k^2$. With $k=3$:
+
+$$
+p=0:\ 1\text{ window},\qquad p=1:\ 4\text{ windows},\qquad p=2:\ 9\text{ windows},\qquad \text{interior pixel: } 9
+$$
+
+On a row of $5$ pixels with $k=3$ the pixel-by-pixel counts are $(1,2,3,2,1)$ with $p=0$ and $(2,3,3,3,2)$ with $p=1$. Padding does not make the border *equal* to the center (that takes $p=k-1$, "full" padding), but it prevents border pixels from counting so little that they vanish after a few layers.
+
+There is a second, geometric effect. Without padding the window $(i,j)$ is centered on pixel $(i+\tfrac{k-1}{2},\ j+\tfrac{k-1}{2})$: no output is centered on the border, and an object touching the edge of the image never gets an output of its own. With $p=(k-1)/2$ the window $(i,j)$ is centered exactly on pixel $(i,j)$, border included, and the map stays aligned with the image. The price is that zeros are not information: a corner output with $k=3$ reads $4$ real pixels out of $9$ (the other five are zeros). Later layers can exploit the presence of the zeros to tell where the border is.
+
+### Step 4: the receptive field recurrence
+
+We prove $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$ by induction, along one axis. For $l=0$ we have $r_0=1$, $j_0=1$.
+
+Assume it holds for layer $l-1$: each unit of that layer has a field of $r_{l-1}$ pixels, and two neighboring units are $j_{l-1}$ input pixels apart. A unit of layer $l$ reads $k_l$ units of layer $l-1$, spaced $d_l$ positions of that layer apart, that is $d_l\,j_{l-1}$ pixels. The units read that are farthest from each other are the first and the last, $\Delta=(k_l-1)\,d_l\,j_{l-1}$ pixels apart. If the field of the first covers pixels $a$ to $a+r_{l-1}-1$, that of the last covers $a+\Delta$ to $a+\Delta+r_{l-1}-1$, and the union extends from $a$ to $a+\Delta+r_{l-1}-1$: that is $\Delta+r_{l-1}$ pixels. This is $r_l$.
+
+For the jump: two neighboring units of layer $l$ start from positions of layer $l-1$ that are $s_l$ units apart, that is $s_l\,j_{l-1}$ pixels, so $j_l=s_l\,j_{l-1}$. The receptive field does not depend on padding: zeros do not change which real cells are read (at the borders they only change how many of the cells read are real).
+
+### Step 5: dilation and holes
+
+$r_l$ measures the *extent*, not how many pixels contribute. Let $S_l$ be the set of offsets, in input pixels, of the pixels that influence a unit of layer $l$. From step 4, the unit reads $k_l$ units spaced $\delta_l=d_l\,j_{l-1}$ pixels apart, each with its own set $S_{l-1}$:
+
+$$
+S_l=\bigcup_{u=0}^{k_l-1}\big(S_{l-1}+u\,\delta_l\big),\qquad S_0=\{0\}
+$$
+
+If $S_{l-1}$ is an interval of $r_{l-1}$ consecutive pixels and $\delta_l\le r_{l-1}$, the $k_l$ shifted copies overlap or touch and $S_l$ is again an interval: no holes. This condition is sufficient, not necessary.
+
+With $k=3$ and dilations $d=1,2,4$ (no stride) we have $\delta=1,2,4$ and $r_{l-1}=1,3,7$: the condition holds at every layer and all the $r_3=15$ pixels contribute. With $d=2,2,2$, already at the first layer $\delta_1=2>r_0=1$: $S_1=\{0,2,4\}$ has a hole, and since every later layer shifts by multiples of $2$, $S_3=\{0,2,4,6,8,10,12\}$: only $7$ of the $r_3=13$ pixels contribute, the ones with the same parity. This is the **gridding effect**: the output ignores half of the pixels in its field. Changing the last layer to $d=1$ gives $S_3=S_2+\{0,1,2\}=\{0,\dots,10\}$, a full interval with $r_3=11$: the condition was not necessary, because the holes of $S_2$ are $1$ wide and the three weights of the last layer fill them.
+
+In the lab you can try these three stacks with the guided examples of the *Hard* scenario.
+
+<Callout type="deep-dive" title="The effective receptive field is smaller than r">
+
+Even without holes, the pixels in the field do not weigh the same. Take one row, three layers with kernel $(1,1,1)$ and $s=1$, $d=1$ (all weights equal, for simplicity). The contribution of each input pixel to the output is the convolution of the three kernels, that is, the coefficients of $(1+x+x^2)^3$:
+
+$$
+(1,\ 3,\ 6,\ 7,\ 6,\ 3,\ 1), \qquad \text{sum } 27
+$$
+
+The central pixel weighs $7/27\approx 0.26$, those at the two ends of the field $1/27\approx 0.04$: seven times less. The variance of a position chosen with these weights is $\sum_x w_x x^2/27=54/27=2$, that is $3\cdot\tfrac23$ (each layer adds the variance $\tfrac23$ of the uniform kernel on $\{-1,0,1\}$), so the standard deviation is $\sqrt2\approx1.41$ pixels, while the field extends over $\pm3$. In general the standard deviation grows like $\sqrt{L}$ while the theoretical field grows like $L$: the part that really counts is much narrower than $r$. With learned weights the picture is less regular, but the effect is known in the literature as the *effective receptive field*, and it is one reason why $r$ is an upper bound, not a measure of "how much" the network sees.
+
+</Callout>
+
+## The lab and real networks
+
+The lab has two views. *One convolution* shows the input with its ring of zeros, the $k\times k$ points read by the kernel ($d$ apart) and the output filling in position by position; below it, the formula for $n_{\text{out}}$ with your numbers and, if the combination does not fit exactly or gives an empty output, the reason. *Layer stack* draws one row per layer and, when you click a cell of the last layer, highlights which cells it depends on all the way down to the input, with $r$, $J=j_L$ and the number of pixels *seen* and of *holes*. For simplicity every layer of the stack uses "same" padding $p=d(k-1)/2$ with odd $k$.
+
+The three scenarios follow the lesson. *Easy*: "same" padding and its limits (steps 1 and 2). *Medium*: stride halves the output and makes the field grow faster, depending on the order of the layers (step 4). *Hard*: dilation widens the field with no extra weights, but can leave holes (step 5).
+
+A modern network is a stack of these layers, with an activation (lesson 1.2) after each convolution. The receptive field guides design choices: to recognize an object as large as the whole image, at least the last layer must have a field of that size. With $3\times 3$ kernels and no stride it would take $112$ layers to reach $224$ pixels; networks that deep are trainable thanks to residual connections (lesson 3.5), but it also pays to grow faster with stride and pooling (lesson 4.3) or with dilations, as segmentation and audio networks do. The complete architecture of a CNN is the subject of lesson 4.3; in 4.4 you will see the intermediate maps of a small CNN on a digit that you draw.
+
+## Summary
+
+- The output size is $n_{\text{out}}=\lfloor(n+2p-d(k-1)-1)/s\rfloor+1$, the same for rows and columns; for $n=32$, $k=5$, $s=2$, $p=1$ it is $15$. If $n+2p<d(k-1)+1$ the output is empty.
+- **Valid**: $p=0$, the map shrinks by $d(k-1)$. **Same**: $p=d(k-1)/2$ (odd $k$) keeps the size with $s=1$ and gives $\lceil n/s\rceil$ with stride $s$. When $n+2p-d(k-1)-1$ is not a multiple of $s$, some cells are left unread.
+- Padding adds no information: it preserves the borders. A corner pixel goes from $1$ to $(p+1)^2$ windows, and the outputs stay aligned with the image pixels.
+- Stride reduces the output by about $s$ per axis and the computation by about $s^2$. Dilation brings the effective kernel to $d(k-1)+1$ with no new weights.
+- The receptive field follows $r_l=r_{l-1}+(k_l-1)\,d_l\,j_{l-1}$ and $j_l=j_{l-1}s_l$: it grows linearly without stride, exponentially if the jump doubles. Three $3\times 3$ layers: $r=7$; stride $2$ in the first layer: $r=11$; dilations $1,2,4$: $r=15$.
+- $r$ is an extent: with badly chosen dilations (for example $2,2,2$) only $7$ of the $13$ pixels in the field contribute (gridding), and the effective field is narrower than $r$ anyway.
+- Next step: **pooling and the complete CNN architecture** (lesson 4.3).

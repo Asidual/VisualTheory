@@ -1,0 +1,9 @@
+«Il cane morde l'uomo» e «l'uomo morde il cane» usano le stesse parole ma dicono cose molto diverse. La **self-attention** (*self-attention*), però, guarda le parole come un sacchetto: confronta ogni parola con tutte le altre, ma non sa chi viene prima e chi dopo. Se rimescoli le parole, rimescola semplicemente i risultati.
+
+Per questo a ogni parola si aggiunge un'informazione sulla **posizione**. Si può sommare al suo vettore un «codice di posizione» fatto di onde che oscillano a velocità diverse, oppure impararlo come una tabella, oppure, come nei modelli più recenti, ruotare i vettori in base alla posizione.
+
+<Example title="le lancette dell'orologio">
+
+Un orologio ha lancette che girano a velocità diverse: i secondi in fretta, i minuti più piano, le ore lentissime. Una lancetta da sola è ambigua, perché quella dei secondi torna nello stesso punto ogni minuto. Insieme, però, dicono l'ora esatta. Il codice di posizione fa lo stesso: ogni posizione nella frase è una combinazione di «lancette» veloci e lente, e due posizioni diverse hanno combinazioni diverse. Così il modello capisce che «cane» viene prima di «morde».
+
+</Example>

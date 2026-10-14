@@ -29,6 +29,15 @@ import L1L2Regularization from '../../labs/l1-l2-regularization/Lab';
 import Dropout from '../../labs/dropout/Lab';
 import Normalization from '../../labs/normalization/Lab';
 import ResidualConnections from '../../labs/residual-connections/Lab';
+import PaddingStrideReceptiveField from '../../labs/padding-stride-receptive-field/Lab';
+import PoolingCnn from '../../labs/pooling-cnn/Lab';
+import MnistLive from '../../labs/mnist-live/Lab';
+import Rnn from '../../labs/rnn/Lab';
+import LstmGru from '../../labs/lstm-gru/Lab';
+import TokenizationBpe from '../../labs/tokenization-bpe/Lab';
+import MultiHeadAttention from '../../labs/multi-head-attention/Lab';
+import PositionalEncoding from '../../labs/positional-encoding/Lab';
+import TransformerBlock from '../../labs/transformer-block/Lab';
 
 type Props = { id: LabId; mode: LabMode; lang: Lang };
 
@@ -57,6 +66,15 @@ const { id, mode, lang } = Astro.props;
 {id === 'dropout' && <Dropout client:visible mode={mode} lang={lang} />}
 {id === 'normalization' && <Normalization client:visible mode={mode} lang={lang} />}
 {id === 'residual-connections' && <ResidualConnections client:visible mode={mode} lang={lang} />}
+{id === 'padding-stride-receptive-field' && <PaddingStrideReceptiveField client:visible mode={mode} lang={lang} />}
+{id === 'pooling-cnn' && <PoolingCnn client:visible mode={mode} lang={lang} />}
+{id === 'mnist-live' && <MnistLive client:visible mode={mode} lang={lang} />}
+{id === 'rnn' && <Rnn client:visible mode={mode} lang={lang} />}
+{id === 'lstm-gru' && <LstmGru client:visible mode={mode} lang={lang} />}
+{id === 'tokenization-bpe' && <TokenizationBpe client:visible mode={mode} lang={lang} />}
+{id === 'multi-head-attention' && <MultiHeadAttention client:visible mode={mode} lang={lang} />}
+{id === 'positional-encoding' && <PositionalEncoding client:visible mode={mode} lang={lang} />}
+{id === 'transformer-block' && <TransformerBlock client:visible mode={mode} lang={lang} />}
 {id === 'overfitting' && <Overfitting client:visible mode={mode} lang={lang} />}
 {id === 'convolution' && <Convolution client:visible mode={mode} lang={lang} />}
 {id === 'word-embeddings' && <WordEmbeddings client:visible mode={mode} lang={lang} />}

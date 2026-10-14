@@ -1,0 +1,228 @@
+## Intuizione
+
+«Il cane morde l'uomo» e «l'uomo morde il cane» contengono le stesse parole, ma raccontano due storie opposte: la differenza sta tutta nell'**ordine**. Nella lezione 7.1 abbiamo scoperto che la self-attention non lo vede: se rimescoli i token in ingresso, i vettori in uscita si rimescolano allo stesso modo, e nessun numero dice al modello chi viene prima. Un word embedding (lezione 6.1) associa a «cane» sempre lo stesso vettore, in qualunque posizione si trovi.
+
+La cura è dare a ogni token, prima dell'attenzione, un'informazione sulla **posizione** (*positional encoding*, «codifica posizionale»). Esistono tre strategie, e questa lezione le percorre tutte:
+
+- **somma di un codice fisso**: a ogni posizione si assegna un vettore calcolato con una formula (onde sinusoidali) e lo si somma all'embedding;
+- **somma di un codice appreso**: il vettore di ogni posizione è un parametro, memorizzato in una tabella e allenato come tutti gli altri;
+- **rotazione** (*RoPE*): non si somma nulla all'embedding, ma query e key vengono ruotate di un angolo proporzionale alla posizione, in modo che nel punteggio sopravviva solo la *differenza* tra due posizioni.
+
+Il codice sinusoidale ha un'immagine semplice: un orologio. Ogni coppia di dimensioni è una **lancetta** che gira al passare delle posizioni, e ogni coppia gira alla propria velocità. La lancetta veloce distingue bene due posizioni vicine ma dopo pochi passi ha già fatto un giro e ricomincia; la lancetta lenta non si accorge della differenza tra posizioni vicine, ma separa posizioni lontanissime. Insieme, come secondi, minuti e ore, individuano la posizione. È come le cifre di un numero, con unità, decine e centinaia, solo che qui le «cifre» sono onde lisce.
+
+Nell'anteprima in cima alla pagina ogni riga è una posizione e ogni colonna una dimensione: a sinistra vedi le strisce fitte delle lancette veloci, a destra quelle larghe delle lente. Il resto della lezione spiega *perché* questa formula permette al modello di ragionare sulle distanze, e come RoPE ottiene la stessa cosa in modo più diretto.
+
+<Callout type="notation">
+
+- Come in 7.1: $d_{\text{model}}$ dimensione dei vettori, $\mathbf{X}\in\mathbb{R}^{T\times d_{\text{model}}}$ con una riga per token. Qui il numero di token, che in 7.1 era $n$, si chiama $T$, come la lunghezza delle sequenze nella lezione 5.1, perché $n$ serve come posizione ($L$ resta il numero di strati). In questa lezione le posizioni si numerano da $0$: la riga $m$ di $\mathbf{X}$ è $\mathbf{x}_m^{\top}$, il token in posizione $m$. Gli indici $m,n$ sono posizioni (in 7.2 $m$ numerava le teste: qui non ci sono indici di testa, e RoPE si applica a ogni testa separatamente); il punteggio $s_{mn}$ è lo $s_{ij}$ di 7.1 con $i=m$, $j=n$. Nel laboratorio $d$ indica $d_{\text{model}}$.
+- $\mathbf{p}_m\in\mathbb{R}^{d_{\text{model}}}$ è il **vettore di posizione** di $m$. La matrice $\mathrm{PE}\in\mathbb{R}^{T\times d_{\text{model}}}$ ha righe $\mathbf{p}_m^{\top}$ e l'ingresso del livello diventa $\mathbf{X}+\mathrm{PE}$. Le componenti sono $p_{m,j}$.
+- Le dimensioni si raggruppano in **coppie**: la coppia $k$ è formata dalle componenti $2k$ e $2k+1$, con $k=0,1,\dots,d_{\text{model}}/2-1$. La sua **frequenza** (*frequency*) è $\omega_k=B^{-2k/d_{\text{model}}}$, in radianti per posizione, con **base** $B=10000$. Con $\Delta$ indichiamo una differenza di posizioni, per esempio $\Delta=n-m$.
+- $\mathbf{P}$ è una matrice di permutazione, come in 7.1: non va confusa con $\mathbf{p}_m$ né con $\mathrm{PE}$.
+- $\mathbf{R}(\varphi)$ è la matrice $2\times 2$ che ruota un vettore del piano di un angolo $\varphi$ in senso antiorario. Per RoPE, $\mathbf{R}_m$ è la matrice a blocchi che ruota ogni coppia di $\mathbf{q}$ e $\mathbf{k}$ di $m\,\omega_k$; $\tilde{\mathbf{q}}_m$ e $\tilde{\mathbf{k}}_n$ sono query e key ruotate. L'articolo di RoPE chiama $\theta_k$ le frequenze: noi le chiamiamo $\omega_k$ anche qui, per non confonderle con i parametri $\boldsymbol{\theta}$.
+
+</Callout>
+
+## Formalizzazione
+
+### Codifica sinusoidale assoluta
+
+Nel Transformer originale (Vaswani et al., 2017) il vettore di posizione $\mathbf{p}_m$ si calcola con una formula, senza parametri da imparare. Per ogni posizione $m\ge 0$ e ogni coppia $k$:
+
+$$
+p_{m,2k}=\sin(m\,\omega_k),\qquad p_{m,2k+1}=\cos(m\,\omega_k),\qquad \omega_k=B^{-2k/d_{\text{model}}}
+$$
+
+La coppia $(p_{m,2k},\,p_{m,2k+1})$ è un punto sul cerchio di raggio 1, che si trova all'angolo $m\,\omega_k$: è la **lancetta** della coppia $k$, che avanza di $\omega_k$ radianti a ogni posizione. La coppia $0$ ha $\omega_0=1$: un giro completo ogni $2\pi\approx 6.28$ posizioni. Salendo con $k$ le frequenze diminuiscono in progressione geometrica: l'ultima coppia ha $\omega\approx 1/B$ e un periodo di circa $2\pi B$ posizioni. Per $d_{\text{model}}=512$ i periodi vanno da $6.28$ a circa $60\,600$ posizioni.
+
+L'ingresso del primo livello diventa $\mathbf{X}+\mathrm{PE}$, una semplice somma riga per riga (nell'articolo originale gli embedding vengono prima moltiplicati per $\sqrt{d_{\text{model}}}$). Un esempio con i numeri: con $d_{\text{model}}=4$ ci sono due coppie, con $\omega_0=1$ e $\omega_1=10000^{-2/4}=0.01$, quindi $\mathbf{p}_m=(\sin m,\ \cos m,\ \sin 0.01m,\ \cos 0.01m)$. Per le prime quattro posizioni:
+
+$$
+\begin{aligned}
+\mathbf{p}_0&=(0,\ 1,\ 0,\ 1)\\
+\mathbf{p}_1&=(0.8415,\ 0.5403,\ 0.0100,\ 1.0000)\\
+\mathbf{p}_2&=(0.9093,\ -0.4161,\ 0.0200,\ 0.9998)\\
+\mathbf{p}_3&=(0.1411,\ -0.9900,\ 0.0300,\ 0.9996)
+\end{aligned}
+$$
+
+La prima coppia cambia molto a ogni passo; la seconda si muove appena (da $0$ a $0.03$ in tre posizioni): per separare 1 da 2 non serve, ma servirebbe per separare 1 da 300. Ogni vettore ha lunghezza al quadrato $d_{\text{model}}/2=2$, perché ogni coppia ha $\sin^2+\cos^2=1$.
+
+<Callout type="insight">
+
+Il codice sinusoidale è una versione «liscia» di un **contatore binario**. In un contatore a tre bit, il bit delle unità cambia ogni passo (periodo 2), il successivo ogni due passi (periodo 4), poi periodo 8: i periodi raddoppiano. Qui i periodi crescono con un rapporto costante, ma piccolo: tra due coppie consecutive i periodi si moltiplicano per $B^{2/d_{\text{model}}}$, cioè $1.037$ con $d_{\text{model}}=512$. Al posto di cifre 0/1 ci sono onde continue, e per questo due posizioni vicine hanno vettori simili.
+
+</Callout>
+
+### Posizioni apprese
+
+L'alternativa più semplice è non fare ipotesi: una tabella di parametri $\mathbf{E}_{\text{pos}}\in\mathbb{R}^{T_{\max}\times d_{\text{model}}}$, la cui riga $m$ è $\mathbf{p}_m$, allenata con la backpropagation come ogni altro peso. L'ingresso è ancora $\mathbf{X}+\mathrm{PE}$, con $\mathrm{PE}$ formata dalle prime $T$ righe della tabella. Così fanno GPT-2 (nella versione piccola, $T_{\max}=1024$, $d_{\text{model}}=768$: $1024\cdot 768=786\,432$ parametri) e BERT-base ($T_{\max}=512$: $393\,216$ parametri).
+
+Il limite è nel nome: la tabella ha $T_{\max}$ righe, e il modello non può leggere una sequenza più lunga, perché per la posizione $T_{\max}$ non esiste nessun vettore. Anche le posizioni viste di rado in addestramento hanno righe poco allenate.
+
+### Posizioni relative e RoPE
+
+Per il linguaggio spesso conta più la *distanza* che l'indice: l'aggettivo che sta subito prima del nome, il verbo tre parole dopo il soggetto. Con le posizioni assolute il modello deve ricavare le distanze da solo. I metodi **relativi** fanno entrare la distanza $m-n$ direttamente nel punteggio. ALiBi, per esempio, sottrae al punteggio una penalità proporzionale alla distanza $|m-n|$, con una pendenza diversa per ogni testa, e non somma alcun vettore.
+
+**RoPE** (*Rotary Position Embedding*, Su et al., 2021) ottiene lo stesso risultato con le rotazioni. Per un token in posizione $m$ si calcolano come al solito $\mathbf{q}_m=\mathbf{W}_Q^{\top}\mathbf{x}_m$ e $\mathbf{k}_m=\mathbf{W}_K^{\top}\mathbf{x}_m$, dove $\mathbf{x}_m$ è l'embedding *senza* alcuna somma; poi si ruotano:
+
+$$
+\tilde{\mathbf{q}}_m=\mathbf{R}_m\,\mathbf{q}_m,\qquad \tilde{\mathbf{k}}_n=\mathbf{R}_n\,\mathbf{k}_n,\qquad s_{mn}=\frac{\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n}{\sqrt{d_k}}
+$$
+
+dove $\mathbf{R}_m$ è la matrice a blocchi $d_k\times d_k$ con sulla diagonale le rotazioni $\mathbf{R}(m\,\omega_k)$, una per ogni coppia di componenti di $\mathbf{q}$ e $\mathbf{k}$:
+
+$$
+\mathbf{R}(\varphi)=\begin{pmatrix}\cos\varphi&-\sin\varphi\\ \sin\varphi&\cos\varphi\end{pmatrix},\qquad \omega_k=B^{-2k/d_k},\quad k=0,\dots,\tfrac{d_k}{2}-1
+$$
+
+Le frequenze sono le stesse di prima, calcolate sulla dimensione $d_k$ della testa. I value non vengono ruotati, e la rotazione si applica in *ogni* livello di attenzione, non solo all'ingresso. La proprietà chiave, dimostrata nella Derivazione, è
+
+$$
+\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=\mathbf{q}_m^{\top}\,\mathbf{R}_{n-m}\,\mathbf{k}_n
+$$
+
+cioè il punteggio dipende dalle posizioni solo attraverso $n-m$. Un esempio con una sola coppia, $\mathbf{q}=(2,0)$, $\mathbf{k}=(1,1)$ e $\omega=\pi/6$ (30 gradi): con $m=3$ e $n=1$ la query ruota di 90 gradi, in $(0,\ 2)$, la key di 30 gradi, in $(0.366,\ 1.366)$, e il prodotto scalare vale $2.732$. Con $m=7$ e $n=5$ gli angoli sono molto diversi: la query va in $(-1.732,\ -1)$, la key in $(-1.366,\ -0.366)$, ma il prodotto scalare è ancora $2.732$, perché $m-n=2$ in entrambi i casi. Senza rotazioni sarebbe $\mathbf{q}^{\top}\mathbf{k}=2$.
+
+Nel laboratorio (scenario *Difficile*) vedi la stessa cosa con quattro coppie e quattro frequenze: sposta $m$ e $n$ insieme e il punteggio non cambia.
+
+## Derivazione
+
+Qui rispondiamo a cinque domande: (1) perché senza posizioni l'attenzione non vede l'ordine, e che cosa cambia quando si somma $\mathrm{PE}$? (2) che cosa ha di speciale il codice sinusoidale rispetto a un codice qualunque? (3) che cosa dice il prodotto scalare tra due posizioni? (4) perché RoPE dà un punteggio che dipende solo da $n-m$? (5) perché ci vogliono coppie di onde e non onde singole?
+
+### Passo 1: l'attenzione senza posizioni è equivariante alla permutazione
+
+Per una sequenza $\mathbf{X}$ l'attenzione della lezione 7.1 è
+
+$$
+\operatorname{Attention}(\mathbf{X})=\operatorname{softmax}\!\left(\frac{\mathbf{X}\mathbf{W}_Q\,(\mathbf{X}\mathbf{W}_K)^{\top}}{\sqrt{d_k}}\right)\mathbf{X}\mathbf{W}_V
+$$
+
+Sia $\mathbf{P}$ una matrice di permutazione, quindi $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$, e $\mathbf{P}\mathbf{X}$ la sequenza con le righe riordinate. Le tre proiezioni agiscono riga per riga, quindi $(\mathbf{P}\mathbf{X})\mathbf{W}_Q=\mathbf{P}\mathbf{Q}$, e lo stesso per $\mathbf{K}$ e $\mathbf{V}$. I punteggi diventano
+
+$$
+\mathbf{S}'=\frac{\mathbf{P}\mathbf{Q}\,(\mathbf{P}\mathbf{K})^{\top}}{\sqrt{d_k}}=\frac{\mathbf{P}\mathbf{Q}\mathbf{K}^{\top}\mathbf{P}^{\top}}{\sqrt{d_k}}=\mathbf{P}\mathbf{S}\mathbf{P}^{\top}
+$$
+
+Il prodotto $\mathbf{P}\mathbf{S}\mathbf{P}^{\top}$ riordina righe e colonne di $\mathbf{S}$ con la stessa permutazione. La softmax opera su ogni riga separatamente e non dipende dall'ordine degli elementi di una riga (somma ed esponenziali non cambiano): riordinare le colonne sposta ogni peso insieme al suo punteggio, riordinare le righe sposta le righe di risultati. Quindi $\operatorname{softmax}(\mathbf{P}\mathbf{S}\mathbf{P}^{\top})=\mathbf{P}\operatorname{softmax}(\mathbf{S})\mathbf{P}^{\top}$ e infine
+
+$$
+\operatorname{Attention}(\mathbf{P}\mathbf{X})=\mathbf{P}\mathbf{A}\mathbf{P}^{\top}\,\mathbf{P}\mathbf{V}=\mathbf{P}\mathbf{A}\mathbf{V}=\mathbf{P}\,\operatorname{Attention}(\mathbf{X})
+$$
+
+Questa proprietà si chiama **equivarianza** (*equivariance*) alla permutazione: riordinare l'ingresso riordina l'uscita allo stesso modo. Due conseguenze concrete: l'output di un token dipende solo da *quali* token ci sono, non da dove; e due token con lo stesso embedding hanno lo stesso output, anche se uno è all'inizio e l'altro alla fine della frase. Nello scenario *Medio* del laboratorio i due «il» di «il gatto beve il latte» hanno output identici, qualunque ordine tu scelga.
+
+Con la posizione sommata l'ingresso è $\mathbf{P}\mathbf{X}+\mathrm{PE}$, e $\mathrm{PE}$ *non* viene riordinata: la riga $m$ di $\mathrm{PE}$ resta al posto $m$. Possiamo scrivere $\mathbf{P}\mathbf{X}+\mathrm{PE}=\mathbf{P}\,(\mathbf{X}+\mathbf{P}^{\top}\mathrm{PE})$ e applicare l'equivarianza:
+
+$$
+\operatorname{Attention}(\mathbf{P}\mathbf{X}+\mathrm{PE})=\mathbf{P}\,\operatorname{Attention}(\mathbf{X}+\mathbf{P}^{\top}\mathrm{PE})
+$$
+
+Rispetto a $\mathbf{P}\operatorname{Attention}(\mathbf{X}+\mathrm{PE})$ cambia l'argomento: $\mathbf{P}^{\top}\mathrm{PE}$ ha le stesse righe di $\mathrm{PE}$ in un altro ordine, cioè ogni parola riceve il vettore di un'*altra* posizione. Finché i vettori di posizione sono diversi tra loro, gli output cambiano: è quello che vedi nel laboratorio attivando «Con posizioni».
+
+### Passo 2: $\mathbf{p}_{m+\Delta}$ è una funzione lineare di $\mathbf{p}_m$
+
+Fissiamo una coppia $k$ e scriviamo $a=m\,\omega_k$ e $b=\Delta\,\omega_k$. Le formule di addizione di seno e coseno danno
+
+$$
+\begin{aligned}
+\sin(a+b)&=\cos b\,\sin a+\sin b\,\cos a\\
+\cos(a+b)&=-\sin b\,\sin a+\cos b\,\cos a
+\end{aligned}
+$$
+
+cioè, in forma di matrice,
+
+$$
+\begin{pmatrix}\sin((m+\Delta)\omega_k)\\ \cos((m+\Delta)\omega_k)\end{pmatrix}=\begin{pmatrix}\cos\Delta\omega_k&\sin\Delta\omega_k\\ -\sin\Delta\omega_k&\cos\Delta\omega_k\end{pmatrix}\begin{pmatrix}\sin m\omega_k\\ \cos m\omega_k\end{pmatrix}
+$$
+
+La matrice è una rotazione di $-\Delta\omega_k$ (la lancetta avanza in senso orario) e **non dipende da $m$**, solo da $\Delta$. Mettendo insieme tutte le coppie in una matrice a blocchi $\mathbf{M}(\Delta)$, si ha $\mathbf{p}_{m+\Delta}=\mathbf{M}(\Delta)\,\mathbf{p}_m$ per ogni $m$: il vettore della posizione $m+\Delta$ è una trasformazione lineare di quello di $m$, la stessa per tutte le posizioni. Verifica con il caso $d_{\text{model}}=4$: da $\mathbf{p}_1$ con $\Delta=2$, la prima coppia diventa $\sin 3=\cos 2\cdot\sin 1+\sin 2\cdot\cos 1=(-0.4161)(0.8415)+(0.9093)(0.5403)=0.1411$, il valore di $\mathbf{p}_3$. Gli autori dell'articolo originale scelsero il codice sinusoidale proprio con questa ipotesi: una trasformazione lineare fissa permette al modello di imparare «guarda $\Delta$ posizioni più indietro». Non è una garanzia che lo faccia, solo che gli è facile.
+
+### Passo 3: il prodotto scalare tra due posizioni dipende solo dalla distanza
+
+Il prodotto scalare di due vettori di posizione si calcola coppia per coppia. Per la coppia $k$, con la formula di sottrazione del coseno $\cos(a-b)=\cos a\cos b+\sin a\sin b$:
+
+$$
+\mathbf{p}_m^{\top}\mathbf{p}_n=\sum_{k}\big[\sin(m\omega_k)\sin(n\omega_k)+\cos(m\omega_k)\cos(n\omega_k)\big]=\sum_{k=0}^{d_{\text{model}}/2-1}\cos\big((m-n)\,\omega_k\big)
+$$
+
+Dunque dipende solo da $m-n$, ed è simmetrico (il coseno è pari). Per $m=n$ vale $d_{\text{model}}/2$, ed è il massimo possibile per la disuguaglianza di Cauchy–Schwarz, perché tutti i vettori hanno la stessa lunghezza. Con $d_{\text{model}}=4$ ci sono due termini:
+
+$$
+\mathbf{p}_m^{\top}\mathbf{p}_{m+\Delta}=\cos\Delta+\cos(0.01\,\Delta)
+$$
+
+che per $\Delta=0$, $1$, $2$ e $3$ vale rispettivamente $2$, $1.5403$, $0.5837$ e $0.0096$. Il grafico del laboratorio (scenario *Facile*) mostra la stessa curva per $d_{\text{model}}=16$: parte da $8$, scende a $7.485$ a distanza 1, ma già entro poche posizioni smette di scendere in modo monotono ($5.543$ a distanza 3, $5.560$ a distanza 4; $3.646$ a distanza 10, $5.516$ a distanza 13). La curva risale e oscilla: la somma di coseni ha molte frequenze, quindi il calo con la distanza vale in generale solo per distanze piccole, non in modo monotono. I pallini nel grafico sono prodotti scalari calcolati con i vettori veri $\mathbf{p}_m$ e $\mathbf{p}_{m+\Delta}$: cadono sulla curva per qualunque $m$.
+
+<Callout type="mistake">
+
+Tre errori frequenti:
+
+- **Pensare che la codifica sinusoidale garantisca punteggi che dipendono solo dalla distanza.** Vale per il prodotto scalare *grezzo* $\mathbf{p}_m^{\top}\mathbf{p}_n$, ma l'attenzione calcola $(\mathbf{x}_m+\mathbf{p}_m)^{\top}\mathbf{W}_Q\mathbf{W}_K^{\top}(\mathbf{x}_n+\mathbf{p}_n)$, con le matrici apprese in mezzo (vedi il riquadro più sotto). La struttura aiuta il modello, non lo vincola.
+- **Associare la frequenza a una singola dimensione.** Le componenti $2k$ e $2k+1$ condividono la stessa $\omega_k$: una è il seno, l'altra il coseno dello stesso angolo.
+- **Ruotare i value, o sommare i vettori di posizione, con RoPE.** RoPE agisce solo su query e key, e non somma nulla all'embedding.
+
+</Callout>
+
+<Callout type="deep-dive" title="Che cosa vede il punteggio quando si somma la posizione">
+
+Con l'ingresso $\mathbf{x}_m+\mathbf{p}_m$ la query e la key sono $\mathbf{W}_Q^{\top}(\mathbf{x}_m+\mathbf{p}_m)$ e $\mathbf{W}_K^{\top}(\mathbf{x}_n+\mathbf{p}_n)$. Chiamiamo $\mathbf{W}=\mathbf{W}_Q\mathbf{W}_K^{\top}$, matrice $d_{\text{model}}\times d_{\text{model}}$. Il punteggio, prima della divisione per $\sqrt{d_k}$, è
+
+$$
+(\mathbf{x}_m+\mathbf{p}_m)^{\top}\mathbf{W}\,(\mathbf{x}_n+\mathbf{p}_n)=\underbrace{\mathbf{x}_m^{\top}\mathbf{W}\mathbf{x}_n}_{\text{contenuto-contenuto}}+\underbrace{\mathbf{x}_m^{\top}\mathbf{W}\mathbf{p}_n}_{\text{contenuto-posizione}}+\underbrace{\mathbf{p}_m^{\top}\mathbf{W}\mathbf{x}_n}_{\text{posizione-contenuto}}+\underbrace{\mathbf{p}_m^{\top}\mathbf{W}\mathbf{p}_n}_{\text{posizione-posizione}}
+$$
+
+cioè quattro termini: il primo è l'attenzione «senza posizioni», gli altri due dicono «a questo contenuto interessa una certa posizione» (e viceversa), l'ultimo confronta solo le posizioni. Il prodotto scalare grezzo del Passo 3 corrisponde all'ultimo termine con $\mathbf{W}=\mathbf{I}$; con una $\mathbf{W}$ qualunque il termine posizione-posizione è una forma bilineare generica, e dipende dalla sola distanza solo se $\mathbf{W}$ lo permette. Il Passo 2 spiega perché imparare una $\mathbf{W}$ di questo tipo sia facile: $\mathbf{p}_n=\mathbf{M}(n-m)\,\mathbf{p}_m$, quindi $\mathbf{p}_m^{\top}\mathbf{W}\mathbf{p}_n=\mathbf{p}_m^{\top}\mathbf{W}\mathbf{M}(n-m)\,\mathbf{p}_m$ dipende da $n-m$ attraverso la sola matrice $\mathbf{M}$.
+
+</Callout>
+
+### Passo 4: RoPE e il punteggio che dipende solo da $n-m$
+
+Cominciamo con la proprietà di una rotazione: ruotare di $\alpha$ e poi di $\beta$ equivale a ruotare di $\alpha+\beta$, cioè $\mathbf{R}(\alpha)\mathbf{R}(\beta)=\mathbf{R}(\alpha+\beta)$ (lo mostrano le stesse formule di addizione del Passo 2). Inoltre $\mathbf{R}(\varphi)^{\top}=\mathbf{R}(-\varphi)$: la trasposta è la rotazione inversa. Quindi per due angoli:
+
+$$
+\mathbf{R}(\alpha)^{\top}\mathbf{R}(\beta)=\mathbf{R}(-\alpha)\mathbf{R}(\beta)=\mathbf{R}(\beta-\alpha)
+$$
+
+Con $\alpha=m\,\omega_k$ e $\beta=n\,\omega_k$ questo vale per ogni blocco della matrice $\mathbf{R}_m$. Dunque $\mathbf{R}_m^{\top}\mathbf{R}_n=\mathbf{R}_{n-m}$, e il punteggio diventa:
+
+$$
+\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=(\mathbf{R}_m\mathbf{q}_m)^{\top}(\mathbf{R}_n\mathbf{k}_n)=\mathbf{q}_m^{\top}\mathbf{R}_m^{\top}\mathbf{R}_n\,\mathbf{k}_n=\mathbf{q}_m^{\top}\,\mathbf{R}_{n-m}\,\mathbf{k}_n
+$$
+
+Le posizioni sono scomparse dal calcolo, tranne la differenza $n-m$: se sposti $m$ e $n$ della stessa quantità, la formula non cambia. Questo è esattamente ciò che fa il laboratorio.
+
+Per vedere l'effetto di ogni coppia, scriviamo una coppia di componenti come un numero complesso, $z_q=q_x+i\,q_y$ e $z_k=k_x+i\,k_y$. Ruotare di $\varphi$ significa moltiplicare per $e^{i\varphi}$, e il prodotto scalare di due vettori del piano è $\operatorname{Re}(z\,\overline{w})$. Allora
+
+$$
+\tilde{\mathbf{q}}^{\top}\tilde{\mathbf{k}}=\operatorname{Re}\!\big(e^{im\omega}z_q\,\overline{e^{in\omega}z_k}\big)=\operatorname{Re}\!\big(z_q\overline{z_k}\,e^{i(m-n)\omega}\big)=\lvert z_q\rvert\,\lvert z_k\rvert\cos\big(\alpha+(m-n)\,\omega\big)
+$$
+
+dove $\alpha$ è l'angolo di $\mathbf{q}$ meno quello di $\mathbf{k}$. Il contributo di una coppia è un coseno della distanza con ampiezza $\lvert\mathbf{q}\rvert\lvert\mathbf{k}\rvert$ e fase $\alpha$; il punteggio totale è la somma dei contributi delle coppie, ciascuna con la propria frequenza. Controllo con l'esempio: $\lvert z_q\rvert\lvert z_k\rvert=2\sqrt{2}$, $\alpha=0^\circ-45^\circ=-45^\circ$, $\omega=30^\circ$ e $m-n=2$ danno $2\sqrt{2}\cos(-45^\circ+60^\circ)=2\sqrt{2}\cos 15^\circ=2.732$, il valore di prima. Con $m-n=-2$ si ha $2\sqrt{2}\cos(-105^\circ)=-0.732$: RoPE distingue «key due posizioni dopo» da «key due posizioni prima», cosa che il prodotto scalare grezzo del Passo 3, simmetrico, non fa.
+
+Altre due proprietà seguono subito. La rotazione conserva le lunghezze, $\lVert\tilde{\mathbf{q}}_m\rVert=\lVert\mathbf{q}_m\rVert$, quindi la posizione cambia la direzione dei vettori ma non il loro «volume». E con $m=n$ le due rotazioni si annullano: il punteggio è $\mathbf{q}^{\top}\mathbf{k}$, quello senza posizioni.
+
+### Passo 5: perché coppie, e perché una progressione geometrica
+
+Una sola onda non basta a identificare una posizione. Il seno è lo stesso per due angoli diversi: $\sin(0.5)=\sin(\pi-0.5)=0.4794$, ma i coseni sono $0.8776$ e $-0.8776$. Solo la coppia (seno, coseno), cioè un punto sul cerchio, fissa l'angolo senza ambiguità: è il motivo per cui le dimensioni vengono a due a due e condividono la stessa frequenza.
+
+Le frequenze in progressione geometrica, $\omega_k=B^{-2k/d_{\text{model}}}$, coprono con poche coppie un grande intervallo di scale: con $d_{\text{model}}=512$ sono $256$ coppie, con periodi da circa $6$ posizioni a circa $60\,000$. Con frequenze equispaziate quasi tutte le coppie avrebbero periodi brevi, e le scale lente sarebbero coperte da pochissime coppie. La base $B$ regola la scala più lenta: nel laboratorio, scenario *Facile*, abbassarla a 100 accelera tutte le lancette e porta il periodo dell'ultima coppia (con $d_{\text{model}}=16$) da $19\,869$ a $353$ posizioni.
+
+## Limiti e precisazioni
+
+**Lunghezze mai viste.** Il codice sinusoidale è definito per qualunque $m$, ma un modello addestrato su sequenze corte non è obbligato a funzionare su sequenze più lunghe: l'esperienza dice che spesso peggiora. Le posizioni apprese non permettono nemmeno di provare. ALiBi è nato proprio per estrapolare meglio, e per i modelli con RoPE e contesti lunghi si ricorre a tecniche che ricalibrano le posizioni; resta un problema aperto.
+
+**La maschera causale.** L'equivarianza del Passo 1 vale per l'attenzione completa. Con la maschera causale della lezione 7.4 il token in posizione $m$ vede esattamente $m+1$ token, quindi qualche informazione sull'ordine può comunque filtrare. Nei modelli veri si usano comunque codifiche esplicite, perché funzionano meglio.
+
+**Dove si applicano.** Il codice sinusoidale e quello appreso si sommano una sola volta, all'ingresso; la posizione viaggia poi nel flusso residuo (lezione 3.5). RoPE, invece, si ripete in ogni livello su query e key. Molti modelli recenti, tra cui LLaMA, usano RoPE.
+
+**Che cosa non cambia.** In tutti i casi il costo aggiuntivo è piccolo rispetto al calcolo dell'attenzione, e le posizioni non sono mai «capite» dal modello: sono segnali che l'allenamento impara a sfruttare.
+
+## Riepilogo
+
+- La self-attention senza posizioni è **equivariante alla permutazione**: $\operatorname{Attention}(\mathbf{P}\mathbf{X})=\mathbf{P}\operatorname{Attention}(\mathbf{X})$. Non può distinguere «il cane morde l'uomo» da «l'uomo morde il cane», e due token uguali hanno lo stesso output.
+- La **codifica sinusoidale** somma a ogni embedding un vettore di coppie $(\sin m\omega_k,\ \cos m\omega_k)$ con $\omega_k=B^{-2k/d_{\text{model}}}$: lancette che girano a velocità diverse, dalle veloci (posizioni vicine) alle lente (posizioni lontane).
+- $\mathbf{p}_{m+\Delta}$ è una rotazione per coppia di $\mathbf{p}_m$ con una matrice che dipende solo da $\Delta$, e $\mathbf{p}_m^{\top}\mathbf{p}_n=\sum_k\cos((m-n)\omega_k)$ dipende solo da $m-n$. Ma il punteggio vero passa per $\mathbf{W}_Q\mathbf{W}_K^{\top}$: la struttura aiuta, non vincola.
+- Le **posizioni apprese** (GPT-2, BERT) sono una tabella di $T_{\max}\times d_{\text{model}}$ parametri: semplici, ma senza posizioni oltre $T_{\max}$.
+- **RoPE** ruota query e key di $m\omega_k$ e $n\omega_k$ per coppia: $\tilde{\mathbf{q}}_m^{\top}\tilde{\mathbf{k}}_n=\mathbf{q}_m^{\top}\mathbf{R}_{n-m}\mathbf{k}_n$ dipende solo dalla posizione relativa, conserva le lunghezze e non somma nulla all'embedding. ALiBi invece penalizza il punteggio in proporzione alla distanza.
+- Prossimi passi: il blocco completo che usa tutto questo, con maschera causale e flusso residuo (**7.4 Il blocco Transformer**), e il modo di scegliere il token successivo (**7.5 Generazione**). Le teste multiple su cui le posizioni agiscono sono in **7.2 Multi-head attention**.

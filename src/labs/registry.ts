@@ -23,8 +23,17 @@ export const labIds = [
   'normalization',
   'residual-connections',
   'convolution',
+  'padding-stride-receptive-field',
+  'pooling-cnn',
+  'mnist-live',
+  'rnn',
+  'lstm-gru',
   'word-embeddings',
+  'tokenization-bpe',
   'self-attention',
+  'multi-head-attention',
+  'positional-encoding',
+  'transformer-block',
   'sampling',
 ] as const;
 

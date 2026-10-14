@@ -1,0 +1,179 @@
+## Intuizione
+
+Nella lezione 4.1 una convoluzione ha trasformato un'immagine in una **mappa delle feature** (*feature map*): grande quasi quanto l'immagine, con un numero per ogni posizione che dice quanto il kernel somiglia al pezzo di immagine sottostante. Una rete vera ne produce molte, una per kernel, e le impila una dopo l'altra. Questo crea due problemi.
+
+- **Troppi numeri e troppa precisione.** Sapere che c'è un bordo verticale esattamente al pixel $(6, 5)$ serve a poco: per riconoscere un «1» basta sapere che *da qualche parte lì vicino* c'è un tratto verticale. Se la rete ricorda la posizione esatta, un'immagine spostata di un pixel sembra un'immagine diversa.
+- **Alla fine serve una decisione.** Dopo tante mappe qualcuno deve dire «questo è un 1, questo è un 7»: un elenco di punteggi, uno per classe.
+
+Il **pooling** (*pooling*) risolve il primo problema. Divide la mappa in finestre che non si sovrappongono, di solito $2\times 2$, e riassume ciascuna con un solo numero: il **massimo** (*max pooling*, «c'è un segnale forte in questa finestra?») oppure la **media** (*average pooling*, «quanto segnale c'è in media?»). La mappa dimezza il lato e ha un quarto delle celle. Il pooling non ha nessun peso da imparare e agisce su ogni canale per conto suo.
+
+Il secondo problema lo risolve lo strato finale. Si **appiattisce** (*flatten*) tutto in un unico vettore e lo si dà a uno **strato completamente connesso** (*fully connected*, quello dell'MLP della lezione 1.3), che produce un punteggio per ogni classe. Il disegno che ne risulta è il modello classico di una rete convoluzionale:
+
+- convoluzione, ReLU, pooling, ripetuti una o più volte, mentre la risoluzione scende e i canali salgono;
+- appiattimento;
+- uno o più strati completamente connessi;
+- softmax per trasformare i punteggi in probabilità.
+
+Nell'anteprima in cima alla pagina scegli il tipo di pooling e guarda una mappa $14\times 14$ diventare $7\times 7$. Nel laboratorio completo percorri l'intera pipeline stadio per stadio, passi il mouse su una cella pooled per vedere la finestra da cui viene, sposti l'immagine di un pixel per vedere quali valori restano uguali e conti i parametri di ogni strato, anche di LeNet-5. Un avvertimento onesto: i pesi dello strato finale del laboratorio sono costruiti a mano, non addestrati. Servono a spiegare il flusso; una rete addestrata davvero la vedrai nella lezione 4.4.
+
+<Callout type="notation">
+
+- $n$, $k$, $p$, $s$ sono come nelle lezioni 4.1 e 4.2: lato dell'ingresso, lato del kernel, padding e passo. Qui il lato della finestra di pooling è $q$ (nel laboratorio $q = 2$) e il passo del pooling è $s = q$.
+- L'apice tra parentesi indica il **canale** (*channel*), non lo strato, come nella lezione 4.1: $Y^{(c)}_{ij}$ è la mappa del canale $c$ dopo la convoluzione, con $c = 1, \dots, C'$ e $C'$ kernel. Gli indici $i, j$ partono da 0.
+- $A^{(c)}_{ij} = \max(0, Y^{(c)}_{ij})$ è la mappa dopo la ReLU; $P^{(c)}_{ij}$ è la mappa dopo il pooling, di lato $H'$ e $W'$.
+- $\mathbf{f}$ è il vettore appiattito, di lunghezza $F = C'H'W'$. $\mathbf{W}$ e $\mathbf{b}$ sono pesi e bias dello strato finale, $m$ è il numero di classi (le $K$ della lezione 2.1: qui $m$ per non confonderle con il kernel $\mathbf{K}$), $\mathbf{z}$ sono i punteggi (*logit*) e $\mathbf{p}$ le probabilità.
+- $|\boldsymbol{\theta}|$ è il numero totale di parametri.
+
+</Callout>
+
+## Formalizzazione
+
+### Il pooling
+
+Il pooling con finestra $q\times q$ e passo $s = q$ riassume ogni finestra della mappa $A^{(c)}$. Il **max pooling** prende il massimo, l'**average pooling** la media:
+
+$$
+P^{(c)}_{ij} = \max_{0\le u,v<q} A^{(c)}_{qi+u,\;qj+v}
+\qquad\text{oppure}\qquad
+P^{(c)}_{ij} = \frac{1}{q^2}\sum_{u=0}^{q-1}\sum_{v=0}^{q-1} A^{(c)}_{qi+u,\;qj+v}
+$$
+
+Come per la convoluzione, la dimensione dell'uscita senza padding è $\lfloor (n-q)/s\rfloor + 1$. Con $q = s = 2$ e $n$ pari fa $n/2$: la mappa $14\times 14$ del laboratorio diventa $7\times 7$. Il numero di canali non cambia, perché ogni canale è trattato da solo, e non c'è nessun parametro: pesi, bias e kernel sono tutti nella convoluzione.
+
+Un esempio con i numeri. Prendiamo la mappa $4\times 4$ (già dopo la ReLU)
+
+$$
+\mathbf{A}=\begin{bmatrix}1&3&2&0\\4&2&1&1\\0&1&5&2\\2&0&3&4\end{bmatrix}
+$$
+
+Con $q = 2$ le quattro finestre sono i quattro quadrati $2\times 2$. In alto a sinistra la finestra contiene $1, 3, 4, 2$: il massimo è $4$ e la media è $10/4 = 2.5$. Ripetendo per le altre tre finestre:
+
+$$
+\max\text{-pool}(\mathbf{A})=\begin{bmatrix}4&2\\2&5\end{bmatrix},
+\qquad
+\text{avg-pool}(\mathbf{A})=\begin{bmatrix}2.5&1\\0.75&3.5\end{bmatrix}
+$$
+
+Il max pooling conserva i valori forti, l'average pooling li «diluisce» con i vicini. È il comportamento che vedi nel laboratorio: nello scenario *Facile*, un bordo che vale $3.2$ resta $3.2$ con il massimo e scende a $1.4$ con la media.
+
+Un caso estremo è il **global average pooling** (*pooling medio globale*): la finestra è l'intera mappa, quindi ogni canale diventa un solo numero, la sua media,
+
+$$
+g^{(c)} = \frac{1}{H'W'}\sum_{i,j} A^{(c)}_{ij}
+$$
+
+Per la mappa $\mathbf{A}$ sopra la somma dei sedici valori è $31$, quindi $g = 31/16 = 1.9375$.
+
+### Dalle mappe alla classe
+
+Dopo l'ultimo pooling si dispongono tutte le celle di tutti i canali in un solo vettore (*flatten*), $\mathbf{f}\in\mathbb{R}^{F}$ con $F = C'H'W'$. Lo strato completamente connesso calcola un punteggio per classe, e la softmax (lezione 2.1) li trasforma in probabilità:
+
+$$
+\mathbf{z} = \mathbf{W}\mathbf{f} + \mathbf{b},
+\qquad
+p_c = \frac{e^{z_c}}{\sum_{j=1}^{m} e^{z_j}}
+$$
+
+con $\mathbf{W}\in\mathbb{R}^{m\times F}$: come per ogni strato di un MLP (lezione 1.3) i parametri sono $m(F+1)$. Nel laboratorio $C' = 3$, $H' = W' = 7$ e $m = 3$ classi: $F = 3\cdot 49 = 147$ e le forme, stadio per stadio, sono
+
+$$
+1\times16\times16 \;\to\; 3\times14\times14 \;\to\; 3\times14\times14 \;\to\; 3\times7\times7 \;\to\; 147 \;\to\; 3
+$$
+
+(ingresso, convoluzione, ReLU, pooling, appiattimento, strato finale). I parametri sono $3\cdot(1\cdot 3^2 + 1) = 30$ nella convoluzione (tre kernel $3\times 3$ con un bias ciascuno; l'immagine ha un solo canale) e $3\cdot(147+1) = 444$ nello strato finale, in tutto $474$. Osserva già dove stanno: $444$ su $474$ nello strato finale, il $93.7\%$.
+
+<Callout type="insight">
+
+Percorrendo una CNN classica **la risoluzione scende e i canali salgono**: in LeNet-5 il lato va $28\to 14\to 10\to 5$ mentre i canali vanno $1\to 6\to 16$. Il pooling taglia le celle per canale di un fattore $q^2 = 4$ a ogni passaggio; il numero di kernel decide quante «cose diverse» si guardano. Un buon controllo di coerenza per ogni rete è scrivere la forma $C\times H\times W$ dopo ogni strato, esattamente come si fa per le matrici di un MLP.
+
+</Callout>
+
+### Contare i parametri: LeNet-5
+
+LeNet-5 (LeCun e altri, 1998) è la CNN storica per le cifre scritte a mano. Ne esistono varianti leggermente diverse, quindi diciamo subito **quale usiamo**: la versione di *Dive into Deep Learning* (d2l.ai), cioè ingresso $28\times 28$ con padding $p = 2$ (stessa dimensione dei $32\times 32$ dell'originale), pooling $2\times 2$ con passo $2$ senza parametri, convoluzione C3 collegata a tutte e 6 le mappe di S2 e uscita con uno strato denso a 10 classi. Con convoluzioni $5\times 5$ e $C_\text{in}$ canali in ingresso, una convoluzione con $C_\text{out}$ kernel ha $C_\text{out}(C_\text{in}\cdot 25+1)$ parametri, uno strato denso con $d_\text{out}$ uscite e $d_\text{in}$ ingressi ne ha $d_\text{out}(d_\text{in}+1)$.
+
+- C1, 6 kernel $5\times5$ su 1 canale: $6\cdot(25+1) = 156$ parametri, uscita $6\times28\times28$.
+- S2, pooling $2\times2$: nessun parametro, uscita $6\times14\times14$.
+- C3, 16 kernel $5\times5$ su 6 canali: $16\cdot(6\cdot25+1) = 2416$ parametri, uscita $16\times10\times10$.
+- S4, pooling $2\times2$: nessun parametro, uscita $16\times5\times5$.
+- Appiattimento: $16\cdot5\cdot5 = 400$ valori.
+- F5, da 400 a 120: $120\cdot(400+1) = 48120$ parametri.
+- F6, da 120 a 84: $84\cdot(120+1) = 10164$ parametri.
+- Uscita, da 84 a 10: $10\cdot(84+1) = 850$ parametri.
+
+In totale $156 + 2416 + 48120 + 10164 + 850 = 61706$ parametri. Le due convoluzioni ne valgono $156 + 2416 = 2572$ (il $4.2\%$), i tre strati densi $59134$ (il $95.8\%$); il solo passaggio da 400 a 120 ne vale $48120$, il $78.0\%$ del totale. Come nella rete piccola del laboratorio, **quasi tutti i parametri stanno nello strato che segue l'appiattimento**.
+
+<Callout type="deep-dive" title="Le varianti di LeNet-5: perché i numeri in giro non coincidono">
+
+Nell'articolo originale: (1) S2 e S4 non sono un pooling puro, ma una media $2\times 2$ moltiplicata per un coefficiente e sommata a un bias, entrambi addestrabili: $6\cdot 2 = 12$ e $16\cdot 2 = 32$ parametri. (2) C3 non è collegata a tutte le mappe: una tabella di connessione fa sì che le 16 mappe vedano solo alcune delle 6 di S2 (6 mappe ne vedono 3, 6 ne vedono 4, 3 ne vedono 4 non contigue, 1 le vede tutte), così i parametri sono $6\cdot(3\cdot25+1) + 6\cdot(4\cdot25+1) + 3\cdot(4\cdot25+1) + 1\cdot(6\cdot25+1) = 456 + 606 + 303 + 151 = 1516$ invece di $2416$. (3) C5 è una convoluzione $5\times5$ su 16 mappe $5\times5$ che produce 120 mappe $1\times1$: $120\cdot(16\cdot25+1) = 48120$, lo stesso numero dello strato denso F5. (4) L'uscita non è un softmax ma 10 unità RBF (*radial basis function*) con 84 ingressi ciascuna: $840$ valori, fissati a $\pm 1$ e non addestrati. I parametri addestrabili sono quindi $156 + 12 + 1516 + 32 + 48120 + 10164 = 60000$, la cifra «circa 60 mila» che si trova ovunque. Nessuna delle due convenzioni è sbagliata: serve solo dichiarare quale si usa.
+
+</Callout>
+
+<Callout type="mistake">
+
+**Il pooling non rende la rete invariante alle traslazioni.** Rende l'uscita *quasi* indifferente a spostamenti più piccoli della finestra, e solo se il massimo non attraversa il confine tra due finestre: nel laboratorio, spostando il «1» di un pixel, con il max pooling restano uguali 20 valori su 38, non tutti. Con uno spostamento pari alla finestra la mappa pooled si sposta di una cella invece di restare ferma. L'invarianza vera, a spostamenti più grandi, nasce impilando più strati e, soprattutto, dai dati (lezione 3.6, *data augmentation*).
+
+</Callout>
+
+<Callout type="mistake">
+
+**«Il pooling non ha parametri, quindi non incide sul loro numero.»** Incide eccome: decide quanti ingressi ha lo strato che segue. Nel laboratorio, togliendo il pooling lo strato finale passa da $444$ a $3\cdot(588+1) = 1767$ parametri, circa 4 volte di più, perché le mappe sono il doppio più larghe in ogni direzione. Altro errore frequente: dimenticare i bias, che aggiungono 1 per ogni kernel e per ogni neurone.
+
+</Callout>
+
+## Derivazione
+
+Ci servono quattro fatti: quando il pooling rende l'uscita insensibile a un piccolo spostamento (1), come il gradiente attraversa il pooling (2), che cosa distingue il pooling da una convoluzione con passo (3) e dove stanno i parametri, con il confronto tra appiattimento e global average pooling (4).
+
+### Passo 1: invarianza a piccoli spostamenti
+
+Cominciamo da una dimensione. Dopo la ReLU, una mappa ha un'unica attivazione isolata di valore $v>0$ in posizione $j$ e zero altrove. Il max pooling con finestra $q$ divide le posizioni in blocchi $\{0,\dots,q-1\}, \{q,\dots,2q-1\},\dots$: l'attivazione cade nel blocco $\lfloor j/q\rfloor$, e l'uscita vale $v$ in quel blocco e $0$ negli altri. Spostando l'attivazione di $d$ posizioni a destra, con $0\le d\le q$, l'uscita non cambia se e solo se il nuovo indice cade nello stesso blocco:
+
+$$
+\left\lfloor \frac{j+d}{q}\right\rfloor = \left\lfloor \frac{j}{q}\right\rfloor
+\iff (j \bmod q) + d < q
+$$
+
+Se la posizione resta nello stesso blocco l'uscita è identica; altrimenti il valore $v$ passa alla cella accanto. Se $j \bmod q$ è uniforme tra $0$ e $q-1$, la frazione di posizioni per cui l'uscita non cambia è $1 - d/q$. Con $q = 2$ e $d = 1$ vale $1/2$: se la colonna $j$ è pari, il passaggio da $j$ a $j+1$ resta nel blocco $\{j, j+1\}$; se è dispari no. In due dimensioni, per spostamenti $d_x, d_y\le q$, le frazioni si moltiplicano, $(1-d_x/q)(1-d_y/q)$: per $(1,1)$ e $q = 2$ è $1/4$. Per $d = q$ il valore salta di *esattamente una cella*: $P'_{i+1} = P_i$ (stesso segnale, mappa traslata, a risoluzione dimezzata).
+
+Per un'attivazione isolata anche l'average pooling dà un'uscita ($v/q$ nello stesso blocco) che non cambia nelle stesse condizioni. La differenza emerge con le feature *larghe*, come i bordi. Un bordo verticale occupa nella mappa ReLU una banda di $w = 2$ colonne di ampiezza $a$ (nel laboratorio $a = 3.2$). Una finestra che tocca la banda con $c$ colonne dà $a$ con il massimo e $a\cdot c/q$ con la media. Se la banda parte da una colonna pari $j$, sta tutta in un blocco: massimo $a$ e media $a$ in una sola cella. Dopo lo spostamento di 1 le due colonne finiscono in due blocchi diversi, una per blocco: il massimo dà $a$ in *entrambe* le celle (una già era $a$, l'altra è nuova); la media dà $a/2$ in entrambe (cambiano tutte e due). Con $j$ dispari succede l'inverso, con lo stesso bilancio: il massimo conserva sempre una delle due celle attive, la media nessuna. È il meccanismo dietro i numeri del laboratorio: con il «1» spostato a destra di un pixel restano uguali 20 valori su 38 con il massimo e solo 3 su 38 con la media (l'immagine ha anche angoli e una piccola bandierina, quindi i numeri non sono esattamente quelli del modello a una banda).
+
+Il quadro generale è quindi: il pooling dà una tolleranza **locale** e **parziale** agli spostamenti, che dipende dall'allineamento con la griglia delle finestre. Non è invarianza: un'immagine spostata di 1 pixel può comunque cambiare un'uscita, e in casi sfortunati la classe prevista (nel laboratorio, la diagonale spostata di $(1,1)$ resta «/» con il massimo ma diventa «1» con la media).
+
+### Passo 2: il gradiente attraversa il pooling
+
+Per addestrare la rete, il gradiente deve passare indietro attraverso il pooling (lezione 2.3). Indichiamo con $\bar{P}$ il gradiente della loss rispetto all'uscita di una finestra, e con $\bar{A}_{uv}$ quello rispetto alla cella $(u,v)$ della finestra. Per la regola della catena $\bar{A}_{uv} = \bar{P}\,\partial P/\partial A_{uv}$. Per il massimo, $P = A_{u^*v^*}$ dove $(u^*, v^*)$ è la posizione del massimo, quindi la derivata locale vale $1$ in quella posizione e $0$ nelle altre (con un pareggio, le librerie scelgono una posizione). Per la media $P = \frac{1}{q^2}\sum A_{uv}$ e la derivata è $1/q^2$ ovunque:
+
+$$
+\text{max:}\quad \bar{A}_{uv}=\begin{cases}\bar{P}&(u,v)=(u^*,v^*)\\0&\text{altrimenti}\end{cases}
+\qquad
+\text{avg:}\quad \bar{A}_{uv}=\frac{\bar{P}}{q^2}
+$$
+
+Con la finestra $\begin{bmatrix}1&3\\2&0\end{bmatrix}$ e $\bar{P} = 5$, il max pooling manda $5$ alla cella che contiene il $3$ e $0$ alle altre tre; l'average pooling manda $5/4 = 1.25$ a ciascuna delle quattro. Il gradiente del max pooling è quindi *sparso*: solo il vincitore di ogni finestra, e il pezzo di kernel che lo ha prodotto, riceve un segnale di apprendimento. Prima del pooling c'è la ReLU, che lascia passare il gradiente solo dove $Y>0$ ($\bar{Y} = \bar{A}\cdot[Y>0]$).
+
+### Passo 3: il pooling medio è una convoluzione con passo
+
+Il pooling medio è un caso particolare di convoluzione. Prendiamo un kernel $q\times q$ con tutti i pesi uguali a $1/q^2$ e applichiamolo con passo $s = q$ a un solo canale:
+
+$$
+Y_{ij} = \sum_{u,v=0}^{q-1} \frac{1}{q^2}\,A_{qi+u,\;qj+v} = P_{ij}
+$$
+
+che è esattamente l'average pooling: un filtro fisso, uguale per tutti, con passo $q$. Il max pooling invece **non è** una convoluzione, perché non è lineare: con $\mathbf{a} = (1, 0)$ e $\mathbf{b} = (0, 1)$ si ha $\max(\mathbf{a}+\mathbf{b}) = 1$ ma $\max(\mathbf{a}) + \max(\mathbf{b}) = 2$. Il pooling quindi è un *downsampling* (riduzione di risoluzione) scelto a priori, mentre una **convoluzione con passo** (lezione 4.2) è un downsampling *appreso*. Costa parametri: per ridurre 6 canali con kernel $2\times2$ e passo 2, mescolando i canali, servirebbero $6\cdot(6\cdot4+1) = 150$ parametri, e per 16 canali $16\cdot(16\cdot4+1) = 1040$. Molte architetture moderne usano la convoluzione con passo al posto del pooling (per esempio la «rete interamente convoluzionale» di Springenberg e altri, 2015), altre mantengono il pooling per la sua semplicità e la tolleranza agli spostamenti.
+
+### Passo 4: dove stanno i parametri
+
+Una convoluzione con $C'$ kernel $k\times k$ su $C$ canali ha $C'(Ck^2+1)$ parametri, **indipendenti dalla dimensione dell'immagine**. Lo strato finale ha $m(F+1)$ parametri con $F = C'H'W'$, quindi **proporzionali all'area** della mappa che lo precede. Un pooling di lato $q$ divide l'area per $q^2$, e con lei, quasi, il numero di parametri dello strato che segue (il «quasi» è dovuto ai bias). Nel laboratorio, con 3 kernel e 3 classi: senza pooling $F = 588$ e $3\cdot589 = 1767$ parametri, con il pooling $F = 147$ e $3\cdot148 = 444$; il rapporto è $1767/444\approx 3.98$.
+
+L'appiattimento ha però un secondo costo: tiene la posizione di ogni valore, e così facendo fissa le dimensioni dell'ingresso (una rete addestrata su $28\times 28$ non accetta $32\times 32$ senza cambiare lo strato denso). L'alternativa è il **global average pooling** (visto sopra): ogni canale diventa un solo numero e $F = C'$, indipendente da $H'$ e $W'$. In LeNet-5 sostituire l'appiattimento con il global average pooling significherebbe passare da $F = 400$ a $F = 16$: lo strato F5 avrebbe $120\cdot(16+1) = 2040$ parametri invece di $48120$, cioè $46080$ in meno. In cambio la rete non sa più *dove* sono le feature, solo *quanto* sono presenti. Il laboratorio costruisce i pesi dello strato finale confrontando la posizione delle feature con quella di tre prototipi: con il global average pooling non potrebbe distinguere una cifra da un'altra che usa gli stessi tratti in posti diversi.
+
+## Riepilogo
+
+- Il **pooling** riassume ogni finestra $q\times q$ (passo $q$) con un numero: il massimo o la media. Non ha parametri, lavora su ogni canale per conto suo e porta il lato da $n$ a $\lfloor (n-q)/q\rfloor + 1$, quindi a $n/2$ per $q = 2$ e $n$ pari. Esempio: la mappa $4\times4$ della lezione dà $\begin{bmatrix}4&2\\2&5\end{bmatrix}$ con il massimo e $\begin{bmatrix}2.5&1\\0.75&3.5\end{bmatrix}$ con la media.
+- Il max pooling tiene i segnali forti e scarta la posizione esatta dentro la finestra; la media li diluisce ma conserva il totale. Il **global average pooling** riduce ogni canale a un numero.
+- Il pooling dà una tolleranza **parziale e locale** a piccoli spostamenti (per $q = 2$ e un'attivazione isolata, metà delle posizioni lascia l'uscita invariata dopo uno spostamento di 1), non una vera invarianza; con uno spostamento pari alla finestra la mappa si sposta di una cella.
+- Nella backpropagation il max pooling manda tutto il gradiente alla posizione del massimo, la media lo divide per $q^2$. Il pooling medio è una convoluzione fissa con passo $q$; il max pooling no. Una convoluzione con passo è un downsampling che si impara, a costo di parametri.
+- La CNN classica è convoluzione, ReLU, pooling (ripetuti, con risoluzione che scende e canali che salgono), poi appiattimento, strato completamente connesso e softmax: $\mathbf{z} = \mathbf{W}\mathbf{f} + \mathbf{b}$, $p_c = e^{z_c}/\sum_j e^{z_j}$.
+- Parametri: convoluzione $C'(Ck^2+1)$, strato denso $m(F+1)$. Nella rete del laboratorio $30 + 444 = 474$; in LeNet-5 (variante d2l.ai) $156 + 2416 + 48120 + 10164 + 850 = 61706$, con il $95.8\%$ negli strati densi. Nella variante originale di LeCun i parametri addestrabili sono 60000.
+- Prossimo passo: la CNN addestrata davvero, applicata a una cifra che disegni tu, nella lezione 4.4 (**Disegna una cifra**); la storia delle architetture dopo LeNet nella lezione 4.5.

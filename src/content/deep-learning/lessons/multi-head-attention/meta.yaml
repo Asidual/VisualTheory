@@ -1,0 +1,52 @@
+slug: multi-head-attention
+level: intermediate
+readingMinutes: 35
+oneLiner:
+  it: "Più teste di attenzione lavorano in parallelo, ciascuna in un piccolo sottospazio con i propri pesi: le loro uscite si affiancano e una matrice finale le mescola, senza pagare più parametri."
+  en: "Several attention heads work in parallel, each in a small subspace with its own weights: their outputs are placed side by side and a final matrix mixes them, without paying more parameters."
+prerequisites: [self-attention]
+knowledge:
+  it:
+    - "Prodotto tra matrici e le sue dimensioni: (n × d)·(d × m) dà una matrice n × m"
+    - "Matrici a blocchi: affiancare colonne o righe di matrici e moltiplicare blocco per blocco"
+    - "L'attenzione scalata a prodotto scalare e la notazione della lezione 7.1 (Q, K, V, softmax per righe, divisione per √dₖ)"
+  en:
+    - "Matrix products and their shapes: (n × d)·(d × m) gives an n × m matrix"
+    - "Block matrices: placing columns or rows of matrices side by side and multiplying block by block"
+    - "Scaled dot-product attention and the notation of lesson 7.1 (Q, K, V, row-wise softmax, division by √dₖ)"
+lab: multi-head-attention
+videos:
+  - youtubeId: "eMlx5fFNoYc"
+    title: "Attention in transformers, step-by-step | Deep Learning Chapter 6"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Oltre a query, key e value (lezione 7.1), la parte sulle teste multiple e sulla matrice di uscita mostra come più schemi di attenzione girano in parallelo e come si contano i parametri."
+      en: "Besides queries, keys and values (lesson 7.1), the part on multiple heads and the output matrix shows how several attention patterns run in parallel and how the parameters are counted."
+  - youtubeId: "zxQyTK8quyY"
+    title: "Transformer Neural Networks, ChatGPT's foundation, Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Un Transformer intero calcolato passo passo su un esempio piccolo, per vedere dove sta il blocco di attenzione e come si collega al resto prima di replicarlo in più teste."
+      en: "A whole Transformer computed step by step on a small example, to see where the attention block sits and how it connects to the rest before it is replicated into several heads."
+  - youtubeId: "kCc8FmEb1nY"
+    title: "Let's build GPT: from scratch, in code, spelled out."
+    channel: "Andrej Karpathy"
+    lang: en
+    start: 0
+    why:
+      it: "Costruisce in codice una testa di attenzione e poi la multi-head attention come più teste affiancate: l'implementazione che l'esercizio di codice di questa lezione ripete in piccolo."
+      en: "Builds a single attention head in code and then multi-head attention as several heads placed side by side: the implementation that this lesson's coding exercise repeats on a small scale."
+readings:
+  - title: "Vaswani et al., Attention Is All You Need (2017), §3.2.2 Multi-Head Attention"
+    url: "https://arxiv.org/abs/1706.03762"
+    kind: article
+  - title: "Jay Alammar - The Illustrated Transformer"
+    url: "https://jalammar.github.io/illustrated-transformer/"
+    kind: article
+  - title: "Dive into Deep Learning - Multi-Head Attention"
+    url: "https://d2l.ai/chapter_attention-mechanisms-and-transformers/multihead-attention.html"
+    kind: book

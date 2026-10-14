@@ -1,0 +1,7 @@
+Un modello di linguaggio non legge lettere né parole: legge **numeri**. Prima il testo va tagliato in pezzetti, i **token** (*token*), e a ogni pezzetto si assegna un numero. Ma come tagliare? Con le singole lettere le frasi diventano lunghissime; con le parole intere serve un dizionario gigantesco, e una parola nuova non ha posto. La soluzione sta nel mezzo: le parole comuni restano intere, quelle rare si spezzano in pezzi che si incontrano spesso. Il metodo che impara questi pezzi guardando molto testo si chiama **BPE** (*byte-pair encoding*): parte dalle lettere e, a ogni passo, incolla la coppia di simboli che compare più spesso vicina.
+
+<Example title="gli appunti con le sigle">
+
+Prendi appunti a lezione e ti accorgi di scrivere «che» decine di volte: inventi una sigla di un solo segno. Poi noti che quella sigla e la lettera successiva compaiono spesso insieme, e ne inventi un'altra per la coppia. Ripeti sempre sulla coppia più frequente. Alla fine hai un piccolo prontuario: le cose frequenti si scrivono con un segno solo, quelle rare con qualche sigla e qualche lettera sciolta. Anche una parola mai vista si può scrivere, con i pezzi che già conosci. Il tokenizzatore fa lo stesso lavoro.
+
+</Example>

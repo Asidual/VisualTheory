@@ -1,0 +1,7 @@
+Una **rete ricorrente** legge una sequenza (parole, suoni, misure) un elemento alla volta e si porta dietro una piccola memoria. Il guaio è che a ogni passo la riscrive tutta: dopo trenta passi, quello che c'era all'inizio è quasi svanito. **LSTM** e **GRU** risolvono il problema con delle **porte** (*gates*): numeri tra 0 e 1 che decidono, a ogni passo, quanto della memoria tenere, quanto scriverne di nuovo e quanto mostrarne. Se la porta di conservazione resta aperta, l'informazione attraversa molti passi quasi intatta.
+
+<Example title="il quaderno degli appunti">
+
+A inizio serata ti dettano un codice, poi chiacchieri per ore. Se provi a tenerlo a mente, ogni nuovo discorso lo sposta un po' e a mezzanotte non lo ricordi più. Se invece lo scrivi su un foglio, hai tre decisioni da prendere: **cosa scrivere** (il codice, non le chiacchiere), **cosa cancellare** (niente, finché ti serve) e **quando rileggere** (solo quando qualcuno te lo chiede). Una cella LSTM è quel foglio con le sue tre porte: una per scrivere, una per cancellare, una per leggere. Il GRU è la versione con meno porte: una sola decide insieme quanto tenere e quanto scrivere.
+
+</Example>

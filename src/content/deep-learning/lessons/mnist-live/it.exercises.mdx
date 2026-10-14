@@ -1,0 +1,285 @@
+import starter from './code/centre.starter.py?raw';
+import solution from './code/centre.solution.py?raw';
+import tests from './code/centre.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Disegni un 7 storto nel laboratorio e la rete sbaglia. Che cosa succede ai suoi 5 994 parametri?"
+  options={[
+    {
+      text: "Restano identici: il laboratorio esegue solo il passaggio in avanti.",
+      correct: true,
+      explanation: "Giusto: in inferenza i pesi sono costanti. Per cambiarli servirebbero l'etichetta giusta, il calcolo dei gradienti (backpropagation) e un passo di discesa del gradiente, e nel browser nulla di tutto ciò viene eseguito."
+    },
+    {
+      text: "Si aggiornano di un passo di discesa del gradiente verso la risposta giusta, così la prossima volta andrà meglio.",
+      explanation: "No: la rete non sa quale fosse la cifra giusta (hai disegnato un 7, ma lei non lo sa) e il laboratorio non calcola alcun gradiente. L'errore non viene «imparato»."
+    },
+    {
+      text: "Si aggiornano soltanto i 2 570 parametri dello strato denso.",
+      explanation: "No: nessun parametro cambia. Anche aggiornare solo l'ultimo strato richiederebbe un'etichetta e un gradiente."
+    },
+    {
+      text: "Vengono ricalcolati da zero sulle cifre che disegni.",
+      explanation: "No: l'addestramento ha usato 60 000 cifre MNIST ed è stato fatto una volta sola, prima della pubblicazione, con uno script NumPy. Un disegno solo non basterebbe a riaddestrare nulla."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con il pre-trattamento spento, un 2 sottile e fuori centro riceve «5» con il 92.3%. Che cosa significa quel 92.3%?"
+  options={[
+    {
+      text: "Che la rete indovina il 92.3% delle cifre di questo tipo.",
+      explanation: "No: una probabilità della softmax non è un'accuratezza. Dice quanto il punteggio del 5 supera gli altri per questo ingresso, non quanto spesso la rete ha ragione su ingressi simili (qui ha torto: la cifra è un 2)."
+    },
+    {
+      text: "Che il punteggio del 5 supera gli altri, ma l'ingresso è diverso da quelli di addestramento e la probabilità non garantisce nulla.",
+      correct: true,
+      explanation: "Giusto: la softmax confronta i dieci punteggi tra loro e non sa se l'ingresso sia tipico. Fuori dalla distribuzione di addestramento la rete può essere sbagliata e sicura insieme."
+    },
+    {
+      text: "Che il 92.3% dei pixel del disegno è inchiostro.",
+      explanation: "No: la probabilità non ha a che fare con la quantità di inchiostro. È l'uscita della softmax per la cifra 5."
+    },
+    {
+      text: "Che la softmax è stata calcolata male perché i casi sbagliati dovrebbero avere probabilità bassa.",
+      explanation: "No: la softmax è calcolata correttamente a partire dai punteggi. Il problema è l'ingresso, che è fuori dalla distribuzione di addestramento, non la formula."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sulla struttura della rete sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Le mappe del primo strato sono 8, ciascuna $24\\times 24$, perché $28 - 5 + 1 = 24$.",
+      correct: true,
+      explanation: "Corretto: otto filtri $5\\times 5$ senza padding e con passo 1 danno otto mappe di lato $n - k + 1 = 24$ (formula di 4.1)."
+    },
+    {
+      text: "Dopo il secondo pooling restano $16\\times 4\\times 4 = 256$ valori, che entrano nello strato denso.",
+      correct: true,
+      explanation: "Corretto: $12 - 5 + 1 = 8$ dopo la seconda convoluzione, $8/2 = 4$ dopo il pooling, con 16 canali. I 256 valori sono gli ingressi dei dieci punteggi."
+    },
+    {
+      text: "Ogni filtro del secondo strato ha $5\\times 5$ pesi e guarda un solo canale.",
+      explanation: "No: guarda tutti gli 8 canali in ingresso, quindi ha $8\\times 5\\times 5 = 200$ pesi più il bias."
+    },
+    {
+      text: "I filtri del primo strato sono stati scelti a mano per riconoscere bordi e curve.",
+      explanation: "No: i 25 pesi di ogni filtro sono parametri e li ha trovati la discesa del gradiente. Per questo molti sono poco leggibili."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con il pre-trattamento acceso sposti un 4 di tre pixel a destra e la risposta non cambia affatto. Perché?"
+  options={[
+    {
+      text: "Perché le convoluzioni sono invarianti alla traslazione.",
+      explanation: "No: sono equivarianti, non invarianti (lezione 4.1): spostare l'ingresso sposta le mappe. Senza pre-trattamento, spostare le cifre del test di 4 pixel fa scendere l'accuratezza dal 98.77% al 62.35%."
+    },
+    {
+      text: "Perché il pooling assorbe qualsiasi spostamento.",
+      explanation: "No: assorbe solo spostamenti piccoli. Con 4 pixel di spostamento, senza pre-trattamento, la rete sbaglia più di una volta su tre."
+    },
+    {
+      text: "Perché il pre-trattamento ritaglia l'inchiostro e lo ricentra: l'immagine $28\\times 28$ che entra nella rete è la stessa.",
+      correct: true,
+      explanation: "Giusto: ritaglio, scala e centratura per baricentro non dipendono da dove sta la cifra nel disegno, quindi la rete riceve esattamente gli stessi 784 numeri e dà le stesse probabilità."
+    },
+    {
+      text: "Perché la rete si riaddestra a ogni disegno.",
+      explanation: "No: i parametri non cambiano mai nel laboratorio."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Due cifre hanno punteggi $z = 3.2$ e $z' = 3.0$, tutti gli altri sono molto più bassi. Quante volte la prima è più probabile della seconda?"
+  options={[
+    {
+      text: "Circa 1.07 volte, il rapporto $3.2/3.0$.",
+      explanation: "No: la softmax usa le esponenziali dei punteggi, non i punteggi. Il rapporto dei punteggi non è il rapporto delle probabilità."
+    },
+    {
+      text: "Circa 1.22 volte, cioè $e^{0.2}$.",
+      correct: true,
+      explanation: "Giusto: $p/p' = e^{z - z'} = e^{0.2}\\approx 1.22$. Il denominatore della softmax è lo stesso per le due cifre e si semplifica, per questo non servono gli altri punteggi."
+    },
+    {
+      text: "Esattamente 0.2 volte.",
+      explanation: "No: 0.2 è la differenza dei punteggi, non il rapporto delle probabilità, e un rapporto minore di 1 vorrebbe dire che la prima è meno probabile."
+    },
+    {
+      text: "Dipende da tutti gli altri punteggi.",
+      explanation: "No: gli altri punteggi cambiano le probabilità singole, ma non il loro rapporto, perché il denominatore è comune."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quanti pesi, bias esclusi, ha il secondo strato convoluzionale (16 filtri $5\times 5$ su 8 canali in ingresso)?"
+  options={[
+    {
+      text: "400",
+      explanation: "È $16\\cdot 5\\cdot 5$: dimentica che ogni filtro ha un kernel $5\\times 5$ per ciascuno degli 8 canali in ingresso."
+    },
+    {
+      text: "3 200",
+      correct: true,
+      explanation: "Giusto: $16\\cdot 8\\cdot 5\\cdot 5 = 3200$. Con i 16 bias fa 3 216, il numero di parametri dello strato."
+    },
+    {
+      text: "3 216",
+      explanation: "Questo è il numero di parametri con i 16 bias. La domanda chiede i pesi, bias esclusi."
+    },
+    {
+      text: "200",
+      explanation: "È $8\\cdot 5\\cdot 5$: i pesi di un solo filtro."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Cosa vede questo filtro?">
+
+Un filtro del primo strato ha il kernel $5\times 5$ con le prime due righe tutte uguali a $1$, la riga centrale tutta a $0$ e le ultime due righe tutte uguali a $-1$, e bias $b = -2$. Il pezzo di immagine ha $1$ dove c'è inchiostro e $0$ sullo sfondo. Per ciascuno dei casi calcola $a = \max(0,\ \mathbf{k}^{\top}\mathbf{p} + b)$.
+
+**(a)** Inchiostro solo nelle prime due righe del pezzo (le altre tre righe vuote).
+
+**(b)** Inchiostro solo nelle ultime due righe.
+
+**(c)** Inchiostro dappertutto (venticinque 1).
+
+**(d)** Una colonna verticale di cinque 1 al centro del pezzo.
+
+**(e)** Che cosa riconosce questo filtro? Per quali valori del bias la risposta (a) si annulla?
+
+<Hint>
+
+Il prodotto scalare è la somma dei pesi sotto i pixel con inchiostro: con ogni riga di cinque pixel accesi contribuisce la somma dei suoi pesi.
+
+</Hint>
+
+<Solution>
+
+Ogni riga ha cinque pesi uguali, quindi una riga tutta di inchiostro contribuisce $5$ nelle prime due righe, $0$ nella riga centrale e $-5$ nelle ultime due. I pesi sommano a $2\cdot 5 + 0 - 2\cdot 5 = 0$.
+
+**(a)** Le prime due righe sono piene: $\mathbf{k}^{\top}\mathbf{p} = 2\cdot 5\cdot 1 = 10$, e $a = \max(0,\ 10 - 2) = 8$.
+
+**(b)** Le ultime due righe sono piene: $\mathbf{k}^{\top}\mathbf{p} = 2\cdot 5\cdot(-1) = -10$, e $a = \max(0,\ -10 - 2) = 0$.
+
+**(c)** Tutto inchiostro: $\mathbf{k}^{\top}\mathbf{p} = 10 + 0 - 10 = 0$, quindi $a = \max(0,\ 0 - 2) = 0$. Come ogni kernel con pesi che sommano a zero (lezione 4.1), non risponde alle zone uniformi.
+
+**(d)** In ogni riga c'è un solo 1, nella colonna centrale: contribuisce $1$ nelle prime due righe, $0$ nella centrale e $-1$ nelle ultime due. La somma è $1 + 1 + 0 - 1 - 1 = 0$, e $a = \max(0,\ 0 - 2) = 0$.
+
+**(e)** Il filtro si accende quando c'è inchiostro **sopra** e sfondo **sotto**: è un rilevatore del bordo inferiore di un tratto, per esempio l'estremità in basso di un tratto orizzontale. Ignora le zone uniformi, e un tratto verticale che attraversa tutto il pezzo (d) lo lascia spento. Per il caso (a) la risposta è $\max(0,\ 10 + b)$, che si annulla per $b\le -10$: un bias più negativo alza la soglia e rende il filtro più esigente.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La softmax di tre punteggi">
+
+Una rete a tre classi produce i punteggi $\mathbf{z} = (2.0,\ 1.0,\ 0.1)$.
+
+**(a)** Calcola le tre probabilità della softmax.
+
+**(b)** Calcola la perdita di entropia incrociata $-\ln p_c$ se la classe vera è la prima, e se è la terza.
+
+**(c)** Aggiungi 5 a tutti i punteggi: cambiano le probabilità?
+
+**(d)** Di quanto deve superare il primo punteggio il secondo perché la prima probabilità sia 10 volte la seconda?
+
+<Hint>
+
+Calcola prima i tre numeri $e^{z_k}$ e la loro somma. Per (d) ricorda che $p_i/p_j = e^{z_i - z_j}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Gli esponenziali sono $e^{2.0} = 7.389$, $e^{1.0} = 2.718$ e $e^{0.1} = 1.105$, con somma $11.213$. Quindi
+
+$$
+p_1 = \frac{7.389}{11.213}\approx 0.659, \qquad p_2 = \frac{2.718}{11.213}\approx 0.242, \qquad p_3 = \frac{1.105}{11.213}\approx 0.099
+$$
+
+e la somma è $1$ (a meno degli arrotondamenti).
+
+**(b)** Se la classe vera è la prima: $-\ln 0.659 \approx 0.417$. Se è la terza: $-\ln 0.0986 \approx 2.317$. Sbagliare «con sicurezza» costa più di cinque volte tanto.
+
+**(c)** No: con $z_k + 5$ ogni numeratore e il denominatore si moltiplicano per $e^{5}$, che si semplifica. Le probabilità dipendono dalle sole differenze tra i punteggi: $(7.0,\ 6.0,\ 5.1)$ dà le stesse probabilità di $(2.0,\ 1.0,\ 0.1)$.
+
+**(d)** Serve $e^{z_1 - z_2} = 10$, cioè $z_1 - z_2 = \ln 10\approx 2.303$. Nell'esempio la differenza è $1.0$ e il rapporto è $e^{1.0}\approx 2.72$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il pre-trattamento a mano">
+
+**(a)** L'inchiostro di un disegno occupa un rettangolo di $80$ pixel di larghezza e $160$ di altezza. Quanto vale il fattore di scala per portare il lato lungo a 20 pixel? Quali sono le nuove dimensioni e dove viene incollato il rettangolo in una tela $28\times 28$ (colonna e riga dell'angolo in alto a sinistra)?
+
+**(b)** Tre pixel dell'immagine $28\times 28$ hanno luminosità $1$, $1$ e $2$ nelle posizioni (riga, colonna) $(10,\ 12)$, $(10,\ 16)$ e $(14,\ 12)$, tutti gli altri sono $0$. Calcola il baricentro $(\bar x,\ \bar y)$ e di quanti pixel, e in che direzione, bisogna traslare l'immagine perché cada sul pixel $(14,\ 14)$.
+
+**(c)** Perché la traslazione è per un numero **intero** di pixel?
+
+<Hint>
+
+Per (b) ricorda che $\bar x$ usa le colonne e $\bar y$ le righe, e che i pesi sono le luminosità. La massa totale è la somma delle luminosità.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il lato lungo è $160$, quindi $s = 20/160 = 0.125$. La larghezza diventa $80\cdot 0.125 = 10$ e l'altezza $160\cdot 0.125 = 20$: il rettangolo è $10\times 20$. Si incolla al centro della tela con l'angolo in alto a sinistra in colonna $\lfloor(28 - 10)/2\rfloor = 9$ e riga $\lfloor(28 - 20)/2\rfloor = 4$.
+
+**(b)** La massa è $1 + 1 + 2 = 4$. Le colonne sono $12$, $16$ e $12$:
+
+$$
+\bar x = \frac{1\cdot 12 + 1\cdot 16 + 2\cdot 12}{4} = \frac{52}{4} = 13
+$$
+
+Le righe sono $10$, $10$ e $14$:
+
+$$
+\bar y = \frac{1\cdot 10 + 1\cdot 10 + 2\cdot 14}{4} = \frac{48}{4} = 12
+$$
+
+La traslazione, in colonne e in righe, è
+
+$$
+\big(\operatorname{round}(14 - 13),\ \operatorname{round}(14 - 12)\big) = (1,\ 2)
+$$
+
+cioè **1 pixel a destra e 2 in basso**. Dopo lo spostamento i tre pixel stanno in $(12,\ 13)$, $(12,\ 17)$ e $(16,\ 13)$, e il nuovo baricentro è $(14,\ 14)$.
+
+**(c)** Una traslazione frazionaria obbligherebbe a interpolare i pixel, sfocando la cifra. Spostando di un numero intero di pixel i valori restano quelli originali, come nelle cifre di MNIST; il baricentro finisce a meno di mezzo pixel dal centro desiderato.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Centra una cifra per baricentro" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `center_by_mass(img)`: è l'ultimo passo del pre-trattamento MNIST. Riceve un'immagine 2D (array NumPy di valori non negativi) e restituisce una **nuova** immagine della stessa forma in cui l'inchiostro è stato spostato di un numero intero di pixel, in modo che il baricentro cada sul pixel $(h // 2,\ w // 2)$. Ciò che esce dal riquadro si perde: non deve ricomparire dal lato opposto.
+
+Il calcolo del baricentro e il caso dell'immagine vuota sono già scritti: devi calcolare la traslazione `dy`, `dx` (arrotondata all'intero più vicino con `np.rint`) e copiare l'immagine nella nuova posizione. Premi *Esegui* per vedere un puntino portato al centro e *Verifica* per lanciare i test.
+
+Poi sperimenta: sposta il puntino in un angolo, prova con più pixel accesi e con un'immagine $28\times 28$ e controlla dove finisce il baricentro.
+
+</CodeExercise>
+
+</ExerciseGroup>

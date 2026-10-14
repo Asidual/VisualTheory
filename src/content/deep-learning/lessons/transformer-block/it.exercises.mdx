@@ -1,0 +1,294 @@
+import causalStarter from './code/causal.starter.py?raw';
+import causalSolution from './code/causal.solution.py?raw';
+import causalTests from './code/causal.tests.py?raw';
+import paramsStarter from './code/params.starter.py?raw';
+import paramsSolution from './code/params.solution.py?raw';
+import paramsTests from './code/params.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Quale di queste è la forma **pre-LN** di un sottostrato, quella del GPT-2? Qui $F$ è l'attenzione oppure l'MLP."
+  options={[
+    {
+      text: "$\\mathbf{x}\\leftarrow\\operatorname{LN}\\big(\\mathbf{x}+F(\\mathbf{x})\\big)$",
+      explanation: "No: questa è la forma **post-LN** del Transformer originale del 2017. Si somma e poi si normalizza, quindi la LayerNorm sta sul cammino della scorciatoia."
+    },
+    {
+      text: "$\\mathbf{x}\\leftarrow\\mathbf{x}+F\\big(\\operatorname{LN}(\\mathbf{x})\\big)$",
+      correct: true,
+      explanation: "Giusto: la LayerNorm sta dentro il ramo, prima del sottostrato, e la somma usa il flusso non normalizzato. È l'equazione del blocco di questa lezione, applicata due volte (con $F$ = attenzione e poi $F$ = MLP)."
+    },
+    {
+      text: "$\\mathbf{x}\\leftarrow F\\big(\\operatorname{LN}(\\mathbf{x})\\big)$",
+      explanation: "No: manca la somma con $\\mathbf{x}$. Senza scorciatoia il sottostrato sostituisce il flusso invece di aggiungersi, e si perde la proprietà di lasciare libero il cammino dell'identità (lezione 3.5)."
+    },
+    {
+      text: "$\\mathbf{x}\\leftarrow\\operatorname{LN}(\\mathbf{x})+F(\\mathbf{x})$",
+      explanation: "No: il sottostrato leggerebbe il flusso non normalizzato, e il flusso che prosegue sarebbe sostituito dalla copia normalizzata. È l'opposto di ciò che si fa: la copia normalizzata va in ingresso al sottostrato, e la somma usa il flusso originale."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Una frase ha 6 token e il modello usa la maschera causale. Cambi il **terzo** token. Quali affermazioni sono corrette sui vettori (all’uscita del modello, dopo almeno un blocco)? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "I vettori dei token 1 e 2 non cambiano.",
+      correct: true,
+      explanation: "Corretto: per la maschera i token 1 e 2 non guardano mai il terzo (pesi esattamente 0), e la LayerNorm e l'MLP agiscono su ogni token da soli. Il loro calcolo non contiene il token modificato."
+    },
+    {
+      text: "Il vettore del token 3 cambia.",
+      correct: true,
+      explanation: "Corretto: il suo ingresso (embedding più posizione) è diverso, e di conseguenza lo è tutto ciò che ne segue."
+    },
+    {
+      text: "I vettori dei token 4, 5 e 6 cambiano.",
+      correct: true,
+      explanation: "Corretto: ognuno può guardare il token 3 e gli assegna un peso positivo, quindi riceve un contributo diverso. Un punteggio finito non dà mai peso esattamente zero con la softmax."
+    },
+    {
+      text: "Cambia anche il vettore del token 1, perché la LayerNorm usa la media e la varianza di tutta la frase.",
+      explanation: "No: la LayerNorm calcola media e varianza sulle $d$ componenti di **un** token, non sui token della frase. Per questo non mescola le posizioni."
+    },
+    {
+      text: "I token 4, 5 e 6 non cambiano, perché vengono dopo la modifica.",
+      explanation: "No: la maschera impedisce di guardare avanti, non indietro. I token successivi leggono quelli precedenti, quindi risentono di una modifica."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In un blocco con MLP largo $4d$ e $d$ grande, dove stanno la maggior parte dei parametri?"
+  options={[
+    {
+      text: "Nell'attenzione, perché ha quattro matrici.",
+      explanation: "No: le quattro matrici dell'attenzione sono $d\\times d$, in tutto $4d^2$. Sono un terzo dei parametri del blocco."
+    },
+    {
+      text: "Nell'MLP: circa i due terzi.",
+      correct: true,
+      explanation: "Giusto: ha due matrici $d\\times 4d$, cioè $8d^2$ contro i $4d^2$ dell'attenzione. Con $d=768$ sono $4\\,722\\,432$ su $7\\,087\\,872$, il $66.6\\%$."
+    },
+    {
+      text: "Nelle LayerNorm, perché ce ne sono due per blocco.",
+      explanation: "No: ogni LayerNorm ha solo $2d$ parametri ($\\boldsymbol{\\gamma}$ e $\\boldsymbol{\\beta}$). Le due insieme sono $4d$, lo $0.04\\%$ del blocco per $d=768$."
+    },
+    {
+      text: "Sono divisi a metà tra attenzione e MLP.",
+      explanation: "No: i termini in $d^2$ sono $4d^2$ e $8d^2$, quindi la divisione è un terzo e due terzi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché la maschera causale si somma ai punteggi come $-\infty$, prima della softmax, e non come $0$?"
+  options={[
+    {
+      text: "Perché $e^{0}=1$: un punteggio mascherato posto a $0$ riceverebbe comunque un peso positivo, e solo $-\\infty$ dà peso esattamente $0$.",
+      correct: true,
+      explanation: "Giusto: la softmax dà peso $e^{s}/Z$ a ogni punteggio $s$. Con $s=-\\infty$ il peso è $0$ e gli altri si rinormalizzano; con $s=0$ il token futuro continuerebbe a contare."
+    },
+    {
+      text: "Perché $-\\infty$ rende la softmax più veloce da calcolare.",
+      explanation: "No: la velocità non c'entra. Il punto è il valore del peso, che dev'essere esattamente zero."
+    },
+    {
+      text: "Perché con $0$ le righe della matrice dei pesi non sommerebbero più a 1.",
+      explanation: "No: la softmax somma sempre a 1, qualunque sia l'ingresso. Il problema è che una parte del peso andrebbe ai token futuri."
+    },
+    {
+      text: "Perché con $0$ il gradiente sarebbe sempre nullo.",
+      explanation: "No: il gradiente non si annulla per questo motivo. Il difetto di $0$ è nel valore del peso, non nel gradiente."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In un modello **pre-LN**, che cosa fa la LayerNorm all'ingresso di un sottostrato?"
+  options={[
+    {
+      text: "Riscala il flusso residuo: dopo ogni sottostrato il flusso ha norma $\\sqrt{d}$.",
+      explanation: "No: è ciò che accade in post-LN, dove la LayerNorm sta sulla somma. In pre-LN il flusso non viene mai riscalato e la sua norma cresce."
+    },
+    {
+      text: "Normalizza solo la copia che il sottostrato legge; la somma finale usa ancora il flusso non normalizzato.",
+      correct: true,
+      explanation: "Giusto: il sottostrato riceve un vettore con media 0 e deviazione standard 1, ma il suo risultato si somma al flusso originale. Il cammino della scorciatoia resta libero."
+    },
+    {
+      text: "Normalizza i pesi del sottostrato, così non esplodono.",
+      explanation: "No: la LayerNorm agisce sulle **attivazioni**, cioè sul vettore di ogni token, non sui pesi."
+    },
+    {
+      text: "Normalizza usando media e varianza di tutti i token della frase.",
+      explanation: "No: la LayerNorm usa le $d$ componenti di ogni token separatamente. Mescolare i token è compito dell'attenzione."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Contare i parametri di un blocco">
+
+Convenzione: ogni trasformazione lineare ha il bias, l'MLP ha larghezza intermedia $4d$ e ci sono due LayerNorm, ciascuna con $\boldsymbol{\gamma}$ e $\boldsymbol{\beta}$ di lunghezza $d$.
+
+**(a)** Con $d=16$ calcola i parametri dell'attenzione, dell'MLP, delle LayerNorm e il totale del blocco.
+
+**(b)** Rifai il conto senza bias e senza $\boldsymbol{\beta}$.
+
+**(c)** Ricava la formula generale in $d$ e usala per $d=768$ (GPT-2 small). Quale frazione dei parametri è nell'MLP? Controlla con Python.
+
+**(d)** GPT-2 small ha $h=12$ teste. Il numero di teste cambia il conteggio?
+
+<Hint>
+
+Le quattro matrici dell'attenzione sono $\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V,\mathbf{W}_O$, tutte $d\times d$ nel totale. Le due dell'MLP sono $d\times 4d$ e $4d\times d$. I bias hanno la lunghezza dell'uscita di ogni trasformazione.
+
+</Hint>
+
+<Solution>
+
+**(a)** Attenzione: $4d^2+4d=4\cdot 256+64=1088$. MLP: $8d^2+5d=8\cdot 256+80=2128$ (due matrici da $16\cdot 64=1024$ pesi, più $64+16$ bias). LayerNorm: $4d=64$. Totale:
+
+$$
+1088+2128+64=3280
+$$
+
+**(b)** Senza bias restano le matrici: attenzione $4d^2=1024$, MLP $8d^2=2048$. Le LayerNorm hanno solo $\boldsymbol{\gamma}$, quindi $2d=32$. Totale $1024+2048+32=3104$.
+
+**(c)** In generale, $C_{\text{att}}=4d^2+4d$, $C_{\text{MLP}}=8d^2+5d$, $C_{\text{LN}}=4d$, quindi $C_{\text{blocco}}=12d^2+13d$. (Per $d=16$: $12\cdot 256+13\cdot 16=3072+208=3280$, come in (a).) Con $d=768$:
+
+$$
+12\cdot 768^2+13\cdot 768=7\,077\,888+9\,984=7\,087\,872
+$$
+
+L'MLP ha $8\cdot 768^2+5\cdot 768=4\,718\,592+3\,840=4\,722\,432$ parametri, cioè $4\,722\,432/7\,087\,872\approx 0.666$: il $66.6\%$, circa due terzi. Controllo: `12*768**2 + 13*768` restituisce `7087872` e `(8*768**2 + 5*768) / 7087872` restituisce `0.666...`.
+
+**(d)** No. Con $h$ teste ogni testa ha matrici $d\times d_k$ con $d_k=d/h$, quindi $h$ teste insieme hanno $h\cdot d\cdot d/h=d^2$ pesi per ciascuna delle tre matrici $\mathbf{W}_Q,\mathbf{W}_K,\mathbf{W}_V$; $\mathbf{W}_O$ è già $d\times d$. Il numero di teste cambia come è diviso il lavoro, non quanti parametri ci sono.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La maschera causale con i numeri">
+
+Una sequenza ha $n=4$ token. Il terzo token ha i punteggi $(s_{31},s_{32},s_{33},s_{34})=(1,\ 0,\ 2,\ 5)$ prima della maschera.
+
+**(a)** Scrivi la maschera $\mathbf{M}$ ($4\times 4$) e conta quanti elementi della matrice $\mathbf{A}$ possono essere diversi da zero.
+
+**(b)** Calcola la riga $(\alpha_{31},\alpha_{32},\alpha_{33},\alpha_{34})$ con la maschera.
+
+**(c)** Che cosa cambierebbe se, per errore, il punteggio mascherato valesse $0$ invece di $-\infty$? Calcola i pesi.
+
+**(d)** Quante previsioni del token successivo si ottengono con un solo passaggio in avanti su questa sequenza durante l'addestramento? Perché la posizione 4 non ne dà una?
+
+<Hint>
+
+In (b) il punteggio $5$ sparisce: la softmax è calcolata sui soli tre punteggi $(1,\ 0,\ 2)$. Per (c) la softmax è calcolata su quattro punteggi, l'ultimo dei quali è $0$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $M_{ij}=0$ se $j\le i$ e $-\infty$ se $j>i$:
+
+$$
+\mathbf{M}=\begin{pmatrix}0&-\infty&-\infty&-\infty\\0&0&-\infty&-\infty\\0&0&0&-\infty\\0&0&0&0\end{pmatrix}
+$$
+
+Gli elementi non mascherati sono quelli della diagonale e di sotto: $1+2+3+4=10=n(n+1)/2$. Gli altri $6$ sono esattamente zero.
+
+**(b)** Restano i punteggi $(1,\ 0,\ 2)$. Gli esponenziali sono $e^1=2.718$, $e^0=1$, $e^2=7.389$, che sommano a $11.107$:
+
+$$
+(\alpha_{31},\alpha_{32},\alpha_{33},\alpha_{34})=\Big(\tfrac{2.718}{11.107},\ \tfrac{1}{11.107},\ \tfrac{7.389}{11.107},\ 0\Big)=(0.245,\ 0.090,\ 0.665,\ 0)
+$$
+
+La somma è $1$. Il punteggio $5$ del token futuro non entra: il suo peso è $e^{-\infty}=0$.
+
+**(c)** I punteggi sarebbero $(1,\ 0,\ 2,\ 0)$, con esponenziali $2.718$, $1$, $7.389$ e $1$, che sommano a $12.107$:
+
+$$
+(0.225,\ 0.083,\ 0.610,\ 0.083)
+$$
+
+Il token futuro riceve l'$8.3\%$ dell'attenzione: l'informazione del futuro entra nell'output. Con il punteggio vero ($5$, senza maschera) avrebbe ricevuto il $93.0\%$.
+
+**(d)** Le posizioni $1,2,3$ prevedono i token $2,3,4$: sono $3$ previsioni, cioè $n-1$. La posizione $4$ dovrebbe prevedere il token $5$, che nella sequenza non esiste. Con la maschera ciascuna delle tre usa solo il proprio prefisso, quindi un solo passaggio dà tre esempi di addestramento corretti.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Pre-LN contro post-LN con i numeri">
+
+Prendi $d=4$, il flusso $\mathbf{x}=(1,\ 2,\ 3,\ 6)$ e il risultato di un sottostrato $F=(0.5,\ 0.5,\ -1,\ 0)$. Usa $\boldsymbol{\gamma}=\mathbf{1}$, $\boldsymbol{\beta}=\mathbf{0}$ e $\varepsilon=0$.
+
+**(a)** Calcola $\operatorname{LN}(\mathbf{x})$, cioè la copia che il sottostrato legge, e la sua norma.
+
+**(b)** Calcola il flusso in uscita in **pre-LN**, $\mathbf{x}+F$, e la sua norma.
+
+**(c)** Calcola il flusso in uscita in **post-LN**, $\operatorname{LN}(\mathbf{x}+F)$, e la sua norma.
+
+**(d)** Quale delle due forme conserva l'informazione sulla scala di $\mathbf{x}$? Quale ha il cammino della scorciatoia libero?
+
+<Hint>
+
+La LayerNorm sottrae la media delle $d$ componenti e divide per la deviazione standard (con $1/d$ nella varianza). Per una LayerNorm con $\boldsymbol{\gamma}=\mathbf{1}$ la norma del risultato non dipende dal vettore di partenza.
+
+</Hint>
+
+<Solution>
+
+**(a)** La media è $(1+2+3+6)/4=3$, gli scarti sono $(-2,\ -1,\ 0,\ 3)$, la varianza è $(4+1+0+9)/4=3.5$ e la deviazione standard $\sqrt{3.5}=1.871$:
+
+$$
+\operatorname{LN}(\mathbf{x})=\Big(\tfrac{-2}{1.871},\ \tfrac{-1}{1.871},\ 0,\ \tfrac{3}{1.871}\Big)=(-1.069,\ -0.535,\ 0,\ 1.604)
+$$
+
+La somma dei quadrati è $1.143+0.286+0+2.571=4=d$, quindi la norma vale $2=\sqrt{d}$. (La norma di $\mathbf{x}$ è invece $\sqrt{50}=7.071$.)
+
+**(b)** In pre-LN la somma si fa sul flusso originale: $\mathbf{x}+F=(1.5,\ 2.5,\ 2,\ 6)$. La norma è $\sqrt{2.25+6.25+4+36}=\sqrt{48.5}=6.964$.
+
+**(c)** In post-LN si normalizza la somma $(1.5,\ 2.5,\ 2,\ 6)$. La media è $12/4=3$, gli scarti sono $(-1.5,\ -0.5,\ -1,\ 3)$, la varianza è $(2.25+0.25+1+9)/4=3.125$ e la deviazione standard $\sqrt{3.125}=1.768$:
+
+$$
+\operatorname{LN}(\mathbf{x}+F)=(-0.849,\ -0.283,\ -0.566,\ 1.697)
+$$
+
+La norma vale ancora $2=\sqrt{d}$, perché la somma dei quadrati è $d$ per costruzione.
+
+**(d)** Pre-LN conserva la scala: il flusso passa da $7.071$ a $6.964$, e col passare dei sottostrati i contributi si accumulano. Post-LN riporta il flusso a norma $\sqrt{d}=2$ a ogni sottostrato, cancellando l'informazione sulla scala. Il cammino della scorciatoia è libero in pre-LN, dove sul cammino da $\mathbf{x}$ all'uscita c'è solo una somma; in post-LN c'è la LayerNorm.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Attenzione causale" starter={causalStarter} solution={causalSolution} tests={causalTests}>
+
+Scrivi la funzione `causal_attention(X, Wq, Wk, Wv)` per **una testa** di attenzione con la maschera causale. `X` ha un token per riga, come nella lezione 7.1. La funzione deve restituire la coppia `(O, A)`: gli output `O = A @ V` e la matrice dei pesi `A` di forma $n\times n$.
+
+Lo scheletro calcola già $\mathbf{Q}$, $\mathbf{K}$, $\mathbf{V}$ e i punteggi scalati $\mathbf{S}=\mathbf{Q}\mathbf{K}^{\top}/\sqrt{d_k}$. Tocca a te: (1) mettere $-\infty$ sui punteggi con $j>i$ **prima** della softmax; (2) calcolare la softmax di ogni riga, sottraendo prima il massimo della riga. Gli ingressi non vanno modificati sul posto.
+
+Premi *Esegui* per vedere i pesi di tre token (quelli sopra la diagonale devono essere $0$) e *Verifica* per i test. Poi sperimenta: che cosa succede se azzeri i pesi **dopo** la softmax, o se metti $0$ al posto di $-\infty$? Quali test lo notano?
+
+</CodeExercise>
+
+<CodeExercise title="Contare i parametri di un blocco" starter={paramsStarter} solution={paramsSolution} tests={paramsTests}>
+
+Scrivi la funzione `block_params(d, d_ff=None, bias=True)` che restituisce un dizionario con i parametri di un blocco Transformer: `attention`, `mlp`, `layernorm` e `total`. Con `bias=True` ogni trasformazione lineare ha il bias e ogni LayerNorm ha $\boldsymbol{\gamma}$ e $\boldsymbol{\beta}$; con `bias=False` non ci sono bias e le LayerNorm hanno solo $\boldsymbol{\gamma}$. La larghezza dell'MLP è `d_ff`, che per default vale $4d$.
+
+Premi *Esegui* per vedere GPT-2 small con e senza bias e *Verifica* per i test. Poi sperimenta: calcola `block_params(768)["total"]` e confrontalo con $12d^2+13d$; prova `d_ff = 3*d` e vedi quanto cambia la quota dell'MLP.
+
+</CodeExercise>
+
+</ExerciseGroup>
