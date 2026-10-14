@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -22,7 +22,7 @@ const CLASS_NAMES: Record<string, string[]> = { classifier: ['A', 'B'], deep: ['
 
 type Speed = 1 | 2 | 4;
 
-const tex = (s: string, display = false) => katex.renderToString(s, { throwOnError: false, displayMode: display });
+const tex = (s: string, display = false) => renderTex(s, { throwOnError: false, displayMode: display });
 /** A number inside TeX: rounded to 2 decimals. */
 const n2 = (v: number) => String(Math.round(v * 100) / 100);
 const fixed2 = (v: number) => v.toFixed(2);
@@ -33,6 +33,8 @@ function activationName(net: Network, layer: number, lang: LabProps['lang']): st
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   const first = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
 
@@ -240,13 +242,13 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
                 {fill(strings.computeTitle, lang)}: {fill(strings.neuronTitle, lang, { j: sel.index + 1, l: sel.layer })}
               </p>
               {sel.layer > params.step && <p className="mlp-note">{fill(strings.notYet, lang)}</p>}
-              <div className="mlp-eq" dangerouslySetInnerHTML={{ __html: tex(sumTex, true) }} />
-              <div className="mlp-eq" dangerouslySetInnerHTML={{ __html: tex(activationTex, true) }} />
+              <div className="mlp-eq" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(sumTex, true) }} />
+              <div className="mlp-eq" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(activationTex, true) }} />
             </div>
 
             <div className="mlp-panel" data-testid="mlp-matrix-panel">
               <p className="mlp-panel-title">{fill(strings.matrixTitle, lang)}</p>
-              <div className="mlp-eq" dangerouslySetInnerHTML={{ __html: tex(matrixTex, true) }} />
+              <div className="mlp-eq" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(matrixTex, true) }} />
               <div className="mlp-matrices">
                 <MatrixView
                   values={net.weights[sel.layer - 1]}

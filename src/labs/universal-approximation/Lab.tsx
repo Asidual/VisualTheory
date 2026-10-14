@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Plot2D from '../../components/lab-kit/Plot2D';
@@ -27,7 +27,7 @@ import './universal-approximation.css';
 const LAB_ID = 'universal-approximation';
 /** Errors below this value are drawn at this value on the logarithmic chart. */
 const ERROR_FLOOR = 1e-6;
-const FORMULA = katex.renderToString(String.raw`\hat y_m(x)=c+\sum_{i=1}^{m} v_i\,\mathrm{ReLU}(x-t_i)`, { throwOnError: false });
+const FORMULA = () => renderTex(String.raw`\hat y_m(x)=c+\sum_{i=1}^{m} v_i\,\mathrm{ReLU}(x-t_i)`, { throwOnError: false });
 
 const cloneParams = (p: UaParams): UaParams => ({ ...p, points: [...p.points] });
 const badgeClass: Record<ReturnType<typeof classify>, string> = {
@@ -38,6 +38,8 @@ const badgeClass: Record<ReturnType<typeof classify>, string> = {
 };
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the sine wave: smooth, and the error visibly shrinks with every neuron added.
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'medium');
@@ -135,7 +137,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula ua-formula" dangerouslySetInnerHTML={{ __html: FORMULA }} />
+        <p className="lab-formula ua-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: FORMULA() }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

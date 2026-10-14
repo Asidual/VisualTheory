@@ -104,8 +104,29 @@ corrispondere. Mai ID inventati o non verificati. Il `why` descrive davvero il c
 `Slider`, `StepControls`, `ScenarioPicker`, `GuidedPrompt`, `Readout` (etichette TeX), `Legend`, `ContourPlot`, `Plot2D`,
 `Surface3D` (sempre con `React.lazy`), `EpochPlayer`, `precomputed.ts` (`useScenarioData`), `useAnimation.ts`
 (`usePrefersReducedMotion`, `useStepper`), `scale.ts`, `grid.ts`, `format.ts` (`formatNumber`, `formatVec`), `svg-utils.ts`.
-Firme complete: piano `docs/superpowers/plans/2026-10-12-fondazione-mvp.md` §3.7. Mancano ancora (backlog): istogramma,
-heatmap, bande, cursore multi-serie → implementarli nella cartella del lab e segnalarli.
+Firme complete: piano `docs/superpowers/plans/2026-10-12-fondazione-mvp.md` §3.7.
+
+Grafici comuni (dal 14/10, tutti disegnati alla larghezza misurata della colonna: niente riquadri scorrevoli su telefono).
+**Usali invece di riscriverli nel laboratorio**:
+- `Heatmap` — matrice di celle colorate: `scheme` `'sequential'` (viridis) o `'diverging'` (blu < 0 < rosso), `domain`
+  fisso consigliato se la matrice cambia nel tempo, etichette di righe e colonne, valori nelle celle quando ci stanno,
+  `selected` (riga/colonna evidenziata), `onSelect` (clic; dare la stessa scelta da tastiera con cursori o pulsanti),
+  `scaleLabel` per la barra dei colori. Funzioni pure `heatColor`, `heatDomain`, `darkTextOn`.
+- `BarList` — barre orizzontali con etichetta e valore (probabilità, softmax, componenti di un vettore); valori negativi a
+  sinistra di una linea dello zero; `reference` (contorno tratteggiato), `highlight`, `domain` (per probabilità `[0, 1]`).
+- `Histogram` — istogramma di campioni (`yMode` `'density'` confrontabile con una curva in `curves`), `yMax` fisso per
+  non far saltare l'asse mentre arrivano campioni; funzione pura `binSamples`.
+  Barre e `BarList` sono `--accent` come `lk-series-loss`: per una curva sopra le barre usare un altro colore (`lk-path`).
+- `Plot2D` — anche `bands` (zone ombreggiate sull'asse x, es. saturazione) e `cursorAll` (punto su ogni serie).
+- `useMeasuredWidth(initial, min, max)` → `{ ref, width }`: larghezza reale di un contenitore per i grafici su misura.
+- `useStepper(total, { playing, speed, onEnd, initial })`: `initial` per partire da un passo diverso da 0.
+- **TeX nei laboratori**: mai `import katex from 'katex'` (un test lo vieta). Usare `lab-kit/tex`: `<Tex tex=… />`
+  (con `as`, `display`, `output`), oppure `renderTex(tex)` nelle funzioni di disegno più `useTex()` in cima al
+  componente `Lab` e `suppressHydrationWarning` sull'elemento che riceve l'HTML (React in sviluppo confronta l'innerHTML). KaTeX (~250 KB) si carica così solo quando serve; il server lo usa sempre, quindi l'HTML statico ha
+  già le formule. Niente formule calcolate a livello di modulo (`const F = renderTex(…)`): nel browser sarebbero vuote.
+- `Legend`: forme generiche `lk-swatch-line`, `lk-swatch-dashed`, `lk-swatch-band` da combinare con una classe di colore
+  (`lk-series-loss`, `lk-bar-default` o una del laboratorio che imposta `color`).
+Manca ancora la retta tangente come componente: disegnarla come serie di `Plot2D`.
 
 ### Stub (creato dall'orchestratore prima degli agenti)
 ```tsx

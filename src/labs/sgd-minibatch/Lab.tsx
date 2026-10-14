@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import ContourPlot from '../../components/lab-kit/ContourPlot';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
@@ -29,7 +29,7 @@ import { fill, strings } from './strings';
 import { labCss } from './styles';
 
 const LAB_ID = 'sgd-minibatch';
-const FORMULA = katex.renderToString(String.raw`\mathcal{L}(w,b)=\frac{1}{N}\sum_{i=1}^{N}\bigl(w\,x_i+b-y_i\bigr)^2`, {
+const FORMULA = () => renderTex(String.raw`\mathcal{L}(w,b)=\frac{1}{N}\sum_{i=1}^{N}\bigl(w\,x_i+b-y_i\bigr)^2`, {
   throwOnError: false,
 });
 
@@ -48,6 +48,8 @@ const BADGE_CLASS: Record<Outcome, string> = {
 const indexAt = (run: BatchRun, step: number) => Math.min(step, run.points.length - 1);
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview shows the noisy case: it is the one where the batch size visibly matters.
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'medium');
@@ -247,7 +249,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: FORMULA }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: FORMULA() }} />
         <p className="lab-hint">
           {fill(strings.datasetNote, lang, {
             n: dataset.n,

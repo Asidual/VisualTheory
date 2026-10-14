@@ -36,11 +36,11 @@ gantt
 
 ## Prossimo passo: rafforzare la base, poi SP4
 La seconda ondata è chiusa (14/10, Modulo 8). Prima delle 13 lezioni avanzate conviene chiudere i punti che riguardano **tutte** le lezioni future (dettagli in [[Backlog tecnico]]):
-1. Componenti condivisi mancanti nel kit: istogramma, mappa di calore, bande o zone, cursore su più serie, legenda flessibile.
-2. Alleggerire KaTeX nei laboratori: circa 75 KB in più per ogni laboratorio.
-3. Minuti di partenza dei video verificati: oggi `start: 0` ovunque.
-4. Ricerca nel sito con Pagefind (bilingue).
-5. Un test `@slow` che esegua tutti gli esercizi di codice nel vero Pyodide (oggi fatto a mano).
+1. ✅ Componenti condivisi nel kit: `Heatmap`, `BarList`, `Histogram`, bande e cursore su più serie in `Plot2D`, forme della legenda (14/10).
+2. ✅ KaTeX fuori dal chunk condiviso dei laboratori, caricato in modo pigro (14/10).
+3. ✅ Suite end-to-end da 14,7 a circa 3,6 minuti; CI con GitHub Actions; esercizi nel vero Pyodide in automatico (14/10).
+4. Minuti di partenza dei video verificati: oggi `start: 0` ovunque.
+5. Ricerca nel sito con Pagefind (bilingue).
 
 ## SP3: seconda ondata (27 lezioni)
 - ✅ **Modulo 0, matematica** (5, pubblicato il 13/10 con la skill `scrivi-lezione`): vettori e matrici, prodotto scalare, derivate e regola della catena, gradiente, probabilità e informazione.

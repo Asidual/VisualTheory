@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Plot2D from '../../components/lab-kit/Plot2D';
@@ -25,7 +25,7 @@ import { fill, offsetTex, scheduleTex, strings, warmupTex } from './strings';
 import { css } from './styles';
 
 const LAB_ID = 'lr-schedules';
-const tex = (source: string) => katex.renderToString(source, { throwOnError: false });
+const tex = (source: string) => renderTex(source, { throwOnError: false });
 const integer = (v: number) => String(Math.round(v));
 
 /** The preview always shows a cosine from the peak η_max = 1 down to 0, with a warmup the learner can change. */
@@ -39,6 +39,8 @@ const zeroLine = [
 ] as const;
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
 
@@ -160,7 +162,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
             <span
               key={i}
               style={{ display: 'inline-block', marginRight: '1.5rem' }}
-              dangerouslySetInnerHTML={{ __html: tex(source) }}
+              suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(source) }}
             />
           ))}
         </p>

@@ -24,8 +24,8 @@ const LAB_ID = 'space-warping';
 const FRAME_MS = 60;
 
 type Payload = Pick<WarpFrame, 'valLoss' | 'accuracy' | 'valAccuracy' | 'layers'>;
-type Loaded = PrecomputedFile<Payload>;
 type Meta = WarpFile['meta'];
+type Loaded = PrecomputedFile<Payload, Meta>;
 
 const fixed2 = (v: number) => v.toFixed(2);
 const percent = (v: number) => String(Math.round(v * 1000) / 10);
@@ -40,7 +40,7 @@ interface Computed extends WarpView {
 
 /** Everything that depends on the data, the epoch, the stage and the activation switch. */
 function useComputed(data: Loaded | null, frameIndex: number | null, stage: number, linear: boolean): Computed | null {
-  const meta = data ? (data.meta as unknown as Meta) : null;
+  const meta = data ? data.meta : null;
   const total = data?.frames.length ?? 0;
   const index = total === 0 ? 0 : Math.min(frameIndex === null ? total - 1 : frameIndex, total - 1);
   const frame = data && total > 0 ? data.frames[index] : null;
@@ -68,7 +68,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
   const [appliedPrompt, setAppliedPrompt] = useState<number | null>(null);
 
   const scenario = getScenario(scenarioId);
-  const { data, error } = useScenarioData<Payload>(LAB_ID, scenarioId);
+  const { data, error } = useScenarioData<Payload, Meta>(LAB_ID, scenarioId);
   const computed = useComputed(data, frameIndex, params.stage, params.linear);
   const stageMax = STAGE_MAX[scenarioId];
 

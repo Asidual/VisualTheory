@@ -32,7 +32,7 @@ import ReparamPanel from './ReparamPanel';
 import { SEED, getScenario, scenarios, type VaeParams } from './scenarios';
 import { fill, strings } from './strings';
 import { css } from './styles';
-import { useMeasuredWidth } from './useWidth';
+import { useMeasuredWidth } from '../../components/lab-kit/useMeasuredWidth';
 
 const LAB_ID = 'vae';
 const IMAGE = 132;

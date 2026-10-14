@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -17,9 +17,11 @@ import './derivatives.css';
 const LAB_ID = 'derivatives-chain-rule';
 const fixed2 = (v: number) => v.toFixed(2);
 const fixed1 = (v: number) => v.toFixed(1);
-const tex = (source: string) => katex.renderToString(source, { throwOnError: false });
+const tex = (source: string) => renderTex(source, { throwOnError: false });
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the parabola with a single slider: the simplest picture of "slope at a point".
   const first = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
@@ -139,7 +141,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: tex(scenario.tex) }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(scenario.tex) }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

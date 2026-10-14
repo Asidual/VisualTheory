@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -18,7 +18,7 @@ const LAB_ID = 'dot-product';
 // Preview: a fixed arrow a and an arrow b whose angle the learner changes.
 const PREVIEW_PARAMS: DotParams = { aAngle: 20, aLen: 3, bAngle: 70, bLen: 2.5 };
 
-const formula = katex.renderToString(
+const formula = () => renderTex(
   String.raw`\mathbf{a}\cdot\mathbf{b}=\|\mathbf{a}\|\,\|\mathbf{b}\|\cos\varphi \qquad \cos\varphi=\frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\,\|\mathbf{b}\|}`,
   { throwOnError: false },
 );
@@ -35,6 +35,8 @@ function snapToSliders(polar: Polar): Polar {
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   const first = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
 
@@ -118,7 +120,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
         <p className="lab-hint">{fill(strings.formulaCaption, lang)}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: formula }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: formula() }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

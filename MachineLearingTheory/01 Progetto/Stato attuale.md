@@ -21,18 +21,19 @@ aggiornato: 2026-10-14
 | Deploy pubblico | ⏳ non ancora (solo locale) |
 | Repository git | ✅ [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main` (primo commit `b16c5f2`, ultimo `4f762a0`) |
 
-## Verifiche (ultima esecuzione: 14 ottobre 2026, dopo le lezioni 8.1–8.3)
+## Verifiche (ultima esecuzione: 14 ottobre 2026, dopo il rafforzamento del kit e dei test)
 | Verifica | Risultato |
 |---|---|
 | `astro check` (tipi) | 0 errori, 0 avvisi |
-| Vitest (unitari) | **161 file, 3891 test** superati |
+| Vitest (unitari) | **163 file, 3906 test** superati |
 | `astro build` | **85 pagine** (39 lezioni × 2 lingue + home, area, notazione, redirect) |
-| Playwright end-to-end (esclusi i lenti) | **1456 test**: tutti superati al primo giro nella suite completa (14,7 minuti) |
-| Esercizi di codice nel vero Pyodide | **51/51** (`verify-pyodide.mjs`): soluzioni OK, versioni di partenza falliscono |
+| Playwright end-to-end (esclusi i lenti) | **1456 test**: tutti superati al primo giro (3,7 minuti build inclusa; prima 14,7) |
+| Esercizi di codice nel vero Pyodide | **51/51** (`npm run verify:exercises`): soluzioni OK, versioni di partenza falliscono |
+| CI (GitHub Actions) | `.github/workflows/ci.yml`: job `verify`, `exercises`, `slow` a ogni push su `main` |
 
 ## Peso delle pagine (gzip)
 - JS iniziale escluse le isole dei laboratori: circa **71 KB** (React, circa 67 KB, più il quiz). L'obiettivo era meno di 100 KB.
-- Ogni laboratorio aggiunge circa 75 KB (chunk condiviso che include KaTeX) più 8–12 KB propri → [[Backlog tecnico]]
+- Ogni laboratorio aggiunge circa 3 KB di chunk condiviso più 8–12 KB propri. KaTeX (77 KB) ora è un chunk a parte, caricato dopo l'idratazione solo se il laboratorio mostra formule → [[Backlog tecnico]]
 - CodeMirror (149 KB) e three.js (137 KB) si caricano solo quando servono.
 
 ## Come vederlo

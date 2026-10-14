@@ -54,8 +54,10 @@ export default function LogLines({ series, xMin, xMax, xTicks, xLabel, xLabelSec
   const left = LEFT;
   const right = width - RIGHT;
   const domain = useMemo(() => logDomain(series.flatMap((s) => s.ys)), [series]);
-  const x = (v: number) => scaleX(v, xMin, xMax, left + 6, right - 6);
-  const y = (v: number) => logY(v, domain, TOP, PLOT_H);
+  // Rounded to 0.01 px: Node and the browser can differ in the last digit of Math.log10, which would be a hydration
+  // mismatch on the marker attributes.
+  const x = (v: number) => Math.round(scaleX(v, xMin, xMax, left + 6, right - 6) * 100) / 100;
+  const y = (v: number) => Math.round(logY(v, domain, TOP, PLOT_H) * 100) / 100;
 
   return (
     <div ref={boxRef} className="rc-chart-box">

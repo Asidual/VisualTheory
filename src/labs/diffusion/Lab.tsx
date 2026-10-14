@@ -34,7 +34,7 @@ import ScheduleChart from './ScheduleChart';
 import { T_RANGE, getScenario, scenarios, type DiffusionParams, type View } from './scenarios';
 import { fill, presetLabel, strings } from './strings';
 import { css } from './styles';
-import { useMeasuredWidth } from './useWidth';
+import { useMeasuredWidth } from '../../components/lab-kit/useMeasuredWidth';
 
 const LAB_ID = 'diffusion';
 const PREVIEW_T = 300;

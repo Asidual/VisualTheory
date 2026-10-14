@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -15,7 +15,6 @@ import './vectors-matrices.css';
 
 const LAB_ID = 'vectors-matrices';
 const fixed2 = (v: number) => v.toFixed(2);
-const renderTex = (tex: string) => katex.renderToString(tex, { throwOnError: false });
 /** Number for TeX and text: 3 significant digits, no negative zero. */
 const num = (v: number) => formatNumber(Math.abs(v) < 5e-10 ? 0 : v);
 
@@ -24,6 +23,8 @@ const column = (v: readonly [number, number]) => String.raw`\begin{pmatrix}${num
 const matrixText = (m: Mat2) => `[[${num(m.a)}, ${num(m.b)}], [${num(m.c)}, ${num(m.d)}]]`;
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   const first = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
 
@@ -219,7 +220,7 @@ function EquationBox({ lines, label }: { lines: string[]; label: string }) {
   return (
     <div className="vm-equation" tabIndex={0} role="region" aria-label={label}>
       {lines.map((tex, i) => (
-        <div key={i} dangerouslySetInnerHTML={{ __html: renderTex(tex) }} />
+        <div key={i} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: renderTex(tex) }} />
       ))}
     </div>
   );

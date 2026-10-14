@@ -70,5 +70,7 @@ export interface CellColour {
 /** Diverging colour of a value that lives in [−scale, scale]; values outside are clamped, non-finite ones are 0. */
 export function cellColour(value: number, scale = 1): CellColour {
   const v = Number.isFinite(value) ? value / scale : 0;
-  return { sign: v < 0 ? 'neg' : 'pos', amount: Math.min(1, Math.abs(v)) };
+  // Rounded: Node and the browser can differ in the last digit of Math results, and the value ends up in a style
+  // attribute (a hydration mismatch). Three decimals are far below what a color can show.
+  return { sign: v < 0 ? 'neg' : 'pos', amount: Math.round(Math.min(1, Math.abs(v)) * 1000) / 1000 };
 }

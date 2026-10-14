@@ -15,7 +15,12 @@ tags: [architettura, test, qualità]
 | Build | `astro build` | build statica | 79 pagine |
 | End-to-end | Playwright | `site.spec`, `lesson.spec` (data-driven su **tutte** le lezioni pubblicate × 2 lingue), `labs/<id>.spec` (interazioni specifiche), `python.spec` | **1340** |
 | Python reale | Playwright `@slow` | Pyodide vero: la soluzione passa, un ciclo infinito va in timeout e poi si riprende, output enorme limitato, crash segnalato | 4 |
-| Esercizi di codice | `verify-pyodide.mjs` (skill `scrivi-lezione`) | ogni esercizio nel vero Pyodide 314.0.7: la soluzione passa, la versione di partenza fallisce | **46/46** |
+| Esercizi di codice | `npm run verify:exercises` (`verify-pyodide.mjs` della skill) | ogni esercizio nel vero Pyodide 314.0.7: la soluzione passa, la versione di partenza fallisce | **46/46** |
+
+## Velocità e CI
+- `fullyParallel: true`: anche i test dello stesso file si distribuiscono sui worker (12 su questa macchina). La suite completa dura circa 3,6 minuti build inclusa; prima, con i test di `lesson.spec.ts` in serie, 14,7.
+- Script mirati: `npm run test:e2e:labs`, `npm run test:e2e:lessons`.
+- CI (`.github/workflows/ci.yml`): job `verify`, `exercises` e `slow` a ogni push su `main`. Sulla CI un test fallito si riprova una volta e risulta «flaky», non nascosto.
 
 ## Cosa controlla il test end-to-end della lezione (per ogni lezione e lingua)
 Ogni laboratorio ha anche il proprio `tests/e2e/labs/<slug>.spec.ts` con i tre scenari, almeno un esempio guidato, l'anteprima e l'assenza di scorrimento orizzontale a 360 px.

@@ -29,6 +29,9 @@ Usa una porta diversa da **4321**: la usano i test end-to-end.
 | `npm.cmd test` | test unitari (Vitest) |
 | `npm.cmd run test:e2e` | test end-to-end Playwright (esclusi quelli lenti) |
 | `npm.cmd run test:e2e:slow` | test con Pyodide vero (servono rete e CDN) |
+| `npm.cmd run test:e2e:labs` | solo gli end-to-end dei laboratori |
+| `npm.cmd run test:e2e:lessons` | solo il test data-driven di tutte le lezioni |
+| `npm.cmd run verify:exercises` | tutti gli esercizi di codice nel vero Pyodide |
 | `npm.cmd run precompute` | rigenera i JSON precalcolati con la `.venv` |
 | `npm.cmd run verify` | check + test + build + e2e |
 

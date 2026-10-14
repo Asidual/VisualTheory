@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import katex from 'katex';
+import { Tex as KitTex } from '../../components/lab-kit/tex';
 
 interface Props {
   tex: string;
@@ -9,9 +8,5 @@ interface Props {
 
 /** A TeX formula rendered with KaTeX (the same renderer the lab-kit Readout uses). */
 export default function Tex({ tex, display = false, className }: Props) {
-  const html = useMemo(
-    () => katex.renderToString(tex, { throwOnError: false, displayMode: display, output: 'htmlAndMathml' }),
-    [tex, display],
-  );
-  return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <KitTex tex={tex} display={display} className={className} output="htmlAndMathml" />;
 }

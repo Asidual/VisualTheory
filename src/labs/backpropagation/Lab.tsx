@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import { t } from '../../i18n';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
@@ -45,8 +45,8 @@ const PREVIEW_STEP_MS = 650;
 type Speed = 1 | 2 | 4;
 
 const fmt = (v: number) => formatNumber(v, 3);
-const tex = (source: string) => katex.renderToString(source, { throwOnError: false });
-const math = (source: string) => <div className="bp-explain-math" dangerouslySetInnerHTML={{ __html: tex(source) }} />;
+const tex = (source: string) => renderTex(source, { throwOnError: false });
+const math = (source: string) => <div className="bp-explain-math" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(source) }} />;
 /** Negative numbers get brackets when they follow an operator: 0.727 + (-0.727). */
 const bracketed = (v: number) => (v < 0 ? `(${fmt(v)})` : fmt(v));
 const decimals = (step: number) => (step >= 1 ? 0 : String(step).split('.')[1]?.length ?? 0);
@@ -57,6 +57,8 @@ function earlierContributions(steps: readonly BackStep[], stepIndex: number, inp
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the first graph: the smallest complete forward + backward pass.
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
@@ -192,7 +194,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
     const spec = LEAF_SLIDERS.w;
     return (
       <div data-testid="lab" data-lab-id={LAB_ID} data-mode="preview" data-stage={stage} className="lab lab-preview bp-preview">
-        <style dangerouslySetInnerHTML={{ __html: labCss }} />
+        <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: labCss }} />
         {graphView}
         <Slider
           id="w"
@@ -301,11 +303,11 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
 
   return (
     <div data-testid="lab" data-lab-id={LAB_ID} data-mode="full" data-phase={phase} className="lab lab-full">
-      <style dangerouslySetInnerHTML={{ __html: labCss }} />
+      <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: labCss }} />
       <ScenarioPicker lang={lang} scenarios={scenarios.map(({ id, title }) => ({ id, title }))} value={scenarioId} onChange={chooseScenario} />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: tex(graph.tex) }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(graph.tex) }} />
 
         {graphView}
 

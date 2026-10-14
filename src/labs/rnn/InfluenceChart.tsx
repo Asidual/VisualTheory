@@ -1,6 +1,6 @@
 import { polylinePath, px } from '../../components/lab-kit/svg-utils';
 import { exponentText, labelStride, logDomain, logY, tickExponents } from './chart';
-import { useMeasuredWidth } from './useWidth';
+import { useMeasuredWidth } from '../../components/lab-kit/useMeasuredWidth';
 
 const MAX_WIDTH = 560;
 const MIN_WIDTH = 240;

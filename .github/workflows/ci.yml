@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Types, unit tests, build and the end-to-end suite (the same steps as `npm run verify`).
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm test
+      # Playwright builds the site and serves it with `astro preview` (see playwright.config.ts).
+      - run: npm run test:e2e
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # Every code exercise in the real Pyodide: the solution passes its tests, the starter fails at least one.
+  exercises:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VT_PYODIDE_DIR: ${{ runner.temp }}/vt-pyodide
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --prefix "$VT_PYODIDE_DIR" pyodide@314.0.7
+      - run: node .claude/skills/scrivi-lezione/scripts/verify-pyodide.mjs
+
+  # The @slow browser tests: the pilot exercise, timeouts and crashes of the Python worker (Pyodide from the CDN).
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:slow
+        env:
+          CI: true

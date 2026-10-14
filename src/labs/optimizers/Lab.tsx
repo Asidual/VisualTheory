@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Plot2D from '../../components/lab-kit/Plot2D';
@@ -37,7 +37,7 @@ import './optimizers.css';
 
 const LAB_ID = 'optimizers';
 const round2 = (v: number) => Math.round(v * 100) / 100;
-const formula = (tex: string) => katex.renderToString(`f(x,y)=${tex}`, { throwOnError: false });
+const formula = (tex: string) => renderTex(`f(x,y)=${tex}`, { throwOnError: false });
 /** The log chart shows gaps between these values; anything beyond is drawn at the edge. */
 const GAP_FLOOR = 1e-9;
 const GAP_CEILING = 1e6;
@@ -45,6 +45,8 @@ const GAP_CEILING = 1e6;
 type Speed = 1 | 2 | 4;
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the elongated valley: the simplest place to see what inertia does.
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
@@ -218,7 +220,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: formula(surface.tex) }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: formula(surface.tex) }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

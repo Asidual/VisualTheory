@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -29,9 +29,10 @@ function equationTex(p: Params): string {
   return `${term(p.w1, String.raw`\,x_1`, true)} ${term(p.w2, String.raw`\,x_2`, false)} ${term(p.b, '', false)}`;
 }
 
-const renderTex = (tex: string) => katex.renderToString(tex, { throwOnError: false });
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   const first = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
 
@@ -196,7 +197,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula pc-equation" dangerouslySetInnerHTML={{ __html: renderTex(String.raw`\hat y = \bigl[\,${equationTex(params)} \ge 0\,\bigr]`) }} />
+        <p className="lab-formula pc-equation" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: renderTex(String.raw`\hat y = \bigl[\,${equationTex(params)} \ge 0\,\bigr]`) }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

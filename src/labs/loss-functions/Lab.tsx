@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import type { Lang } from '../../i18n';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
@@ -38,7 +38,7 @@ const LAB_ID = 'loss-functions';
 
 type ChartMode = 'loss' | 'gradient';
 
-const tex = (source: string) => katex.renderToString(source, { throwOnError: false });
+const tex = (source: string) => renderTex(source, { throwOnError: false });
 
 const formulas: Record<LossView, string> = {
   prediction: String.raw`\ell_{\text{MSE}}=(\hat y-y)^2,\quad \ell_{\text{MAE}}=|\hat y-y|,\quad \ell_{\text{BCE}}=-\big[y\ln\hat y+(1-y)\ln(1-\hat y)\big]`,
@@ -80,6 +80,8 @@ function buildCurves(view: LossView, mode: ChartMode, y: number, cursor: number,
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the single-example view with y = 1: the simplest picture of "how wrong costs how much".
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
@@ -127,7 +129,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
     const curves = buildCurves('prediction', 'loss', 1, params.p, lang);
     return (
       <div data-testid="lab" data-lab-id={LAB_ID} data-mode="preview" className="lab lab-preview">
-        <style dangerouslySetInnerHTML={{ __html: labCss }} />
+        <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: labCss }} />
         <LossChart
           curves={curves}
           xDomain={[0, 1]}
@@ -283,11 +285,11 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
 
   return (
     <div data-testid="lab" data-lab-id={LAB_ID} data-mode="full" data-situation={situation} className="lab lab-full">
-      <style dangerouslySetInnerHTML={{ __html: labCss }} />
+      <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: labCss }} />
       <ScenarioPicker lang={lang} scenarios={scenarios.map(({ id, title }) => ({ id, title }))} value={scenarioId} onChange={chooseScenario} />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: tex(formulas[view]) }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(formulas[view]) }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

@@ -1,4 +1,4 @@
-import katex from 'katex';
+import { Tex } from '../../components/lab-kit/tex';
 
 export interface ValueRow {
   /** TeX of the quantity name. */
@@ -13,7 +13,7 @@ export default function ValueList({ rows, testId }: { rows: ValueRow[]; testId?:
     <dl className="vae-values" data-testid={testId}>
       {rows.map((row) => (
         <div key={row.label}>
-          <dt dangerouslySetInnerHTML={{ __html: katex.renderToString(row.label, { throwOnError: false, output: 'htmlAndMathml' }) }} />
+          <Tex as="dt" tex={row.label} output="htmlAndMathml" />
           <dd data-testid={row.testId}>{row.value}</dd>
         </div>
       ))}

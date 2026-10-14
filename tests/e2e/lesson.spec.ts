@@ -231,7 +231,8 @@ for (const lesson of lessons) {
         await expect(page.locator('html')).toHaveAttribute('lang', other);
         const theirs = await page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
         expect(theirs).not.toBe('');
-        expect(await page.locator(`[id="${theirs}"]`).count(), `#${theirs} must exist in the ${other} page`).toBe(1);
+        // `lang` is set as soon as <html> is parsed: wait (with retries) for the body to contain the target.
+        await expect(page.locator(`[id="${theirs}"]`), `#${theirs} must exist in the ${other} page`).toHaveCount(1);
         // The same position in the table of contents of the other language.
         const otherLinks = page.locator('[data-testid="toc"] .toc-sub a[data-toc-link]:not([data-toc-link^="ex-"])');
         await expect(otherLinks.nth(index)).toHaveAttribute('data-toc-link', theirs);

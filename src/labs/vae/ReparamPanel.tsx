@@ -6,7 +6,7 @@ import ImageGrid from './ImageGrid';
 import { PIXELS, decode, decodeLogits, epsilonDraw, klToStandardNormal, reconstructionLoss, reparameterize, signedNumber, type Vec2 } from './model';
 import { SEED } from './scenarios';
 import { fill, strings } from './strings';
-import { useMeasuredWidth } from './useWidth';
+import { useMeasuredWidth } from '../../components/lab-kit/useMeasuredWidth';
 import ValueList from './ValueList';
 
 const IMAGE = 112;

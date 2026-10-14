@@ -1,5 +1,5 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import { t } from '../../i18n';
 import ContourPlot from '../../components/lab-kit/ContourPlot';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
@@ -32,7 +32,7 @@ const Surface3D = lazy(() => import('../../components/lab-kit/Surface3D'));
 const LAB_ID = 'gradient';
 /** A click on the chart snaps to a 0.05 grid, so it lands on readable coordinates (e.g. -1.00, not -0.99). */
 const snapPick = (v: number) => Number((Math.round(v * 20) / 20).toFixed(2));
-const formula = (tex: string) => katex.renderToString(`f(x,y)=${tex}`, { throwOnError: false });
+const formula = (tex: string) => renderTex(`f(x,y)=${tex}`, { throwOnError: false });
 const plain = (tex: string) => tex.replace(/\\,/g, ' ');
 const degrees = (v: number) => `${Math.round(v)}°`;
 
@@ -92,6 +92,8 @@ function Preview({ lang }: Pick<LabProps, 'lang'>) {
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   if (mode !== 'full') return <Preview lang={lang} />;
   return <FullLab lang={lang} initialScenario={initialScenario} />;
 }
@@ -173,7 +175,7 @@ function FullLab({ lang, initialScenario }: Pick<LabProps, 'lang' | 'initialScen
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: formula(obj.tex) }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: formula(obj.tex) }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

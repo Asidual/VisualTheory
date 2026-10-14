@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import { t } from '../../i18n';
 import ContourPlot from '../../components/lab-kit/ContourPlot';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
@@ -20,12 +20,14 @@ const Surface3D = lazy(() => import('../../components/lab-kit/Surface3D'));
 
 const LAB_ID = 'gradient-descent';
 const round2 = (v: number) => Math.round(v * 100) / 100;
-const formula = (tex: string) => katex.renderToString(`f(x,y)=${tex}`, { throwOnError: false });
+const formula = (tex: string) => renderTex(`f(x,y)=${tex}`, { throwOnError: false });
 
 type Speed = 1 | 2 | 4;
 type View = '2d' | '3d';
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the bowl: one round valley, the simplest picture of gradient descent.
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
@@ -174,7 +176,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: formula(objective.tex) }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: formula(objective.tex) }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

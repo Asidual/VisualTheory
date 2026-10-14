@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -48,7 +48,7 @@ const FORMULAS: Record<ScenarioId, string> = {
 };
 const FORMULA_NO_POSITIONS = String.raw`\begin{gathered}\mathrm{Attention}(\mathbf{P}\mathbf{X})\\ =\mathbf{P}\,\mathrm{Attention}(\mathbf{X})\end{gathered}`;
 const FORMULA_POSITIONS = String.raw`\begin{gathered}\mathrm{Attention}(\mathbf{P}\mathbf{X}+\mathrm{PE})\\ \neq\mathbf{P}\,\mathrm{Attention}(\mathbf{X}+\mathrm{PE})\end{gathered}`;
-const render = (tex: string) => katex.renderToString(tex, { throwOnError: false });
+const render = (tex: string) => renderTex(tex, { throwOnError: false });
 
 /** Readout number: rounding noise such as 3e-17 is shown as 0 and the minus is a true minus sign. */
 const num = (v: number, digits = 3) => formatNumber(Math.abs(v) < 1e-9 ? 0 : v, digits).replace('-', '−');
@@ -73,6 +73,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const PREVIEW_PARAMS: PeParams = { ...DEFAULTS, dIndex: 3, pair: 3, pos: 20 };
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
 
@@ -541,7 +543,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula pe-formula" dangerouslySetInnerHTML={{ __html: render(formulaTex) }} />
+        <p className="lab-formula pe-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: render(formulaTex) }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col" ref={columnRef}>

@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { withBase } from '../../lib/paths';
 import type { ScenarioId } from '../../labs/types';
 
-/** Format of `public/data/<lab>/<scenario>.json` (see spec §11). `T` is the lab-specific frame payload. */
-export interface PrecomputedFile<T> {
+/**
+ * Format of `public/data/<lab>/<scenario>.json` (see spec §11). `T` is the lab-specific frame payload, `M` the type of
+ * `meta`. Nothing is validated at run time: a lab that needs it checks the data itself (see overfitting `parseDataset`).
+ */
+export interface PrecomputedFile<T, M = Record<string, unknown>> {
   lab: string;
   scenario: ScenarioId;
   seed: number;
   version: number;
-  meta: Record<string, unknown>;
+  meta: M;
   frames: ({ epoch: number; trainLoss: number; valLoss?: number } & T)[];
 }
 
@@ -19,12 +22,12 @@ export function precomputedUrl(lab: string, scenario: ScenarioId): string {
 // One request per URL for the whole page: labs on the same page share the result.
 const cache = new Map<string, Promise<unknown>>();
 
-function load<T>(url: string): Promise<PrecomputedFile<T>> {
-  let pending = cache.get(url) as Promise<PrecomputedFile<T>> | undefined;
+function load<T, M>(url: string): Promise<PrecomputedFile<T, M>> {
+  let pending = cache.get(url) as Promise<PrecomputedFile<T, M>> | undefined;
   if (!pending) {
     pending = fetch(url).then((response) => {
       if (!response.ok) throw new Error(`${response.status} ${url}`);
-      return response.json() as Promise<PrecomputedFile<T>>;
+      return response.json() as Promise<PrecomputedFile<T, M>>;
     });
     cache.set(url, pending);
     // A failed request must not be cached, so that the learner can retry by switching scenario.
@@ -33,20 +36,23 @@ function load<T>(url: string): Promise<PrecomputedFile<T>> {
   return pending;
 }
 
-interface Loaded<T> {
+interface Loaded<T, M> {
   url: string;
-  data: PrecomputedFile<T> | null;
+  data: PrecomputedFile<T, M> | null;
   error: boolean;
 }
 
 /** Fetches (and caches) the precomputed data of one scenario. `data` is null while loading or on error. */
-export function useScenarioData<T>(lab: string, scenario: ScenarioId): { data: PrecomputedFile<T> | null; error: boolean } {
+export function useScenarioData<T, M = Record<string, unknown>>(
+  lab: string,
+  scenario: ScenarioId,
+): { data: PrecomputedFile<T, M> | null; error: boolean } {
   const url = precomputedUrl(lab, scenario);
-  const [state, setState] = useState<Loaded<T>>({ url, data: null, error: false });
+  const [state, setState] = useState<Loaded<T, M>>({ url, data: null, error: false });
 
   useEffect(() => {
     let cancelled = false;
-    load<T>(url).then(
+    load<T, M>(url).then(
       (data) => !cancelled && setState({ url, data, error: false }),
       () => !cancelled && setState({ url, data: null, error: true }),
     );

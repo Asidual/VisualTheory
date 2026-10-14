@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import { t } from '../../i18n';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
@@ -40,7 +40,7 @@ const BIAS_FLOOR = 1e-4;
 const PREVIEW_SCENARIO: ScenarioId = 'medium';
 
 const DIAGNOSIS_BADGE = { underfit: 'slow', good: 'converged', overfit: 'diverged' } as const;
-const modelFormula = katex.renderToString(String.raw`\hat{y}(x)=\sum_{j=0}^{d}\theta_j\,x^{j}`, { throwOnError: false });
+const modelFormula = () => renderTex(String.raw`\hat{y}(x)=\sum_{j=0}^{d}\theta_j\,x^{j}`, { throwOnError: false });
 
 type Point = readonly [number, number];
 
@@ -84,6 +84,8 @@ function chartSeries(dataset: Dataset, view: ChartView, lang: LabProps['lang']) 
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : PREVIEW_SCENARIO);
 
@@ -273,7 +275,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
         <p className="lab-formula">
-          {fill(strings.modelFormula, lang)}: <span dangerouslySetInnerHTML={{ __html: modelFormula }} />
+          {fill(strings.modelFormula, lang)}: <span suppressHydrationWarning dangerouslySetInnerHTML={{ __html: modelFormula() }} />
         </p>
 
         <div className="lab-grid">

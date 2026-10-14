@@ -55,9 +55,12 @@ Solo **un agente alla volta** può lanciare `astro build`, `astro check`, `astro
 npx astro check
 npx vitest run
 npx astro build
-E2E_PORT=4331 npx playwright test --grep-invert @slow     # build + preview su una porta libera
-node .claude/skills/scrivi-lezione/scripts/verify-pyodide.mjs
+E2E_PORT=4331 npx playwright test --grep-invert @slow     # build + preview su una porta libera, circa 4 minuti
+npm run verify:exercises                                  # = node .claude/skills/scrivi-lezione/scripts/verify-pyodide.mjs
 ```
+- Gli end-to-end girano in parallelo anche dentro lo stesso file (`fullyParallel`): circa 4 minuti per tutta la suite.
+  Per ripetere solo una parte: `npm run test:e2e:labs`, `npm run test:e2e:lessons` o il percorso di uno spec.
+- Dopo il push la CI di GitHub (`.github/workflows/ci.yml`) ripete verifica completa, esercizi e test lenti: se fallisce, guardala con `gh run list` / `gh run view`.
 - `verify-pyodide.mjs` esegue **ogni** esercizio di codice nel vero Pyodide 314.0.7 (soluzione deve passare, starter deve fallire). Se manca il pacchetto, lo script stampa il comando per installarlo in una cartella temporanea.
 - Guarda almeno una lezione nuova nel browser (Playwright screenshot) a 1280 px e 390 px, tema chiaro e scuro, e controlla etichette tagliate e testi minuscoli.
 - Se qualcosa fallisce, correggilo o rilancia un agente Fix mirato; non dichiarare finito con test rossi.

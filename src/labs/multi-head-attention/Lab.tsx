@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -20,7 +20,7 @@ import { D_CHOICES, compute, hChoices, type HeadView, type MhaParams, type View 
 const LAB_ID = 'multi-head-attention';
 // Split over lines (gathered) so that it fits a 360 px screen without a horizontal scroll.
 const FORMULA = String.raw`\begin{gathered}\mathrm{MultiHead}(\mathbf{X})\\ =\mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\\ \cdot\,\mathbf{W}_O\\ \mathrm{head}_m=\mathrm{softmax}\!\left(\frac{\mathbf{Q}_m\mathbf{K}_m^{\top}}{\sqrt{d_k}}\right)\mathbf{V}_m\end{gathered}`;
-const formulaHtml = katex.renderToString(FORMULA, { throwOnError: false });
+const formulaHtml = () => renderTex(FORMULA, { throwOnError: false });
 
 /** Names of the patterns held by head t, joined with " + ". */
 function headNames(h: number, t: number, lang: Lang): string {
@@ -101,6 +101,8 @@ function indexOf(choices: readonly number[], value: number): number {
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the 4-head toy model on the first sentence.
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'medium');
@@ -184,7 +186,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: formulaHtml }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: formulaHtml() }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

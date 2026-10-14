@@ -685,3 +685,124 @@
     animation: none !important;
   }
 }
+
+/* ---- Shared charts: Heatmap, BarList, Histogram (lab kit) -------------------------------------- */
+
+.lk-heatmap-box,
+.lk-barlist-box,
+.lk-histogram-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.lk-heatmap,
+.lk-barlist,
+.lk-histogram {
+  max-height: none;
+}
+
+.lk-heat-label,
+.lk-bar-label {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+}
+
+.lk-bar-label-strong {
+  font-weight: 700;
+}
+
+.lk-heat-caption {
+  fill: var(--muted);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-style: italic;
+}
+
+/* Cell numbers sit on fixed colormap colors, so their color is fixed too (chosen by the cell's lightness). */
+.lk-heat-value {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  pointer-events: none;
+}
+
+.lk-heat-value-dark {
+  fill: #14110d;
+}
+
+.lk-heat-value-light {
+  fill: #ffffff;
+}
+
+.lk-heat-nan {
+  fill: var(--surface-2);
+}
+
+.lk-heat-outline {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.lk-heat-pick {
+  cursor: pointer;
+}
+
+.lk-bar-default {
+  color: var(--accent);
+}
+
+.lk-bar,
+.lk-hist-bar {
+  fill: currentColor;
+}
+
+.lk-hist-bar {
+  fill-opacity: 0.55;
+}
+
+.lk-bar-strong {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.lk-bar-ref {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 2;
+}
+
+.lk-bar-value {
+  fill: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* Plot2D bands (saturation zones, regions of interest). */
+.lk-band {
+  fill: currentColor;
+  fill-opacity: 0.12;
+}
+
+.lk-band-label {
+  fill: currentColor;
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+/* Generic legend shapes, combined with a color class: `lk-swatch-line lk-series-loss`, `lk-swatch-band lk-bar-default`. */
+.lk-swatch-line {
+  height: 0.1875rem;
+  border-radius: 999px;
+}
+
+.lk-swatch-dashed {
+  height: 0;
+  background: none;
+  border-top: 2px dashed currentColor;
+}
+
+.lk-swatch-band {
+  opacity: 0.3;
+}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import GuidedPrompt from '../../components/lab-kit/GuidedPrompt';
 import Legend from '../../components/lab-kit/Legend';
 import Readout from '../../components/lab-kit/Readout';
@@ -29,7 +29,7 @@ import { css } from './styles';
 const LAB_ID = 'self-attention';
 const SUBSCRIPTS = ['₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
 const FORMULA = String.raw`\mathrm{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d}}\right)\mathbf{V}`;
-const formulaHtml = katex.renderToString(FORMULA, { throwOnError: false });
+const formulaHtml = () => renderTex(FORMULA, { throwOnError: false });
 
 /** Token labels for the current language; repeated words get a subscript (il₁, il₂) so they can be told apart. */
 function tokenLabels(data: Dataset, lang: Lang): string[] {
@@ -55,6 +55,8 @@ function compute(params: SaParams) {
 }
 
 export default function Lab({ mode, lang, initialScenario }: LabProps) {
+  // Re-render once KaTeX has loaded in the browser (see lab-kit/tex).
+  useTex();
   const full = mode === 'full';
   // The preview is always the hand-made d = 2 sentence.
   const firstScenario = getScenario(full ? (initialScenario ?? 'easy') : 'easy');
@@ -161,7 +163,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       />
       <div role="tabpanel" aria-labelledby={`scenario-tab-${scenarioId}`} className="lab-panel">
         <p className="lab-description">{scenario.description[lang]}</p>
-        <p className="lab-formula" dangerouslySetInnerHTML={{ __html: formulaHtml }} />
+        <p className="lab-formula" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: formulaHtml() }} />
 
         <div className="lab-grid">
           <div className="lab-chart-col">

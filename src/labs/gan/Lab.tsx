@@ -26,7 +26,7 @@ import {
 } from './scenarios';
 import { fill, strings } from './strings';
 import { css } from './styles';
-import { useMeasuredWidth } from './useMeasuredWidth';
+import { useMeasuredWidth } from '../../components/lab-kit/useMeasuredWidth';
 import { usePalette } from './usePalette';
 import { useTraining, type Speed } from './useTraining';
 import { binnedLosses, densityView, planeView } from './view';

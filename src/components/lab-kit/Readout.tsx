@@ -1,4 +1,4 @@
-import katex from 'katex';
+import { Tex } from './tex';
 
 interface Item {
   /** TeX of the quantity name. */
@@ -11,16 +11,12 @@ interface Props {
   items: Item[];
 }
 
-function renderLabel(tex: string): string {
-  return katex.renderToString(tex, { throwOnError: false, output: 'htmlAndMathml' });
-}
-
 export default function Readout({ items }: Props) {
   return (
     <dl className="lk-readout" data-testid="lab-readout">
       {items.map((item) => (
         <div className="lk-readout-row" key={item.label}>
-          <dt dangerouslySetInnerHTML={{ __html: renderLabel(item.label) }} />
+          <Tex as="dt" tex={item.label} output="htmlAndMathml" />
           <dd data-testid={item.testId}>{item.value}</dd>
         </div>
       ))}

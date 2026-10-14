@@ -31,22 +31,29 @@ Montaggio: `src/components/lesson/LabMount.astro` importa staticamente tutti i 1
 | `StepControls` | ricomincia · un passo · avvia/pausa · velocità 1×/2×/4× |
 | `ScenarioPicker` | schede Facile / Medio / Difficile (`role="tablist"`) |
 | `GuidedPrompt` | scheda «Prova a…» con «Provalo» e poi «Cosa è successo» |
-| `Readout` | valori correnti con etichette in TeX (KaTeX) |
+| `Readout` | valori correnti con etichette in TeX (KaTeX, caricato in modo pigro) |
 | `Legend` | legenda e "come leggere il grafico" |
 | `ContourPlot` | curve di livello (d3-contour, viridis, livelli a spaziatura uniforme) con percorsi e marcatori |
-| `Plot2D` | linee con assi, scala lineare o logaritmica, cursore |
+| `Plot2D` | linee con assi, scala lineare o logaritmica, cursore (anche su tutte le serie), bande ombreggiate |
+| `Heatmap` | matrice di celle colorate (viridis o divergente blu–rosso), valori nelle celle, riga o colonna evidenziata, barra dei colori |
+| `BarList` | barre orizzontali con etichetta e valore (probabilità, softmax, vettori), anche negative |
+| `Histogram` | istogramma di campioni, in densità o conteggi, con curve sovrapposte |
+| `tex.tsx` | `Tex`, `renderTex`, `useTex`: formule con KaTeX caricato nel browser solo quando serve |
+| `useMeasuredWidth` | larghezza reale del contenitore, per disegnare i grafici su misura |
 | `Surface3D` | superficie 3D con three.js e OrbitControls, caricata in modo pigro |
 | `EpochPlayer` + `precomputed.ts` | riproduzione dei dati precalcolati (`useScenarioData`) |
-| `useAnimation.ts` | `usePrefersReducedMotion`, `useStepper` |
+| `useAnimation.ts` | `usePrefersReducedMotion`, `useStepper` (con passo iniziale) |
 | `scale.ts`, `grid.ts`, `format.ts`, `svg-utils.ts` | funzioni pure e testate (scale, griglie, formattazione con `∞` e notazione scientifica) |
 
 ## Regole trasversali
 - Solo **token CSS** (`--path`, `--start`, `--good`, `--bad`, …), tranne le scale viridis per le mappe di calore.
 - **Accessibilità:** ogni controllo usabile da tastiera e con un'etichetta; con `prefers-reduced-motion` niente autoplay (si mostra lo stato finale); grafici con `role="img"` e `aria-label`.
 - **Robustezza:** nessun `NaN` o `Infinity` negli attributi SVG; divergenze segnalate con un badge.
-- **Mobile:** layout a una colonna; gli SVG larghi scorrono dentro un riquadro `.lk-hscroll` invece di rimpicciolirsi.
+- **Mobile:** layout a una colonna; i grafici si disegnano alla larghezza misurata della colonna (`useMeasuredWidth`); il riquadro scorrevole `.lk-hscroll` resta per i diagrammi che non possono stringersi.
+- **Formule:** mai `import katex` in un laboratorio (lo vieta un test): `Tex`, oppure `renderTex` + `useTex` con `suppressHydrationWarning`.
+- **Numeri negli attributi:** arrotondati (`px()`), altrimenti Node e browser possono differire nell'ultima cifra.
 
 ## Lacune note del kit (→ [[Backlog tecnico]])
-Mancano componenti per istogrammi, mappe di calore e bande; `Plot2D` mostra il cursore solo sulla prima serie; le classi dei campioni della legenda sono fisse. Diversi capitoli hanno risolto in locale con componenti propri.
+Dal 14/10 il kit ha mappa di calore, barre, istogramma, bande e cursore su più serie. I laboratori scritti prima tengono i loro componenti locali (quattro mappe di calore, diversi istogrammi): migrarli non cambierebbe nulla per chi legge. Manca una retta tangente dedicata.
 
 Collegamenti: [[Dati precalcolati]] · [[Template della lezione]] · [[Test e qualità]]

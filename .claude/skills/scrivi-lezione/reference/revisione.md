@@ -68,6 +68,11 @@ Per ogni laboratorio nuovo (leggere codice e test; se serve, fare screenshot con
 - Readout prima del primo passo: «—», non 0 (una loss 0.00 al passo 0 fa pensare a un modello perfetto).
 - Traiettorie rumorose (campionatori stocastici come DDPM): disegnare solo la coda, o coprono il grafico.
 - Un esempio guidato che dice «aspetta il passo N» deve fermare la corsa al passo N, o descrivere lo stato finale.
+- Numeri negli attributi SVG e negli stili: arrotondati (`px()` del kit o `Math.round(v * 100) / 100`). Node e il browser
+  possono differire nell'ultima cifra di `Math.log10`/`Math.exp`: in sviluppo React segnala una differenza di idratazione
+  (in `rnn` e `residual-connections` succedeva). Controllo: aprire il laboratorio con `astro dev` e guardare la console.
+- Formule nei laboratori: solo con `lab-kit/tex` (`Tex`, oppure `renderTex` + `useTex` e `suppressHydrationWarning`
+  sull'elemento), mai `import katex` (vedi `contratti.md`).
 
 ## Agente Fix
 Per ogni segnalazione: riproducila o ricalcola. Se non è reale, scrivi perché e non toccare nulla. Se è reale, correggi nel

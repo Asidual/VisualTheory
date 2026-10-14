@@ -79,5 +79,13 @@ tags: [progetto, cronologia]
 - Commit `4f762a0` con la knowledge base riallineata (36/52) e push, su richiesta dell’utente.
 - **Modulo 8, modelli generativi** (workflow di 8 agenti, circa 89 minuti; l’utente aveva chiesto di proseguire con il lotto C subito dopo il commit): [[8.1 Autoencoder e VAE]], [[8.2 GAN]], [[8.3 Modelli di diffusione]]. Con questo lotto la **seconda ondata è completa** (27/27). La 8.1 usa tre VAE con spazio latente 2D addestrati una volta su MNIST con NumPy (`scripts/precompute/vae.py`, β = 0.005, 1 e 12), decoder in TypeScript; la 8.2 addestra una GAN nel browser; la 8.3 è esatta, perché su una miscela di gaussiane il denoiser ideale ha forma chiusa. 20 segnalazioni dei revisori: 10 sui contenuti corrette dagli agenti, 10 sui laboratori corrette da me (non erano arrivate agli agenti di correzione) → [[Revisioni e correzioni]]
   - Verifica finale: tipi 0 errori, 3891 unitari, 85 pagine, 51/51 esercizi in Pyodide, screenshot a 1280/390/360 px nei due temi. 1456 end-to-end (tutti superati al primo giro nella suite completa (14,7 minuti)).
+- Commit `06b1da9` con il lotto C e push, su richiesta dell'utente; poi, sempre su richiesta, **rafforzamento della base prima delle lezioni avanzate** → [[Backlog tecnico]]:
+  - suite end-to-end in parallelo anche dentro i file (da 14,7 a circa 3,6 minuti) e test del cambio lingua reso stabile;
+  - KaTeX fuori dal chunk condiviso dei laboratori (`lab-kit/tex`, caricamento pigro, un test vieta `import katex`);
+  - nuovi grafici del kit: `Heatmap`, `BarList`, `Histogram`, bande e cursore su più serie in `Plot2D`; `useMeasuredWidth` al posto di 5 copie locali;
+  - CI con GitHub Actions (verifica completa, esercizi in Pyodide, test lenti); `npm run verify:exercises`;
+  - corretti due avvisi di idratazione in sviluppo (`rnn`, `residual-connections`: numeri non arrotondati);
+  - `PrecomputedFile` con `meta` tipizzato, dipendenze CodeMirror dichiarate, soglia dei chunk motivata.
+  - Verifica: tipi 0 errori, 3906 unitari, 85 pagine, tutti superati al primo giro (3,7 minuti build inclusa; prima 14,7), 51/51 esercizi in Pyodide.
 
 Collegamenti: [[Stato attuale]] · [[Roadmap]]

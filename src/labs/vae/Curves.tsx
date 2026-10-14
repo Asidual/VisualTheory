@@ -1,7 +1,7 @@
 import type { Lang } from '../../i18n';
 import type { CurveRow } from './data';
 import { fill, strings } from './strings';
-import { useMeasuredWidth } from './useWidth';
+import { useMeasuredWidth } from '../../components/lab-kit/useMeasuredWidth';
 
 interface ChartProps {
   title: string;

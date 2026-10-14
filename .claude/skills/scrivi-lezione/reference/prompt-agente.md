@@ -22,6 +22,9 @@ explains the mathematics of AI with interactive graphics. Project root: `C:\User
 3. The section of `docs/piano-v1-deep-learning.md` about your lesson (ideas for theory, graphics, exercises, videos).
 4. The lab kit in `src/components/lab-kit/` (reuse it; do not modify it) and one more finished lab similar to yours
    (e.g. `src/labs/overfitting/` for precomputed training, `src/labs/sampling/` for a live histogram).
+   For heat maps, horizontal bars and histograms use the kit's `Heatmap`, `BarList` and `Histogram` (see
+   `reference/contratti.md` § Lab kit) instead of writing your own; `useMeasuredWidth` for charts drawn at the real width.
+   TeX in a lab: `Tex` / `renderTex` + `useTex` from `lab-kit/tex`, never `import katex` (a unit test fails on it).
 5. The theory of the prerequisite lessons that are already published, so you reuse their notation and do not repeat them.
 
 ## Files you own (create only these)

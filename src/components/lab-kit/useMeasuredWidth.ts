@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Real width of a box, in whole pixels, clamped to [min, max]. The charts are drawn at this width, so their text keeps
- * its size and nothing has to hide in a horizontal scroll on phones. `initial` is used for the server render and
- * until the first measurement.
+ * Real width of a box, in whole pixels, clamped to [min, max]. Charts are drawn at this width (viewBox = width), so
+ * their text keeps its size on a phone and nothing has to hide in a horizontal scroll. `initial` is used for the
+ * server render and until the first measurement. Attach `ref` to the element whose width the chart should fill.
  */
-export function useMeasuredWidth<T extends HTMLElement>(initial: number, min: number, max: number) {
+export function useMeasuredWidth<T extends HTMLElement = HTMLDivElement>(initial: number, min: number, max: number) {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(initial);
   useEffect(() => {

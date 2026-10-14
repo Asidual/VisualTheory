@@ -27,12 +27,13 @@ type StepUpdate = number | ((previous: number) => number);
  * Index in [0, total − 1] that advances by ~20 steps/s × speed while `playing`.
  * Calls `onEnd` once the last index is reached so the owner can flip `playing` off.
  * The returned index is always clamped to the current `total`, even if the total shrinks.
+ * `initial` is the first index (default 0), e.g. the last step for a lab that opens on the finished run.
  */
 export function useStepper(
   total: number,
-  opts: { playing: boolean; speed: number; onEnd(): void },
+  opts: { playing: boolean; speed: number; onEnd(): void; initial?: number },
 ): [step: number, setStep: (update: StepUpdate) => void] {
-  const [raw, setRaw] = useState(0);
+  const [raw, setRaw] = useState(() => Math.max(0, Math.floor(opts.initial ?? 0)));
   const last = Math.max(0, total - 1);
   const step = Math.min(raw, last);
 

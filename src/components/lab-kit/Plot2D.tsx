@@ -14,8 +14,11 @@ interface Props {
   xLabel: string;
   yLabel: string;
   yScale?: 'linear' | 'log';
-  /** Draws a vertical cursor (and a dot on the first series) at this x value. */
+  /** Draws a vertical cursor (and a dot on the first series, or on every series with `cursorAll`) at this x value. */
   cursorX?: number;
+  cursorAll?: boolean;
+  /** Shaded x ranges behind the curves (e.g. saturation zones); `className` sets their color. */
+  bands?: readonly { from: number; to: number; className: string; label?: string }[];
   ariaLabel: string;
   testId?: string;
 }
@@ -25,7 +28,7 @@ function logTick(v: number): string {
   return v >= 0.001 && v < 10000 ? String(v) : v.toExponential(0).replace('e+', 'e');
 }
 
-export default function Plot2D({ series, xLabel, yLabel, yScale = 'linear', cursorX, ariaLabel, testId }: Props) {
+export default function Plot2D({ series, xLabel, yLabel, yScale = 'linear', cursorX, cursorAll = false, bands = [], ariaLabel, testId }: Props) {
   const clipId = `clip${useId().replace(/:/g, '')}`;
   const log = yScale === 'log';
 
@@ -55,8 +58,13 @@ export default function Plot2D({ series, xLabel, yLabel, yScale = 'linear', curs
   }, [series, log]);
 
   const { cleaned, x, y } = model;
-  const cursorPoint =
-    cursorX === undefined ? undefined : cleaned[0]?.points.find((p) => p[0] === cursorX);
+  const cursorPoints =
+    cursorX === undefined
+      ? []
+      : (cursorAll ? cleaned : cleaned.slice(0, 1)).flatMap((s) => {
+          const p = s.points.find((q) => q[0] === cursorX);
+          return p ? [{ p, className: s.className }] : [];
+        });
 
   return (
     <svg className="lk-plot lk-plot2d" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel} data-testid={testId}>
@@ -93,6 +101,21 @@ export default function Plot2D({ series, xLabel, yLabel, yScale = 'linear', curs
         </text>
       </g>
       <g clipPath={`url(#${clipId})`} aria-hidden="true">
+        {bands.map((band, i) => {
+          const [d0, d1] = x.domain();
+          const a = x(Math.max(d0, Math.min(band.from, band.to)));
+          const b = x(Math.min(d1, Math.max(band.from, band.to)));
+          return b > a ? (
+            <g key={`band${i}`} className={band.className}>
+              <rect className="lk-band" x={px(a)} y={MARGIN.top} width={px(b - a)} height={H - MARGIN.top - MARGIN.bottom} />
+              {band.label && (
+                <text className="lk-band-label" x={px((a + b) / 2)} y={MARGIN.top + 12} textAnchor="middle">
+                  {band.label}
+                </text>
+              )}
+            </g>
+          ) : null;
+        })}
         {cleaned.map((s, i) => (
           <g key={i} className={s.className}>
             <title>{s.label}</title>
@@ -102,7 +125,9 @@ export default function Plot2D({ series, xLabel, yLabel, yScale = 'linear', curs
         {cursorX !== undefined && cursorX >= x.domain()[0] && cursorX <= x.domain()[1] && (
           <line className="lk-cursor-line" x1={px(x(cursorX))} x2={px(x(cursorX))} y1={MARGIN.top} y2={H - MARGIN.bottom} />
         )}
-        {cursorPoint && <circle className={`lk-cursor-dot ${cleaned[0].className}`} cx={px(x(cursorPoint[0]))} cy={px(y(cursorPoint[1]))} r={4} />}
+        {cursorPoints.map(({ p, className }, i) => (
+          <circle key={`cur${i}`} className={`lk-cursor-dot ${className}`} cx={px(x(p[0]))} cy={px(y(p[1]))} r={4} />
+        ))}
       </g>
     </svg>
   );

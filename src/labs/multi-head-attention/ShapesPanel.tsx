@@ -1,10 +1,10 @@
-import katex from 'katex';
+import { renderTex, useTex } from '../../components/lab-kit/tex';
 import type { Lang } from '../../i18n';
 import { formatInt, type ShapeSummary } from './model';
 import { fill, strings } from './strings';
 
 function tex(source: string): string {
-  return katex.renderToString(source, { throwOnError: false, output: 'htmlAndMathml' });
+  return renderTex(source, { output: 'htmlAndMathml' });
 }
 
 interface Props {
@@ -25,6 +25,7 @@ interface Row {
 
 /** The path of the tensors through one multi-head attention layer, with the real numbers for the chosen n, d_model, h. */
 export default function ShapesPanel({ lang, summary, toy }: Props) {
+  useTex();
   const { n, dModel, h, dK, dV, params } = summary;
   const rows: Row[] = [
     { key: 'x', name: String.raw`\mathbf{X}`, label: fill(strings.shapeX, lang), symbolic: String.raw`n\times d_{\text{model}}`, numeric: `${n} × ${dModel}` },
@@ -78,13 +79,13 @@ export default function ShapesPanel({ lang, summary, toy }: Props) {
         {rows.map((row) => (
           <li className="mha-shape" key={row.key} data-testid={`mha-shape-${row.key}`}>
             <span className="mha-shape-name">
-              <span dangerouslySetInnerHTML={{ __html: tex(row.name) }} /> <span className="mha-note">{row.label}</span>
+              <span suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(row.name) }} /> <span className="mha-note">{row.label}</span>
             </span>
             <span className="mha-shape-num">
               {row.numeric}
               {row.times !== undefined && row.times > 1 && <span className="mha-shape-times"> ×{row.times}</span>}
             </span>
-            <span className="mha-shape-sym" dangerouslySetInnerHTML={{ __html: tex(row.symbolic) }} />
+            <span className="mha-shape-sym" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: tex(row.symbolic) }} />
           </li>
         ))}
       </ol>
