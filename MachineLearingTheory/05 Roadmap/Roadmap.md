@@ -1,6 +1,6 @@
 ---
 tags: [roadmap, pianificazione]
-aggiornato: 2026-10-13
+aggiornato: 2026-10-14
 ---
 
 # Roadmap
@@ -11,7 +11,7 @@ Sotto-progetti della specifica (§2), aggiornati con lo stato reale.
 |---|---|---|---|
 | **SP1** | Fondazione + lezione pilota | setup, i18n, layout, componenti, runner Pyodide, home, area e mappa, lezione 2.2, test | ✅ fatto |
 | **SP2** | MVP restante | 11 lezioni ★, pipeline dei dati precalcolati, ~~ricerca nel sito~~ | ✅ lezioni e pipeline · ⏳ ricerca (Pagefind) |
-| **SP3** | Seconda ondata | 27 lezioni ● (Modulo 0 compreso) | 🔄 24/27: mancano 8.1–8.3 |
+| **SP3** | Seconda ondata | 27 lezioni ● (Modulo 0 compreso) | ✅ 27/27 (14/10) |
 | **SP4** | Avanzati e nuove aree | 13 lezioni ○, area Reinforcement Learning, area Frontiera | ⏳ |
 | — | Pubblicazione | git, deploy statico, dominio | ⏳ quando lo deciderà l'utente |
 
@@ -25,8 +25,8 @@ gantt
   SP2 Capitoli MVP                  :done, 2026-10-12, 2d
   SP3 Moduli 0 e 2, 1.5, 3.2–3.5    :done, 2026-10-13, 1d
   SP3 Moduli 4–7                    :done, 2026-10-14, 1d
+  SP3 Modulo 8 (VAE, GAN, diffusione) :done, 2026-10-14, 1d
   section Prossimo
-  SP3 Modulo 8 (VAE, GAN, diffusione) :active, 2026-10-14, 1d
   Rafforzamento kit + backlog       :2026-10-15, 3d
   section Dopo
   SP4 Avanzati                      :2026-10-18, 7d
@@ -34,8 +34,8 @@ gantt
 ```
 *Le date future sono solo indicative: dipendono dalle priorità dell'utente.*
 
-## Prossimo passo: chiudere SP3, poi rafforzare la base
-Si chiude la seconda ondata con il Modulo 8 (8.1 VAE, 8.2 GAN, 8.3 diffusione). Prima delle 13 lezioni avanzate conviene chiudere i punti che riguardano **tutte** le lezioni future (dettagli in [[Backlog tecnico]]):
+## Prossimo passo: rafforzare la base, poi SP4
+La seconda ondata è chiusa (14/10, Modulo 8). Prima delle 13 lezioni avanzate conviene chiudere i punti che riguardano **tutte** le lezioni future (dettagli in [[Backlog tecnico]]):
 1. Componenti condivisi mancanti nel kit: istogramma, mappa di calore, bande o zone, cursore su più serie, legenda flessibile.
 2. Alleggerire KaTeX nei laboratori: circa 75 KB in più per ogni laboratorio.
 3. Minuti di partenza dei video verificati: oggi `start: 0` ovunque.
@@ -51,7 +51,7 @@ Si chiude la seconda ondata con il Modulo 8 (8.1 VAE, 8.2 GAN, 8.3 diffusione). 
 - ✅ **Modulo 5** (14/10): 5.1 RNN, 5.2 LSTM e GRU.
 - ✅ **Modulo 6** (14/10): 6.2 tokenizzazione BPE.
 - ✅ **Modulo 7** (14/10): 7.2 multi-head, 7.3 codifica posizionale (RoPE), 7.4 blocco Transformer completo.
-- **Modulo 8**: 8.1 VAE, 8.2 GAN, 8.3 diffusione.
+- ✅ **Modulo 8** (14/10): 8.1 autoencoder e VAE (tre VAE addestrati su MNIST con NumPy), 8.2 GAN (addestrata dal vivo nel browser), 8.3 diffusione (esatta su miscele di gaussiane 2D, DDPM e DDIM).
 
 ## SP4: avanzati (13 lezioni) e nuove aree
 - 3.6 augmentation ed early stopping · 4.5 storia delle architetture · 4.6 cosa vede una CNN · 5.3 seq2seq · 6.3 spazi latenti · 7.6 addestramento degli LLM · 7.7 efficienza (KV cache, MoE, LoRA) · 7.8 Vision Transformer · 8.4 flows · 9.1–9.4 (esempi avversari, apprendimento contrastivo, GNN, interpretabilità meccanicistica).

@@ -151,4 +151,27 @@ L'integrazione ha corretto quattro test end-to-end (un'importazione inutilizzata
 - 7.3: anche qui le celle della matrice di attenzione avevano opacità 0.7 (stesso difetto di 7.2 e 7.4, fuori dai file dell'agente che l'aveva notato).
 - 7.3: il readout chiamava T il periodo 2π/ωₖ, in conflitto con la nuova T (numero di token): ora l'etichetta è solo 2π/ωₖ.
 
+## Modulo 8, lezioni 8.1–8.3 (14 ottobre, 20 segnalazioni)
+L'integrazione ha corretto un solo test end-to-end: in 8.1 il trascinamento sulla mappa partiva fuori dallo schermo (mancava `scrollIntoViewIfNeeded`).
+
+**Matematica e contenuti** (corrette dagli agenti)
+- 8.2: il video di Computerphile sulle GAN era attribuito a Mike Pound; lo presenta Rob Miles. Il video di Luis Serrano era descritto come «senza formule».
+- 8.2: l'esercizio di codice in italiano diceva che la perdita non deve cambiare scambiando le etichette, il contrario del test.
+- 8.2: «−V è la BCE di D» era sbagliato di un fattore 2: è la somma delle BCE medie su dati reali e generati (per questo il livello del caso è ln 4 e non ln 2).
+- 8.2: la loss saturante −0.23 «sembra già a posto»: in realtà è vicina al valore peggiore (0), solo piatta.
+- 8.2: la discesa del gradiente era attribuita alla lezione 2.5 invece che alla 2.2.
+- 8.3: β voleva dire due cose (peso del KL nel β-VAE della 8.1, varianza del rumore nella 8.3) senza spiegarlo: ora il callout di notazione lo dice.
+- 8.3: score e formula di Tweedie usavano `\log`, che nel sito vuol dire «base qualsiasi»: valgono solo con il logaritmo naturale, ora `\ln`.
+- 8.3: un prerequisito attribuiva alla lezione 2.1 un risultato (il minimo della MSE è la media condizionata) che si dimostra nella 8.3 stessa.
+- 8.3 e 8.2: genere degli acronimi uniformato: «il VAE», «la GAN».
+
+**Laboratori e interfaccia** (corrette da me)
+- 8.2: il badge «D vince» incolpava la loss saturante anche con quella non saturante; un generatore uscito dal grafico risultava «in corso» (nuovo regime «Lontano dai dati»); legenda «linea scura» e testo «frecce arancioni» per elementi disegnati col colore del testo; titolo del pannello di D coperto dalle curve e etichette delle loss sovrapposte; loss 0.00 al passo 0; l'esempio dell'oscillazione diceva «aspetta il passo 1500» ma la corsa andava avanti fino a 2000 (ora si ferma a 1500); i valori di equilibrio «2 log 2» e «log 2» ora sono scritti con ln, come nella teoria.
+- 8.1: il suggerimento dei readout usava nomi diversi dalle etichette; il primo esempio guidato portava il cursore al centro dell'arco degli 1, dove non ci sono punti (ora su un punto vicino, e il badge dice «Sui dati»).
+- 8.3: con DDPM le traiettorie dei punti numerati coprivano la nuvola e le frecce dello score: ora si disegnano solo gli ultimi 12 passi.
+
+**Incidenti**
+- Lo schema delle segnalazioni del revisore dei laboratori accettava qualsiasi stringa come slug: il revisore ha scritto l'id della segnalazione e nessun agente Fix l'ha ricevuta. Ora la skill chiede un `enum` degli slug del lotto.
+- Un agente Fix ha usato `sed` per sostituire `\log` con `\ln` e ha trasformato ogni «log» in «n» (Riepilogo → Riepino); ha ripristinato i file e io ho confrontato le parole con la build precedente: nessun danno residuo.
+
 Collegamenti: [[Metodo di sviluppo con agenti]] · [[Test e qualità]] · [[Lezioni apprese]]

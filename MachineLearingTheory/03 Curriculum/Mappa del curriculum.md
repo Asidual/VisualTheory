@@ -6,7 +6,7 @@ aggiornato: 2026-10-13
 # Mappa del curriculum: Deep Learning & Neural Networks
 
 > [!summary] Avanzamento
-> **36 / 52 lezioni pubblicate**: le 12 lezioni MVP, i Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10). Restano 3 lezioni della seconda ondata (Modulo 8) e 13 avanzate.
+> **39 / 52 lezioni pubblicate**: le 12 lezioni MVP e tutte le 27 della seconda ondata. I Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10), i modelli generativi 8.1–8.3 (14/10). Restano le 13 lezioni avanzate.
 > La fonte di verità è `src/content/deep-learning/modules.yaml`; la 9.5 *Deep Reinforcement Learning* è stata spostata nell'area [[Aree future|Reinforcement Learning]].
 
 Legenda: ★ MVP (prima ondata) · ● seconda ondata · ○ avanzato / futuro
@@ -116,9 +116,9 @@ Dal singolo neurone fino a come un LLM genera testo.
 
 | Codice | Lezione | Ondata | Stato |
 |---|---|---|---|
-| 8.1 | Autoencoder e VAE <br/><small>`vae` · Autoencoders and VAEs</small> | ● 2ª ondata | ⏳ da fare |
-| 8.2 | GAN <br/><small>`gan` · GANs</small> | ● 2ª ondata | ⏳ da fare |
-| 8.3 | Modelli di diffusione <br/><small>`diffusion` · Diffusion models</small> | ● 2ª ondata | ⏳ da fare |
+| 8.1 | Autoencoder e VAE <br/><small>`vae` · Autoencoders and VAEs</small> | ● 2ª ondata | ✅ pubblicata |
+| 8.2 | GAN <br/><small>`gan` · GANs</small> | ● 2ª ondata | ✅ pubblicata |
+| 8.3 | Modelli di diffusione <br/><small>`diffusion` · Diffusion models</small> | ● 2ª ondata | ✅ pubblicata |
 | 8.4 | Normalizing flows e flow matching <br/><small>`flows` · Normalizing flows and flow matching</small> | ○ avanzato | ⏳ da fare |
 
 ## Modulo 9 · Temi avanzati

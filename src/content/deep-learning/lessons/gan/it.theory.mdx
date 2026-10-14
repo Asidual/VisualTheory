@@ -1,0 +1,206 @@
+## Intuizione
+
+Un falsario vuole stampare banconote false e un poliziotto vuole smascherarle. All'inizio il falsario è maldestro e il poliziotto le riconosce al volo. Ma ogni volta che il poliziotto ne scopre una, il falsario impara che cosa lo ha tradito e la prossima è migliore; il poliziotto, vedendo falsi sempre più buoni, affina l'occhio. Il miglioramento di uno costringe l'altro a migliorare. Se il gioco arriva fino in fondo, le banconote false diventano indistinguibili da quelle vere.
+
+Una **rete generativa avversaria** (*generative adversarial network*, GAN) è questo gioco tra due reti neurali. Il **generatore** (*generator*) $G$ è il falsario: prende un vettore di rumore casuale $\mathbf{z}$ e lo trasforma in un campione $G(\mathbf{z})$, per esempio un punto o un'immagine. Il **discriminatore** (*discriminator*) $D$ è il poliziotto: prende un campione $\mathbf{x}$ e restituisce un numero tra 0 e 1, la probabilità che sia un dato vero. Nessuno dei due conosce la formula dei dati. $G$ non vede mai la densità dei dati reali: impara solo da come $D$ reagisce ai suoi campioni. Per questo una GAN è un modello **implicito** (*implicit model*): sa produrre campioni, ma non sa calcolare la probabilità di un campione. È la differenza con l'autoencoder variazionale (lezione 8.1), che massimizza una stima della verosimiglianza, e con i modelli di diffusione (lezione 8.3).
+
+Come impara $G$? Attraverso $D$. Il gradiente della perdita di $G$ attraversa $D$ (che in quel passo resta fermo) e dice a ogni campione generato in che direzione muoversi per sembrare più vero: sono le frecce del laboratorio. Nell'anteprima in cima alla pagina il generatore parte vicino a 0 e impara la gaussiana dei dati (la linea blu); la linea scura è $D$, che vale circa $1/2$ dove non sa decidere. Il resto della lezione risponde a tre domande: che gioco stanno giocando le due reti, che cosa dice la matematica sul suo punto di equilibrio, e perché nella pratica l'equilibrio è così difficile da raggiungere.
+
+<Callout type="notation">
+
+- $\mathbf{x}$ è un dato (in 1D lo scalare $x$) e $p_{\text{data}}$ è la distribuzione dei dati reali. $\mathbf{z}$ è il **rumore** (*latent noise*) in ingresso al generatore, estratto da una gaussiana standard, $\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$. Nella lezione 2.1 il logit si chiama $z$; qui $z$ è il rumore, quindi il **logit** del discriminatore si chiama $s$.
+- $G(\mathbf{z};\boldsymbol{\theta}_G)$ è il generatore e $p_g$ è la distribuzione dei campioni $G(\mathbf{z})$ quando $\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$. $D(\mathbf{x};\boldsymbol{\theta}_D)=\sigma(s(\mathbf{x}))\in(0,1)$ è il discriminatore, con $\sigma$ la sigmoide. Due reti, due vettori di parametri: $\boldsymbol{\theta}_G$ e $\boldsymbol{\theta}_D$.
+- $V(D,G)$ è il **valore del gioco** (*value function*); $\mathcal{L}_D$ e $\mathcal{L}_G$ sono le perdite delle due reti; $\eta_G$ e $\eta_D$ i loro learning rate; $k$ il numero di passi di $D$ per ogni passo di $G$.
+- $\mathbb{E}_{p}[f]$ è il valore atteso di $f$ sotto la distribuzione $p$. $\ln$ è il logaritmo naturale, quindi le quantità di informazione sono in **nat**. $D_{\mathrm{KL}}(P\,\|\,Q)$ è la divergenza KL della lezione 0.5.
+
+</Callout>
+
+## Formalizzazione
+
+### Le due reti
+
+Il generatore e il discriminatore sono due reti (per esempio due MLP, lezione 1.3). $G$ ha tanti ingressi quanti il rumore e tante uscite quante le componenti di un dato; $D$ ha tanti ingressi quante le componenti di un dato e **un'uscita** $s(\mathbf{x})$, il logit, che la sigmoide trasforma in probabilità: $D(\mathbf{x}) = \sigma(s(\mathbf{x})) = 1/(1+e^{-s(\mathbf{x})})$. Si legge «probabilità che $\mathbf{x}$ sia un dato reale». Nel laboratorio entrambe hanno due strati nascosti con attivazione $\tanh$.
+
+### Il gioco minimax
+
+Il **valore del gioco** misura quanto bene $D$ distingue i dati reali dai generati:
+
+$$
+V(D,G) = \mathbb{E}_{\mathbf{x}\sim p_{\text{data}}}\big[\ln D(\mathbf{x})\big] + \mathbb{E}_{\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})}\big[\ln\big(1 - D(G(\mathbf{z}))\big)\big]
+$$
+
+Il primo termine è grande quando $D$ dà probabilità alta ai dati reali; il secondo è grande quando $D$ dà probabilità bassa ai campioni generati. $D$ vuole **massimizzare** $V$. Solo il secondo termine dipende da $G$, e $G$ vuole farlo piccolo, cioè **minimizzare** $V$: ingannare $D$. Il gioco è
+
+$$
+\min_G\ \max_D\ V(D,G)
+$$
+
+Con le etichette $y=1$ per i dati reali e $y=0$ per i generati, $-V$ è la somma di due entropie incrociate binarie (BCE, lezione 2.1) di $D$ come classificatore «reale contro generato»: quella media sui dati reali (etichetta 1) e quella media sui generati (etichetta 0), cioè il doppio della BCE su un batch bilanciato (per questo a $D\equiv 1/2$ si ha $\ln 4$ e non $\ln 2$). Quindi $D$ è un normale classificatore; la novità è che una delle due classi è prodotta da una rete che ha interesse a ingannarlo.
+
+### Le perdite in pratica
+
+Non si conoscono le distribuzioni, solo campioni. Si estrae un mini-batch di $m$ dati reali $\mathbf{x}_i$ e di $m$ rumori $\mathbf{z}_i$ e si sostituiscono i valori attesi con le medie. La perdita del discriminatore è $-V$ stimata:
+
+$$
+\mathcal{L}_D = -\frac{1}{m}\sum_{i=1}^{m}\Big[\ln D(\mathbf{x}_i) + \ln\big(1 - D(G(\mathbf{z}_i))\big)\Big]
+$$
+
+Per il generatore ci sono due scelte. La **perdita saturante** (*saturating*) è quella del gioco minimax, $V$ ristretta al termine che dipende da $G$; la **perdita non saturante** (*non-saturating*) chiede invece di rendere grande $\ln D(G(\mathbf{z}))$:
+
+$$
+\mathcal{L}_G^{\text{sat}} = \frac{1}{m}\sum_{i=1}^{m}\ln\big(1 - D(G(\mathbf{z}_i))\big), \qquad \mathcal{L}_G^{\text{ns}} = -\frac{1}{m}\sum_{i=1}^{m}\ln D(G(\mathbf{z}_i))
+$$
+
+Entrambe sono piccole quando $D(G(\mathbf{z}_i))$ è vicino a 1. L'addestramento **alterna** i due giocatori. Si ripete: per $k$ volte si estrae un mini-batch e si fa un passo di discesa del gradiente su $\boldsymbol{\theta}_D$, $\boldsymbol{\theta}_D \leftarrow \boldsymbol{\theta}_D - \eta_D\nabla_{\boldsymbol{\theta}_D}\mathcal{L}_D$; poi un passo su $\boldsymbol{\theta}_G$, $\boldsymbol{\theta}_G \leftarrow \boldsymbol{\theta}_G - \eta_G\nabla_{\boldsymbol{\theta}_G}\mathcal{L}_G$, dove il gradiente attraversa $D$ ma i parametri di $D$ non cambiano. Il laboratorio usa esattamente questa regola, con la discesa del gradiente semplice della lezione 2.2.
+
+Un riferimento utile: un discriminatore che non sa nulla, $D\equiv 1/2$, dà $\mathcal{L}_D=\ln 4 \approx 1.386$, $\mathcal{L}_G^{\text{ns}}=\ln 2\approx 0.693$ e $\mathcal{L}_G^{\text{sat}}=-\ln 2$. Nel grafico delle perdite del laboratorio le due linee sottili sono $\ln 4$ e $\ln 2$.
+
+### Un passo svolto
+
+Un mini-batch con $m=2$: $D$ dà ai due dati reali $0.9$ e $0.6$, e ai due campioni generati $0.3$ e $0.1$. Con i logaritmi $\ln 0.9=-0.1054$, $\ln 0.6=-0.5108$, $\ln 0.7=-0.3567$, $\ln 0.3=-1.2040$, $\ln 0.1=-2.3026$:
+
+$$
+\mathcal{L}_D = -\Big[\tfrac12(-0.1054-0.5108) + \tfrac12(\ln 0.7+\ln 0.9)\Big] = 0.3081 + 0.2310 = 0.5391
+$$
+
+$$
+\mathcal{L}_G^{\text{ns}} = -\tfrac12(-1.2040-2.3026) = 1.7533, \qquad \mathcal{L}_G^{\text{sat}} = \tfrac12(\ln 0.7+\ln 0.9) = -0.2310
+$$
+
+$D$ se la cava bene (perdita $0.54$, molto sotto $\ln 4$) e il generatore va male ($\mathcal{L}_G^{\text{ns}}=1.75$, sopra $\ln 2$). La perdita saturante invece vale $-0.23$: è lontana dal valore di un discriminatore ignorante ($-\ln 2\approx-0.69$) e vicina al suo valore peggiore, $0$, ma è piatta: vedremo al passo 3 che il suo gradiente è piccolo proprio perché $D(G(\mathbf{z}))$ è piccolo.
+
+<Callout type="mistake">
+
+**Una perdita di $D$ che scende verso zero non è un buon segno.** In una rete normale perdita bassa vuol dire modello buono. In una GAN $D$ è solo un giocatore: se $\mathcal{L}_D\to 0$, $D$ distingue perfettamente i campioni e il generatore ha perso il gioco, e nella pratica non riceve più indicazioni utili. All'equilibrio, quando $p_g=p_{\text{data}}$, $D$ non può fare meglio di $1/2$ e $\mathcal{L}_D=\ln 4\approx 1.386$. Nello scenario *Difficile* del laboratorio $\mathcal{L}_D$ vale quasi 0 per tutta la corsa, ed è il sintomo del guasto.
+
+</Callout>
+
+## Derivazione
+
+Mostriamo quattro fatti. (1) Per un generatore fissato, il discriminatore migliore ha una formula chiusa. (2) Con quel discriminatore il valore del gioco misura la distanza tra $p_g$ e $p_{\text{data}}$. (3) La perdita saturante dà un gradiente che svanisce quando $D$ vince. (4) Un gioco semplicissimo mostra che i passi di gradiente non convergono nemmeno quando l'equilibrio esiste.
+
+### Passo 1: il discriminatore ottimo
+
+Fissiamo $G$. Il secondo termine di $V$ è un valore atteso su $\mathbf{z}$ di una funzione di $G(\mathbf{z})$, quindi è lo stesso valore atteso su $\mathbf{x}\sim p_g$ (cambio di variabile). Scrivendo i valori attesi come integrali:
+
+$$
+V(D,G) = \int \Big[p_{\text{data}}(\mathbf{x})\ln D(\mathbf{x}) + p_g(\mathbf{x})\ln\big(1 - D(\mathbf{x})\big)\Big]\,d\mathbf{x}
+$$
+
+Per ogni $\mathbf{x}$ il valore $D(\mathbf{x})$ si sceglie liberamente, quindi si può massimizzare il contenuto dell'integrale **punto per punto**. Poniamo $a=p_{\text{data}}(\mathbf{x})$, $b=p_g(\mathbf{x})$ (numeri non negativi, non entrambi nulli) e $y=D(\mathbf{x})\in(0,1)$, e cerchiamo il massimo di
+
+$$
+f(y) = a\ln y + b\ln(1-y)
+$$
+
+La derivata è $f'(y) = a/y - b/(1-y)$. Si annulla quando $a(1-y)=by$, cioè $y=a/(a+b)$. La derivata seconda, $f''(y)=-a/y^2-b/(1-y)^2$, è negativa, quindi è un massimo. Il discriminatore ottimo è
+
+$$
+D^*(\mathbf{x}) = \frac{p_{\text{data}}(\mathbf{x})}{p_{\text{data}}(\mathbf{x}) + p_g(\mathbf{x})}
+$$
+
+Se i due modelli coincidono, $p_g=p_{\text{data}}$, allora $D^*(\mathbf{x})=1/2$ ovunque: non c'è modo di distinguere. Un esempio con numeri: in un punto con $p_{\text{data}}=0.30$ e $p_g=0.10$ si ha $D^*=0.30/0.40=0.75$; con $p_{\text{data}}=p_g=0.20$ si ha $D^*=0.5$; dove $p_{\text{data}}=0$ e $p_g>0$ si ha $D^*=0$.
+
+Un esempio completo con tre esiti, $p_{\text{data}}=(0.5, 0.3, 0.2)$ e $p_g=(0.2,0.3,0.5)$: il discriminatore ottimo è $D^*=(0.5/0.7,\ 0.5,\ 0.2/0.7)=(0.714,\ 0.5,\ 0.286)$. Il valore del gioco è
+
+$$
+V(D^*,G) = \sum_i p_{\text{data},i}\ln D^*_i + \sum_i p_{g,i}\ln(1-D^*_i) = (-0.1682-0.2079-0.2506) + (-0.2506-0.2079-0.1682) = -1.2535
+$$
+
+Questo valore è maggiore di quello del discriminatore costante $D\equiv 1/2$, $V=-1.3863$, e di quello di un altro discriminatore, per esempio $D=(0.6,\,0.5,\,0.4)$, per cui $V=-1.2932$. Come deve essere: $D^*$ è il massimo.
+
+### Passo 2: il valore del gioco e la divergenza di Jensen–Shannon
+
+Sostituiamo $D^*$ in $V$. Sia $M=\tfrac12(p_{\text{data}}+p_g)$ la distribuzione «media» delle due, così che $p_{\text{data}}+p_g=2M$ e $D^*=p_{\text{data}}/(2M)$:
+
+$$
+\begin{aligned}
+V(D^*,G) &= \mathbb{E}_{p_{\text{data}}}\Big[\ln\frac{p_{\text{data}}}{2M}\Big] + \mathbb{E}_{p_g}\Big[\ln\frac{p_g}{2M}\Big] \\
+&= \mathbb{E}_{p_{\text{data}}}\Big[\ln\frac{p_{\text{data}}}{M}\Big] + \mathbb{E}_{p_g}\Big[\ln\frac{p_g}{M}\Big] - 2\ln 2 \\
+&= D_{\mathrm{KL}}(p_{\text{data}}\,\|\,M) + D_{\mathrm{KL}}(p_g\,\|\,M) - \ln 4
+\end{aligned}
+$$
+
+La **divergenza di Jensen–Shannon** (*Jensen–Shannon divergence*, JS) tra due distribuzioni $P$ e $Q$ è la media delle due KL verso la loro media $M$:
+
+$$
+\mathrm{JS}(P\,\|\,Q) = \tfrac12 D_{\mathrm{KL}}(P\,\|\,M) + \tfrac12 D_{\mathrm{KL}}(Q\,\|\,M), \qquad M=\tfrac12(P+Q)
+$$
+
+Quindi
+
+$$
+\max_D V(D,G) = V(D^*,G) = -\ln 4 + 2\,\mathrm{JS}(p_{\text{data}}\,\|\,p_g)
+$$
+
+La JS è simmetrica, non negativa, nulla se e solo se $P=Q$ (perché la KL è nulla solo per distribuzioni uguali, lezione 0.5) e, in nat, mai più grande di $\ln 2$; resta finita anche quando le due distribuzioni hanno supporti disgiunti, dove vale esattamente $\ln 2$. Ne segue che il minimo su $G$ del massimo su $D$ vale $-\ln 4\approx -1.386$ ed è raggiunto se e solo se $p_g=p_{\text{data}}$, con $D^*\equiv 1/2$ e $\mathcal{L}_D=\ln 4$.
+
+Controllo numerico con l'esempio a tre esiti: $M=(0.35,0.3,0.35)$, $D_{\mathrm{KL}}(p_{\text{data}}\,\|\,M)=0.5\ln\frac{0.5}{0.35}+0.3\ln 1+0.2\ln\frac{0.2}{0.35}=0.1783-0.1119=0.0664$, e per simmetria la stessa quantità per $p_g$. Quindi $\mathrm{JS}=0.0664$ e $-\ln 4+2\cdot 0.0664=-1.2535$, lo stesso numero del passo 1.
+
+<Callout type="deep-dive" title="Che cosa garantisce davvero questo risultato">
+
+Il risultato vale per il discriminatore **ideale**: una funzione qualunque, ottimizzata completamente a ogni passo di $G$, e un generatore che può rappresentare qualsiasi $p_g$. Nella pratica $D$ è una rete finita, fa pochi passi di gradiente, e $G$ è una rete con le sue limitazioni. La JS è quindi una guida teorica, non una garanzia: spiega perché $p_g=p_{\text{data}}$ è l'unico equilibrio, non che l'addestramento ci arrivi. Un caso noto: se $p_g$ e $p_{\text{data}}$ hanno supporti disgiunti, un $D$ ideale li separa perfettamente, la JS è costante ($\ln 2$) e non dice in che direzione muovere $G$. Per questo sono nate varianti con altre distanze (la più nota è la GAN di Wasserstein, citata più avanti).
+
+</Callout>
+
+### Passo 3: perché la perdita saturante svanisce
+
+Scriviamo la perdita in funzione del logit $s=s(G(\mathbf{z}))$ di un singolo campione, con $D=\sigma(s)$ e $\sigma'(s)=\sigma(s)\big(1-\sigma(s)\big)$. Per la perdita non saturante $\ell^{\text{ns}}(s)=-\ln\sigma(s)$ e per quella saturante $\ell^{\text{sat}}(s)=\ln(1-\sigma(s))$:
+
+$$
+\frac{d\ell^{\text{ns}}}{ds} = -\frac{\sigma'(s)}{\sigma(s)} = -\big(1-D\big), \qquad \frac{d\ell^{\text{sat}}}{ds} = -\frac{\sigma'(s)}{1-\sigma(s)} = -D
+$$
+
+Per la regola della catena il gradiente rispetto ai parametri del generatore è questo numero per $\nabla_{\boldsymbol{\theta}_G}s$:
+
+$$
+\nabla_{\boldsymbol{\theta}_G}\ell^{\text{ns}} = -(1-D)\,\nabla_{\boldsymbol{\theta}_G}s, \qquad \nabla_{\boldsymbol{\theta}_G}\ell^{\text{sat}} = -D\,\nabla_{\boldsymbol{\theta}_G}s
+$$
+
+Per ogni campione i due gradienti hanno la **stessa direzione** (entrambi spingono $s$ verso l'alto, cioè $D(G(\mathbf{z}))$ verso 1) e differiscono solo nella lunghezza, per un fattore $(1-D)/D$. All'inizio dell'addestramento, o quando $D$ ha già vinto, $D(G(\mathbf{z}))$ è vicino a 0: con $D=0.1$ il fattore è $9$, con $D=0.01$ è $99$, con $D=10^{-4}$ è $9999$. La perdita saturante dà al generatore un gradiente quasi nullo proprio quando ne avrebbe più bisogno, perché $D$ è sicuro che i suoi campioni siano falsi. Con la perdita non saturante il peso è vicino a 1.
+
+Nello scenario *Difficile* del laboratorio, a parità di stato, il primo passo di $G$ ha un gradiente di norma $0.0019$ con la perdita saturante e $8.7$ con quella non saturante: oltre 4000 volte più grande, come ci si aspetta da $D\approx 2\cdot 10^{-4}$. Il costo è che la perdita non saturante non è più esattamente il gioco minimax (il gioco non è più a somma zero); l'articolo originale sostiene che ha lo stesso punto fisso per la dinamica di $G$ e $D$ e gradienti molto più forti all'inizio, ed è quella usata nella pratica. Quando $D=1/2$ i due fattori coincidono: $0.5$ e $0.5$.
+
+### Passo 4: un gioco bilineare che non converge
+
+Anche se l'equilibrio esiste, i passi di gradiente simultanei possono non raggiungerlo. Il più semplice gioco con questa proprietà: $x$ minimizza e $y$ massimizza $f(x,y)=xy$. L'unico equilibrio è $(0,0)$. Con passi simultanei di gradiente (discesa su $x$, salita su $y$) e learning rate $\eta$:
+
+$$
+x_{t+1} = x_t - \eta\,y_t, \qquad y_{t+1} = y_t + \eta\,x_t
+$$
+
+Calcoliamo la distanza dall'origine al passo successivo:
+
+$$
+x_{t+1}^2 + y_{t+1}^2 = (x_t-\eta y_t)^2 + (y_t+\eta x_t)^2 = (1+\eta^2)\,(x_t^2+y_t^2)
+$$
+
+I termini misti $\mp 2\eta x_t y_t$ si cancellano. Il quadrato della distanza viene moltiplicato per $1+\eta^2>1$ a ogni passo: il punto gira attorno all'equilibrio e si allontana a spirale, per qualunque $\eta>0$. Con $\eta=0.5$ e partenza $(1,1)$: $(1,1)\to(0.5,1.5)\to(-0.25,1.75)\to\dots$, con distanza al quadrato $2,\ 2.5,\ 3.125,\ \dots$ e dopo 10 passi $2\cdot 1.25^{10}=18.63$, cioè una distanza $4.32$ contro i $1.41$ iniziali. Se invece si aggiorna prima $x$ e poi $y$ con il nuovo $x$ (passi **alternati**), per $0<\eta<2$ la mappa ha determinante 1 e le orbite restano su ellissi: non si allontanano, ma non convergono nemmeno. In una GAN vera la situazione è più complicata (reti non lineari, giochi non convessi), ma il meccanismo è lo stesso: ognuno insegue la mossa vecchia dell'altro, e si gira in cerchio.
+
+## Quando le cose vanno storte
+
+**Il gradiente che svanisce.** È il passo 3. Se $D$ ha un grande vantaggio, per esempio perché ha già fatto molti passi o ha un learning rate molto più alto, la perdita saturante ferma $G$. Nel laboratorio, scenario *Difficile*, $D$ parte con 800 passi di vantaggio: con la perdita saturante la media dei generati resta a 0.03 dopo 2000 passi, con quella non saturante arriva a 3 in 50 passi. Se invece non c'è vantaggio, anche la perdita saturante funziona.
+
+**Oscillazioni.** Se $G$ è molto più veloce di $D$, si schiaccia in un picco stretto che si sposta rapidamente; $D$ lo rincorre con ritardo e il picco gli sfugge, poi torna indietro. È l'inseguimento ciclico del passo 4: nello scenario *Difficile*, con $\eta_G=3$ e $\eta_D=0.01$, la media dei generati oscilla tra 1.7 e 4.3 attorno al valore giusto, 3. Una perdita che non scende non vuol dire che non sta succedendo nulla.
+
+**Collasso dei modi** (*mode collapse*). I dati possono avere molti gruppi, detti **modi** (*modes*), come gli otto gruppi dello scenario *Medio*. $D$ valuta ogni campione da solo e non vede la varietà dell'insieme. $G$ minimizza la propria perdita punto per punto, quindi trova la zona dove $D$ è più indulgente e vi manda tutti i campioni; $D$ impara che quella zona è falsa; $G$ salta in un'altra. Il risultato è un generatore che copre solo alcuni modi, o li copre a turno, anche se ogni campione prodotto è nitido. Il laboratorio conta quanti modi contengono almeno il 2% dei punti generati: con $\eta_G=0.2$ e $\eta_D=0.05$ il numero salta su e giù e a fine corsa vale 2 su 8; con $\eta_G=\eta_D=0.05$ sono 8 su 8. Il collasso non è inevitabile, ma non c'è una ricetta infallibile: con altri seed o altri parametri il risultato cambia.
+
+**D vicino a $1/2$ non basta.** All'equilibrio $D\approx 1/2$ ovunque, ma non vale il contrario. Nello scenario *Facile* con $\eta_D=0.005$ il discriminatore è così lento che la media di $D$ è $0.50$ sia sui dati reali sia sui generati mentre il generatore è ancora un picco stretto: $D$ è «incerto» perché non ha imparato, non perché non c'è nulla da imparare. Per accorgersene bisogna guardare i campioni o misurare la distanza tra le distribuzioni.
+
+## Misurare una GAN
+
+Con una GAN non c'è una verosimiglianza di riferimento su un insieme di test, e le perdite non misurano la qualità, come visto sopra. Per le immagini si usa spesso la **distanza di Fréchet tra le caratteristiche di Inception** (*Fréchet Inception Distance*, FID, Heusel et al. 2017): si passano campioni veri e generati in una rete di classificazione già addestrata, si approssimano le due nuvole di caratteristiche con gaussiane e si calcola la distanza di Fréchet tra le gaussiane. Più è bassa, meglio è. È una misura utile ma indiretta: dipende dalla rete scelta e da quanti campioni si usano. Nel laboratorio i dati sono noti, per cui si possono misurare direttamente la divergenza JS in 1D e il numero di modi coperti in 2D.
+
+## Un po' di storia, e oggi
+
+Le GAN sono state proposte da Goodfellow e colleghi nel 2014. Il lavoro DCGAN (Radford et al., 2015) ha mostrato come costruire con strati convoluzionali reti per le immagini che si addestrano in modo più stabile; la GAN di Wasserstein (Arjovsky et al., 2017) ha cambiato la distanza minimizzata per ridurre i problemi visti sopra; le serie StyleGAN (Karras et al., dal 2018) hanno prodotto per anni alcune delle immagini sintetiche più realistiche, in particolare volti. Dal 2021 circa i modelli di diffusione (lezione 8.3) hanno raggiunto e in molti benchmark superato le GAN nella generazione di immagini, e sono più facili da addestrare perché non c'è un gioco avversario; in cambio richiedono molti passi per ogni campione, mentre una GAN lo genera con un solo passaggio in avanti, cosa che le rende ancora interessanti dove conta la velocità. Gli ingredienti matematici di questa lezione, il discriminatore e le perdite binarie, ricompaiono in altri contesti. I flussi normalizzanti (lezione 8.4, in arrivo) sono un'altra famiglia di modelli generativi, con una densità esplicita; lo spazio del rumore $\mathbf{z}$ si esplora con le interpolazioni, che vedremo nella lezione 6.3 (in arrivo).
+
+## Riepilogo
+
+- Una GAN mette in gara un generatore $G$, che trasforma rumore $\mathbf{z}$ in campioni, e un discriminatore $D$, che stima la probabilità che un campione sia reale. È un modello implicito: genera, ma non calcola densità.
+- Il gioco è $\min_G\max_D V(D,G)$ con $V=\mathbb{E}_{p_{\text{data}}}[\ln D(\mathbf{x})]+\mathbb{E}_{\mathbf{z}}[\ln(1-D(G(\mathbf{z})))]$; $-V$ è la somma delle BCE medie di $D$ sui dati reali e sui generati. Nella pratica si alternano $k$ passi di gradiente su $D$ e uno su $G$.
+- Per $G$ fissato il discriminatore ottimo è $D^*=p_{\text{data}}/(p_{\text{data}}+p_g)$, che vale $1/2$ quando $p_g=p_{\text{data}}$.
+- Con $D^*$, $V=-\ln 4+2\,\mathrm{JS}(p_{\text{data}}\,\|\,p_g)$: il minimo $-\ln 4$ si ha se e solo se $p_g=p_{\text{data}}$. È un risultato per il discriminatore ideale, non una garanzia di convergenza.
+- La perdita saturante $\ln(1-D(G(\mathbf{z})))$ ha gradiente proporzionale a $D$ e svanisce quando $D$ vince; la non saturante $-\ln D(G(\mathbf{z}))$ ha lo stesso verso e lunghezza moltiplicata per $(1-D)/D$.
+- I passi di gradiente su un gioco possono girare in cerchio o allontanarsi (gioco bilineare $xy$). Nelle GAN questo si vede come oscillazioni, gradienti che svaniscono e collasso dei modi.
+- Le perdite non misurano la qualità; si usano misure come la FID. Oggi per le immagini prevalgono i modelli di diffusione (lezione 8.3); l'autoencoder variazionale è la lezione 8.1.

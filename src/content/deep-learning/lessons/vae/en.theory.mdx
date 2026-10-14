@@ -1,0 +1,196 @@
+## Intuition
+
+Try describing a handwritten digit to a friend using only two numbers. You cannot list the 784 pixels: you have to summarize, and to summarize well you must have understood what tells a 1 from a 7. An **autoencoder** does exactly that. An **encoder** turns the image $\mathbf{x}$ into a small vector $\mathbf{z}$; a **decoder** tries to rebuild $\mathbf{x}$ from $\mathbf{z}$ alone. The squeeze in the middle is the **bottleneck**, and the space of vectors $\mathbf{z}$ is the **latent space**: "latent" because it is not observed, the network invents it. As with the embeddings of lesson 6.1, nearby points should mean similar objects. Training reduces the reconstruction error, and no labels are needed.
+
+An autoencoder as it stands, however, is **not a good generator**. To generate a new digit you pick a point $\mathbf{z}$ at random and hand it to the decoder, but nobody taught the decoder what to do at points the encoder never used. The encoder is free to stretch the map, to gather the digits into faraway islands and to leave large empty regions between them: there the decoder produces meaningless images. In the preview at the top of the page drag the cursor and watch: where there are many dots of the same color a clean digit comes out.
+
+The **variational autoencoder** (**VAE**, Kingma and Welling, 2014) fixes this with two moves. First: the encoder does not produce a point but a **distribution**, a Gaussian cloud around a center, and the decoder must work on the whole cloud, hence also on points near the ones it saw. Second: a penalty term keeps all the clouds close to a standard Gaussian, the **prior**, so the map stays compact and full. To generate, you draw $\mathbf{z}$ from the prior and decode it. The weight of the penalty is a number, $\beta$: the lab shows three values, from an almost plain autoencoder to a VAE that goes too far.
+
+<Callout type="notation">
+
+- $\mathbf{x}$ is an image (784 pixels with values in $[0, 1]$); $\mathbf{z}$ is the latent vector (2 numbers in the lab).
+- $q_{\boldsymbol{\varphi}}(\mathbf{z}\mid\mathbf{x})$ is the **encoder**: the distribution of $\mathbf{z}$ given $\mathbf{x}$, with parameters $\boldsymbol{\varphi}$. $p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z})$ is the **decoder**, with parameters $\boldsymbol{\theta}$ (as in the other lessons). We often write just $q$ and $p$.
+- $p(\mathbf{z}) = \mathcal{N}(\mathbf{0}, \mathbf{I})$ is the **prior**. $\mathcal{N}(\mu, \sigma^2)$ is a Gaussian with mean $\mu$ and variance $\sigma^2$.
+- $\boldsymbol{\mu}$ and $\boldsymbol{\sigma}$ are the two vectors the encoder produces; $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0}, \mathbf{I})$ is standard noise; $\odot$ is the elementwise product.
+- $D_{\mathrm{KL}}(P\,\|\,Q)$ and the natural logarithm $\ln$ are those of lesson 0.5: quantities are in **nats**.
+- $\beta$ is the weight of the KL term; $\mathcal{L}$ is the loss, as in lesson 2.1.
+
+</Callout>
+
+## Formalization
+
+### The probabilistic model
+
+The VAE tells how an image comes to be in two steps: first a latent vector is drawn from the prior, $\mathbf{z}\sim p(\mathbf{z})$, then the image from the decoder's distribution, $\mathbf{x}\sim p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z})$. Together they define the probability of a digit, obtained by summing over all the ways to produce it:
+
+$$
+p_{\boldsymbol{\theta}}(\mathbf{x}) = \int p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z})\,p(\mathbf{z})\,d\mathbf{z}
+$$
+
+This integral cannot be computed, and neither can the **posterior** $p(\mathbf{z}\mid\mathbf{x}) = p(\mathbf{x}\mid\mathbf{z})p(\mathbf{z})/p(\mathbf{x})$, which says which $\mathbf{z}$ a given image may have come from. The encoder $q_{\boldsymbol{\varphi}}(\mathbf{z}\mid\mathbf{x})$ is an approximation that the network learns: a Gaussian with a diagonal covariance matrix,
+
+$$
+q_{\boldsymbol{\varphi}}(\mathbf{z}\mid\mathbf{x}) = \mathcal{N}\big(\boldsymbol{\mu}(\mathbf{x}),\ \mathrm{diag}\,\boldsymbol{\sigma}^2(\mathbf{x})\big)
+$$
+
+where $\boldsymbol{\mu}(\mathbf{x})$ and $\boldsymbol{\sigma}(\mathbf{x})$ are the outputs of a network (in the lab an MLP, lesson 1.3, with 784 → 256 → 4 outputs: 2 for $\boldsymbol{\mu}$ and 2 for $\ln\boldsymbol{\sigma}^2$). For each pixel the decoder produces the probability $\pi_i = \mathrm{sigmoid}(\ell_i)$ of a lit pixel (a Bernoulli distribution), and the negative log-likelihood is the **binary cross-entropy** of lesson 2.1, summed over the 784 pixels:
+
+$$
+-\ln p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z}) = -\sum_{i=1}^{784}\big[x_i\ln\pi_i + (1-x_i)\ln(1-\pi_i)\big]
+$$
+
+The MNIST digits (LeCun, Cortes and Burges) have gray-scale pixels, not only 0 and 1: using the Bernoulli formula with intermediate values is a practical choice (it is the cross-entropy with "soft" targets), not a true likelihood. For gray-scale images it is a well-established habit and works well.
+
+### The objective: the ELBO
+
+Since $\ln p(\mathbf{x})$ cannot be maximized directly, we maximize a computable quantity that is a lower bound of it, the **ELBO** (*evidence lower bound*):
+
+$$
+\mathrm{ELBO}(\mathbf{x}) = \underbrace{\mathbb{E}_{\mathbf{z}\sim q(\mathbf{z}\mid\mathbf{x})}\big[\ln p(\mathbf{x}\mid\mathbf{z})\big]}_{\text{reconstruction}} \;-\; \underbrace{D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z})\big)}_{\text{closeness to the prior}} \;\le\; \ln p(\mathbf{x})
+$$
+
+The first term rewards reconstruction: after drawing a $\mathbf{z}$ from the encoder's cloud, the decoder must give back the image. The second penalizes clouds that stray from the prior $\mathcal{N}(\mathbf{0},\mathbf{I})$, either because their center is far from the origin or because they are too narrow or too wide. Training minimizes $\mathcal{L} = -\mathrm{ELBO}$, that is "reconstruction (in nats) plus KL (in nats)".
+
+For two Gaussians the KL has a closed form (we derive it in step 3). In one dimension, with $q = \mathcal{N}(\mu, \sigma^2)$ and prior $\mathcal{N}(0, 1)$:
+
+$$
+D_{\mathrm{KL}} = \tfrac{1}{2}\big(\mu^2 + \sigma^2 - 1 - \ln\sigma^2\big)
+$$
+
+and with several independent dimensions you add up. Two numbers: for $\mu = 1$ and $\sigma = 0.5$ it is $\tfrac12(1 + 0.25 - 1 - \ln 0.25) = \tfrac12(0.25 + 1.386) = 0.818$ nats; for $\mu = 0$ and $\sigma = 2$ it is $\tfrac12(0 + 4 - 1 - \ln 4) = \tfrac12(3 - 1.386) = 0.807$ nats. The off-center, narrow cloud costs about as much as the centered, too-wide one. For $\mu = 0$ and $\sigma = 1$ the KL is zero: the cloud coincides with the prior.
+
+An order of magnitude from the lab: in the $\beta = 1$ model, over the 10,000 test digits, reconstruction costs 154.5 nats per image on average and the KL 5.7 nats, so $-\mathrm{ELBO} = 160.2$ nats. The KL is small compared with the reconstruction, but no digit escapes it.
+
+<Callout type="mistake">
+
+**Two different KLs.** The ELBO contains $D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z})\big)$, the one with the prior, which has a closed form. The derivation will bring up another, $D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z}\mid\mathbf{x})\big)$, with the true posterior: it is the gap between $\ln p(\mathbf{x})$ and the ELBO, and it cannot be computed, because it needs $p(\mathbf{x})$ itself. Mixing them up makes it look as if the ELBO "is" $\ln p(\mathbf{x})$ minus a computable KL: it is not.
+
+</Callout>
+
+### The reparameterization trick
+
+The reconstruction term is an expectation over $\mathbf{z}\sim q$, and training needs gradients with respect to $\boldsymbol{\varphi}$, the parameters of $q$. If $\mathbf{z}$ is drawn from $\mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\sigma}^2)$ as a "random operation", the number that comes out is a constant for backpropagation (lesson 2.3): the gradient does not pass through the sampling and $\boldsymbol{\mu}$ and $\boldsymbol{\sigma}$ receive nothing. The **reparameterization trick** moves the chance out of the parameters: we draw standard noise $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$, which depends on nothing, and compute
+
+$$
+\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}
+$$
+
+The result has the same distribution $\mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\sigma}^2)$, but now $\mathbf{z}$ is an ordinary, differentiable function of $\boldsymbol{\mu}$ and $\boldsymbol{\sigma}$: $\partial z_i/\partial\mu_i = 1$ and $\partial z_i/\partial\sigma_i = \varepsilon_i$. The "Encode a digit" panel of the lab shows the steps: $\boldsymbol{\mu}$ and $\boldsymbol{\sigma}$ from the encoder, $\boldsymbol{\varepsilon}$ drawn with a fixed seed, the point $\mathbf{z}$ inside the ellipse and the decoded image.
+
+### β-VAE
+
+If the KL is weighted by a number $\beta$, the loss becomes $\mathcal{L}_\beta = \text{reconstruction} + \beta\,D_{\mathrm{KL}}$ (Higgins et al., 2017). With $\beta = 1$ it is the standard VAE, the $-\mathrm{ELBO}$. With a very small $\beta$ the KL hardly counts and the model behaves like an autoencoder: it reconstructs well, but the clouds shrink and the centers spread out. With a large $\beta$ the KL dominates: the clouds widen toward the prior and carry little information about the image. In the lab, on the test set:
+
+- $\beta = 0.005$: reconstruction 153.5 nats, KL 27.0 nats;
+- $\beta = 1$: reconstruction 154.5 nats, KL 5.7 nats;
+- $\beta = 12$: reconstruction 174.0 nats, KL 1.65 nats.
+
+Careful: for $\beta = 12$ the quantity the model minimizes is $174.0 + 12\cdot 1.65 = 193.8$ nats, while the $-\mathrm{ELBO}$ (with $\beta = 1$) is $174.0 + 1.65 = 175.7$ nats.
+
+## Derivation
+
+Here we show three facts: (1) the ELBO is a lower bound of $\ln p(\mathbf{x})$, and the gap is a KL; (2) it splits into reconstruction minus KL; (3) the KL between two Gaussians has the closed form we used. Then (4) we see concretely why, without the trick, the gradient is lost.
+
+### Step 1: the gap between $\ln p(\mathbf{x})$ and the ELBO
+
+For every $\mathbf{z}$ we have $\ln p(\mathbf{x}) = \ln p(\mathbf{x},\mathbf{z}) - \ln p(\mathbf{z}\mid\mathbf{x})$ (it is the product rule $p(\mathbf{x},\mathbf{z}) = p(\mathbf{z}\mid\mathbf{x})\,p(\mathbf{x})$ under a logarithm). The left side does not depend on $\mathbf{z}$, so we can take its expectation over $\mathbf{z}\sim q(\mathbf{z}\mid\mathbf{x})$ without changing it. Then we add and subtract $\ln q(\mathbf{z}\mid\mathbf{x})$:
+
+$$
+\begin{aligned}
+\ln p(\mathbf{x}) &= \mathbb{E}_q\big[\ln p(\mathbf{x},\mathbf{z}) - \ln p(\mathbf{z}\mid\mathbf{x})\big] \\
+&= \mathbb{E}_q\big[\ln p(\mathbf{x},\mathbf{z}) - \ln q(\mathbf{z}\mid\mathbf{x})\big] + \mathbb{E}_q\big[\ln q(\mathbf{z}\mid\mathbf{x}) - \ln p(\mathbf{z}\mid\mathbf{x})\big] \\
+&= \mathrm{ELBO}(\mathbf{x}) + D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z}\mid\mathbf{x})\big)
+\end{aligned}
+$$
+
+The first term is the definition of the ELBO, the second a KL. Since a KL is never negative (lesson 0.5), $\mathrm{ELBO}\le\ln p(\mathbf{x})$, with equality only if $q$ equals the true posterior. Maximizing the ELBO with respect to $\boldsymbol{\theta}$ and $\boldsymbol{\varphi}$ therefore raises $\ln p(\mathbf{x})$ and, at the same time, brings $q$ closer to the posterior.
+
+### Step 2: reconstruction minus KL
+
+We write $p(\mathbf{x},\mathbf{z}) = p(\mathbf{x}\mid\mathbf{z})\,p(\mathbf{z})$ inside the ELBO and separate the logarithms:
+
+$$
+\begin{aligned}
+\mathrm{ELBO} &= \mathbb{E}_q\big[\ln p(\mathbf{x}\mid\mathbf{z}) + \ln p(\mathbf{z}) - \ln q(\mathbf{z}\mid\mathbf{x})\big] \\
+&= \mathbb{E}_q\big[\ln p(\mathbf{x}\mid\mathbf{z})\big] - \mathbb{E}_q\Big[\ln\frac{q(\mathbf{z}\mid\mathbf{x})}{p(\mathbf{z})}\Big] \\
+&= \mathbb{E}_q\big[\ln p(\mathbf{x}\mid\mathbf{z})\big] - D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z})\big)
+\end{aligned}
+$$
+
+which is the form of the ELBO written in the formalization.
+
+### Step 3: the KL between Gaussians
+
+Let $q = \mathcal{N}(\mu, \sigma^2)$ and $p = \mathcal{N}(0, 1)$ in one dimension. The logarithms of the densities are
+
+$$
+\ln q(z) = -\tfrac12\ln(2\pi) - \ln\sigma - \frac{(z-\mu)^2}{2\sigma^2}, \qquad \ln p(z) = -\tfrac12\ln(2\pi) - \frac{z^2}{2}
+$$
+
+The KL is $\mathbb{E}_q[\ln q - \ln p]$: the two constants $-\tfrac12\ln(2\pi)$ cancel and what is left is
+
+$$
+D_{\mathrm{KL}} = -\ln\sigma - \frac{\mathbb{E}_q\big[(z-\mu)^2\big]}{2\sigma^2} + \frac{\mathbb{E}_q[z^2]}{2}
+$$
+
+Under $q$ we have $\mathbb{E}[(z-\mu)^2] = \sigma^2$ (the definition of variance) and $\mathbb{E}[z^2] = \sigma^2 + \mu^2$ (variance plus squared mean). Substituting:
+
+$$
+D_{\mathrm{KL}} = -\ln\sigma - \frac12 + \frac{\sigma^2 + \mu^2}{2} = \tfrac12\big(\mu^2 + \sigma^2 - 1 - \ln\sigma^2\big)
+$$
+
+where in the last step we used $-\ln\sigma = -\tfrac12\ln\sigma^2$. For $\mathbf{z}$ with $d$ independent components ($q$ with diagonal covariance, prior $\mathcal{N}(\mathbf{0},\mathbf{I})$) the density is a product and the KL is the sum of the $d$ expressions, one per dimension. One can also check that the minimum is at $\mu = 0$, $\sigma = 1$: the derivative with respect to $\sigma^2$ of $\tfrac12(\sigma^2 - 1 - \ln\sigma^2)$ is $\tfrac12(1 - 1/\sigma^2)$, zero only for $\sigma = 1$, and the value there is $0$.
+
+### Step 4: why without the trick the gradient is lost
+
+Take, in place of the decoder's loss, any function, say $f(z) = z^2$, and a single $z$. With $\mu = 0.5$, $\sigma = 0.8$ and a drawn noise $\varepsilon = 1.5$, the reparameterization gives $z = 0.5 + 0.8\cdot 1.5 = 1.7$ and by the chain rule (lesson 0.3)
+
+$$
+\frac{\partial f}{\partial\mu} = \frac{df}{dz}\,\frac{\partial z}{\partial\mu} = 2z\cdot 1 = 3.4, \qquad \frac{\partial f}{\partial\sigma} = \frac{df}{dz}\,\frac{\partial z}{\partial\sigma} = 2z\cdot\varepsilon = 5.1
+$$
+
+Without the trick, $z = 1.7$ would simply be "the number that came out of the random number generator", with no formula tying it to $\mu$ and $\sigma$: the chain is broken. In terms of expectations: $\mathbb{E}_{z\sim q}[f(z)] = \mathbb{E}_{\varepsilon}[f(\mu + \sigma\varepsilon)]$, where the distribution we average over no longer depends on the parameters. The gradient can then enter the expectation: $\nabla_\mu\,\mathbb{E}[f] = \mathbb{E}\big[f'(z)\big]$ and $\nabla_\sigma\,\mathbb{E}[f] = \mathbb{E}\big[f'(z)\,\varepsilon\big]$. Each single draw gives an estimate of the gradient (3.4 and 5.1 in the example) that is right on average over the noise: in the example $\mathbb{E}[2z] = 2\mu = 1$. In practice a single $\boldsymbol{\varepsilon}$ is drawn per image and the noise of the draw mixes with that of the mini-batch (lesson 2.4). The KL term, instead, is computed with the closed formula and needs no samples.
+
+<Callout type="deep-dive" title="The ELBO with Jensen's inequality">
+
+There is a shorter way to the lower bound. For any distribution $q(\mathbf{z}\mid\mathbf{x})$ with $q>0$ where needed:
+
+$$
+\ln p(\mathbf{x}) = \ln\int p(\mathbf{x},\mathbf{z})\,d\mathbf{z} = \ln\,\mathbb{E}_q\Big[\frac{p(\mathbf{x},\mathbf{z})}{q(\mathbf{z}\mid\mathbf{x})}\Big]
+$$
+
+The logarithm is concave, and **Jensen's inequality** says that for a concave function $g$ we have $g(\mathbb{E}[Y])\ge\mathbb{E}[g(Y)]$. Applying it with $g = \ln$ and $Y = p(\mathbf{x},\mathbf{z})/q(\mathbf{z}\mid\mathbf{x})$:
+
+$$
+\ln p(\mathbf{x}) \;\ge\; \mathbb{E}_q\Big[\ln\frac{p(\mathbf{x},\mathbf{z})}{q(\mathbf{z}\mid\mathbf{x})}\Big] = \mathrm{ELBO}(\mathbf{x})
+$$
+
+This derivation is quicker, but it does not say by how much the ELBO is off. The version of step 1 shows that the gap is exactly $D_{\mathrm{KL}}(q\,\|\,p(\mathbf{z}\mid\mathbf{x}))$, which is why the ELBO can also be read as "how well $q$ approximates the posterior".
+
+</Callout>
+
+## When things go wrong
+
+**Blurry samples.** The images of VAEs are blurrier than those of a network trained only to reconstruct, and the lab shows it with $\beta = 12$. Part of it is unavoidable: the decoder outputs the average of what could be at that point, and when two different digits end up close in the latent space the average is something in between. With a large $\beta$ it happens more, because the noise $\boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$ is larger: in the lab panel, for the first 7 of the test set with the $\beta = 12$ model, the same draw of $\boldsymbol{\varepsilon}$ raises the reconstruction from 119.2 to 168.2 nats compared with $\mathbf{z} = \boldsymbol{\mu}$. The brightest pixel of the samples reaches 0.75 on average, against 0.84 with $\beta = 1$.
+
+**Holes in the latent space.** With a small $\beta$ the encoder widens the map and leaves empty regions. In the $\beta = 0.005$ model only 29% of the encoded digits lie inside the radius-2 circle of the prior (68% with $\beta = 1$, 94% with $\beta = 12$), so many samples drawn from the prior land where the decoder saw little, and in the grid the regions without dots give broken fragments instead of digits. This is why an autoencoder is not a generator.
+
+**Posterior collapse.** If the decoder becomes powerful enough to reconstruct without looking at $\mathbf{z}$, or if $\beta$ is too large, the cheapest way to reduce the loss is to make $q(\mathbf{z}\mid\mathbf{x})$ equal to the prior for every $\mathbf{x}$: the KL goes to zero and $\mathbf{z}$ no longer carries information (*posterior collapse*). In a trial with $\beta = 25$ (not among the lab models) the KL dropped to 0.19 nats, one of the two latent dimensions was unused and the reconstruction, 200.4 nats, was close to the 205.8 nats of a model that always draws the average image.
+
+<Callout type="mistake">
+
+**A lower KL does not mean a better model.** The KL measures how much information about the image passes through the latent. With a large $\beta$ the KL goes down (1.65 nats with $\beta = 12$, against 5.7 with $\beta = 1$), but the $-\mathrm{ELBO}$ rises from 160.2 to 175.7 nats: the model reconstructs worse. A KL near zero is the symptom of posterior collapse, not a success.
+
+</Callout>
+
+The [full lab](#lab) stages these three behaviors. **Easy** (*Walk the latent space*): move the cursor over the map of the standard VAE, or look at the $9\times 9$ grid, and notice that nearby points give similar digits. **Medium** (*Interpolate between two digits*): the line between the centers $\boldsymbol{\mu}$ of two digits, decoded, turns one digit into the other, while the pixel cross-fade shows two faded digits on top of each other. **Hard** (*The β trade-off*): switch between the three models and compare map, grid and samples from the prior. In all three the "Encode a digit" panel lets you redo $\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$ by hand and read the two terms of the loss.
+
+## Summary
+
+- An **autoencoder** compresses $\mathbf{x}$ into a small $\mathbf{z}$ (the bottleneck) and rebuilds it; by itself it is not a good generator, because the latent space can have holes where the decoder produces meaningless images.
+- The **VAE** uses a probabilistic encoder $q(\mathbf{z}\mid\mathbf{x}) = \mathcal{N}(\boldsymbol{\mu}, \mathrm{diag}\,\boldsymbol{\sigma}^2)$, a decoder $p(\mathbf{x}\mid\mathbf{z})$ and a prior $\mathcal{N}(\mathbf{0},\mathbf{I})$. To generate: $\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ and decode.
+- It maximizes the **ELBO** $= \mathbb{E}_q[\ln p(\mathbf{x}\mid\mathbf{z})] - D_{\mathrm{KL}}(q\,\|\,p(\mathbf{z}))$, a lower bound of $\ln p(\mathbf{x})$ whose gap is $D_{\mathrm{KL}}(q\,\|\,p(\mathbf{z}\mid\mathbf{x}))$. It minimizes $-\mathrm{ELBO}$: reconstruction (binary cross-entropy) plus KL, in nats.
+- The KL between Gaussians is $\tfrac12\sum_i(\mu_i^2 + \sigma_i^2 - 1 - \ln\sigma_i^2)$: zero only for $\boldsymbol{\mu}=\mathbf{0}$, $\boldsymbol{\sigma}=\mathbf{1}$.
+- The **reparameterization trick** $\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$ moves the chance into $\boldsymbol{\varepsilon}$, so the loss gradient reaches $\boldsymbol{\mu}$ and $\boldsymbol{\sigma}$ ($\partial z/\partial\mu = 1$, $\partial z/\partial\sigma = \varepsilon$).
+- In the **β-VAE** the loss is reconstruction $+\ \beta\,D_{\mathrm{KL}}$: a small $\beta$ gives sharp images but a space with holes, a large $\beta$ blurry images, overlapping classes and, at the limit, posterior collapse.
+- For the KL and the cross-entropy see lessons 0.5 and 2.1; for embeddings as similarity maps, 6.1. **GANs** (lesson 8.2) generate without an explicit likelihood; **diffusion models** (lesson 8.3) replace the single decoder with many small denoising steps. Flows (8.4) and latent spaces in general (6.3) are coming soon.

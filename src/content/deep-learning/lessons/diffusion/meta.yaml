@@ -1,0 +1,52 @@
+slug: diffusion
+level: advanced
+readingMinutes: 40
+oneLiner:
+  it: "Un modello di diffusione impara a togliere un po' di rumore alla volta: partendo da rumore puro e ripetendo il denoising si ottiene un dato nuovo."
+  en: "A diffusion model learns to remove a little noise at a time: starting from pure noise and repeating the denoising yields a new data point."
+prerequisites: [probability-information, vae, gradient-descent]
+knowledge:
+  it:
+    - "Distribuzione gaussiana N(μ, σ²): media, varianza, e il fatto che la somma di gaussiane indipendenti è gaussiana (le varianze si sommano)"
+    - "Valore atteso come media pesata e la loss MSE (lezione 2.1); che il suo minimo sia la media condizionata si dimostra nella lezione stessa"
+    - "Divergenza KL tra due distribuzioni (lezione 0.5) e l'idea di ELBO del VAE (lezione 8.1)"
+  en:
+    - "The Gaussian distribution N(μ, σ²): mean, variance, and the fact that the sum of independent Gaussians is Gaussian (variances add)"
+    - "Expected value as a weighted average and the MSE loss (lesson 2.1); that its minimizer is the conditional mean is shown in this lesson itself"
+    - "KL divergence between two distributions (lesson 0.5) and the idea of the VAE's ELBO (lesson 8.1)"
+lab: diffusion
+videos:
+  - youtubeId: "HoKDTa5jHvg"
+    title: "Diffusion Models | Paper Explanation | Math Explained"
+    channel: "Outlier"
+    lang: en
+    start: 0
+    why:
+      it: "Percorre il paper di Ho et al. (DDPM) con la matematica passo per passo: processo in avanti, forma chiusa, processo inverso e loss sul rumore. È lo stesso percorso della teoria di questa lezione."
+      en: "Walks through the DDPM paper of Ho et al. with the math step by step: forward process, closed form, reverse process and noise loss. It follows the same path as this lesson's theory."
+  - youtubeId: "iv-5mZ_9CPY"
+    title: "But how do AI images and videos actually work? | Guest video by Welch Labs"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 0
+    why:
+      it: "Animazioni sul perché togliere il rumore un passo alla volta genera immagini, sul campionamento DDPM e DDIM e sul ruolo del testo come guida: la parte visiva che il laboratorio mostra in 2D."
+      en: "Animations on why removing noise one step at a time generates images, on DDPM and DDIM sampling and on the role of text as guidance: the visual side that the lab shows in 2D."
+  - youtubeId: "1CIpzeNxIhU"
+    title: "How AI Image Generators Work (Stable Diffusion / Dall-E) - Computerphile"
+    channel: "Computerphile"
+    lang: en
+    start: 0
+    why:
+      it: "Una spiegazione parlata, con pochissime formule: la rete impara a prevedere il rumore aggiunto a un'immagine e, ripetuta, genera immagini nuove. Utile prima della matematica."
+      en: "A spoken explanation with very few formulas: the network learns to predict the noise added to an image and, repeated, generates new images. Useful before the math."
+readings:
+  - title: "Ho, Jain, Abbeel (2020) - Denoising Diffusion Probabilistic Models"
+    url: "https://arxiv.org/abs/2006.11239"
+    kind: article
+  - title: "Song et al. (2021) - Score-Based Generative Modeling through Stochastic Differential Equations"
+    url: "https://arxiv.org/abs/2011.13456"
+    kind: article
+  - title: "Diffusion Explainer (Lee et al.) - Stable Diffusion explained visually"
+    url: "https://poloclub.github.io/diffusion-explainer/"
+    kind: interactive

@@ -31,7 +31,7 @@ Punti aperti emersi dalle integrazioni, dalle revisioni e dalla mia verifica fin
 ## Git e pubblicazione
 - [x] Repository collegato a GitHub (13/10): `Asidual/VisualTheory`, branch `main`, primo commit con tutto il progetto. `.gitattributes` forza LF; `.gitignore` esclude anche log, `.env*`, `workspace.json` di Obsidian e `.claude/settings.local.json`.
 - [x] **JSON precalcolati** in `public/data/` versionati.
-- [x] Commit dei lotti su richiesta dell'utente: `457a7a9` (2.4–2.8, 1.5, 3.2–3.5), `edaaa30` (4.2–4.4, 5.1–5.2, 6.2, 7.2–7.4).
+- [x] Commit dei lotti su richiesta dell'utente: `457a7a9` (2.4–2.8, 1.5, 3.2–3.5), `edaaa30` (4.2–4.4, 5.1–5.2, 6.2, 7.2–7.4), `4f762a0` (knowledge base a 36/52).
 - [ ] Valutare una CI (GitHub Actions) che lanci `npm run verify`, `verify-pyodide.mjs` e i test `@slow`.
 
 Collegamenti: [[Roadmap]] · [[Lab kit e contratto dei laboratori]] · [[Stato attuale]]

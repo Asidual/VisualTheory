@@ -1,0 +1,323 @@
+import starterLosses from './code/gan_losses.starter.py?raw';
+import solutionLosses from './code/gan_losses.solution.py?raw';
+import testsLosses from './code/gan_losses.tests.py?raw';
+import starterOpt from './code/optimal_d.starter.py?raw';
+import solutionOpt from './code/optimal_d.solution.py?raw';
+import testsOpt from './code/optimal_d.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In un punto $x_0$ le densità sono $p_{\text{data}}(x_0)=0.06$ e $p_g(x_0)=0.18$. Quanto vale il discriminatore ottimo $D^*(x_0)$?"
+  options={[
+    {
+      text: "$0.25$",
+      correct: true,
+      explanation: "Giusto: $D^*=p_{\\text{data}}/(p_{\\text{data}}+p_g)=0.06/0.24=0.25$. Nel punto i campioni generati sono tre volte più probabili di quelli reali, quindi $D$ dà solo un quarto di probabilità a «reale»."
+    },
+    {
+      text: "$0.75$",
+      explanation: "No: è il valore con i ruoli scambiati, $p_g/(p_{\\text{data}}+p_g)=0.18/0.24$. I dati reali stanno al numeratore: $D^*$ è la probabilità che il punto sia reale."
+    },
+    {
+      text: "$0.33$",
+      explanation: "No: $0.06/0.18=0.33$ è il rapporto tra le due densità, non una probabilità. Manca la somma al denominatore: $D^*=a/(a+b)$, non $a/b$."
+    },
+    {
+      text: "$0.5$",
+      explanation: "No: $0.5$ si avrebbe solo se le due densità fossero uguali in $x_0$. Qui $p_g$ è tre volte $p_{\\text{data}}$, quindi $D^*$ è lontano da $1/2$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni confrontano correttamente la perdita saturante $\ln(1-D(G(\mathbf{z})))$ e quella non saturante $-\ln D(G(\mathbf{z}))$ del generatore?"
+  options={[
+    {
+      text: "Per un singolo campione i loro gradienti hanno la stessa direzione: cambia solo la lunghezza, per il fattore $(1-D)/D$.",
+      correct: true,
+      explanation: "Corretto: rispetto al logit $s$ le derivate sono $-D$ (saturante) e $-(1-D)$ (non saturante), entrambe moltiplicate per $\\nabla s$. Il rapporto è $(1-D)/D$."
+    },
+    {
+      text: "Se $D(G(\\mathbf{z}))=0.01$, il gradiente rispetto al logit della non saturante è $99$ volte quello della saturante.",
+      correct: true,
+      explanation: "Corretto: $(1-0.01)/0.01 = 99$. È il vantaggio della perdita non saturante all'inizio dell'addestramento, quando $D$ è sicuro che i campioni siano falsi."
+    },
+    {
+      text: "Se $D(G(\\mathbf{z}))=1/2$ le derivate rispetto al logit delle due perdite hanno lo stesso valore, $-0.5$.",
+      correct: true,
+      explanation: "Corretto: $-D=-(1-D)=-0.5$. Quando $D$ è incerto le due perdite spingono il generatore con la stessa forza."
+    },
+    {
+      text: "La perdita non saturante è esattamente il gioco minimax $\\min_G\\max_D V$.",
+      explanation: "No: la perdita minimax è quella saturante. La non saturante è una modifica pratica; ha il verso giusto ma il gioco non è più a somma zero."
+    },
+    {
+      text: "La perdita saturante funziona meglio quando $D$ vince presto, perché $D$ è già preciso.",
+      explanation: "No, è il contrario: quando $D$ vince presto $D(G(\\mathbf{z}))$ è vicino a 0 e il gradiente saturante, proporzionale a $D$, quasi sparisce."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nello scenario Medio del laboratorio, al passo 2000, la riga «modi» vale 2 su 8 e i punti generati sono nitidi. Che cosa è successo?"
+  options={[
+    {
+      text: "Il generatore ha concentrato i campioni su pochi modi dei dati: è il collasso dei modi (mode collapse).",
+      correct: true,
+      explanation: "Giusto: due modi opposti contengono l'82% dei punti generati e gli altri sei meno del 2% ciascuno. $D$ valuta ogni campione da solo e non vede che manca varietà."
+    },
+    {
+      text: "Il discriminatore ha vinto: $D$ vale 1 sui dati reali e 0 sui generati.",
+      explanation: "No: nel laboratorio la media di $D$ è circa $0.5$ sia sui dati reali sia sui generati. Quello sarebbe il caso del gradiente che svanisce."
+    },
+    {
+      text: "Il generatore sta producendo rumore senza struttura.",
+      explanation: "No: i punti sono vicini ai modi, quindi i campioni sono nitidi. Il difetto è la mancanza di varietà, non di qualità."
+    },
+    {
+      text: "La perdita di $D$ è salita a infinito e l'addestramento è divergente.",
+      explanation: "No: la perdita di $D$ resta vicina a $\\ln 4\\approx 1.39$. Non c'è divergenza numerica; il problema è nella forma della soluzione che la dinamica ha trovato."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nello scenario Facile con $\eta_D=0.005$, al passo 1500, $D$ vale $0.50$ sia sui dati reali sia sui generati, ma il generatore è ancora un picco stretto. Come si interpreta?"
+  options={[
+    {
+      text: "Il discriminatore è troppo lento: $D\\approx 1/2$ è una condizione necessaria all'equilibrio, non sufficiente.",
+      correct: true,
+      explanation: "Giusto: $D^*=1/2$ vale se $p_g=p_{\\text{data}}$, ma un $D$ che non ha imparato dà anch'esso $1/2$. Per distinguerli bisogna guardare i campioni o la divergenza JS, che qui vale $0.28$."
+    },
+    {
+      text: "Si è raggiunto l'equilibrio di Nash: $p_g=p_{\\text{data}}$.",
+      explanation: "No: all'equilibrio le due distribuzioni coincidono, e qui non è vero (il picco ha deviazione standard $0.11$ contro $0.6$)."
+    },
+    {
+      text: "Il generatore ha vinto il gioco, perché $D$ non lo distingue più.",
+      explanation: "No: $D$ non distingue per mancanza di addestramento, non perché i campioni siano perfetti."
+    },
+    {
+      text: "È un errore del laboratorio: con $D=1/2$ le distribuzioni devono coincidere.",
+      explanation: "No: l'implicazione vale in un solo verso. Dal fatto che $p_g=p_{\\text{data}}$ segue $D^*=1/2$, non viceversa."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Se $p_g=p_{\text{data}}$ e il discriminatore è quello ottimo, quanto vale il valore del gioco $V(D^*,G)$?"
+  options={[
+    {
+      text: "$-\\ln 4\\approx -1.386$",
+      correct: true,
+      explanation: "Giusto: $D^*=1/2$, quindi $V=\\ln\\frac12+\\ln\\frac12=-2\\ln 2=-\\ln 4$. Coincide con $-\\ln 4+2\\,\\mathrm{JS}$ per $\\mathrm{JS}=0$."
+    },
+    {
+      text: "$-\\ln 2\\approx -0.693$",
+      explanation: "No: $-\\ln 2$ è un solo dei due termini. $V$ somma $\\mathbb{E}[\\ln D]=-\\ln 2$ e $\\mathbb{E}[\\ln(1-D)]=-\\ln 2$."
+    },
+    {
+      text: "$0$",
+      explanation: "No: $V=0$ si avrebbe per un $D$ perfetto su distribuzioni disgiunte (la JS vale $\\ln 2$), cioè quando il generatore è il più lontano possibile."
+    },
+    {
+      text: "$\\ln 4\\approx 1.386$",
+      explanation: "No: $\\ln 4$ è il valore della perdita $\\mathcal{L}_D=-V$, non di $V$. Il segno è opposto."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel gioco bilineare $f(x,y)=xy$ si fanno passi di gradiente simultanei, $x\leftarrow x-\eta y$ e $y\leftarrow y+\eta x$, con $\eta=0.5$ partendo da $(1,1)$. Quanto vale la distanza al quadrato dall'equilibrio $(0,0)$ dopo un passo?"
+  options={[
+    {
+      text: "$2.5$",
+      correct: true,
+      explanation: "Giusto: dopo un passo il punto è $(0.5, 1.5)$ e $0.25+2.25=2.5=(1+\\eta^2)\\cdot 2$. La distanza cresce a ogni passo."
+    },
+    {
+      text: "$2$",
+      explanation: "No: sarebbe la distanza iniziale. I passi simultanei non la conservano: la moltiplicano per $1+\\eta^2=1.25$."
+    },
+    {
+      text: "$0.5$",
+      explanation: "No: sarebbe il risultato di una discesa del gradiente che converge. Qui $x$ scende ma $y$ sale, e il punto gira attorno all'origine allontanandosi."
+    },
+    {
+      text: "$1.5$",
+      explanation: "No: $1.5$ è la nuova coordinata $y$, non la distanza al quadrato. Bisogna sommare i quadrati di entrambe le coordinate."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Il discriminatore ottimo">
+
+Fissato un generatore, il valore del gioco è $V(D,G)=\int\big[p_{\text{data}}\ln D+p_g\ln(1-D)\big]\,d\mathbf{x}$.
+
+**(a)** Per un punto $\mathbf{x}$ con $a=p_{\text{data}}(\mathbf{x})$, $b=p_g(\mathbf{x})$, trova il valore $y=D(\mathbf{x})$ che massimizza $f(y)=a\ln y+b\ln(1-y)$ e verifica che è un massimo. Che cosa vale $y$ se $a=b$?
+
+**(b)** Calcola $D^*$ per i tre esiti con $p_{\text{data}}=(0.5,0.3,0.2)$ e $p_g=(0.2,0.3,0.5)$.
+
+**(c)** Calcola $V(D^*,G)$ e confrontalo con $V$ per il discriminatore costante $D\equiv 1/2$.
+
+<Hint>
+
+Per (a) deriva $f$ rispetto a $y$ e poni la derivata a zero; per la seconda derivata osserva i segni dei due termini. Per (c) calcola i sei termini $p_{\text{data},i}\ln D^*_i$ e $p_{g,i}\ln(1-D^*_i)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La derivata è $f'(y)=a/y-b/(1-y)$. Ponendola a zero: $a(1-y)=by$, quindi $a=y(a+b)$ e
+
+$$
+y^*=\frac{a}{a+b}
+$$
+
+La derivata seconda $f''(y)=-a/y^2-b/(1-y)^2$ è negativa (somma di due termini non positivi, non entrambi nulli), quindi $y^*$ è un massimo. Se $a=b$ si ha $y^*=a/(2a)=1/2$.
+
+**(b)** Esito per esito:
+
+$$
+D^*_1=\frac{0.5}{0.5+0.2}=\frac57=0.714,\qquad D^*_2=\frac{0.3}{0.6}=0.5,\qquad D^*_3=\frac{0.2}{0.7}=\frac27=0.286
+$$
+
+**(c)** I sei termini valgono: $0.5\ln 0.714=-0.1682$, $0.3\ln 0.5=-0.2079$, $0.2\ln 0.286=-0.2506$ per i dati, e $0.2\ln(1-0.714)=0.2\ln 0.286=-0.2506$, $0.3\ln 0.5=-0.2079$, $0.5\ln(1-0.286)=0.5\ln 0.714=-0.1682$ per i generati. La somma è
+
+$$
+V(D^*,G) = 2\,(-0.1682-0.2079-0.2506)=-1.2535
+$$
+
+Con $D\equiv 1/2$ ogni termine è $p\ln\frac12$ e la somma di tutte le probabilità è $1+1=2$: $V=-2\ln 2=-\ln 4=-1.3863$. Quindi $V(D^*,G)=-1.2535>-1.3863$, come deve essere per un massimo.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il valore del gioco e la divergenza di Jensen–Shannon">
+
+Con le stesse distribuzioni dell'esercizio precedente, $p_{\text{data}}=(0.5,0.3,0.2)$ e $p_g=(0.2,0.3,0.5)$:
+
+**(a)** Mostra che se $p_g=p_{\text{data}}$ allora $D^*\equiv 1/2$ e $V(D^*,G)=-\ln 4$.
+
+**(b)** Calcola $M=\tfrac12(p_{\text{data}}+p_g)$, le due KL $D_{\mathrm{KL}}(p_{\text{data}}\,\|\,M)$ e $D_{\mathrm{KL}}(p_g\,\|\,M)$, la JS, e verifica che $-\ln 4+2\,\mathrm{JS}=V(D^*,G)$.
+
+**(c)** Calcola la JS per due distribuzioni a supporti disgiunti, $P=(1,0)$ e $Q=(0,1)$, e il valore $V(D^*,G)$ corrispondente.
+
+<Hint>
+
+Per (b) il calcolo di una sola KL basta, perché le due distribuzioni sono simmetriche una rispetto all'altra. Per (c) ricorda la convenzione $0\ln 0=0$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per il punto (a) dell'esercizio precedente $D^*=p_{\text{data}}/(p_{\text{data}}+p_g)=p/(2p)=1/2$. Quindi $V=\mathbb{E}_{p}[\ln\tfrac12]+\mathbb{E}_{p}[\ln\tfrac12]=-\ln 2-\ln 2=-\ln 4\approx-1.3863$.
+
+**(b)** $M=(0.35,\ 0.3,\ 0.35)$. La prima KL è
+
+$$
+D_{\mathrm{KL}}(p_{\text{data}}\,\|\,M)=0.5\ln\frac{0.5}{0.35}+0.3\ln\frac{0.3}{0.3}+0.2\ln\frac{0.2}{0.35}=0.1783+0-0.1119=0.0664
+$$
+
+Per simmetria $D_{\mathrm{KL}}(p_g\,\|\,M)=0.0664$. Quindi $\mathrm{JS}=\tfrac12\cdot 0.0664+\tfrac12\cdot 0.0664=0.0664$ e
+
+$$
+-\ln 4+2\cdot 0.0664=-1.3863+0.1328=-1.2535
+$$
+
+che coincide con $V(D^*,G)$ dell'esercizio precedente.
+
+**(c)** $M=(0.5,0.5)$. $D_{\mathrm{KL}}(P\,\|\,M)=1\cdot\ln\frac{1}{0.5}+0=\ln 2$, e lo stesso per $Q$. Quindi $\mathrm{JS}=\ln 2\approx 0.6931$, il massimo possibile. Il valore del gioco è $V(D^*,G)=-\ln 4+2\ln 2=0$: $D^*=(1,0)$ separa perfettamente i due esiti e ogni termine $p\ln D^*$ vale $0$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il gradiente che svanisce">
+
+Sia $D=\sigma(s)$ con $\sigma'(s)=\sigma(s)(1-\sigma(s))$. Per un campione generato, la perdita non saturante è $\ell^{\text{ns}}(s)=-\ln\sigma(s)$ e quella saturante $\ell^{\text{sat}}(s)=\ln(1-\sigma(s))$.
+
+**(a)** Calcola $d\ell^{\text{ns}}/ds$ e $d\ell^{\text{sat}}/ds$ in funzione di $D$.
+
+**(b)** Per $D=0.5$, $D=0.1$, $D=0.01$ calcola il rapporto tra i moduli delle due derivate.
+
+**(c)** Per $D=0.01$ calcola il logit $s$ e i due valori della perdita.
+
+<Hint>
+
+Usa $(\ln u)'=u'/u$ e ricorda che la derivata di $\ln(1-\sigma(s))$ contiene $-\sigma'(s)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Per la non saturante: $d\ell^{\text{ns}}/ds=-\sigma'(s)/\sigma(s)=-\sigma(s)(1-\sigma(s))/\sigma(s)=-(1-D)$. Per la saturante: $d\ell^{\text{sat}}/ds=-\sigma'(s)/(1-\sigma(s))=-\sigma(s)(1-\sigma(s))/(1-\sigma(s))=-D$.
+
+**(b)** Il rapporto è $(1-D)/D$: per $D=0.5$ vale $1$; per $D=0.1$ vale $0.9/0.1=9$; per $D=0.01$ vale $0.99/0.01=99$.
+
+**(c)** Da $D=\sigma(s)$ si ricava $s=\ln\frac{D}{1-D}=\ln\frac{0.01}{0.99}=-4.595$. I valori della perdita sono $\ell^{\text{ns}}=-\ln 0.01=4.605$ e $\ell^{\text{sat}}=\ln 0.99=-0.0101$. La perdita non saturante è grande e ha una derivata di modulo $0.99$; la saturante è quasi nulla e ha una derivata di modulo $0.01$: proprio quando il campione è molto sbagliato, è quella che quasi non spinge.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il gioco bilineare">
+
+Nel gioco $f(x,y)=xy$, $x$ minimizza e $y$ massimizza. Si fanno passi simultanei $x_{t+1}=x_t-\eta y_t$, $y_{t+1}=y_t+\eta x_t$.
+
+**(a)** Dimostra che $x_{t+1}^2+y_{t+1}^2=(1+\eta^2)(x_t^2+y_t^2)$.
+
+**(b)** Con $\eta=0.5$ e partenza $(1,1)$ calcola i primi due passi e la distanza al quadrato dopo 10 passi.
+
+**(c)** Con $\eta=0.1$, di che fattore cresce la distanza dall'origine dopo 100 passi?
+
+<Hint>
+
+Per (a) sviluppa i due quadrati: i termini misti sono opposti. Per (c) la distanza (non il suo quadrato) è moltiplicata per $\sqrt{1+\eta^2}$ a ogni passo.
+
+</Hint>
+
+<Solution>
+
+**(a)** Sviluppando, $(x-\eta y)^2+(y+\eta x)^2=x^2-2\eta xy+\eta^2y^2+y^2+2\eta xy+\eta^2x^2=(1+\eta^2)(x^2+y^2)$: i termini $\mp2\eta xy$ si cancellano.
+
+**(b)** Da $(1,1)$: $x_1=1-0.5\cdot 1=0.5$, $y_1=1+0.5\cdot 1=1.5$; poi $x_2=0.5-0.5\cdot 1.5=-0.25$, $y_2=1.5+0.5\cdot 0.5=1.75$. Le distanze al quadrato sono $2$, $2.5$, $3.125$, cioè moltiplicate per $1.25$ a ogni passo. Dopo 10 passi: $2\cdot 1.25^{10}=18.63$, cioè una distanza di circa $4.32$ contro $1.41$.
+
+**(c)** La distanza è moltiplicata per $\sqrt{1+0.01}$ a ogni passo, quindi dopo 100 passi per $(1.01)^{50}=1.645$. Con un learning rate piccolo la spirale si allarga lentamente, ma si allarga: i passi simultanei non convergono per nessun $\eta>0$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Le perdite di una GAN" starter={starterLosses} solution={solutionLosses} tests={testsLosses}>
+
+Scrivi le quattro funzioni che riempiono il passo di addestramento di una GAN, partendo dalle probabilità che il discriminatore assegna: `d_real` sui dati reali e `d_fake` sui campioni generati (array NumPy, già limitati a $[\varepsilon,1-\varepsilon]$ dalla funzione `_clip`, così non si calcola mai $\ln 0$).
+
+- `discriminator_loss(d_real, d_fake)` calcola $\mathcal{L}_D=-\big(\overline{\ln D(\mathbf{x})}+\overline{\ln(1-D(G(\mathbf{z})))}\big)$, con le medie sul batch: ai dati reali va l'etichetta 1, ai generati l'etichetta 0.
+- `generator_loss_nonsat(d_fake)` calcola $-\overline{\ln D(G(\mathbf{z}))}$ e `generator_loss_sat(d_fake)` calcola $\overline{\ln(1-D(G(\mathbf{z})))}$.
+- `generator_logit_grad(d_fake, saturating)` restituisce, per ogni campione, la derivata della perdita del generatore rispetto al logit $s$, compresa la media sul batch di $m$ campioni: $-(1-D)/m$ per la non saturante, $-D/m$ per la saturante.
+
+Premi *Esegui* per vedere i numeri del testo (con $m=2$: $\mathcal{L}_D=0.5391$, $1.7533$ e $-0.2310$) e *Verifica* per i test. I test controllano anche che la perdita diventi grande se scambi le etichette per errore, che non perda il segno meno e che le perdite restino finite a $D=0$ e $D=1$. Poi prova a mettere `d_fake = [0.01, 0.01]` e confronta i due gradienti: è il gradiente che svanisce.
+
+</CodeExercise>
+
+<CodeExercise title="Il discriminatore ottimo" starter={starterOpt} solution={solutionOpt} tests={testsOpt}>
+
+Su un insieme finito di esiti, scrivi `optimal_discriminator(p_data, p_g)`, che restituisce $D^*=p_{\text{data}}/(p_{\text{data}}+p_g)$ per ogni esito (e $0.5$ dove entrambe le probabilità sono nulle, per non dividere $0/0$), e `game_value(p_data, p_g, d)`, che calcola $V(D,G)=\sum_i p_{\text{data},i}\ln D_i+\sum_i p_{g,i}\ln(1-D_i)$ in nat, contando $0$ per i termini con probabilità nulla.
+
+Premi *Esegui* per l'esempio a tre esiti del testo: dovresti vedere $D^*=(0.714, 0.5, 0.286)$ e $V(D^*,G)=-1.2535$, maggiore di $V(1/2,G)=-1.3863$. Poi prova $p_g=p_{\text{data}}$: il valore deve essere $-\ln 4$.
+
+</CodeExercise>
+
+</ExerciseGroup>

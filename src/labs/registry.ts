@@ -35,6 +35,9 @@ export const labIds = [
   'positional-encoding',
   'transformer-block',
   'sampling',
+  'vae',
+  'gan',
+  'diffusion',
 ] as const;
 
 export type LabId = (typeof labIds)[number];

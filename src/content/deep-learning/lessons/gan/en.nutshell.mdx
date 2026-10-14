@@ -1,0 +1,7 @@
+A **GAN** (*generative adversarial network*) learns to create new data, for example images, by pitting two networks against each other. The **generator** starts from a bit of random noise and tries to produce a sample that looks real. The **discriminator** looks at a sample and has to say whether it is real or invented. The generator wants to fool it, the discriminator wants not to be fooled: each improves because the other improves. If all goes well, in the end the invented samples look so much like the real ones that the discriminator can only guess.
+
+<Example title="the forger and the detective">
+
+A forger prints fake banknotes and a detective tries to spot them. At first the copies are crude and the detective catches them at once; the forger works out what gave them away and prints better copies; the detective sharpens their eye. After many rounds the fakes are so good that the detective gets half of them right, like flipping a coin. There is a risk, too: if the forger finds one banknote that always gets through, they may stop varying and print only that one. In GANs this flaw is called *mode collapse*.
+
+</Example>

@@ -1,0 +1,287 @@
+import forwardStarter from './code/forward.starter.py?raw';
+import forwardSolution from './code/forward.solution.py?raw';
+import forwardTests from './code/forward.tests.py?raw';
+import reverseStarter from './code/reverse.starter.py?raw';
+import reverseSolution from './code/reverse.solution.py?raw';
+import reverseTests from './code/reverse.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Perché il processo in avanti può saltare direttamente dal dato $\mathbf{x}_0$ a un qualunque passo $t$, senza fare i passi intermedi?"
+  options={[
+    {
+      text: "Perché la somma di gaussiane indipendenti è ancora gaussiana: $q(\\mathbf{x}_t\\mid\\mathbf{x}_0)$ è una gaussiana con media $\\sqrt{\\bar\\alpha_t}\\,\\mathbf{x}_0$ e varianza $1-\\bar\\alpha_t$, calcolabili in anticipo.",
+      correct: true,
+      explanation: "Giusto: ogni passo aggiunge rumore gaussiano indipendente, e le varianze si sommano. Dopo $t$ passi il rumore totale è un'unica gaussiana di varianza $1-\\bar\\alpha_t$, quindi basta un solo $\\boldsymbol{\\varepsilon}$."
+    },
+    {
+      text: "Perché il rumore $\\boldsymbol{\\varepsilon}_t$ è lo stesso a ogni passo, quindi si può sommare $t$ volte lo stesso vettore.",
+      explanation: "No: a ogni passo si estrae un rumore nuovo e indipendente. Il salto funziona perché la somma di rumori indipendenti è equivalente a un solo rumore con la varianza giusta, non perché il rumore sia ripetuto."
+    },
+    {
+      text: "Perché $\\beta_t$ è costante e quindi basta elevare $\\alpha$ alla potenza $t$.",
+      explanation: "No: negli schedule reali $\\beta_t$ cambia con $t$ (nel lineare va da $10^{-4}$ a $0.02$), e $\\bar\\alpha_t$ è il prodotto di fattori diversi. La forma chiusa vale in ogni caso, anche con $\\beta_t$ non costante."
+    },
+    {
+      text: "Perché la rete neurale ha imparato a saltare i passi intermedi.",
+      explanation: "No: il processo in avanti è fisso, non ha parametri e non usa nessuna rete. La rete serve solo nel processo inverso."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con lo schedule $\beta=(0.1,\ 0.2,\ 0.3)$, quanto vale $\bar\alpha_3$?"
+  options={[
+    {
+      text: "$0.504$",
+      correct: true,
+      explanation: "Giusto: $\\bar\\alpha_3=(1-0.1)(1-0.2)(1-0.3)=0.9\\cdot0.8\\cdot0.7=0.504$. È la frazione di segnale che resta dopo tre passi."
+    },
+    {
+      text: "$0.7$",
+      explanation: "È $\\alpha_3=1-\\beta_3$, il fattore di un solo passo. La forma chiusa usa il prodotto cumulato $\\bar\\alpha_3=\\alpha_1\\alpha_2\\alpha_3$."
+    },
+    {
+      text: "$0.4$",
+      explanation: "È $1-(\\beta_1+\\beta_2+\\beta_3)=1-0.6$: sommare i $\\beta$ non è la regola. I fattori $1-\\beta_t$ si moltiplicano; $0.9\\cdot0.8\\cdot0.7=0.504$."
+    },
+    {
+      text: "$0.496$",
+      explanation: "È $1-\\bar\\alpha_3$, cioè la varianza del rumore in $\\mathbf{x}_3$, non la frazione di segnale."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Un passo di addestramento di un modello di diffusione con la loss semplificata di Ho et al. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "La rete riceve il dato rumoroso $\\mathbf{x}_t$ e anche il passo $t$.",
+      correct: true,
+      explanation: "Corretto: la quantità di rumore da togliere dipende da $t$, quindi la rete deve sapere a quale livello di rumore si trova."
+    },
+    {
+      text: "Il bersaglio è il rumore $\\boldsymbol{\\varepsilon}$ con cui è stato costruito $\\mathbf{x}_t$.",
+      correct: true,
+      explanation: "Corretto: la loss è $\\|\\boldsymbol{\\varepsilon}-\\boldsymbol{\\varepsilon}_{\\boldsymbol{\\theta}}(\\mathbf{x}_t,t)\\|^2$, un errore quadratico come nella lezione sulle loss."
+    },
+    {
+      text: "Per ogni esempio si estrae un solo passo $t$ a caso, grazie alla forma chiusa.",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{x}_t=\\sqrt{\\bar\\alpha_t}\\,\\mathbf{x}_0+\\sqrt{1-\\bar\\alpha_t}\\,\\boldsymbol{\\varepsilon}$ si calcola direttamente, quindi non servono tutti i $T$ passi."
+    },
+    {
+      text: "Per calcolare la loss bisogna eseguire tutta la catena inversa da $T$ a $1$.",
+      explanation: "No: la catena inversa serve solo a generare. In addestramento si usa un solo $t$ e la forma chiusa; per questo l'addestramento è economico."
+    },
+    {
+      text: "Il bersaglio può essere solo $\\mathbf{x}_0$ e nessun'altra quantità.",
+      explanation: "No: si può predire anche $\\mathbf{x}_0$ o altre combinazioni, ma Ho et al. trovano che predire il rumore funziona bene. Sono parametrizzazioni collegate dalla forma chiusa."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Il rumore che minimizza la loss è $\boldsymbol{\varepsilon}^{*}(\mathbf{x}_t,t)=\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]$. Come si lega allo score $\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)$?"
+  options={[
+    {
+      text: "$\\boldsymbol{\\varepsilon}^{*}=-\\sqrt{1-\\bar\\alpha_t}\\;\\nabla_{\\mathbf{x}_t}\\ln q(\\mathbf{x}_t)$",
+      correct: true,
+      explanation: "Giusto (formula di Tweedie): lo score punta verso dati più probabili, cioè nella direzione in cui si toglie rumore, quindi ha il segno opposto al rumore stimato."
+    },
+    {
+      text: "$\\boldsymbol{\\varepsilon}^{*}=+\\sqrt{1-\\bar\\alpha_t}\\;\\nabla_{\\mathbf{x}_t}\\ln q(\\mathbf{x}_t)$",
+      explanation: "Il segno è sbagliato: $\\nabla\\ln q(\\mathbf{x}_t\\mid\\mathbf{x}_0)=-\\boldsymbol{\\varepsilon}/\\sqrt{1-\\bar\\alpha_t}$, con il meno. Seguire lo score sposta $\\mathbf{x}_t$ lontano dal rumore."
+    },
+    {
+      text: "$\\boldsymbol{\\varepsilon}^{*}=\\nabla\\ln q(\\mathbf{x}_0)$, lo score dei dati puliti.",
+      explanation: "No: lo score dei dati puliti non dipende da $t$. Quello che serve è lo score della distribuzione rumorosa $q(\\mathbf{x}_t)$ a ogni livello di rumore."
+    },
+    {
+      text: "Non c'è nessun legame: lo score riguarda solo le GAN.",
+      explanation: "No: lo score è il concetto alla base dei modelli «score-based», e la formula di Tweedie dimostra che predire il rumore equivale a stimarlo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel laboratorio (scenario Difficile), con $N=5$ passi DDPM sull'anello i campioni hanno raggio medio $0.61$ invece di $1$. Qual è la causa principale?"
+  options={[
+    {
+      text: "L'ultimo passo restituisce $\\mathbb{E}[\\mathbf{x}_0\\mid\\mathbf{x}_t]$, una media su più modi vicini, che cade tra le gaussiane.",
+      correct: true,
+      explanation: "Giusto: con $N=5$ l'ultimo salto parte da $t=200$, dove $\\mathbf{x}_t$ è compatibile con più modi. Il denoiser ideale ne restituisce la media pesata, che sta più vicina al centro dell'anello."
+    },
+    {
+      text: "La rete non è stata addestrata abbastanza.",
+      explanation: "Nel laboratorio non c'è nessuna rete: si usa il denoiser ideale in forma chiusa, che non sbaglia. Il problema è nel salto troppo grande, non nell'addestramento."
+    },
+    {
+      text: "Con pochi passi il rumore iniziale $\\mathbf{x}_T$ non è abbastanza rumoroso.",
+      explanation: "No: il punto di partenza è lo stesso per qualunque $N$, una gaussiana standard. Cambia il numero di passi, non $\\mathbf{x}_T$."
+    },
+    {
+      text: "DDPM aggiunge troppo rumore all'ultimo passo.",
+      explanation: "No: all'ultimo passo $\\tilde\\beta_1=0$ e non si aggiunge rumore. La sfocatura viene dalla media, non dal rumore fresco."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="DDPM e DDIM a confronto, con la stessa rete addestrata. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "DDIM con $\\sigma=0$ è deterministico: lo stesso $\\mathbf{x}_T$ dà sempre lo stesso campione.",
+      correct: true,
+      explanation: "Corretto: senza rumore fresco a ogni passo, il percorso è una funzione di $\\mathbf{x}_T$. Nel laboratorio le traiettorie DDIM sono lisce, quelle DDPM zigzagano."
+    },
+    {
+      text: "Entrambi possono usare $N<T$ passi, saltando una parte dei timestep.",
+      correct: true,
+      explanation: "Corretto: il passo generalizzato lega due timestep qualunque. Il laboratorio usa da 5 a 1000 passi con tutti e due i campionatori."
+    },
+    {
+      text: "DDIM richiede di riaddestrare la rete con un'altra loss.",
+      explanation: "No: la rete è la stessa. DDIM cambia solo come si usano le sue predizioni per muoversi, non come si addestra."
+    },
+    {
+      text: "DDPM è deterministico, e DDIM aggiunge rumore a ogni passo.",
+      explanation: "È il contrario: DDPM aggiunge rumore fresco a ogni passo (tranne l'ultimo), DDIM con $\\sigma=0$ no."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Schedule corto e forma chiusa">
+
+Considera uno schedule con $T=3$ e $\beta=(0.1,\ 0.2,\ 0.3)$, un dato $x_0=2$ (una sola coordinata) e un rumore $\varepsilon=-1$.
+
+**(a)** Calcola $\alpha_t$ e $\bar\alpha_t$ per $t=1,2,3$.
+
+**(b)** Calcola $x_3=\sqrt{\bar\alpha_3}\,x_0+\sqrt{1-\bar\alpha_3}\,\varepsilon$ (puoi verificare i numeri con Python).
+
+**(c)** Perché il processo in avanti può saltare direttamente a $t=3$? Verificalo: se i tre passi usano tre rumori indipendenti, calcola la varianza totale del rumore in $x_3$ e confrontala con $1-\bar\alpha_3$.
+
+<Hint>
+
+Per (c) scrivi i tre passi in cascata, $x_1=\sqrt{\alpha_1}\,x_0+\sqrt{\beta_1}\,\varepsilon_1$ e così via, e sostituisci: ogni rumore arriva in $x_3$ moltiplicato per le radici dei fattori $\alpha$ dei passi successivi. Le varianze di rumori indipendenti si sommano.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\alpha=(1-0.1,\ 1-0.2,\ 1-0.3)=(0.9,\ 0.8,\ 0.7)$. Il prodotto cumulato è $\bar\alpha_1=0.9$, $\bar\alpha_2=0.9\cdot0.8=0.72$, $\bar\alpha_3=0.72\cdot0.7=0.504$.
+
+**(b)** $\sqrt{\bar\alpha_3}=\sqrt{0.504}=0.7099$ e $\sqrt{1-\bar\alpha_3}=\sqrt{0.496}=0.7043$, quindi
+
+$$
+x_3=0.7099\cdot2+0.7043\cdot(-1)=1.4199-0.7043=0.7156
+$$
+
+**(c)** In cascata, $x_1=\sqrt{0.9}\,x_0+\sqrt{0.1}\,\varepsilon_1$, $x_2=\sqrt{0.8}\,x_1+\sqrt{0.2}\,\varepsilon_2$, $x_3=\sqrt{0.7}\,x_2+\sqrt{0.3}\,\varepsilon_3$. Sostituendo, in $x_3$ il rumore $\varepsilon_1$ ha coefficiente $\sqrt{0.7}\sqrt{0.8}\sqrt{0.1}$, il rumore $\varepsilon_2$ ha $\sqrt{0.7}\sqrt{0.2}$ e $\varepsilon_3$ ha $\sqrt{0.3}$. Le varianze sono $0.7\cdot0.8\cdot0.1=0.056$, $0.7\cdot0.2=0.14$ e $0.3$, e per rumori indipendenti si sommano:
+
+$$
+0.056+0.14+0.3=0.496=1-0.504=1-\bar\alpha_3
+$$
+
+Il coefficiente al quadrato del dato è $0.9\cdot0.8\cdot0.7=0.504=\bar\alpha_3$. La somma di gaussiane indipendenti è una gaussiana con varianza la somma delle varianze: il rumore dei tre passi equivale a **un solo** rumore $\sqrt{0.496}\,\varepsilon$. Per questo basta la forma chiusa, e non servono i passi intermedi.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un passo indietro">
+
+Riprendi lo schedule $\beta=(0.1,\ 0.2,\ 0.3)$ e il punto $x_3=0.7156$. Supponi che la rete preveda il rumore *perfettamente*: $\varepsilon_{\theta}(x_3,3)=-1$.
+
+**(a)** Calcola la predizione del dato pulito $\hat x_0=(x_3-\sqrt{1-\bar\alpha_3}\,\varepsilon_{\theta})/\sqrt{\bar\alpha_3}$.
+
+**(b)** Calcola la media del passo inverso, $\mu_\theta=\frac{1}{\sqrt{\alpha_3}}\big(x_3-\frac{\beta_3}{\sqrt{1-\bar\alpha_3}}\,\varepsilon_\theta\big)$.
+
+**(c)** Calcola la varianza $\tilde\beta_3=\frac{1-\bar\alpha_2}{1-\bar\alpha_3}\,\beta_3$ e la deviazione standard $\sigma_3$.
+
+**(d)** Calcola il passo DDIM con $\sigma=0$ da $t=3$ a $s=2$ e confrontalo con $x_2$ del processo in avanti (con $x_0=2$, $\varepsilon=-1$). Quale valore di $\xi$ nel passo DDPM riprodurrebbe esattamente $x_2$?
+
+<Hint>
+
+I numeri $\alpha_3=0.7$, $\bar\alpha_2=0.72$ e $\bar\alpha_3=0.504$ sono nell'esercizio precedente. Per (d) il passo DDIM è $\sqrt{\bar\alpha_2}\,\hat x_0+\sqrt{1-\bar\alpha_2}\,\varepsilon_\theta$; $x_2$ del processo in avanti è $\sqrt{\bar\alpha_2}\,x_0+\sqrt{1-\bar\alpha_2}\,\varepsilon$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\hat x_0=(0.7156-0.7043\cdot(-1))/0.7099=1.4199/0.7099=2.000$: con una predizione perfetta si ritrova esattamente il dato $x_0=2$.
+
+**(b)** $\frac{\beta_3}{\sqrt{1-\bar\alpha_3}}=\frac{0.3}{0.7043}=0.4260$, quindi
+
+$$
+\mu_\theta=\frac{0.7156+0.4260}{\sqrt{0.7}}=\frac{1.1416}{0.8367}=1.3644
+$$
+
+**(c)** $\tilde\beta_3=\dfrac{1-0.72}{1-0.504}\cdot0.3=\dfrac{0.28}{0.496}\cdot0.3=0.1694$ e $\sigma_3=\sqrt{0.1694}=0.4115$. Il passo DDPM è quindi $x_2=1.3644+0.4115\,\xi$ con $\xi\sim\mathcal{N}(0,1)$.
+
+**(d)** Il passo DDIM con $\sigma=0$ dà $\sqrt{0.72}\cdot2+\sqrt{0.28}\cdot(-1)=0.8485\cdot2-0.5292=1.1679$, che è esattamente $x_2=\sqrt{0.72}\cdot2+\sqrt{0.28}\cdot(-1)$ del processo in avanti: con predizione perfetta DDIM ripercorre il processo in avanti. Il passo DDPM è invece casuale: ha media $1.3644$ (il valore più probabile del passo indietro, dati $x_3$ e $x_0$) e deviazione standard $0.4115$, e il rumore fresco lo sposta. Per ottenere esattamente $1.1679$ servirebbe $\xi=(1.1679-1.3644)/0.4115=-0.4775$, un valore del tutto plausibile per una gaussiana standard.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La formula di Tweedie in una dimensione">
+
+Il dato è $x_0\sim\mathcal{N}(0,\sigma_{\mathrm d}^2)$ con $\sigma_{\mathrm d}=0.5$, e a un certo passo $\bar\alpha_t=0.5$. Osservi $x_t=1$.
+
+**(a)** Qual è la distribuzione di $x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon$? Scrivila come $\mathcal{N}(0,v)$.
+
+**(b)** Calcola lo score $\frac{d}{dx_t}\ln q(x_t)$ in $x_t=1$.
+
+**(c)** Con la formula di Tweedie calcola il rumore ottimale $\varepsilon^{*}=-\sqrt{1-\bar\alpha_t}\cdot\text{score}$ e $\mathbb{E}[x_0\mid x_t]=\big(x_t+(1-\bar\alpha_t)\cdot\text{score}\big)/\sqrt{\bar\alpha_t}$.
+
+**(d)** Verifica $\mathbb{E}[x_0\mid x_t]$ con la formula delle gaussiane congiunte: $\mathbb{E}[x_0\mid x_t]=\dfrac{\operatorname{Cov}(x_0,x_t)}{\operatorname{Var}(x_t)}\,x_t$.
+
+<Hint>
+
+Per una gaussiana $\mathcal{N}(0,v)$ lo score è $-x/v$. Per (d): $\operatorname{Cov}(x_0,x_t)=\sqrt{\bar\alpha_t}\,\sigma_{\mathrm d}^2$, perché $\varepsilon$ è indipendente da $x_0$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La somma di due gaussiane indipendenti è gaussiana, con media $0$ e varianza $v=\bar\alpha_t\sigma_{\mathrm d}^2+(1-\bar\alpha_t)=0.5\cdot0.25+0.5=0.625$. Quindi $x_t\sim\mathcal{N}(0,\,0.625)$.
+
+**(b)** Lo score è $\dfrac{d}{dx_t}\ln q(x_t)=-x_t/v=-1/0.625=-1.6$.
+
+**(c)** $\varepsilon^{*}=-\sqrt{0.5}\cdot(-1.6)=0.7071\cdot1.6=1.1314$. Per il dato, $\mathbb{E}[x_0\mid x_t]=\dfrac{1+0.5\cdot(-1.6)}{\sqrt{0.5}}=\dfrac{0.2}{0.7071}=0.2828$.
+
+**(d)** $\operatorname{Cov}(x_0,x_t)=\sqrt{0.5}\cdot0.25=0.1768$ e $\operatorname{Var}(x_t)=0.625$, quindi $\mathbb{E}[x_0\mid x_t]=\dfrac{0.1768}{0.625}\cdot1=0.2828$. Coincide con il risultato di (c): in questo caso gaussiano la formula di Tweedie si può controllare a mano. Osserva anche che $0.2828$ è molto più vicino a $0$ di $x_t=1$: con tanto rumore, la stima del dato pulito è «tirata» verso la media dei dati.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Il rumore in avanti, in forma chiusa" starter={forwardStarter} solution={forwardSolution} tests={forwardTests}>
+
+Scrivi due funzioni in Python puro (solo il modulo `math`). La prima, `alpha_bar(betas)`, riceve la lista $\beta_1,\dots,\beta_T$ e restituisce la lista $\bar\alpha_1,\dots,\bar\alpha_T$, con $\bar\alpha_t=\prod_{s\le t}(1-\beta_s)$. La seconda, `forward_sample(x0, eps, betas, t)`, restituisce $x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon$, con $t$ da 1 a $T$ (il primo passo è $t=1$).
+
+Il ciclo di `alpha_bar` e la riga di `forward_sample` sono da completare. Premi *Esegui* per vedere i valori dell'esempio $\beta=(0.1,\ 0.2,\ 0.3)$ e *Verifica* per lanciare i test. I test respingono le soluzioni che usano $\alpha_t$ al posto di $\bar\alpha_t$ o che dimenticano una radice quadrata.
+
+</CodeExercise>
+
+<CodeExercise title="Un passo inverso di DDPM" starter={reverseStarter} solution={reverseSolution} tests={reverseTests}>
+
+La funzione `alpha_bar` è già scritta. Completa `ddpm_step(x_t, eps_pred, betas, t, noise)`, che restituisce $x_{t-1}=\mu+\sigma_t\,\xi$ dove $\mu=\frac{1}{\sqrt{\alpha_t}}\big(x_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\varepsilon_\theta\big)$, $\sigma_t^2=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\,\beta_t$ e $\bar\alpha_0=1$. Il rumore fresco `noise` è già estratto da $\mathcal{N}(0,1)$: moltiplicalo per $\sigma_t$.
+
+Premi *Esegui* per vedere la media (con `noise = 0`) e un campione (con `noise = 1`) per $t=3$. Poi osserva cosa succede a $t=1$: il rumore fresco sparisce ($\sigma_1=0$) e con la predizione perfetta ritrovi il dato originale. Se usi $\sqrt{\bar\alpha_t}$ al posto di $\sqrt{\alpha_t}$ al denominatore, o $\beta_t$ al posto di $\tilde\beta_t$ come varianza, i test lo segnalano.
+
+</CodeExercise>
+
+</ExerciseGroup>

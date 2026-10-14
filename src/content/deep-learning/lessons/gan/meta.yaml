@@ -1,0 +1,46 @@
+slug: gan
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Due reti si sfidano: il generatore inventa campioni, il discriminatore prova a smascherarli, e nel gioco il generatore impara la distribuzione dei dati."
+  en: "Two networks compete: the generator invents samples, the discriminator tries to expose them, and in the game the generator learns the distribution of the data."
+prerequisites: [loss-functions, probability-information, mlp, optimizers]
+knowledge:
+  it:
+    - "Entropia incrociata binaria e sigmoide (lezione 2.1)"
+    - "Divergenza KL tra due distribuzioni (lezione 0.5)"
+    - "Un MLP e la discesa del gradiente con learning rate (lezioni 1.3 e 2.2)"
+    - "Valore atteso di una funzione di una variabile casuale"
+  en:
+    - "Binary cross-entropy and the sigmoid (lesson 2.1)"
+    - "KL divergence between two distributions (lesson 0.5)"
+    - "An MLP and gradient descent with a learning rate (lessons 1.3 and 2.2)"
+    - "The expected value of a function of a random variable"
+lab: gan
+videos:
+  - youtubeId: "8L11aMN5KY8"
+    title: "A Friendly Introduction to Generative Adversarial Networks (GANs)"
+    channel: "Luis Serrano Academy"
+    lang: en
+    start: 0
+    why:
+      it: "Una spiegazione semplice e visiva, con una GAN minuscola costruita passo per passo (immagini 2x2), di generatore e discriminatore che si sfidano e migliorano a vicenda: è l'intuizione dell'inizio della lezione, prima del gioco minimax."
+      en: "A simple, visual explanation, with a tiny GAN built step by step (2x2 images), of the generator and the discriminator that compete and improve each other: the intuition at the start of the lesson, before the minimax game."
+  - youtubeId: "Sw9r8CL98N0"
+    title: "Generative Adversarial Networks (GANs) - Computerphile"
+    channel: "Computerphile"
+    lang: en
+    start: 0
+    why:
+      it: "Rob Miles spiega a parole l'idea delle GAN: i due compiti delle reti, generare e distinguere, e il loro addestramento che procede insieme."
+      en: "Rob Miles explains the idea of GANs in plain words: the two jobs of the networks, generating and telling apart, and how they are trained together."
+readings:
+  - title: "Goodfellow et al. (2014), Generative Adversarial Nets"
+    url: "https://arxiv.org/abs/1406.2661"
+    kind: article
+  - title: "Goodfellow (2016), NIPS 2016 Tutorial: Generative Adversarial Networks"
+    url: "https://arxiv.org/abs/1701.00160"
+    kind: article
+  - title: "Kahng et al. (2018), GAN Lab: play with GANs in your browser"
+    url: "https://poloclub.github.io/ganlab/"
+    kind: interactive

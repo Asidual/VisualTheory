@@ -1,0 +1,244 @@
+import starter from './code/vae.starter.py?raw';
+import solution from './code/vae.solution.py?raw';
+import tests from './code/vae.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Why is an autoencoder trained only to reconstruct images not a good generator of new images?"
+  options={[
+    {
+      text: "Because the decoder cannot produce images from a randomly chosen vector $\\mathbf{z}$.",
+      explanation: "No: the decoder is a function, and it gives an image for any $\\mathbf{z}$. The problem is quality: it need not be a digit."
+    },
+    {
+      text: "Because the latent space can have empty regions, never used by the encoder, where the decoder was not trained and produces meaningless images.",
+      correct: true,
+      explanation: "Right: nothing forces the encoder to fill the space compactly. A point drawn at random can land in one of those holes. The VAE adds the KL term precisely to keep the space compact."
+    },
+    {
+      text: "Because it has too few parameters to reconstruct a digit.",
+      explanation: "No: the number of parameters decides how well it reconstructs, and an autoencoder reconstructs very well. The flaw is in using it as a generator, not in the reconstruction."
+    },
+    {
+      text: "Because it cannot be trained with backpropagation.",
+      explanation: "No: an autoencoder is trained with backpropagation like any other network, with no tricks. The reparameterization trick is needed by the VAE, not by the plain autoencoder."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In the reparameterization trick $\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$, with $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$, which statements are correct? Select all the right ones."
+  options={[
+    {
+      text: "Chance enters only through $\\boldsymbol{\\varepsilon}$, which does not depend on the parameters: that is why the gradient can reach $\\boldsymbol{\\mu}$ and $\\boldsymbol{\\sigma}$.",
+      correct: true,
+      explanation: "Correct: once $\\boldsymbol{\\varepsilon}$ is fixed, $\\mathbf{z}$ becomes a differentiable function of $\\boldsymbol{\\mu}$ and $\\boldsymbol{\\sigma}$, with $\\partial z/\\partial\\mu = 1$ and $\\partial z/\\partial\\sigma = \\varepsilon$."
+    },
+    {
+      text: "The resulting point $\\mathbf{z}$ has the same distribution $\\mathcal{N}(\\boldsymbol{\\mu}, \\boldsymbol{\\sigma}^2)$ as one drawn directly.",
+      correct: true,
+      explanation: "Correct: multiplying standard noise by $\\sigma$ and adding $\\mu$ gives exactly a Gaussian with mean $\\mu$ and variance $\\sigma^2$. The way of computing changes, not the distribution."
+    },
+    {
+      text: "The trick is also needed to generate new digits after training.",
+      explanation: "No: to generate you draw $\\mathbf{z}$ from the prior $\\mathcal{N}(\\mathbf{0},\\mathbf{I})$ and decode it, with no encoder and no $\\boldsymbol{\\mu}$ or $\\boldsymbol{\\sigma}$. The trick only lets the gradient through during training."
+    },
+    {
+      text: "It makes the KL computable in closed form.",
+      explanation: "No: the KL between two Gaussians has a closed form anyway, with or without the trick. The trick concerns the reconstruction term, which is an expectation and has to be estimated with a sample."
+    }
+  ]}
+/>
+
+<Quiz
+  question="For some image the encoder gives $\boldsymbol{\mu} = (0, 0)$ and $\boldsymbol{\sigma} = (1, 1)$, and the same holds for every image. What is the KL and what does it mean?"
+  options={[
+    {
+      text: "It is 0: the cloud coincides with the prior for every image, so $\\mathbf{z}$ carries no information about the image.",
+      correct: true,
+      explanation: "Right: $\\tfrac12(0 + 1 - 1 - \\ln 1) = 0$ for each dimension. A zero KL for all images is posterior collapse: the decoder cannot tell one digit from another starting from $\\mathbf{z}$."
+    },
+    {
+      text: "It is 0: it is the perfect model, because the lowest possible KL is the best.",
+      explanation: "No: a low KL is good only together with a good reconstruction. Here the decoder receives the same noise for every digit and cannot reconstruct them."
+    },
+    {
+      text: "It is 1: each dimension contributes $\\sigma^2 = 1$.",
+      explanation: "No: the terms $\\mu^2 = 0$, $\\sigma^2 - 1 = 0$ and $\\ln\\sigma^2 = 0$ all vanish, and the KL is 0."
+    },
+    {
+      text: "It cannot be said: it depends on the decoder.",
+      explanation: "No: the KL between $q$ and the prior depends only on $\\boldsymbol{\\mu}$ and $\\boldsymbol{\\sigma}$, not on the decoder."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The gap between $\ln p(\mathbf{x})$ and the ELBO is exactly:"
+  options={[
+    {
+      text: "$D_{\\mathrm{KL}}\\big(q(\\mathbf{z}\\mid\\mathbf{x})\\,\\|\\,p(\\mathbf{z}\\mid\\mathbf{x})\\big)$, the KL between the encoder and the true posterior.",
+      correct: true,
+      explanation: "Right: $\\ln p(\\mathbf{x}) = \\mathrm{ELBO} + D_{\\mathrm{KL}}(q\\,\\|\\,p(\\mathbf{z}\\mid\\mathbf{x}))$ (step 1 of the derivation). Since a KL is never negative, the ELBO is a lower bound."
+    },
+    {
+      text: "$D_{\\mathrm{KL}}\\big(q(\\mathbf{z}\\mid\\mathbf{x})\\,\\|\\,p(\\mathbf{z})\\big)$, the KL between the encoder and the prior.",
+      explanation: "No: that is the second term of the ELBO, the one computed in closed form. The gap involves the true posterior $p(\\mathbf{z}\\mid\\mathbf{x})$, which is unknown."
+    },
+    {
+      text: "The reconstruction term $\\mathbb{E}_q[\\ln p(\\mathbf{x}\\mid\\mathbf{z})]$.",
+      explanation: "No: the reconstruction is a part of the ELBO, not its gap from $\\ln p(\\mathbf{x})$."
+    },
+    {
+      text: "Zero, always: the ELBO equals $\\ln p(\\mathbf{x})$.",
+      explanation: "No: they are equal only if $q$ coincides with the true posterior, which in general does not happen with a Gaussian encoder with diagonal covariance."
+    }
+  ]}
+/>
+
+<Quiz
+  question="We go from $\beta = 1$ to $\beta = 12$ (lab models: reconstruction 154.5 nats and KL 5.7 nats with $\beta = 1$; reconstruction 174.0 nats and KL 1.65 nats with $\beta = 12$). What happened?"
+  options={[
+    {
+      text: "The KL went down and the reconstruction got worse: the model traded image quality for a map closer to the prior.",
+      correct: true,
+      explanation: "Right: with a larger $\\beta$ the KL weighs more in the loss and the model reduces it (from 5.7 to 1.65 nats) at the expense of the reconstruction (from 154.5 to 174.0 nats). The images get blurrier."
+    },
+    {
+      text: "The KL went up and the reconstruction improved.",
+      explanation: "No: it is the other way round. It is with a small $\\beta$ that the KL can grow while the reconstruction stays good (153.5 nats and KL 27.0 nats with $\\beta = 0.005$)."
+    },
+    {
+      text: "Both went down: the model is simply better.",
+      explanation: "No: the reconstruction rose from 154.5 to 174.0 nats, which means it got worse."
+    },
+    {
+      text: "Nothing relevant changed: $\\beta$ only changes the scale of the loss.",
+      explanation: "No: $\\beta$ changes the balance between the two terms, hence the model that is obtained. It is not a simple scale factor."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The gradient through the sampling">
+
+For one digit an encoder gives $\mu = -0.4$ and $\sigma = 0.5$ (a single dimension). We draw $\varepsilon = -2$ and use the function $f(z) = (z - 1)^2$ as a stand-in for the decoder's loss.
+
+**(a)** Compute $z = \mu + \sigma\varepsilon$ and the value $f(z)$.
+
+**(b)** Compute $\partial f/\partial\mu$ and $\partial f/\partial\sigma$ with the chain rule.
+
+**(c)** Take one gradient descent step with $\eta = 0.01$ on $\mu$ and $\sigma$ (same $\varepsilon$). What are the new $\mu$, $\sigma$, $z$ and $f(z)$?
+
+**(d)** Explain in two sentences why, if $z$ were drawn directly from $\mathcal{N}(\mu, \sigma^2)$ as a random number, $\partial f/\partial\sigma$ could not be computed.
+
+<Hint>
+
+The derivative of $f$ with respect to $z$ is $2(z - 1)$. Then use $\partial z/\partial\mu = 1$ and $\partial z/\partial\sigma = \varepsilon$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = -0.4 + 0.5\cdot(-2) = -1.4$ and $f(z) = (-1.4 - 1)^2 = 5.76$.
+
+**(b)** $df/dz = 2(z - 1) = 2\cdot(-2.4) = -4.8$. Since $z = \mu + \sigma\varepsilon$:
+
+$$
+\frac{\partial f}{\partial\mu} = \frac{df}{dz}\cdot 1 = -4.8, \qquad \frac{\partial f}{\partial\sigma} = \frac{df}{dz}\cdot\varepsilon = -4.8\cdot(-2) = 9.6
+$$
+
+**(c)** The step is $\mu \leftarrow \mu - \eta\,\partial f/\partial\mu$ and $\sigma\leftarrow\sigma - \eta\,\partial f/\partial\sigma$:
+
+$$
+\mu' = -0.4 - 0.01\cdot(-4.8) = -0.352, \qquad \sigma' = 0.5 - 0.01\cdot 9.6 = 0.404
+$$
+
+With the same $\varepsilon = -2$: $z' = -0.352 + 0.404\cdot(-2) = -1.16$ and $f(z') = (-2.16)^2 = 4.6656$. The loss went down from 5.76 to 4.67: the point moved toward $z = 1$, the minimum of $f$. (With a large $\eta$ such as 0.1 we would get $\sigma' = 0.5 - 0.96 < 0$: real implementations have the encoder output $\ln\sigma^2$ to avoid negative variances.)
+
+**(d)** If $z$ is "the number that came out of a random generator with mean $\mu$ and deviation $\sigma$", for backpropagation it is a constant: the computation contains no formula tying it to $\mu$ and $\sigma$, so there is no derivative of $z$ with respect to them and the chain is broken. With the reparameterization all the chance sits in $\varepsilon$, which does not depend on the parameters, and $z$ is an ordinary function of $\mu$ and $\sigma$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The Gaussian KL, by hand">
+
+The KL between $\mathcal{N}(\mu, \sigma^2)$ and $\mathcal{N}(0, 1)$ is $\tfrac12(\mu^2 + \sigma^2 - 1 - \ln\sigma^2)$ (in nats, with the natural $\ln$).
+
+**(a)** Compute it for $\mu = 2$, $\sigma = 1$.
+
+**(b)** Compute it for $\mu = 0$, $\sigma = 0.1$ (the cloud is very narrow).
+
+**(c)** A two-dimensional encoder gives $\boldsymbol{\mu} = (0.5, -1)$ and $\boldsymbol{\sigma} = (0.5, 2)$. Compute the total KL.
+
+**(d)** What do (a) and (b) tell you about the kind of clouds that the KL term penalizes?
+
+<Hint>
+
+For (b) you need $\ln(0.1^2) = \ln 0.01 = -4.605$. For (c) compute the two dimensions separately and add.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\tfrac12(2^2 + 1 - 1 - \ln 1) = \tfrac12(4) = 2.0$ nats. The cloud has the right width but its center is far from the origin.
+
+**(b)** $\tfrac12(0 + 0.01 - 1 - \ln 0.01) = \tfrac12(0.01 - 1 + 4.605) = \tfrac12(3.615) = 1.808$ nats. The center is right, but the cloud is too narrow.
+
+**(c)** First dimension: $\tfrac12(0.25 + 0.25 - 1 - \ln 0.25) = \tfrac12(-0.5 + 1.386) = 0.443$. Second: $\tfrac12(1 + 4 - 1 - \ln 4) = \tfrac12(4 - 1.386) = 1.307$. Total $0.443 + 1.307 = 1.75$ nats. (The two logarithms compensate: $\ln 0.25 = -\ln 4$, so the total is exactly $\tfrac12(-0.5 + 4) = 1.75$.)
+
+**(d)** The KL penalizes two defects: centers far from the origin (large $\mu^2$) and widths different from 1, either too small ((b) costs 1.81) or too large (for $\sigma = 2$ it costs $\tfrac12(4 - 1 - \ln 4) = 0.807$). The cost grows without bound both for $\sigma\to 0$ (because of $-\ln\sigma^2$) and for $\sigma\to\infty$ (because of $\sigma^2$): this is why the VAE cannot shrink $\sigma$ to zero the way an autoencoder would.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="What the β-VAE minimizes">
+
+For the lab model with $\beta = 12$ the reconstruction costs 174.0 nats on average and the KL 1.65 nats.
+
+**(a)** Compute the value of the loss the model minimizes, $\text{reconstruction} + \beta\,D_{\mathrm{KL}}$.
+
+**(b)** Compute the $-\mathrm{ELBO}$ (that is, with $\beta = 1$).
+
+**(c)** The model with $\beta = 1$ has reconstruction 154.5 nats and KL 5.7 nats. Compute its $-\mathrm{ELBO}$ and say which of the two models is better as a probability model, and why.
+
+<Hint>
+
+The same pair (reconstruction, KL) gives two different numbers depending on $\beta$. Models are compared with the $-\mathrm{ELBO}$ ($\beta = 1$).
+
+</Hint>
+
+<Solution>
+
+**(a)** $174.0 + 12\cdot 1.65 = 174.0 + 19.8 = 193.8$ nats.
+
+**(b)** $-\mathrm{ELBO} = 174.0 + 1.65 = 175.65$ nats, which in the lab, with the unrounded values, is 175.7.
+
+**(c)** $-\mathrm{ELBO} = 154.5 + 5.7 = 160.2$ nats. The model with $\beta = 1$ is better as a probability model: it has a lower $-\mathrm{ELBO}$ (160.2 against 175.7), that is a higher lower bound on $\ln p(\mathbf{x})$. The lower KL of the $\beta = 12$ model is not an advantage: it got it by giving up 19.5 nats of reconstruction, far more than the 4 nats of KL it saved. The $\beta = 12$ model may still have other merits (such as a more compact map), but not a better reconstruction.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Reparameterization and Gaussian KL" starter={starter} solution={solution} tests={tests}>
+
+Write in plain Python (only the `math` module, no NumPy) the two functions of the VAE.
+
+`reparameterize(mu, sigma, eps)` returns the list $\mathbf{z}$ with $z_i = \mu_i + \sigma_i\varepsilon_i$ for each dimension. `kl_gaussian(mu, sigma)` returns the KL in nats between $\mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\sigma}^2)$ (diagonal variances) and $\mathcal{N}(\mathbf{0}, \mathbf{I})$, that is the sum over the dimensions of $\tfrac12(\mu_i^2 + \sigma_i^2 - 1 - \ln\sigma_i^2)$.
+
+The loop of `kl_gaussian` is already set up: you write the line that adds the term of one dimension. Press *Run* to see two sample values (for $\mu = 1$, $\sigma = 0.5$ the KL is 0.818) and *Check* to run the tests. The tests check the formula and reject the typical slips: the factor $\tfrac12$, $\sigma$ in place of $\sigma^2$, $\ln\sigma$ in place of $\ln\sigma^2$, the mean instead of the sum over the dimensions.
+
+</CodeExercise>
+
+</ExerciseGroup>

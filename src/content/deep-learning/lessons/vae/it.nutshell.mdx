@@ -1,0 +1,7 @@
+Questa lezione spiega come un computer può **inventare immagini nuove**. L'idea è comprimere: una rete (l'*encoder*) riassume ogni immagine in pochissimi numeri, un'altra (il *decoder*) prova a ridisegnarla partendo solo da quelli. I numeri formano uno **spazio latente** (*latent space*): una mappa in cui le cifre simili stanno vicine. Il **VAE** (*variational autoencoder*) aggiunge un'accortezza: ogni immagine non diventa un punto ma una piccola nuvola, e la mappa viene tenuta ordinata e senza buchi, così ogni punto scelto a caso dà qualcosa di sensato.
+
+<Example title="la mappa della città">
+
+Descrivi ogni negozio della tua città con due soli numeri: quanto è a nord e quanto è a est. Con quei due numeri chiunque ritrova il negozio. Se tutti i negozi stanno in un quartiere ordinato, un punto a caso sulla mappa cade quasi sempre vicino a negozi veri. Se invece li sparpagli lasciando grandi zone vuote, un punto a caso può cadere in mezzo a un campo, dove non c'è niente da vedere. Il VAE fa lo stesso lavoro dell'urbanista: tiene la mappa compatta, così ogni punto pescato a caso dà un'immagine plausibile.
+
+</Example>

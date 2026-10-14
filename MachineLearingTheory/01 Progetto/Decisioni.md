@@ -56,4 +56,9 @@ Registro delle scelte prese, con il motivo. Le decisioni D1–D7 vengono dalle d
 - **Notazione condivisa**: L = numero di strati, T = lunghezza della sequenza (5.1, 5.2, 7.3), n = numero di token in 7.1; ρ in 5.1 è la scala di W_hh, non il fattore misurato per strato della 2.8. Le eccezioni sono spiegate nel callout di notazione di ogni lezione.
 - **Lotti in sequenza**: dal 14/10 l'utente chiede di avviare il lotto successivo appena chiuso il precedente; commit e push solo su sua richiesta.
 
+## Modelli generativi, Modulo 8 (14 ottobre 2026)
+- **VAE precalcolato, GAN e diffusione dal vivo**: la 8.1 riusa la pipeline di mnist-live (NumPy, cache MNIST fuori dal repository) e il browser esegue solo il decoder; la 8.2 addestra una GAN piccola nel browser con seed fisso; la 8.3 non addestra nulla, perché su una miscela di gaussiane il denoiser ideale ha forma chiusa, e il testo dice che una rete vera approssima proprio quella funzione.
+- **β in due lezioni**: nella 8.1 è il peso del KL (β-VAE), nella 8.3 β_t è la varianza del rumore; il callout di notazione della 8.3 lo segnala.
+- **Genere degli acronimi**: «il VAE» (l'autoencoder), «la GAN» (la rete).
+
 Collegamenti: [[Cronologia]] · [[Revisioni e correzioni]]

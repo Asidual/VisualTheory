@@ -1,0 +1,196 @@
+## Intuizione
+
+Prova a descrivere a un amico una cifra scritta a mano usando solo due numeri. Non puoi elencare i 784 pixel: devi riassumere, e per riassumere bene devi aver capito che cosa distingue un 1 da un 7. Un **autoencoder** (*autoencoder*) fa esattamente questo. Un **encoder** (*encoder*) trasforma l'immagine $\mathbf{x}$ in un vettore piccolo $\mathbf{z}$; un **decoder** (*decoder*) prova a ricostruire $\mathbf{x}$ partendo solo da $\mathbf{z}$. La strozzatura in mezzo è il **collo di bottiglia** (*bottleneck*) e lo spazio dei vettori $\mathbf{z}$ è lo **spazio latente** (*latent space*): «latente» perché non è osservato, lo inventa la rete. Come negli embedding della lezione 6.1, punti vicini dovrebbero voler dire oggetti simili. Si addestra riducendo l'errore di ricostruzione, e non servono etichette.
+
+Un autoencoder così com'è, però, **non è un buon generatore**. Per generare una cifra nuova scegli un punto $\mathbf{z}$ a caso e lo dai al decoder, ma nessuno ha insegnato al decoder che cosa fare nei punti che l'encoder non ha mai usato. L'encoder è libero di stirare la mappa, di raggruppare le cifre in isole lontane e di lasciare tra le isole grandi zone vuote: lì il decoder produce immagini senza senso. Nell'anteprima in cima alla pagina trascina il cursore e osserva: dove ci sono molti punti dello stesso colore esce una cifra pulita.
+
+Il **VAE** (*variational autoencoder*, Kingma e Welling, 2014) corregge il problema con due mosse. La prima: l'encoder non produce un punto ma una **distribuzione**, una nuvola gaussiana attorno a un centro, e il decoder deve funzionare su tutta la nuvola, quindi anche sui punti vicini a quelli visti. La seconda: un termine di penalità tiene tutte le nuvole vicine a una gaussiana standard, il **prior**, così la mappa resta compatta e piena. Per generare si pesca $\mathbf{z}$ dal prior e lo si decodifica. Il peso della penalità è un numero, $\beta$: il laboratorio ne mostra tre valori, dall'autoencoder quasi puro a un VAE che si spinge troppo oltre.
+
+<Callout type="notation">
+
+- $\mathbf{x}$ è un'immagine (784 pixel con valori in $[0, 1]$); $\mathbf{z}$ è il vettore latente (2 numeri nel laboratorio).
+- $q_{\boldsymbol{\varphi}}(\mathbf{z}\mid\mathbf{x})$ è l'**encoder**: la distribuzione di $\mathbf{z}$ data $\mathbf{x}$, con parametri $\boldsymbol{\varphi}$. $p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z})$ è il **decoder**, con parametri $\boldsymbol{\theta}$ (come nelle altre lezioni). Scriviamo spesso solo $q$ e $p$.
+- $p(\mathbf{z}) = \mathcal{N}(\mathbf{0}, \mathbf{I})$ è il **prior**. $\mathcal{N}(\mu, \sigma^2)$ è una gaussiana con media $\mu$ e varianza $\sigma^2$.
+- $\boldsymbol{\mu}$ e $\boldsymbol{\sigma}$ sono i due vettori che l'encoder produce; $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0}, \mathbf{I})$ è rumore standard; $\odot$ è il prodotto elemento per elemento.
+- $D_{\mathrm{KL}}(P\,\|\,Q)$ e il logaritmo naturale $\ln$ sono quelli della lezione 0.5: le quantità sono in **nat**.
+- $\beta$ è il peso del termine KL; $\mathcal{L}$ è la loss, come nella lezione 2.1.
+
+</Callout>
+
+## Formalizzazione
+
+### Il modello probabilistico
+
+Il VAE racconta come nasce un'immagine in due passi: prima si pesca un vettore latente dal prior, $\mathbf{z}\sim p(\mathbf{z})$, poi l'immagine dalla distribuzione del decoder, $\mathbf{x}\sim p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z})$. Insieme definiscono la probabilità di una cifra, ottenuta sommando su tutti i modi di produrla:
+
+$$
+p_{\boldsymbol{\theta}}(\mathbf{x}) = \int p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z})\,p(\mathbf{z})\,d\mathbf{z}
+$$
+
+Questo integrale non si sa calcolare, e nemmeno la **distribuzione a posteriori** (*posterior*) $p(\mathbf{z}\mid\mathbf{x}) = p(\mathbf{x}\mid\mathbf{z})p(\mathbf{z})/p(\mathbf{x})$, che dice da quali $\mathbf{z}$ può essere uscita una data immagine. L'encoder $q_{\boldsymbol{\varphi}}(\mathbf{z}\mid\mathbf{x})$ è un'approssimazione che la rete impara: una gaussiana con matrice di covarianza diagonale,
+
+$$
+q_{\boldsymbol{\varphi}}(\mathbf{z}\mid\mathbf{x}) = \mathcal{N}\big(\boldsymbol{\mu}(\mathbf{x}),\ \mathrm{diag}\,\boldsymbol{\sigma}^2(\mathbf{x})\big)
+$$
+
+dove $\boldsymbol{\mu}(\mathbf{x})$ e $\boldsymbol{\sigma}(\mathbf{x})$ sono le uscite di una rete (nel laboratorio un MLP, lezione 1.3, con 784 → 256 → 4 uscite: 2 per $\boldsymbol{\mu}$ e 2 per $\ln\boldsymbol{\sigma}^2$). Il decoder produce, per ogni pixel, la probabilità $\pi_i = \mathrm{sigmoide}(\ell_i)$ di un pixel acceso (distribuzione di Bernoulli), e l'opposto del logaritmo della verosimiglianza è la **cross-entropy binaria** vista nella lezione 2.1, sommata sui 784 pixel:
+
+$$
+-\ln p_{\boldsymbol{\theta}}(\mathbf{x}\mid\mathbf{z}) = -\sum_{i=1}^{784}\big[x_i\ln\pi_i + (1-x_i)\ln(1-\pi_i)\big]
+$$
+
+Le cifre di MNIST (LeCun, Cortes e Burges) hanno pixel in scala di grigi, non solo 0 e 1: usare la formula di Bernoulli con valori intermedi è una scelta pratica (è la cross-entropy con bersagli "morbidi"), non una vera verosimiglianza. Per le immagini a toni di grigio è un'abitudine consolidata e funziona bene.
+
+### La funzione obiettivo: l'ELBO
+
+Non potendo massimizzare $\ln p(\mathbf{x})$, si massimizza una quantità calcolabile che ne è un limite inferiore, l'**ELBO** (*evidence lower bound*):
+
+$$
+\mathrm{ELBO}(\mathbf{x}) = \underbrace{\mathbb{E}_{\mathbf{z}\sim q(\mathbf{z}\mid\mathbf{x})}\big[\ln p(\mathbf{x}\mid\mathbf{z})\big]}_{\text{ricostruzione}} \;-\; \underbrace{D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z})\big)}_{\text{vicinanza al prior}} \;\le\; \ln p(\mathbf{x})
+$$
+
+Il primo termine premia la ricostruzione: estratto un $\mathbf{z}$ dalla nuvola dell'encoder, il decoder deve ridare l'immagine. Il secondo penalizza le nuvole che si discostano dal prior $\mathcal{N}(\mathbf{0},\mathbf{I})$, sia perché il loro centro è lontano dall'origine, sia perché sono troppo strette o troppo larghe. Si addestra minimizzando $\mathcal{L} = -\mathrm{ELBO}$, cioè "ricostruzione (in nat) più KL (in nat)".
+
+Con due gaussiane il KL ha una forma chiusa (la deriviamo nel passo 3). Per una sola dimensione, con $q = \mathcal{N}(\mu, \sigma^2)$ e prior $\mathcal{N}(0, 1)$:
+
+$$
+D_{\mathrm{KL}} = \tfrac{1}{2}\big(\mu^2 + \sigma^2 - 1 - \ln\sigma^2\big)
+$$
+
+e con più dimensioni indipendenti si somma. Due numeri: per $\mu = 1$ e $\sigma = 0.5$ vale $\tfrac12(1 + 0.25 - 1 - \ln 0.25) = \tfrac12(0.25 + 1.386) = 0.818$ nat; per $\mu = 0$ e $\sigma = 2$ vale $\tfrac12(0 + 4 - 1 - \ln 4) = \tfrac12(3 - 1.386) = 0.807$ nat. La nuvola decentrata e stretta costa quanto quella centrata e troppo larga. Per $\mu = 0$ e $\sigma = 1$ il KL è zero: la nuvola coincide con il prior.
+
+Un ordine di grandezza dal laboratorio: nel modello con $\beta = 1$, sulle 10 000 cifre del test, la ricostruzione costa in media 154.5 nat per immagine e il KL 5.7 nat, quindi $-\mathrm{ELBO} = 160.2$ nat. Il KL è piccolo rispetto alla ricostruzione, ma nessuna cifra lo evita.
+
+<Callout type="mistake">
+
+**Due KL diversi.** Nell'ELBO compare $D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z})\big)$, quello con il prior, che si calcola in forma chiusa. Nella derivazione ne comparirà un altro, $D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z}\mid\mathbf{x})\big)$, con il posterior vero: è il divario tra $\ln p(\mathbf{x})$ e l'ELBO, e non si può calcolare, perché richiede proprio $p(\mathbf{x})$. Confonderli fa sembrare che l'ELBO "sia" $\ln p(\mathbf{x})$ meno un KL calcolabile: non è così.
+
+</Callout>
+
+### Il trucco della riparametrizzazione
+
+Il termine di ricostruzione è un valore atteso su $\mathbf{z}\sim q$, e per addestrare servono i gradienti rispetto a $\boldsymbol{\varphi}$, i parametri di $q$. Se si estrae $\mathbf{z}$ da $\mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\sigma}^2)$ come "operazione casuale" il numero estratto è una costante per la backpropagation (lezione 2.3): il gradiente non passa attraverso il campionamento e $\boldsymbol{\mu}$ e $\boldsymbol{\sigma}$ non ricevono nulla. Il **trucco della riparametrizzazione** (*reparameterization trick*) sposta il caso fuori dai parametri: si estrae un rumore standard $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$, che non dipende da nulla, e si calcola
+
+$$
+\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}
+$$
+
+Il risultato ha la stessa distribuzione $\mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\sigma}^2)$, ma ora $\mathbf{z}$ è una funzione ordinaria, derivabile, di $\boldsymbol{\mu}$ e $\boldsymbol{\sigma}$: $\partial z_i/\partial\mu_i = 1$ e $\partial z_i/\partial\sigma_i = \varepsilon_i$. Il pannello «Codifica una cifra» del laboratorio mostra i passi: $\boldsymbol{\mu}$ e $\boldsymbol{\sigma}$ dall'encoder, $\boldsymbol{\varepsilon}$ estratto con un seme fisso, il punto $\mathbf{z}$ dentro l'ellisse e l'immagine decodificata.
+
+### β-VAE
+
+Se si pesa il KL con un numero $\beta$, la loss diventa $\mathcal{L}_\beta = \text{ricostruzione} + \beta\,D_{\mathrm{KL}}$ (Higgins e altri, 2017). Con $\beta = 1$ è il VAE standard, il $-\mathrm{ELBO}$. Con $\beta$ molto piccolo il KL conta poco e il modello si comporta come un autoencoder: ricostruisce bene, ma le nuvole si restringono e i centri si sparpagliano. Con $\beta$ grande il KL domina: le nuvole si allargano fino al prior e portano poca informazione sull'immagine. Nel laboratorio, sul test:
+
+- $\beta = 0.005$: ricostruzione 153.5 nat, KL 27.0 nat;
+- $\beta = 1$: ricostruzione 154.5 nat, KL 5.7 nat;
+- $\beta = 12$: ricostruzione 174.0 nat, KL 1.65 nat.
+
+Attenzione: per $\beta = 12$ la quantità che il modello minimizza vale $174.0 + 12\cdot 1.65 = 193.8$ nat, mentre il $-\mathrm{ELBO}$ (con $\beta = 1$) vale $174.0 + 1.65 = 175.7$ nat.
+
+## Derivazione
+
+Qui mostriamo tre fatti: (1) l'ELBO è un limite inferiore di $\ln p(\mathbf{x})$, e il divario è un KL; (2) si scompone in ricostruzione meno KL; (3) il KL tra due gaussiane ha la forma chiusa che abbiamo usato. Poi (4) vediamo concretamente perché senza il trucco il gradiente si perde.
+
+### Passo 1: il divario tra $\ln p(\mathbf{x})$ e l'ELBO
+
+Per ogni $\mathbf{z}$ vale $\ln p(\mathbf{x}) = \ln p(\mathbf{x},\mathbf{z}) - \ln p(\mathbf{z}\mid\mathbf{x})$ (è la regola del prodotto $p(\mathbf{x},\mathbf{z}) = p(\mathbf{z}\mid\mathbf{x})\,p(\mathbf{x})$ con il logaritmo). Il membro di sinistra non dipende da $\mathbf{z}$, quindi possiamo farne il valore atteso su $\mathbf{z}\sim q(\mathbf{z}\mid\mathbf{x})$ senza cambiarlo. Poi sommiamo e sottraiamo $\ln q(\mathbf{z}\mid\mathbf{x})$:
+
+$$
+\begin{aligned}
+\ln p(\mathbf{x}) &= \mathbb{E}_q\big[\ln p(\mathbf{x},\mathbf{z}) - \ln p(\mathbf{z}\mid\mathbf{x})\big] \\
+&= \mathbb{E}_q\big[\ln p(\mathbf{x},\mathbf{z}) - \ln q(\mathbf{z}\mid\mathbf{x})\big] + \mathbb{E}_q\big[\ln q(\mathbf{z}\mid\mathbf{x}) - \ln p(\mathbf{z}\mid\mathbf{x})\big] \\
+&= \mathrm{ELBO}(\mathbf{x}) + D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z}\mid\mathbf{x})\big)
+\end{aligned}
+$$
+
+Il primo termine è la definizione di ELBO, il secondo un KL. Poiché un KL non è mai negativo (lezione 0.5), $\mathrm{ELBO}\le\ln p(\mathbf{x})$, con uguaglianza solo se $q$ coincide con il posterior vero. Massimizzare l'ELBO rispetto a $\boldsymbol{\theta}$ e $\boldsymbol{\varphi}$ alza dunque $\ln p(\mathbf{x})$ e, insieme, avvicina $q$ al posterior.
+
+### Passo 2: ricostruzione meno KL
+
+Scriviamo $p(\mathbf{x},\mathbf{z}) = p(\mathbf{x}\mid\mathbf{z})\,p(\mathbf{z})$ dentro l'ELBO e separiamo i logaritmi:
+
+$$
+\begin{aligned}
+\mathrm{ELBO} &= \mathbb{E}_q\big[\ln p(\mathbf{x}\mid\mathbf{z}) + \ln p(\mathbf{z}) - \ln q(\mathbf{z}\mid\mathbf{x})\big] \\
+&= \mathbb{E}_q\big[\ln p(\mathbf{x}\mid\mathbf{z})\big] - \mathbb{E}_q\Big[\ln\frac{q(\mathbf{z}\mid\mathbf{x})}{p(\mathbf{z})}\Big] \\
+&= \mathbb{E}_q\big[\ln p(\mathbf{x}\mid\mathbf{z})\big] - D_{\mathrm{KL}}\big(q(\mathbf{z}\mid\mathbf{x})\,\|\,p(\mathbf{z})\big)
+\end{aligned}
+$$
+
+che è la forma dell'ELBO scritta nella formalizzazione.
+
+### Passo 3: il KL tra gaussiane
+
+Sia $q = \mathcal{N}(\mu, \sigma^2)$ e $p = \mathcal{N}(0, 1)$ in una dimensione. I logaritmi delle densità sono
+
+$$
+\ln q(z) = -\tfrac12\ln(2\pi) - \ln\sigma - \frac{(z-\mu)^2}{2\sigma^2}, \qquad \ln p(z) = -\tfrac12\ln(2\pi) - \frac{z^2}{2}
+$$
+
+Il KL è $\mathbb{E}_q[\ln q - \ln p]$: le due costanti $-\tfrac12\ln(2\pi)$ si cancellano e resta
+
+$$
+D_{\mathrm{KL}} = -\ln\sigma - \frac{\mathbb{E}_q\big[(z-\mu)^2\big]}{2\sigma^2} + \frac{\mathbb{E}_q[z^2]}{2}
+$$
+
+Sotto $q$ valgono $\mathbb{E}[(z-\mu)^2] = \sigma^2$ (è la definizione di varianza) e $\mathbb{E}[z^2] = \sigma^2 + \mu^2$ (varianza più media al quadrato). Sostituendo:
+
+$$
+D_{\mathrm{KL}} = -\ln\sigma - \frac12 + \frac{\sigma^2 + \mu^2}{2} = \tfrac12\big(\mu^2 + \sigma^2 - 1 - \ln\sigma^2\big)
+$$
+
+dove nell'ultimo passo abbiamo usato $-\ln\sigma = -\tfrac12\ln\sigma^2$. Per $\mathbf{z}$ con $d$ componenti indipendenti ($q$ con covarianza diagonale, prior $\mathcal{N}(\mathbf{0},\mathbf{I})$) la densità è un prodotto e il KL è la somma delle $d$ espressioni, una per dimensione. Si verifica anche che il minimo è in $\mu = 0$, $\sigma = 1$: la derivata rispetto a $\sigma^2$ di $\tfrac12(\sigma^2 - 1 - \ln\sigma^2)$ è $\tfrac12(1 - 1/\sigma^2)$, nulla solo per $\sigma = 1$, e il valore lì è $0$.
+
+### Passo 4: perché senza il trucco il gradiente si perde
+
+Prendiamo, al posto della loss del decoder, una funzione qualunque $f(z) = z^2$ e un solo $z$. Con $\mu = 0.5$, $\sigma = 0.8$ e un rumore estratto $\varepsilon = 1.5$, la riparametrizzazione dà $z = 0.5 + 0.8\cdot 1.5 = 1.7$ e per la regola della catena (lezione 0.3)
+
+$$
+\frac{\partial f}{\partial\mu} = \frac{df}{dz}\,\frac{\partial z}{\partial\mu} = 2z\cdot 1 = 3.4, \qquad \frac{\partial f}{\partial\sigma} = \frac{df}{dz}\,\frac{\partial z}{\partial\sigma} = 2z\cdot\varepsilon = 5.1
+$$
+
+Senza il trucco, $z = 1.7$ sarebbe semplicemente "il numero uscito dal generatore di numeri casuali", senza alcuna formula che lo colleghi a $\mu$ e $\sigma$: la catena si interrompe. Sul piano del valore atteso: $\mathbb{E}_{z\sim q}[f(z)] = \mathbb{E}_{\varepsilon}[f(\mu + \sigma\varepsilon)]$, dove la distribuzione su cui si media non dipende più dai parametri. Il gradiente può quindi entrare nel valore atteso: $\nabla_\mu\,\mathbb{E}[f] = \mathbb{E}\big[f'(z)\big]$ e $\nabla_\sigma\,\mathbb{E}[f] = \mathbb{E}\big[f'(z)\,\varepsilon\big]$. Ogni singola estrazione dà una stima del gradiente (3.4 e 5.1 nell'esempio) che, in media sul rumore, è giusta: nell'esempio $\mathbb{E}[2z] = 2\mu = 1$. In pratica si estrae un solo $\boldsymbol{\varepsilon}$ per immagine e il rumore dell'estrazione si mescola a quello del mini-batch (lezione 2.4). Il termine KL, invece, si calcola con la formula chiusa e non ha bisogno di campioni.
+
+<Callout type="deep-dive" title="L'ELBO con la disuguaglianza di Jensen">
+
+C'è una via più breve al limite inferiore. Per ogni distribuzione $q(\mathbf{z}\mid\mathbf{x})$ con $q>0$ dove serve:
+
+$$
+\ln p(\mathbf{x}) = \ln\int p(\mathbf{x},\mathbf{z})\,d\mathbf{z} = \ln\,\mathbb{E}_q\Big[\frac{p(\mathbf{x},\mathbf{z})}{q(\mathbf{z}\mid\mathbf{x})}\Big]
+$$
+
+Il logaritmo è concavo, e la **disuguaglianza di Jensen** dice che per una funzione concava $g$ vale $g(\mathbb{E}[Y])\ge\mathbb{E}[g(Y)]$. Applicandola con $g = \ln$ e $Y = p(\mathbf{x},\mathbf{z})/q(\mathbf{z}\mid\mathbf{x})$:
+
+$$
+\ln p(\mathbf{x}) \;\ge\; \mathbb{E}_q\Big[\ln\frac{p(\mathbf{x},\mathbf{z})}{q(\mathbf{z}\mid\mathbf{x})}\Big] = \mathrm{ELBO}(\mathbf{x})
+$$
+
+Questa derivazione è più veloce, ma non dice di quanto l'ELBO sbaglia. La versione del passo 1 mostra che il divario è esattamente $D_{\mathrm{KL}}(q\,\|\,p(\mathbf{z}\mid\mathbf{x}))$, ed è per questo che si può anche leggere l'ELBO come "quanto bene $q$ approssima il posterior".
+
+</Callout>
+
+## Quando le cose vanno storte
+
+**Campioni sfocati.** Le immagini dei VAE sono più sfocate di quelle di una rete addestrata soltanto a ricostruire, e il laboratorio lo mostra con $\beta = 12$. Una parte è inevitabile: il decoder dà la media di ciò che potrebbe esserci in quel punto, e quando due cifre diverse finiscono vicino nello spazio latente la media è una via di mezzo. Con $\beta$ grande succede di più, perché il rumore $\boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$ è più grande: nel pannello del laboratorio, per il primo 7 del test con il modello a $\beta = 12$, la stessa estrazione di $\boldsymbol{\varepsilon}$ fa salire la ricostruzione da 119.2 a 168.2 nat rispetto a $\mathbf{z} = \boldsymbol{\mu}$. Il pixel più luminoso dei campioni arriva in media a 0.75, contro 0.84 con $\beta = 1$.
+
+**Buchi nello spazio latente.** Con $\beta$ piccolo l'encoder allarga la mappa e lascia zone vuote. Nel modello a $\beta = 0.005$ solo il 29% delle cifre codificate sta dentro il cerchio di raggio 2 del prior (il 68% con $\beta = 1$, il 94% con $\beta = 12$), quindi molti campioni estratti dal prior cadono dove il decoder ha visto poco, e nella griglia le zone senza punti danno frammenti spezzati invece di cifre. È la ragione per cui un autoencoder non è un generatore.
+
+**Il crollo del posterior.** Se il decoder diventa abbastanza potente da ricostruire senza guardare $\mathbf{z}$, oppure se $\beta$ è troppo grande, la strada più economica per ridurre la loss è rendere $q(\mathbf{z}\mid\mathbf{x})$ uguale al prior per ogni $\mathbf{x}$: il KL va a zero e $\mathbf{z}$ non porta più informazione (*posterior collapse*). In una prova con $\beta = 25$ (non è tra i modelli del laboratorio) il KL è sceso a 0.19 nat, una delle due dimensioni latenti non veniva usata e la ricostruzione, 200.4 nat, era vicina ai 205.8 nat di un modello che disegna sempre l'immagine media.
+
+<Callout type="mistake">
+
+**Un KL più basso non vuol dire un modello migliore.** Il KL misura quanta informazione sull'immagine passa dal latente. Con $\beta$ grande il KL scende (1.65 nat con $\beta = 12$, contro 5.7 con $\beta = 1$), ma il $-\mathrm{ELBO}$ sale da 160.2 a 175.7 nat: il modello ricostruisce peggio. Un KL vicino a zero è il sintomo del crollo del posterior, non un successo.
+
+</Callout>
+
+Il [laboratorio completo](#lab) mostra questi tre comportamenti. **Facile** (*Cammina nello spazio latente*): muovi il cursore sulla mappa del VAE standard, o guarda la griglia $9\times 9$, e osserva che punti vicini danno cifre simili. **Medio** (*Interpola tra due cifre*): la retta tra i centri $\boldsymbol{\mu}$ di due cifre, decodificata, trasforma una cifra nell'altra, mentre la dissolvenza dei pixel mostra due cifre sbiadite sovrapposte. **Difficile** (*Il compromesso di β*): passa tra i tre modelli e confronta mappa, griglia e campioni dal prior. In tutte e tre il pannello «Codifica una cifra» permette di rifare a mano $\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$ e di leggere i due termini della loss.
+
+## Riepilogo
+
+- Un **autoencoder** comprime $\mathbf{x}$ in un $\mathbf{z}$ piccolo (collo di bottiglia) e lo ricostruisce; da solo non è un buon generatore, perché lo spazio latente può avere buchi dove il decoder produce immagini senza senso.
+- Il **VAE** usa un encoder probabilistico $q(\mathbf{z}\mid\mathbf{x}) = \mathcal{N}(\boldsymbol{\mu}, \mathrm{diag}\,\boldsymbol{\sigma}^2)$, un decoder $p(\mathbf{x}\mid\mathbf{z})$ e un prior $\mathcal{N}(\mathbf{0},\mathbf{I})$. Per generare: $\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ e si decodifica.
+- Si massimizza l'**ELBO** $= \mathbb{E}_q[\ln p(\mathbf{x}\mid\mathbf{z})] - D_{\mathrm{KL}}(q\,\|\,p(\mathbf{z}))$, un limite inferiore di $\ln p(\mathbf{x})$ il cui divario è $D_{\mathrm{KL}}(q\,\|\,p(\mathbf{z}\mid\mathbf{x}))$. Si minimizza $-\mathrm{ELBO}$: ricostruzione (cross-entropy binaria) più KL, in nat.
+- Il KL tra gaussiane è $\tfrac12\sum_i(\mu_i^2 + \sigma_i^2 - 1 - \ln\sigma_i^2)$: zero solo per $\boldsymbol{\mu}=\mathbf{0}$, $\boldsymbol{\sigma}=\mathbf{1}$.
+- Il **trucco della riparametrizzazione** $\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$ sposta il caso in $\boldsymbol{\varepsilon}$, così il gradiente della loss arriva a $\boldsymbol{\mu}$ e $\boldsymbol{\sigma}$ ($\partial z/\partial\mu = 1$, $\partial z/\partial\sigma = \varepsilon$).
+- Nel **β-VAE** la loss è ricostruzione $+\ \beta\,D_{\mathrm{KL}}$: $\beta$ piccolo dà immagini nitide ma uno spazio con buchi, $\beta$ grande immagini sfocate, classi sovrapposte e, al limite, il crollo del posterior.
+- Per il KL e la cross-entropy vedi la lezione 0.5 e la 2.1; per gli embedding come mappe di somiglianza la 6.1. Le **GAN** (lezione 8.2) generano senza una verosimiglianza esplicita; i **modelli di diffusione** (lezione 8.3) sostituiscono il decoder unico con tanti piccoli passi di rimozione del rumore. I flussi (8.4) e gli spazi latenti in generale (6.3) sono in arrivo.

@@ -1,0 +1,283 @@
+## Intuition
+
+Imagine dropping a drop of ink into a glass of water: within moments the color spreads until no trace of the drop is left. Destroying a structure is easy and happens by itself. A **diffusion model** learns to walk the opposite road: it starts from a glass of uniform noise and "recondenses" the drop little by little, until it obtains a new data point (an image, a sound, a point of a 2D cloud).
+
+The method has two halves.
+
+- The **forward process** is fixed and is not learned. It takes a real data point $\mathbf{x}_0$ and adds a bit of Gaussian noise, again and again, for $T$ steps, until nothing of the data is left.
+- The **reverse process** is the one that is learned. A neural network receives a noisy data point $\mathbf{x}_t$ and the step number $t$, and predicts *which noise* was added. Removing a bit of it takes us from $\mathbf{x}_t$ to $\mathbf{x}_{t-1}$, and so on down to $\mathbf{x}_0$.
+
+Why does it work well? Because "remove a bit of noise from this data point" is a simple, stable regression task: the network minimizes a squared error as in lesson 2.1, without the two-player game of GANs (lesson 8.2). The bill arrives at generation time, which needs many steps, each with one call to the network.
+
+In the preview at the top of the page, move the slider for $t$ and watch the ring of 8 Gaussians dissolve into noise: that is the forward process. The full lab also shows the reverse one. An honest caveat: in real models the "denoiser" is a trained network that *approximates* an ideal function. In the lab the data is a mixture of Gaussians, so that ideal function can be written in closed form and we use it in place of the network. The lab therefore shows the process, not the errors of a network.
+
+<Callout type="notation">
+
+- $\mathbf{x}_0$ is a real data point; $\mathbf{x}_t$ is its noisy version at step $t=1,\dots,T$. The subscript $t$ counts the steps of the process (it is not the length of a sequence, like $T$ in Transformers: here $T$ is the number of noise steps).
+- $\beta_t\in(0,1)$ is the variance of the noise added at step $t$; $\alpha_t=1-\beta_t$; $\bar\alpha_t=\alpha_1\alpha_2\cdots\alpha_t$ is their cumulative product ("alpha bar"). The schedule is the list $\beta_1,\dots,\beta_T$. Careful: here $\beta_t$ is the noise variance, not the weight of the KL term in the β-VAE of lesson 8.1.
+- $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ is standard Gaussian noise; $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)$ is the noise predicted by the network with parameters $\boldsymbol{\theta}$. The *fresh* noise added during sampling is called $\boldsymbol{\xi}$, because the letter $\mathbf{z}$ stays with latent vectors (lesson 8.1).
+- $q$ is the distribution of the forward process (fixed); $p_{\boldsymbol{\theta}}$ is that of the reverse process (learned). $\mathcal{N}(\boldsymbol{\mu},\sigma^2\mathbf{I})$ is the Gaussian with mean $\boldsymbol{\mu}$ and covariance $\sigma^2\mathbf{I}$.
+- $\nabla_{\mathbf{x}}\ln q(\mathbf{x})$ is the **score** of $q$: the gradient of the log density, a vector that at each point shows where the density grows fastest. $D_{\mathrm{KL}}$ and $\mathcal{L}$ as in lessons 0.5 and 2.1.
+
+</Callout>
+
+## Formalization
+
+### The forward process
+
+One step of the forward process mixes the data with a small dose of Gaussian noise of variance $\beta_t$:
+
+$$
+q(\mathbf{x}_t\mid\mathbf{x}_{t-1})=\mathcal{N}\big(\sqrt{1-\beta_t}\,\mathbf{x}_{t-1},\ \beta_t\mathbf{I}\big)\quad\Longleftrightarrow\quad \mathbf{x}_t=\sqrt{1-\beta_t}\,\mathbf{x}_{t-1}+\sqrt{\beta_t}\,\boldsymbol{\varepsilon}_t
+$$
+
+with $\boldsymbol{\varepsilon}_t\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ new at every step. The factor $\sqrt{1-\beta_t}$ shrinks the data slightly: this way, if $\mathbf{x}_{t-1}$ has variance 1 per coordinate, so does $\mathbf{x}_t$, with variance $(1-\beta_t)+\beta_t=1$, and the cloud does not blow up while it fills with noise. The numbers $\beta_t$ are small and grow with $t$.
+
+### The closed form: jumping straight to step $t$
+
+With $\alpha_t=1-\beta_t$ and $\bar\alpha_t=\alpha_1\alpha_2\cdots\alpha_t$, the result of $t$ steps can be written in one shot, without taking the intermediate steps:
+
+$$
+q(\mathbf{x}_t\mid\mathbf{x}_0)=\mathcal{N}\big(\sqrt{\bar\alpha_t}\,\mathbf{x}_0,\ (1-\bar\alpha_t)\mathbf{I}\big)\quad\Longleftrightarrow\quad \mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon},\qquad \boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})
+$$
+
+Here $\boldsymbol{\varepsilon}$ is **a single** standard noise, not the sum of the $t$ noises of the individual steps: the derivation (step 1) explains why one is enough. The number $\sqrt{\bar\alpha_t}$ weighs the data, $\sqrt{1-\bar\alpha_t}$ weighs the noise, and their squares add up to 1. For small $t$, $\bar\alpha_t\approx 1$ and $\mathbf{x}_t\approx\mathbf{x}_0$; for $t=T$, $\bar\alpha_T\approx 0$ and $\mathbf{x}_T\approx\boldsymbol{\varepsilon}$.
+
+A numerical example, from the *Easy* scenario of the lab (linear schedule, $t=500$). There $\bar\alpha_{500}=0.0786$, so $\sqrt{\bar\alpha_{500}}=0.2803$ and $\sqrt{1-\bar\alpha_{500}}=0.9599$. Point 1 has $\mathbf{x}_0=(0.8911,\ -0.1091)$ and noise $\boldsymbol{\varepsilon}=(1.0677,\ -1.4463)$, hence
+
+$$
+\mathbf{x}_{500}=0.2803\cdot(0.8911,\ -0.1091)+0.9599\cdot(1.0677,\ -1.4463)\approx(1.2747,\ -1.4189)
+$$
+
+In the lab you read it, rounded to three digits, as $(1.27,\ -1.42)$. The point has moved a long way: only 28% of the original data weighs in.
+
+### Schedules: linear and cosine
+
+The **schedule** decides how much noise to add at each step. Ho et al. (2020) use $T=1000$ and $\beta_t$ evenly spaced between $10^{-4}$ and $0.02$ (*linear schedule*). The fraction of signal left is $\bar\alpha_{100}=0.897$, $\bar\alpha_{500}=0.0786$ and $\bar\alpha_{1000}=0.00004$. Nichol and Dhariwal (2021) propose the *cosine schedule*, which defines $\bar\alpha_t=f(t)/f(0)$ directly, with
+
+$$
+f(t)=\cos^2\!\Big(\frac{t/T+\delta}{1+\delta}\cdot\frac{\pi}{2}\Big),\qquad \delta=0.008
+$$
+
+and recovers $\beta_t=1-\bar\alpha_t/\bar\alpha_{t-1}$, clipped at $0.999$. Here $\bar\alpha_{100}=0.972$ and $\bar\alpha_{500}=0.494$. The linear schedule destroys the signal quickly: after $t=500$ less than 8% is left, and the last steps work on data that is by now almost pure noise. The cosine destroys it more gradually. In the lab, the chart under the cloud shows both curves.
+
+### The reverse process
+
+The reverse process goes from $\mathbf{x}_T\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ to $\mathbf{x}_0$, step by step. It is modeled with Gaussians:
+
+$$
+p_{\boldsymbol{\theta}}(\mathbf{x}_{t-1}\mid\mathbf{x}_t)=\mathcal{N}\big(\boldsymbol{\mu}_{\boldsymbol{\theta}}(\mathbf{x}_t,t),\ \sigma_t^2\mathbf{I}\big)
+$$
+
+The choice is reasonable *only if the steps are small*: when $\beta_t$ is small, the true backward step $q(\mathbf{x}_{t-1}\mid\mathbf{x}_t)$ is approximately Gaussian (a classical result, used by Sohl-Dickstein et al., 2015). This is why many steps are used, $T=1000$, each with little noise. If the steps were few and large, the Gaussian would be a wrong model; you will see it in the *Hard* scenario.
+
+The mean is parametrized with the network that predicts the noise:
+
+$$
+\boldsymbol{\mu}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)=\frac{1}{\sqrt{\alpha_t}}\Big(\mathbf{x}_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)\Big),\qquad \sigma_t^2=\tilde\beta_t=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\,\beta_t
+$$
+
+Step 3 of the derivation explains where they come from. Ho et al. also try $\sigma_t^2=\beta_t$ with similar results; the lab uses $\tilde\beta_t$, with $\bar\alpha_0=1$: at the last step, $t=1$, it equals $\tilde\beta_1=0$ and no noise is added.
+
+### The training objective
+
+The network $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)$ receives the noisy data and the step and must predict the noise $\boldsymbol{\varepsilon}$ it was built with. The "simplified" loss of Ho et al. (2020) is a mean squared error, as in lesson 2.1:
+
+$$
+\mathcal{L}_{\text{simple}}(\boldsymbol{\theta})=\mathbb{E}_{\mathbf{x}_0,\,t,\,\boldsymbol{\varepsilon}}\Big[\big\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}\big(\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon},\ t\big)\big\|^2\Big],\qquad t\sim\text{uniform on }\{1,\dots,T\}
+$$
+
+A training step is therefore short, thanks to the closed form:
+
+1. take a data point $\mathbf{x}_0$ from the dataset;
+2. draw a random step $t$ in $\{1,\dots,T\}$ and a noise $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$;
+3. build $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$;
+4. compute the loss $\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)\|^2$ and take a gradient descent step on $\boldsymbol{\theta}$ (lessons 2.2 and 2.3).
+
+Without the closed form, you would need to run $t$ steps to get $\mathbf{x}_t$. This is also the answer to "why can the forward process jump directly to any $t$": because the sum of independent Gaussians is Gaussian, and its parameter $\bar\alpha_t$ can be computed in advance.
+
+### Sampling: DDPM and DDIM
+
+To generate a new data point you start from $\mathbf{x}_T\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ and go down to $\mathbf{x}_0$. **DDPM** sampling (*ancestral sampling*) uses the reverse step just seen:
+
+$$
+\mathbf{x}_{t-1}=\boldsymbol{\mu}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)+\sigma_t\,\boldsymbol{\xi},\qquad \boldsymbol{\xi}\sim\mathcal{N}(\mathbf{0},\mathbf{I})\ \ (\boldsymbol{\xi}=\mathbf{0}\text{ at }t=1)
+$$
+
+It takes $T$ calls to the network, one per step. The number of calls is called **NFE** (*number of function evaluations*) and is the cost of sampling. We can do better. From the noise prediction we get the prediction of the clean data,
+
+$$
+\hat{\mathbf{x}}_0=\frac{\mathbf{x}_t-\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)}{\sqrt{\bar\alpha_t}}
+$$
+
+(it is the closed form solved for $\mathbf{x}_0$), and from there we can jump to *any* earlier step $s<t$, not just to $t-1$. Song, Meng and Ermon (2021) propose the **DDIM** step (*denoising diffusion implicit models*):
+
+$$
+\mathbf{x}_s=\sqrt{\bar\alpha_s}\,\hat{\mathbf{x}}_0+\sqrt{1-\bar\alpha_s-\sigma^2}\,\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)+\sigma\,\boldsymbol{\xi}
+$$
+
+With $\sigma=0$ the sampling is **deterministic**: the same $\mathbf{x}_T$ always gives the same sample. With $\sigma^2=\frac{1-\bar\alpha_s}{1-\bar\alpha_t}\big(1-\frac{\bar\alpha_t}{\bar\alpha_s}\big)$ you recover exactly the DDPM step (even when $s\neq t-1$): DDPM is the noisiest case of the same family. Choosing $N\ll T$ evenly spaced steps (the lab uses $t_k=T(N-k)/N$), the cost drops from $T$ to $N$ calls.
+
+### The lab's ideal denoiser
+
+In the lab the data is a mixture of $K$ equally weighted Gaussians, $q(\mathbf{x}_0)=\frac1K\sum_{k=1}^{K}\mathcal{N}(\mathbf{m}_k,\sigma_{\mathrm{d}}^2\mathbf{I})$ (the subscript d stands for *data*; the $\mathbf{m}_k$ are the centers, or "modes"). Adding noise to a Gaussian gives a Gaussian, so $q(\mathbf{x}_t)$ is also a mixture, with centers $\sqrt{\bar\alpha_t}\,\mathbf{m}_k$ and variance $v_t=\bar\alpha_t\sigma_{\mathrm{d}}^2+1-\bar\alpha_t$. The score has a closed form:
+
+$$
+\nabla_{\mathbf{x}}\ln q(\mathbf{x}_t)=\sum_{k=1}^{K}r_k(\mathbf{x}_t)\,\frac{\sqrt{\bar\alpha_t}\,\mathbf{m}_k-\mathbf{x}_t}{v_t},\qquad r_k(\mathbf{x}_t)\propto\exp\Big(-\frac{\|\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{m}_k\|^2}{2v_t}\Big)
+$$
+
+where $r_k$ is the probability that $\mathbf{x}_t$ comes from component $k$ (with $\sum_k r_k=1$). Step 5 of the derivation shows how both the optimal noise $\boldsymbol{\varepsilon}^{*}$ and the mean $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$ follow from here. In the lab's three presets $K$ is 2 (two blobs), 8 (ring) and 21 (smiley), with $\sigma_{\mathrm{d}}=0.15$, $0.08$ and $0.05$.
+
+<Callout type="mistake">
+
+**Using $\alpha_t$ in place of $\bar\alpha_t$.** The closed form uses the cumulative product $\bar\alpha_t$, not the single $\alpha_t=1-\beta_t$. With $\beta=(0.1,\ 0.2,\ 0.3)$ we have $\alpha_3=0.7$ but $\bar\alpha_3=0.9\cdot0.8\cdot0.7=0.504$: the noise weight is $\sqrt{1-\bar\alpha_3}=0.704$, not $\sqrt{1-\alpha_3}=0.548$. Using $\alpha_t$ would mean adding the noise of *one* step instead of all three. Another frequent mistake is forgetting the square roots: the weights $\sqrt{\bar\alpha_t}$ and $\sqrt{1-\bar\alpha_t}$ are the ones that keep the total variance equal to 1.
+
+</Callout>
+
+## Derivation
+
+We prove the stated results: the closed form, the mean of the reverse step, the link between loss and noise, the one with the score, and the kinship between DDPM and DDIM.
+
+### Step 1: the closed form
+
+Write a step as $\mathbf{x}_t=\sqrt{\alpha_t}\,\mathbf{x}_{t-1}+\sqrt{1-\alpha_t}\,\boldsymbol{\varepsilon}_t$ and substitute $\mathbf{x}_{t-1}=\sqrt{\alpha_{t-1}}\,\mathbf{x}_{t-2}+\sqrt{1-\alpha_{t-1}}\,\boldsymbol{\varepsilon}_{t-1}$:
+
+$$
+\mathbf{x}_t=\sqrt{\alpha_t\alpha_{t-1}}\,\mathbf{x}_{t-2}+\underbrace{\sqrt{\alpha_t(1-\alpha_{t-1})}\,\boldsymbol{\varepsilon}_{t-1}+\sqrt{1-\alpha_t}\,\boldsymbol{\varepsilon}_t}_{\text{sum of two independent Gaussians}}
+$$
+
+The sum of two independent zero-mean Gaussian vectors with covariances $a\mathbf{I}$ and $b\mathbf{I}$ is Gaussian with covariance $(a+b)\mathbf{I}$. Here $a+b=\alpha_t(1-\alpha_{t-1})+(1-\alpha_t)=1-\alpha_t\alpha_{t-1}$, so the two noises can be replaced by a single standard noise $\boldsymbol{\varepsilon}$ multiplied by $\sqrt{1-\alpha_t\alpha_{t-1}}$. We proceed by induction: if $\mathbf{x}_t=\sqrt{P}\,\mathbf{x}_{t-k}+\sqrt{1-P}\,\boldsymbol{\varepsilon}$ with $P=\alpha_t\cdots\alpha_{t-k+1}$, substituting $\mathbf{x}_{t-k}=\sqrt{\alpha_{t-k}}\,\mathbf{x}_{t-k-1}+\sqrt{1-\alpha_{t-k}}\,\boldsymbol{\varepsilon}'$ the noise variance becomes $P(1-\alpha_{t-k})+(1-P)=1-P\alpha_{t-k}$, and the coefficient of the data is $\sqrt{P\alpha_{t-k}}$. After $t$ steps $P=\bar\alpha_t$, which is the closed form. Check with numbers, for $\beta=(0.1,\ 0.2,\ 0.3)$: the noise variance of the three steps in cascade is $0.7\cdot0.8\cdot0.1+0.7\cdot0.2+0.3=0.056+0.14+0.3=0.496=1-0.504=1-\bar\alpha_3$.
+
+### Step 2: the posterior of a backward step
+
+If we also know $\mathbf{x}_0$, the backward step has an exact form. By Bayes' rule, and because $\mathbf{x}_t$ depends only on $\mathbf{x}_{t-1}$, $q(\mathbf{x}_{t-1}\mid\mathbf{x}_t,\mathbf{x}_0)\propto q(\mathbf{x}_t\mid\mathbf{x}_{t-1})\,q(\mathbf{x}_{t-1}\mid\mathbf{x}_0)$: the product of two Gaussians in $\mathbf{x}_{t-1}$. The coordinates are independent, so we look at one (written without bold). The exponent is, up to the factor $-\tfrac12$,
+
+$$
+\frac{(x_t-\sqrt{\alpha_t}\,x_{t-1})^2}{\beta_t}+\frac{(x_{t-1}-\sqrt{\bar\alpha_{t-1}}\,x_0)^2}{1-\bar\alpha_{t-1}}
+$$
+
+a second-degree polynomial in $x_{t-1}$: the product is Gaussian. The coefficient of $x_{t-1}^2$ is the inverse of the variance $\tilde\beta_t$:
+
+$$
+\frac{1}{\tilde\beta_t}=\frac{\alpha_t}{\beta_t}+\frac{1}{1-\bar\alpha_{t-1}}=\frac{\alpha_t(1-\bar\alpha_{t-1})+\beta_t}{\beta_t(1-\bar\alpha_{t-1})}=\frac{1-\bar\alpha_t}{\beta_t(1-\bar\alpha_{t-1})}
+$$
+
+(for the last equality: $\alpha_t\bar\alpha_{t-1}=\bar\alpha_t$ and $\alpha_t+\beta_t=1$). The mean is $\tilde\beta_t$ times the linear coefficient, that is
+
+$$
+\tilde{\boldsymbol{\mu}}_t(\mathbf{x}_t,\mathbf{x}_0)=\tilde\beta_t\Big(\frac{\sqrt{\alpha_t}}{\beta_t}\mathbf{x}_t+\frac{\sqrt{\bar\alpha_{t-1}}}{1-\bar\alpha_{t-1}}\mathbf{x}_0\Big)=\frac{\sqrt{\alpha_t}\,(1-\bar\alpha_{t-1})}{1-\bar\alpha_t}\,\mathbf{x}_t+\frac{\sqrt{\bar\alpha_{t-1}}\,\beta_t}{1-\bar\alpha_t}\,\mathbf{x}_0,\qquad \tilde\beta_t=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\beta_t
+$$
+
+### Step 3: the mean in terms of the noise
+
+The noise $\boldsymbol{\varepsilon}$ links $\mathbf{x}_0$ to $\mathbf{x}_t$: $\mathbf{x}_0=(\mathbf{x}_t-\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon})/\sqrt{\bar\alpha_t}$. Substitute in the mean of step 2 and use $\sqrt{\bar\alpha_{t-1}}/\sqrt{\bar\alpha_t}=1/\sqrt{\alpha_t}$. The coefficient of $\mathbf{x}_t$ becomes
+
+$$
+\frac{\sqrt{\alpha_t}(1-\bar\alpha_{t-1})}{1-\bar\alpha_t}+\frac{\beta_t}{(1-\bar\alpha_t)\sqrt{\alpha_t}}=\frac{\alpha_t(1-\bar\alpha_{t-1})+\beta_t}{\sqrt{\alpha_t}\,(1-\bar\alpha_t)}=\frac{1-\bar\alpha_t}{\sqrt{\alpha_t}\,(1-\bar\alpha_t)}=\frac{1}{\sqrt{\alpha_t}}
+$$
+
+and that of $\boldsymbol{\varepsilon}$ is $-\dfrac{\sqrt{\bar\alpha_{t-1}}\,\beta_t\sqrt{1-\bar\alpha_t}}{(1-\bar\alpha_t)\sqrt{\bar\alpha_t}}=-\dfrac{\beta_t}{\sqrt{\alpha_t}\sqrt{1-\bar\alpha_t}}$. Hence
+
+$$
+\tilde{\boldsymbol{\mu}}_t=\frac{1}{\sqrt{\alpha_t}}\Big(\mathbf{x}_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\boldsymbol{\varepsilon}\Big)
+$$
+
+This is the formula for the mean of the reverse process with $\boldsymbol{\varepsilon}$ in place of $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}$: the network only has to estimate the noise.
+
+### Step 4: the loss as a KL between Gaussians
+
+The lower bound (ELBO, lesson 8.1) on the log-likelihood of the model splits into one term for each $t$ (plus a term $L_T$ that does not depend on the weights and a reconstruction term $L_0$); we do not derive it here, see Ho et al. (2020, §3). The term for step $t$ is the KL divergence (lesson 0.5) between the exact posterior of step 2 and the model's step: for two Gaussians with the same covariance $\sigma_t^2\mathbf{I}$, $D_{\mathrm{KL}}=\|\boldsymbol{\mu}_1-\boldsymbol{\mu}_2\|^2/(2\sigma_t^2)$. With $\boldsymbol{\mu}_1=\tilde{\boldsymbol{\mu}}_t$ (step 3) and $\boldsymbol{\mu}_2=\boldsymbol{\mu}_{\boldsymbol{\theta}}$, the difference is $\tilde{\boldsymbol{\mu}}_t-\boldsymbol{\mu}_{\boldsymbol{\theta}}=\frac{\beta_t}{\sqrt{\alpha_t}\sqrt{1-\bar\alpha_t}}(\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}-\boldsymbol{\varepsilon})$, therefore
+
+$$
+D_{\mathrm{KL}}=\frac{\beta_t^2}{2\sigma_t^2\,\alpha_t(1-\bar\alpha_t)}\,\big\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)\big\|^2
+$$
+
+It is a noise prediction with a weight that depends on $t$. Ho et al. find that **dropping the weight** (the "simplified" loss $\mathcal{L}_{\text{simple}}$) works better in practice, because it gives more importance to the noisy steps, which are harder. The simplified loss is no longer exactly the ELBO, but it keeps its idea.
+
+### Step 5: the link with the score (Tweedie's formula)
+
+Which function does the network learn? With the squared error, the minimizer over all functions $f(\mathbf{x}_t)$ of $\mathbb{E}\|\boldsymbol{\varepsilon}-f(\mathbf{x}_t)\|^2$ is the conditional mean $f^{*}(\mathbf{x}_t)=\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]$ (writing $\boldsymbol{\varepsilon}-f=(\boldsymbol{\varepsilon}-f^{*})+(f^{*}-f)$, the cross term has zero mean, and what remains is $\mathbb{E}\|\boldsymbol{\varepsilon}-f^{*}\|^2+\mathbb{E}\|f^{*}-f\|^2$). It remains to connect $\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]$ with the score. We write the score as $\nabla q/q$, swap derivative and integral (under regularity conditions) and multiply and divide by $q(\mathbf{x}_t\mid\mathbf{x}_0)$:
+
+$$
+\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)=\frac{\nabla q(\mathbf{x}_t)}{q(\mathbf{x}_t)}=\frac{1}{q(\mathbf{x}_t)}\int q(\mathbf{x}_0)\,\nabla_{\mathbf{x}_t} q(\mathbf{x}_t\mid\mathbf{x}_0)\,d\mathbf{x}_0=\mathbb{E}\big[\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t\mid\mathbf{x}_0)\ \big|\ \mathbf{x}_t\big]
+$$
+
+Since $q(\mathbf{x}_t\mid\mathbf{x}_0)$ is Gaussian, $\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t\mid\mathbf{x}_0)=-\dfrac{\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{x}_0}{1-\bar\alpha_t}=-\dfrac{\boldsymbol{\varepsilon}}{\sqrt{1-\bar\alpha_t}}$. Substituting gives **Tweedie's formula** for this Gaussian noise:
+
+$$
+\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)=-\frac{\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]}{\sqrt{1-\bar\alpha_t}}\quad\Longrightarrow\quad \boldsymbol{\varepsilon}^{*}(\mathbf{x}_t,t)=-\sqrt{1-\bar\alpha_t}\ \nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t),\qquad \mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]=\frac{\mathbf{x}_t+(1-\bar\alpha_t)\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)}{\sqrt{\bar\alpha_t}}
+$$
+
+The last equality comes from $\mathbf{x}_0=(\mathbf{x}_t-\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon})/\sqrt{\bar\alpha_t}$ and the linearity of expectation. The result: **predicting the noise and estimating the score are the same thing**, up to the factor $-\sqrt{1-\bar\alpha_t}$. It is the bridge to "score-based" models (Song and Ermon, 2019; Song et al., 2021, who describe them with stochastic differential equations).
+
+<Callout type="insight">
+
+The score $\nabla\ln q(\mathbf{x}_t)$ points toward where noisy data are most probable: it is an arrow that says "to get a more plausible data point, move this way". The denoiser moves $\mathbf{x}_t$ in exactly that direction. In the lab, turn on "Show the score field" in the *Medium* scenario: at $t=500$ the arrows point almost straight at the center, and later they split into basins, one per Gaussian.
+
+</Callout>
+
+For the lab's mixture every component is a Gaussian, and its score is $(\sqrt{\bar\alpha_t}\,\mathbf{m}_k-\mathbf{x}_t)/v_t$. The gradient of the logarithm of a sum $\sum_k w_k g_k$ is $\sum_k r_k\nabla\ln g_k$ with $r_k=w_kg_k/\sum_j w_jg_j$: this is the score formula of the previous section. The optimal noise and $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$ follow from Tweedie's formula. The lab's tests check numerically that the score equals the gradient of $\ln q(\mathbf{x}_t)$ and that the two expressions of $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$ agree.
+
+### Step 6: DDIM and DDPM
+
+Suppose we know the perfect prediction, $\hat{\mathbf{x}}_0=\mathbf{x}_0$ and $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}=\boldsymbol{\varepsilon}$, with $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$. The DDIM step gives $\mathbf{x}_s=\sqrt{\bar\alpha_s}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_s-\sigma^2}\,\boldsymbol{\varepsilon}+\sigma\boldsymbol{\xi}$, with $\boldsymbol{\xi}$ independent. The noise variance is $(1-\bar\alpha_s-\sigma^2)+\sigma^2=1-\bar\alpha_s$ for *any* $\sigma$ (with $\sigma^2\le1-\bar\alpha_s$): the law of $\mathbf{x}_s$ is $q(\mathbf{x}_s\mid\mathbf{x}_0)$, the right one. This is why every $\sigma$ gives a valid sampler, and $\sigma=0$ adds no randomness. With numbers, $\beta=(0.1,\ 0.2,\ 0.3)$, $x_0=2$, $\varepsilon=-1$: $x_3=0.7156$ and the DDIM step toward $s=2$ gives $\sqrt{0.72}\cdot2+\sqrt{0.28}\cdot(-1)=1.1679$, which equals $x_2$ of the forward process. With a perfect prediction and $\sigma=0$, the forward process is retraced backward.
+
+<Callout type="deep-dive" title="DDPM is DDIM with the largest σ">
+
+We show that with $\sigma^2=\frac{1-\bar\alpha_s}{1-\bar\alpha_t}\big(1-\frac{\bar\alpha_t}{\bar\alpha_s}\big)$ the DDIM step is the posterior of step 2 (written between $t$ and $s$ instead of $t-1$ and $t$). Substitute $\boldsymbol{\varepsilon}=(\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{x}_0)/\sqrt{1-\bar\alpha_t}$ in the DDIM mean: $\sqrt{\bar\alpha_s}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_s-\sigma^2}\,(\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{x}_0)/\sqrt{1-\bar\alpha_t}$. With that $\sigma^2$,
+
+$$
+1-\bar\alpha_s-\sigma^2=(1-\bar\alpha_s)\Big[1-\frac{1-\bar\alpha_t/\bar\alpha_s}{1-\bar\alpha_t}\Big]=(1-\bar\alpha_s)\,\frac{\bar\alpha_t(1/\bar\alpha_s-1)}{1-\bar\alpha_t}=\frac{(1-\bar\alpha_s)^2\,\bar\alpha_t/\bar\alpha_s}{1-\bar\alpha_t}
+$$
+
+and therefore $\sqrt{1-\bar\alpha_s-\sigma^2}/\sqrt{1-\bar\alpha_t}=(1-\bar\alpha_s)\sqrt{\bar\alpha_t/\bar\alpha_s}\,/(1-\bar\alpha_t)$. This is the coefficient of $\mathbf{x}_t$, and it equals that of step 2 (where $\alpha_t$ becomes $\bar\alpha_t/\bar\alpha_s$). The coefficient of $\mathbf{x}_0$ is
+$\sqrt{\bar\alpha_s}-\dfrac{(1-\bar\alpha_s)\,\bar\alpha_t}{\sqrt{\bar\alpha_s}\,(1-\bar\alpha_t)}=\dfrac{\bar\alpha_s(1-\bar\alpha_t)-(1-\bar\alpha_s)\bar\alpha_t}{\sqrt{\bar\alpha_s}\,(1-\bar\alpha_t)}=\dfrac{\bar\alpha_s-\bar\alpha_t}{\sqrt{\bar\alpha_s}\,(1-\bar\alpha_t)}$, equal to $\sqrt{\bar\alpha_s}\,\big(1-\bar\alpha_t/\bar\alpha_s\big)/(1-\bar\alpha_t)$, the coefficient of $\mathbf{x}_0$ in the posterior. The variance $\sigma^2$ is exactly $\tilde\beta$ between $t$ and $s$. Means and variances coincide: DDPM (with $\mathbf{x}_0$ replaced by the prediction $\hat{\mathbf{x}}_0$) and DDIM with this $\sigma$ are the same step.
+
+</Callout>
+
+## When things go wrong
+
+The lab's *Hard* scenario uses the ring of 8 Gaussians with the linear schedule and measures the share of samples within $3\sigma_{\mathrm{d}}$ of a mode (a perfect sampler reaches about 99%). Here is what you see.
+
+**Few steps: samples end up between the modes.** With $N=5$ steps the last jump goes from $t=200$ to $t=0$, and the ideal denoiser returns $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$: an *average* over all the modes compatible with $\mathbf{x}_t$. If $\mathbf{x}_t$ is equidistant from two symmetric modes, the average is the midpoint, where there is no data. On the ring the mean radius of the samples drops to 0.61 instead of 1 and only 10% are within $3\sigma_{\mathrm{d}}$. As $N$ grows the share rises: 59% at $N=10$, 89% at $N=20$, 99% at $N=50$, 100% at $N=1000$ (DDPM; with DDIM: 17%, 67%, 92% and 99% for $N=5,\,10,\,20,\,50$).
+
+**The cost is the number of calls.** With $N=1000$ it takes 1000 calls to the network for a single sample, 20 times more than $N=50$ for a result that is not noticeably better. This is why fast sampling is an active research area.
+
+**The schedule matters as much as the sampler.** With $N=10$ steps, DDPM with the cosine schedule reaches 88% against 59% for the linear one, because the last jump starts at $t=100$, where the cosine keeps $\bar\alpha=0.972$ (linear: $0.897$). In our case the difference between DDPM and DDIM, at equal steps, is small: DDIM is a bit better with few steps (67% against 59% at $N=10$) but does not solve the problem of the last jump. In real image models the advantage of DDIM with few steps is larger (Song et al., 2021): here the denoiser is ideal and the space has only 2 dimensions.
+
+**A network is not the ideal denoiser.** The lab uses the exact function. A trained network approximates it and makes mistakes, especially where it has seen few examples; errors accumulate along the steps. For a *finite* set of examples the ideal denoiser would reconstruct exactly those examples: if real models produce new data it is because they approximate the ideal in a smooth and imperfect way (how this happens is still an open research question).
+
+<Callout type="mistake">
+
+**Mistaking the prediction $\hat{\mathbf{x}}_0$ for a sample.** At large $t$, $\hat{\mathbf{x}}_0=\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$ is a blurred average of all compatible data points, not a real data point. In the lab, at $t=500$ on the ring, the average is almost the center: no data point lies there. Only by going down step by step does the denoiser pick one mode.
+
+</Callout>
+
+## Beyond the toy: guidance and latent space
+
+### Conditioning and classifier-free guidance
+
+To generate "a cat" and not just any image, the network also receives a condition $c$ (a class, or the embedding of a text, lesson 6.1): $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,c)$. With **classifier-free guidance** (Ho and Salimans, 2022) the network is also trained without the condition (the condition is dropped, $\varnothing$, in a fraction of the examples) and at sampling time the two predictions are combined:
+
+$$
+\tilde{\boldsymbol{\varepsilon}}=\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,\varnothing)+g\,\big(\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,c)-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,\varnothing)\big)
+$$
+
+where $g$ is the guidance scale: $g=1$ gives the conditional prediction, $g>1$ pushes the sample even more toward the condition, at the expense of variety. By Tweedie's formula, the difference between the two predictions is (up to a factor) the difference between two scores: it says in which direction the condition makes the data more probable.
+
+### Latent diffusion
+
+Running diffusion directly on pixels is expensive. In **latent diffusion** (Rombach et al., 2022, the method of Stable Diffusion) an autoencoder is used, like the one in lesson 8.1 (the VAE): the encoder compresses the image into a much smaller latent vector $\mathbf{z}=E(\mathbf{x})$, the diffusion works on $\mathbf{z}$, and the decoder $D$ brings the result back to pixels. For a $512\times512\times3$ image (786,432 numbers) the latent of Stable Diffusion v1 is $64\times64\times4$ (16,384 numbers): 48 times fewer, so each step costs much less. In text-to-image models the text enters the network through attention mechanisms (the basics are in lesson 7.1).
+
+### Toward flows
+
+DDIM sampling with $\sigma=0$ can be read as a discretized ordinary differential equation: the points flow along smooth trajectories from noise to data. *Flow matching* models (lesson 8.4, coming soon) train a velocity field directly with this idea, and do not necessarily require a Gaussian forward process.
+
+## Summary
+
+- A **diffusion model** has a fixed forward process, which adds Gaussian noise in $T$ steps, and a learned reverse process, which removes a bit of noise at a time.
+- Thanks to the **closed form** $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$, with $\bar\alpha_t=\prod_{s\le t}(1-\beta_s)$, we jump to any $t$: training takes a single random $t$ per example. Be careful to use $\bar\alpha_t$, not $\alpha_t$.
+- The network $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)$ is trained to predict the noise with a squared error, $\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}\|^2$. The minimizer is $\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]=-\sqrt{1-\bar\alpha_t}\,\nabla\ln q(\mathbf{x}_t)$ (Tweedie): predicting the noise is equivalent to estimating the score.
+- The reverse step is approximately Gaussian only for small steps; the mean is $\frac{1}{\sqrt{\alpha_t}}\big(\mathbf{x}_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}\big)$ and the variance $\tilde\beta_t$.
+- **DDPM** samples by adding noise at every step; **DDIM** with $\sigma=0$ is deterministic and allows skipping steps, with $N\ll T$ calls. With too few steps the ideal denoiser returns averages between the modes and the samples are blurry.
+- The **schedule** (linear or cosine) decides how the signal is destroyed; **classifier-free guidance** and **latent diffusion** (with the VAE of lesson 8.1) make the method suitable for text-conditioned images. The next step, flows, is coming soon (lesson 8.4).

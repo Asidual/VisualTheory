@@ -1,0 +1,206 @@
+## Intuition
+
+A forger wants to print fake banknotes and a detective wants to expose them. At first the forger is clumsy and the detective spots the fakes at once. But each time the detective catches one, the forger learns what gave it away and the next one is better; the detective, seeing ever better fakes, sharpens their eye. The improvement of one forces the other to improve. If the game goes all the way, the fake banknotes become indistinguishable from the real ones.
+
+A **generative adversarial network** (GAN) is this game between two neural networks. The **generator** $G$ is the forger: it takes a vector of random noise $\mathbf{z}$ and turns it into a sample $G(\mathbf{z})$, for example a point or an image. The **discriminator** $D$ is the detective: it takes a sample $\mathbf{x}$ and returns a number between 0 and 1, the probability that it is real data. Neither knows the formula of the data. $G$ never sees the density of the real data: it learns only from how $D$ reacts to its samples. That is why a GAN is an **implicit model**: it can produce samples, but it cannot compute the probability of a sample. This is the difference from the variational autoencoder (lesson 8.1), which maximizes an estimate of the likelihood, and from diffusion models (lesson 8.3).
+
+How does $G$ learn? Through $D$. The gradient of the loss of $G$ flows through $D$ (which stays fixed in that step) and tells each generated sample which way to move to look more real: these are the arrows in the lab. In the preview at the top of the page the generator starts near 0 and learns the Gaussian of the data (the blue line); the dark line is $D$, which is about $1/2$ where it cannot decide. The rest of the lesson answers three questions: which game are the two networks playing, what does the mathematics say about its equilibrium, and why is the equilibrium so hard to reach in practice.
+
+<Callout type="notation">
+
+- $\mathbf{x}$ is a data point (in 1D the scalar $x$) and $p_{\text{data}}$ is the distribution of the real data. $\mathbf{z}$ is the **latent noise** fed to the generator, drawn from a standard Gaussian, $\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$. In lesson 2.1 the logit is called $z$; here $z$ is the noise, so the **logit** of the discriminator is called $s$.
+- $G(\mathbf{z};\boldsymbol{\theta}_G)$ is the generator and $p_g$ is the distribution of the samples $G(\mathbf{z})$ when $\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$. $D(\mathbf{x};\boldsymbol{\theta}_D)=\sigma(s(\mathbf{x}))\in(0,1)$ is the discriminator, with $\sigma$ the sigmoid. Two networks, two parameter vectors: $\boldsymbol{\theta}_G$ and $\boldsymbol{\theta}_D$.
+- $V(D,G)$ is the **value function** of the game; $\mathcal{L}_D$ and $\mathcal{L}_G$ are the losses of the two networks; $\eta_G$ and $\eta_D$ are their learning rates; $k$ is the number of $D$ steps per $G$ step.
+- $\mathbb{E}_{p}[f]$ is the expected value of $f$ under the distribution $p$. $\ln$ is the natural logarithm, so amounts of information are in **nats**. $D_{\mathrm{KL}}(P\,\|\,Q)$ is the KL divergence of lesson 0.5.
+
+</Callout>
+
+## Formalization
+
+### The two networks
+
+The generator and the discriminator are two networks (for example two MLPs, lesson 1.3). $G$ has as many inputs as the noise has components and as many outputs as a data point has; $D$ has as many inputs as a data point has components and **one output** $s(\mathbf{x})$, the logit, which the sigmoid turns into a probability: $D(\mathbf{x}) = \sigma(s(\mathbf{x})) = 1/(1+e^{-s(\mathbf{x})})$. It reads as “probability that $\mathbf{x}$ is real data”. In the lab both networks have two hidden layers with $\tanh$ activation.
+
+### The minimax game
+
+The **value function** measures how well $D$ tells real data from generated data:
+
+$$
+V(D,G) = \mathbb{E}_{\mathbf{x}\sim p_{\text{data}}}\big[\ln D(\mathbf{x})\big] + \mathbb{E}_{\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})}\big[\ln\big(1 - D(G(\mathbf{z}))\big)\big]
+$$
+
+The first term is large when $D$ gives a high probability to real data; the second is large when $D$ gives a low probability to generated samples. $D$ wants to **maximize** $V$. Only the second term depends on $G$, and $G$ wants it small, that is to **minimize** $V$: to fool $D$. The game is
+
+$$
+\min_G\ \max_D\ V(D,G)
+$$
+
+With labels $y=1$ for real data and $y=0$ for generated data, $-V$ is the sum of two binary cross-entropies (BCE, lesson 2.1) of $D$ as a “real versus generated” classifier: the mean one on real data (label 1) and the mean one on generated data (label 0), that is twice the BCE on a balanced batch (this is why $D\equiv 1/2$ gives $\ln 4$ and not $\ln 2$). So $D$ is an ordinary classifier; the novelty is that one of the two classes is produced by a network that has an interest in fooling it.
+
+### The losses in practice
+
+We do not know the distributions, only samples. We draw a mini-batch of $m$ real points $\mathbf{x}_i$ and $m$ noise vectors $\mathbf{z}_i$ and replace the expected values with averages. The loss of the discriminator is the estimate of $-V$:
+
+$$
+\mathcal{L}_D = -\frac{1}{m}\sum_{i=1}^{m}\Big[\ln D(\mathbf{x}_i) + \ln\big(1 - D(G(\mathbf{z}_i))\big)\Big]
+$$
+
+For the generator there are two choices. The **saturating loss** is the one of the minimax game, $V$ restricted to the term that depends on $G$; the **non-saturating loss** instead asks to make $\ln D(G(\mathbf{z}))$ large:
+
+$$
+\mathcal{L}_G^{\text{sat}} = \frac{1}{m}\sum_{i=1}^{m}\ln\big(1 - D(G(\mathbf{z}_i))\big), \qquad \mathcal{L}_G^{\text{ns}} = -\frac{1}{m}\sum_{i=1}^{m}\ln D(G(\mathbf{z}_i))
+$$
+
+Both are small when $D(G(\mathbf{z}_i))$ is close to 1. Training **alternates** the two players. Repeat: $k$ times, draw a mini-batch and take a gradient descent step on $\boldsymbol{\theta}_D$, $\boldsymbol{\theta}_D \leftarrow \boldsymbol{\theta}_D - \eta_D\nabla_{\boldsymbol{\theta}_D}\mathcal{L}_D$; then one step on $\boldsymbol{\theta}_G$, $\boldsymbol{\theta}_G \leftarrow \boldsymbol{\theta}_G - \eta_G\nabla_{\boldsymbol{\theta}_G}\mathcal{L}_G$, where the gradient flows through $D$ but the parameters of $D$ do not change. The lab uses exactly this rule, with the plain gradient descent of lesson 2.2.
+
+A useful reference: a discriminator that knows nothing, $D\equiv 1/2$, gives $\mathcal{L}_D=\ln 4 \approx 1.386$, $\mathcal{L}_G^{\text{ns}}=\ln 2\approx 0.693$ and $\mathcal{L}_G^{\text{sat}}=-\ln 2$. In the loss chart of the lab the two thin lines are $\ln 4$ and $\ln 2$.
+
+### One worked step
+
+A mini-batch with $m=2$: $D$ gives the two real points $0.9$ and $0.6$, and the two generated samples $0.3$ and $0.1$. With the logarithms $\ln 0.9=-0.1054$, $\ln 0.6=-0.5108$, $\ln 0.7=-0.3567$, $\ln 0.3=-1.2040$, $\ln 0.1=-2.3026$:
+
+$$
+\mathcal{L}_D = -\Big[\tfrac12(-0.1054-0.5108) + \tfrac12(\ln 0.7+\ln 0.9)\Big] = 0.3081 + 0.2310 = 0.5391
+$$
+
+$$
+\mathcal{L}_G^{\text{ns}} = -\tfrac12(-1.2040-2.3026) = 1.7533, \qquad \mathcal{L}_G^{\text{sat}} = \tfrac12(\ln 0.7+\ln 0.9) = -0.2310
+$$
+
+$D$ is doing well (loss $0.54$, far below $\ln 4$) and the generator is doing badly ($\mathcal{L}_G^{\text{ns}}=1.75$, above $\ln 2$). The saturating loss, on the other hand, is $-0.23$: it is far from the value of an ignorant discriminator ($-\ln 2\approx-0.69$) and close to its worst value, $0$, but it is flat: step 3 will show that its gradient is small precisely because $D(G(\mathbf{z}))$ is small.
+
+<Callout type="mistake">
+
+**A loss of $D$ that falls towards zero is not a good sign.** In an ordinary network a low loss means a good model. In a GAN $D$ is only one player: if $\mathcal{L}_D\to 0$, $D$ separates the samples perfectly and the generator has lost the game, and in practice it no longer receives useful guidance. At equilibrium, when $p_g=p_{\text{data}}$, $D$ cannot do better than $1/2$ and $\mathcal{L}_D=\ln 4\approx 1.386$. In the *Hard* scenario of the lab $\mathcal{L}_D$ is almost 0 for the whole run, and that is the symptom of the breakdown.
+
+</Callout>
+
+## Derivation
+
+We show four facts. (1) For a fixed generator, the best discriminator has a closed form. (2) With that discriminator, the value of the game measures the distance between $p_g$ and $p_{\text{data}}$. (3) The saturating loss gives a vanishing gradient when $D$ wins. (4) A very simple game shows that gradient steps do not converge even when the equilibrium exists.
+
+### Step 1: the optimal discriminator
+
+Fix $G$. The second term of $V$ is an expected value over $\mathbf{z}$ of a function of $G(\mathbf{z})$, so it is the same expected value over $\mathbf{x}\sim p_g$ (change of variable). Writing the expected values as integrals:
+
+$$
+V(D,G) = \int \Big[p_{\text{data}}(\mathbf{x})\ln D(\mathbf{x}) + p_g(\mathbf{x})\ln\big(1 - D(\mathbf{x})\big)\Big]\,d\mathbf{x}
+$$
+
+For each $\mathbf{x}$ the value $D(\mathbf{x})$ can be chosen freely, so we can maximize the content of the integral **point by point**. Set $a=p_{\text{data}}(\mathbf{x})$, $b=p_g(\mathbf{x})$ (non-negative numbers, not both zero) and $y=D(\mathbf{x})\in(0,1)$, and look for the maximum of
+
+$$
+f(y) = a\ln y + b\ln(1-y)
+$$
+
+The derivative is $f'(y) = a/y - b/(1-y)$. It vanishes when $a(1-y)=by$, that is $y=a/(a+b)$. The second derivative, $f''(y)=-a/y^2-b/(1-y)^2$, is negative, so this is a maximum. The optimal discriminator is
+
+$$
+D^*(\mathbf{x}) = \frac{p_{\text{data}}(\mathbf{x})}{p_{\text{data}}(\mathbf{x}) + p_g(\mathbf{x})}
+$$
+
+If the two models coincide, $p_g=p_{\text{data}}$, then $D^*(\mathbf{x})=1/2$ everywhere: there is no way to tell them apart. An example with numbers: at a point with $p_{\text{data}}=0.30$ and $p_g=0.10$ we get $D^*=0.30/0.40=0.75$; with $p_{\text{data}}=p_g=0.20$ we get $D^*=0.5$; where $p_{\text{data}}=0$ and $p_g>0$ we get $D^*=0$.
+
+A complete example with three outcomes, $p_{\text{data}}=(0.5, 0.3, 0.2)$ and $p_g=(0.2,0.3,0.5)$: the optimal discriminator is $D^*=(0.5/0.7,\ 0.5,\ 0.2/0.7)=(0.714,\ 0.5,\ 0.286)$. The value of the game is
+
+$$
+V(D^*,G) = \sum_i p_{\text{data},i}\ln D^*_i + \sum_i p_{g,i}\ln(1-D^*_i) = (-0.1682-0.2079-0.2506) + (-0.2506-0.2079-0.1682) = -1.2535
+$$
+
+This value is larger than the one of the constant discriminator $D\equiv 1/2$, $V=-1.3863$, and than the one of another discriminator, for instance $D=(0.6,\,0.5,\,0.4)$, for which $V=-1.2932$. As it must be: $D^*$ is the maximum.
+
+### Step 2: the value of the game and the Jensen–Shannon divergence
+
+We substitute $D^*$ into $V$. Let $M=\tfrac12(p_{\text{data}}+p_g)$ be the “average” distribution of the two, so that $p_{\text{data}}+p_g=2M$ and $D^*=p_{\text{data}}/(2M)$:
+
+$$
+\begin{aligned}
+V(D^*,G) &= \mathbb{E}_{p_{\text{data}}}\Big[\ln\frac{p_{\text{data}}}{2M}\Big] + \mathbb{E}_{p_g}\Big[\ln\frac{p_g}{2M}\Big] \\
+&= \mathbb{E}_{p_{\text{data}}}\Big[\ln\frac{p_{\text{data}}}{M}\Big] + \mathbb{E}_{p_g}\Big[\ln\frac{p_g}{M}\Big] - 2\ln 2 \\
+&= D_{\mathrm{KL}}(p_{\text{data}}\,\|\,M) + D_{\mathrm{KL}}(p_g\,\|\,M) - \ln 4
+\end{aligned}
+$$
+
+The **Jensen–Shannon divergence** (JS) between two distributions $P$ and $Q$ is the average of the two KLs towards their mean $M$:
+
+$$
+\mathrm{JS}(P\,\|\,Q) = \tfrac12 D_{\mathrm{KL}}(P\,\|\,M) + \tfrac12 D_{\mathrm{KL}}(Q\,\|\,M), \qquad M=\tfrac12(P+Q)
+$$
+
+Hence
+
+$$
+\max_D V(D,G) = V(D^*,G) = -\ln 4 + 2\,\mathrm{JS}(p_{\text{data}}\,\|\,p_g)
+$$
+
+The JS is symmetric, non-negative, zero if and only if $P=Q$ (because the KL is zero only for equal distributions, lesson 0.5) and, in nats, never larger than $\ln 2$; it stays finite even when the two distributions have disjoint supports, where it equals exactly $\ln 2$. It follows that the minimum over $G$ of the maximum over $D$ is $-\ln 4\approx -1.386$ and is reached if and only if $p_g=p_{\text{data}}$, with $D^*\equiv 1/2$ and $\mathcal{L}_D=\ln 4$.
+
+Numerical check with the three-outcome example: $M=(0.35,0.3,0.35)$, $D_{\mathrm{KL}}(p_{\text{data}}\,\|\,M)=0.5\ln\frac{0.5}{0.35}+0.3\ln 1+0.2\ln\frac{0.2}{0.35}=0.1783-0.1119=0.0664$, and by symmetry the same quantity for $p_g$. So $\mathrm{JS}=0.0664$ and $-\ln 4+2\cdot 0.0664=-1.2535$, the same number as in step 1.
+
+<Callout type="deep-dive" title="What this result really guarantees">
+
+The result holds for the **ideal** discriminator: an arbitrary function, fully optimized at every step of $G$, and a generator that can represent any $p_g$. In practice $D$ is a finite network, takes a few gradient steps, and $G$ is a network with its own limitations. So the JS is a theoretical guide, not a guarantee: it explains why $p_g=p_{\text{data}}$ is the only equilibrium, not that training reaches it. A known case: if $p_g$ and $p_{\text{data}}$ have disjoint supports, an ideal $D$ separates them perfectly, the JS is constant ($\ln 2$) and says nothing about which way to move $G$. This is why variants with other distances appeared (the best known is the Wasserstein GAN, mentioned below).
+
+</Callout>
+
+### Step 3: why the saturating loss vanishes
+
+We write the loss as a function of the logit $s=s(G(\mathbf{z}))$ of a single sample, with $D=\sigma(s)$ and $\sigma'(s)=\sigma(s)\big(1-\sigma(s)\big)$. For the non-saturating loss $\ell^{\text{ns}}(s)=-\ln\sigma(s)$ and for the saturating one $\ell^{\text{sat}}(s)=\ln(1-\sigma(s))$:
+
+$$
+\frac{d\ell^{\text{ns}}}{ds} = -\frac{\sigma'(s)}{\sigma(s)} = -\big(1-D\big), \qquad \frac{d\ell^{\text{sat}}}{ds} = -\frac{\sigma'(s)}{1-\sigma(s)} = -D
+$$
+
+By the chain rule the gradient with respect to the parameters of the generator is this number times $\nabla_{\boldsymbol{\theta}_G}s$:
+
+$$
+\nabla_{\boldsymbol{\theta}_G}\ell^{\text{ns}} = -(1-D)\,\nabla_{\boldsymbol{\theta}_G}s, \qquad \nabla_{\boldsymbol{\theta}_G}\ell^{\text{sat}} = -D\,\nabla_{\boldsymbol{\theta}_G}s
+$$
+
+For each sample the two gradients have the **same direction** (both push $s$ up, that is $D(G(\mathbf{z}))$ towards 1) and differ only in length, by a factor $(1-D)/D$. At the start of training, or when $D$ has already won, $D(G(\mathbf{z}))$ is close to 0: with $D=0.1$ the factor is $9$, with $D=0.01$ it is $99$, with $D=10^{-4}$ it is $9999$. The saturating loss gives the generator an almost null gradient exactly when it needs one most, because $D$ is sure that its samples are fake. With the non-saturating loss the weight is close to 1.
+
+In the *Hard* scenario of the lab, from the same state, the first step of $G$ has a gradient of norm $0.0019$ with the saturating loss and $8.7$ with the non-saturating one: more than 4000 times larger, as expected from $D\approx 2\cdot 10^{-4}$. The price is that the non-saturating loss is no longer exactly the minimax game (the game is no longer zero-sum); the original paper argues that it has the same fixed point for the dynamics of $G$ and $D$ and much stronger gradients early on, and it is the one used in practice. When $D=1/2$ the two factors coincide: $0.5$ and $0.5$.
+
+### Step 4: a bilinear game that does not converge
+
+Even when the equilibrium exists, simultaneous gradient steps may fail to reach it. The simplest game with this property: $x$ minimizes and $y$ maximizes $f(x,y)=xy$. The only equilibrium is $(0,0)$. With simultaneous gradient steps (descent on $x$, ascent on $y$) and learning rate $\eta$:
+
+$$
+x_{t+1} = x_t - \eta\,y_t, \qquad y_{t+1} = y_t + \eta\,x_t
+$$
+
+We compute the distance from the origin at the next step:
+
+$$
+x_{t+1}^2 + y_{t+1}^2 = (x_t-\eta y_t)^2 + (y_t+\eta x_t)^2 = (1+\eta^2)\,(x_t^2+y_t^2)
+$$
+
+The cross terms $\mp 2\eta x_t y_t$ cancel. The squared distance is multiplied by $1+\eta^2>1$ at every step: the point circles around the equilibrium and spirals outward, for any $\eta>0$. With $\eta=0.5$ starting from $(1,1)$: $(1,1)\to(0.5,1.5)\to(-0.25,1.75)\to\dots$, with squared distance $2,\ 2.5,\ 3.125,\ \dots$ and after 10 steps $2\cdot 1.25^{10}=18.63$, that is a distance of $4.32$ against the initial $1.41$. If instead we update $x$ first and then $y$ with the new $x$ (**alternating** steps), for $0<\eta<2$ the map has determinant 1 and the orbits stay on ellipses: they do not move away, but they do not converge either. In a real GAN the situation is more complicated (nonlinear networks, non-convex games), but the mechanism is the same: each player chases the other's old move, and they go round in circles.
+
+## When things go wrong
+
+**The vanishing gradient.** This is step 3. If $D$ has a large advantage, for instance because it has taken many steps already or has a much higher learning rate, the saturating loss stops $G$. In the lab, *Hard* scenario, $D$ starts with an 800-step head start: with the saturating loss the mean of the generated points stays at 0.03 after 2000 steps, with the non-saturating loss it reaches 3 in 50 steps. If there is no head start, the saturating loss works too.
+
+**Oscillations.** If $G$ is much faster than $D$, it squeezes into a narrow spike that moves quickly; $D$ chases it with a delay and the spike escapes, then comes back. It is the cyclic chase of step 4: in the *Hard* scenario, with $\eta_G=3$ and $\eta_D=0.01$, the mean of the generated points swings between 1.7 and 4.3 around the right value, 3. A loss that does not go down does not mean that nothing is happening.
+
+**Mode collapse.** The data can have many groups, called **modes**, like the eight groups of the *Medium* scenario. $D$ evaluates each sample on its own and does not see the variety of the whole set. $G$ minimizes its loss point by point, so it finds the region where $D$ is most lenient and sends all the samples there; $D$ learns that this region is fake; $G$ jumps to another one. The result is a generator that covers only some modes, or covers them in turn, even though every sample it produces is sharp. The lab counts how many modes hold at least 2% of the generated points: with $\eta_G=0.2$ and $\eta_D=0.05$ the number jumps up and down and at the end of the run it is 2 out of 8; with $\eta_G=\eta_D=0.05$ it is 8 out of 8. Collapse is not inevitable, but there is no infallible recipe: with other seeds or other settings the result changes.
+
+**$D$ near $1/2$ is not enough.** At equilibrium $D\approx 1/2$ everywhere, but the converse does not hold. In the *Easy* scenario with $\eta_D=0.005$ the discriminator is so slow that the mean of $D$ is $0.50$ on both real and generated data while the generator is still a narrow spike: $D$ is “undecided” because it has not learned, not because there is nothing to learn. To notice, you have to look at the samples or measure the distance between the distributions.
+
+## Measuring a GAN
+
+With a GAN there is no reference likelihood on a test set, and the losses do not measure quality, as seen above. For images a common choice is the **Fréchet Inception Distance** (FID, Heusel et al. 2017): real and generated samples are passed through an already trained classification network, the two clouds of features are approximated by Gaussians, and the Fréchet distance between the Gaussians is computed. Lower is better. It is a useful but indirect measure: it depends on the chosen network and on how many samples are used. In the lab the data are known, so we can measure directly the JS divergence in 1D and the number of modes covered in 2D.
+
+## A little history, and today
+
+GANs were proposed by Goodfellow and colleagues in 2014. The DCGAN work (Radford et al., 2015) showed how to build image networks with convolutional layers that train more stably; the Wasserstein GAN (Arjovsky et al., 2017) changed the distance being minimized to reduce the problems seen above; the StyleGAN series (Karras et al., from 2018) produced for years some of the most realistic synthetic images, faces in particular. From about 2021 diffusion models (lesson 8.3) have matched and, on many benchmarks, surpassed GANs in image generation, and they are easier to train because there is no adversarial game; in exchange they need many steps per sample, while a GAN generates one with a single forward pass, which keeps them interesting where speed matters. The mathematical ingredients of this lesson, the discriminator and the binary losses, reappear in other settings. Normalizing flows (lesson 8.4, coming soon) are another family of generative models, with an explicit density; the space of the noise $\mathbf{z}$ is explored with interpolations, which we will see in lesson 6.3 (coming soon).
+
+## Summary
+
+- A GAN pits a generator $G$, which turns noise $\mathbf{z}$ into samples, against a discriminator $D$, which estimates the probability that a sample is real. It is an implicit model: it generates, but does not compute densities.
+- The game is $\min_G\max_D V(D,G)$ with $V=\mathbb{E}_{p_{\text{data}}}[\ln D(\mathbf{x})]+\mathbb{E}_{\mathbf{z}}[\ln(1-D(G(\mathbf{z})))]$; $-V$ is the sum of the mean BCEs of $D$ on real and on generated data. In practice we alternate $k$ gradient steps on $D$ and one on $G$.
+- For a fixed $G$ the optimal discriminator is $D^*=p_{\text{data}}/(p_{\text{data}}+p_g)$, which equals $1/2$ when $p_g=p_{\text{data}}$.
+- With $D^*$, $V=-\ln 4+2\,\mathrm{JS}(p_{\text{data}}\,\|\,p_g)$: the minimum $-\ln 4$ is reached if and only if $p_g=p_{\text{data}}$. It is a result for the ideal discriminator, not a guarantee of convergence.
+- The saturating loss $\ln(1-D(G(\mathbf{z})))$ has a gradient proportional to $D$ and vanishes when $D$ wins; the non-saturating one, $-\ln D(G(\mathbf{z}))$, has the same direction and a length multiplied by $(1-D)/D$.
+- Gradient steps on a game can circle or drift away (the bilinear game $xy$). In GANs this shows up as oscillations, vanishing gradients and mode collapse.
+- The losses do not measure quality; measures such as the FID are used. Today diffusion models dominate image generation (lesson 8.3); the variational autoencoder is lesson 8.1.

@@ -1,0 +1,7 @@
+Una **GAN** (*generative adversarial network*) impara a creare dati nuovi, per esempio immagini, facendo sfidare due reti. Il **generatore** parte da un po' di rumore casuale e prova a produrre un campione che sembri vero. Il **discriminatore** guarda un campione e deve dire se è vero o inventato. Il generatore vuole ingannarlo, il discriminatore vuole non farsi ingannare: ognuno migliora perché l'altro migliora. Se tutto va bene, alla fine i campioni inventati assomigliano tanto a quelli veri che il discriminatore può solo tirare a indovinare.
+
+<Example title="il falsario e il poliziotto">
+
+Un falsario stampa banconote false e un poliziotto prova a riconoscerle. All'inizio le copie sono grossolane e il poliziotto le scopre subito; il falsario capisce che cosa lo ha tradito e stampa copie migliori; il poliziotto affina l'occhio. Dopo molti giri le false sono così buone che il poliziotto ne indovina metà, come lanciando una moneta. C'è anche un rischio: se il falsario scopre una banconota che passa sempre, può smettere di variare e stampare solo quella. Nelle GAN questo difetto si chiama *mode collapse*.
+
+</Example>

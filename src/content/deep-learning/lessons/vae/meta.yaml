@@ -1,0 +1,44 @@
+slug: vae
+level: intermediate
+readingMinutes: 35
+oneLiner:
+  it: "Un autoencoder variazionale comprime le immagini in una mappa latente compatta e ordinata, così ogni punto pescato a caso può essere decodificato in un'immagine nuova."
+  en: "A variational autoencoder compresses images into a compact, orderly latent map, so that any point drawn at random can be decoded into a new image."
+prerequisites: [probability-information, mlp, loss-functions, backpropagation]
+knowledge:
+  it:
+    - "Distribuzione gaussiana N(μ, σ²): media, varianza e deviazione standard"
+    - "Divergenza KL e cross-entropy (lezione 0.5)"
+    - "Regola della catena e backpropagation (lezione 2.3)"
+  en:
+    - "The Gaussian distribution N(μ, σ²): mean, variance and standard deviation"
+    - "KL divergence and cross-entropy (lesson 0.5)"
+    - "The chain rule and backpropagation (lesson 2.3)"
+lab: vae
+videos:
+  - youtubeId: "9zKuYvjFFS8"
+    title: "Variational Autoencoders"
+    channel: "Arxiv Insights"
+    lang: en
+    start: 0
+    why:
+      it: "Dall'autoencoder al VAE con disegni chiari: perché si codifica una distribuzione e non un punto, il ruolo del KL con il prior e il trucco della riparametrizzazione."
+      en: "From the autoencoder to the VAE with clear drawings: why we encode a distribution rather than a point, the role of the KL term with the prior, and the reparameterization trick."
+  - youtubeId: "qJeaCHQ1k2w"
+    title: "Variational Autoencoders | Generative AI Animated"
+    channel: "Deepia"
+    lang: en
+    start: 0
+    why:
+      it: "Una presentazione animata dei VAE: lo spazio latente che si riempie, la ricostruzione contro il KL e la generazione di campioni nuovi dal prior."
+      en: "An animated presentation of VAEs: the latent space that fills up, reconstruction against the KL term, and generating new samples from the prior."
+readings:
+  - title: "Kingma and Welling, Auto-Encoding Variational Bayes (2014)"
+    url: "https://arxiv.org/abs/1312.6114"
+    kind: article
+  - title: "Doersch, Tutorial on Variational Autoencoders (2016)"
+    url: "https://arxiv.org/abs/1606.05908"
+    kind: article
+  - title: "Higgins et al., β-VAE: Learning Basic Visual Concepts with a Constrained Variational Framework (2017)"
+    url: "https://openreview.net/forum?id=Sy2fzU9gl"
+    kind: article

@@ -38,6 +38,9 @@ import TokenizationBpe from '../../labs/tokenization-bpe/Lab';
 import MultiHeadAttention from '../../labs/multi-head-attention/Lab';
 import PositionalEncoding from '../../labs/positional-encoding/Lab';
 import TransformerBlock from '../../labs/transformer-block/Lab';
+import Vae from '../../labs/vae/Lab';
+import Gan from '../../labs/gan/Lab';
+import Diffusion from '../../labs/diffusion/Lab';
 
 type Props = { id: LabId; mode: LabMode; lang: Lang };
 
@@ -75,6 +78,9 @@ const { id, mode, lang } = Astro.props;
 {id === 'multi-head-attention' && <MultiHeadAttention client:visible mode={mode} lang={lang} />}
 {id === 'positional-encoding' && <PositionalEncoding client:visible mode={mode} lang={lang} />}
 {id === 'transformer-block' && <TransformerBlock client:visible mode={mode} lang={lang} />}
+{id === 'vae' && <Vae client:visible mode={mode} lang={lang} />}
+{id === 'gan' && <Gan client:visible mode={mode} lang={lang} />}
+{id === 'diffusion' && <Diffusion client:visible mode={mode} lang={lang} />}
 {id === 'overfitting' && <Overfitting client:visible mode={mode} lang={lang} />}
 {id === 'convolution' && <Convolution client:visible mode={mode} lang={lang} />}
 {id === 'word-embeddings' && <WordEmbeddings client:visible mode={mode} lang={lang} />}

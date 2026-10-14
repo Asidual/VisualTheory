@@ -1,0 +1,283 @@
+## Intuizione
+
+Immagina di far cadere una goccia di inchiostro in un bicchiere d'acqua: in pochi istanti il colore si spande fino a non lasciare traccia della goccia. Distruggere una struttura è facile e succede da sé. Un **modello di diffusione** (*diffusion model*) impara a percorrere la strada inversa: parte da un bicchiere di rumore uniforme e "ricondensa" la goccia a poco a poco, fino a ottenere un dato nuovo (un'immagine, un suono, un punto di una nuvola 2D).
+
+Il metodo ha due metà.
+
+- Il **processo in avanti** (*forward process*) è fisso e non si impara. Prende un dato vero $\mathbf{x}_0$ e aggiunge un po' di rumore gaussiano, ancora e ancora, per $T$ passi, finché del dato non resta nulla.
+- Il **processo inverso** (*reverse process*) è quello che si impara. Una rete neurale riceve un dato rumoroso $\mathbf{x}_t$ e il numero del passo $t$, e predice *quale rumore* è stato aggiunto. Togliendone un po' si passa da $\mathbf{x}_t$ a $\mathbf{x}_{t-1}$, e così via fino a $\mathbf{x}_0$.
+
+Perché funziona bene? Perché «togli un po' di rumore da questo dato» è un compito di regressione semplice e stabile: la rete minimizza un errore quadratico come nella lezione 2.1, senza il gioco a due delle GAN (lezione 8.2). Il conto si paga alla generazione, che richiede molti passi, ciascuno con una chiamata alla rete.
+
+Nell'anteprima in cima alla pagina muovi lo slider di $t$ e guarda l'anello di 8 gaussiane dissolversi in rumore: è il processo in avanti. Il laboratorio completo mostra anche quello inverso. Una precisazione onesta: nei modelli veri il «denoiser» è una rete addestrata, che *approssima* una funzione ideale. Nel laboratorio i dati sono una miscela di gaussiane, per cui quella funzione ideale si scrive in forma chiusa e la usiamo al posto della rete. Il laboratorio mostra quindi il processo, non gli errori di una rete.
+
+<Callout type="notation">
+
+- $\mathbf{x}_0$ è un dato vero; $\mathbf{x}_t$ è la sua versione rumorosa al passo $t=1,\dots,T$. L'indice in basso $t$ conta i passi del processo (non è la lunghezza di una sequenza, come $T$ nei Transformer: qui $T$ è il numero di passi di rumore).
+- $\beta_t\in(0,1)$ è la varianza del rumore aggiunto al passo $t$; $\alpha_t=1-\beta_t$; $\bar\alpha_t=\alpha_1\alpha_2\cdots\alpha_t$ è il loro prodotto cumulato («alfa barra»). Lo schedule è la lista $\beta_1,\dots,\beta_T$. Attenzione: qui $\beta_t$ è la varianza del rumore, non il peso del termine KL del β-VAE della lezione 8.1.
+- $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ è rumore gaussiano standard; $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)$ è il rumore predetto dalla rete con parametri $\boldsymbol{\theta}$. Il rumore *fresco* aggiunto durante il campionamento si chiama $\boldsymbol{\xi}$, perché la lettera $\mathbf{z}$ resta ai vettori latenti (lezione 8.1).
+- $q$ è la distribuzione del processo in avanti (fissa); $p_{\boldsymbol{\theta}}$ è quella del processo inverso (appresa). $\mathcal{N}(\boldsymbol{\mu},\sigma^2\mathbf{I})$ è la gaussiana con media $\boldsymbol{\mu}$ e covarianza $\sigma^2\mathbf{I}$.
+- $\nabla_{\mathbf{x}}\ln q(\mathbf{x})$ è lo **score** (*score*) di $q$: il gradiente del logaritmo della densità, un vettore che in ogni punto indica dove la densità cresce più in fretta. $D_{\mathrm{KL}}$ e $\mathcal{L}$ come nelle lezioni 0.5 e 2.1.
+
+</Callout>
+
+## Formalizzazione
+
+### Il processo in avanti
+
+Un passo del processo in avanti mescola il dato con una piccola dose di rumore gaussiano, di varianza $\beta_t$:
+
+$$
+q(\mathbf{x}_t\mid\mathbf{x}_{t-1})=\mathcal{N}\big(\sqrt{1-\beta_t}\,\mathbf{x}_{t-1},\ \beta_t\mathbf{I}\big)\quad\Longleftrightarrow\quad \mathbf{x}_t=\sqrt{1-\beta_t}\,\mathbf{x}_{t-1}+\sqrt{\beta_t}\,\boldsymbol{\varepsilon}_t
+$$
+
+con $\boldsymbol{\varepsilon}_t\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ nuovo a ogni passo. Il fattore $\sqrt{1-\beta_t}$ rimpicciolisce un poco il dato: così, se $\mathbf{x}_{t-1}$ ha varianza 1 per coordinata, anche $\mathbf{x}_t$ ha varianza $(1-\beta_t)+\beta_t=1$ e la nuvola non esplode mentre si riempie di rumore. I numeri $\beta_t$ sono piccoli e crescono con $t$.
+
+### La forma chiusa: saltare direttamente al passo $t$
+
+Con $\alpha_t=1-\beta_t$ e $\bar\alpha_t=\alpha_1\alpha_2\cdots\alpha_t$, il risultato di $t$ passi si scrive in un colpo solo, senza fare i passi intermedi:
+
+$$
+q(\mathbf{x}_t\mid\mathbf{x}_0)=\mathcal{N}\big(\sqrt{\bar\alpha_t}\,\mathbf{x}_0,\ (1-\bar\alpha_t)\mathbf{I}\big)\quad\Longleftrightarrow\quad \mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon},\qquad \boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})
+$$
+
+Qui $\boldsymbol{\varepsilon}$ è **un solo** rumore standard, non la somma dei $t$ rumori dei singoli passi: la derivazione (passo 1) spiega perché basta uno. Il numero $\sqrt{\bar\alpha_t}$ pesa il dato, $\sqrt{1-\bar\alpha_t}$ pesa il rumore, e i loro quadrati sommano a 1. Per $t$ piccolo $\bar\alpha_t\approx 1$ e $\mathbf{x}_t\approx\mathbf{x}_0$; per $t=T$ $\bar\alpha_T\approx 0$ e $\mathbf{x}_T\approx\boldsymbol{\varepsilon}$.
+
+Esempio numerico, dallo scenario *Facile* del laboratorio (schedule lineare, $t=500$). Lì $\bar\alpha_{500}=0.0786$, quindi $\sqrt{\bar\alpha_{500}}=0.2803$ e $\sqrt{1-\bar\alpha_{500}}=0.9599$. Il punto 1 ha $\mathbf{x}_0=(0.8911,\ -0.1091)$ e rumore $\boldsymbol{\varepsilon}=(1.0677,\ -1.4463)$, perciò
+
+$$
+\mathbf{x}_{500}=0.2803\cdot(0.8911,\ -0.1091)+0.9599\cdot(1.0677,\ -1.4463)\approx(1.2747,\ -1.4189)
+$$
+
+Nel laboratorio lo leggi, arrotondato a tre cifre, come $(1.27,\ -1.42)$. Il punto si è spostato di molto: del dato originale pesa solo il 28%.
+
+### Gli schedule: lineare e coseno
+
+Lo **schedule** decide quanto rumore aggiungere a ogni passo. Ho et al. (2020) usano $T=1000$ e $\beta_t$ equispaziati tra $10^{-4}$ e $0.02$ (*schedule lineare*). La frazione di segnale che resta è $\bar\alpha_{100}=0.897$, $\bar\alpha_{500}=0.0786$ e $\bar\alpha_{1000}=0.00004$. Nichol e Dhariwal (2021) propongono lo *schedule coseno*, che definisce direttamente $\bar\alpha_t=f(t)/f(0)$ con
+
+$$
+f(t)=\cos^2\!\Big(\frac{t/T+\delta}{1+\delta}\cdot\frac{\pi}{2}\Big),\qquad \delta=0.008
+$$
+
+e ricava $\beta_t=1-\bar\alpha_t/\bar\alpha_{t-1}$, tagliato a $0.999$. Qui $\bar\alpha_{100}=0.972$ e $\bar\alpha_{500}=0.494$. Lo schedule lineare distrugge il segnale in fretta: dopo $t=500$ ne resta meno dell'8%, e gli ultimi passi lavorano su dati ormai quasi puro rumore. Il coseno lo distrugge più gradualmente. Nel laboratorio, il grafico sotto la nuvola mostra entrambe le curve.
+
+### Il processo inverso
+
+Il processo inverso va da $\mathbf{x}_T\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ a $\mathbf{x}_0$, passo dopo passo. Lo si modella con gaussiane:
+
+$$
+p_{\boldsymbol{\theta}}(\mathbf{x}_{t-1}\mid\mathbf{x}_t)=\mathcal{N}\big(\boldsymbol{\mu}_{\boldsymbol{\theta}}(\mathbf{x}_t,t),\ \sigma_t^2\mathbf{I}\big)
+$$
+
+La scelta è ragionevole *solo se i passi sono piccoli*: quando $\beta_t$ è piccolo, il vero passo indietro $q(\mathbf{x}_{t-1}\mid\mathbf{x}_t)$ è approssimativamente gaussiano (risultato classico, usato da Sohl-Dickstein et al., 2015). È il motivo per cui si usano molti passi, $T=1000$, ciascuno con poco rumore. Se i passi fossero pochi e grossi, la gaussiana sarebbe un modello sbagliato; lo vedrai nello scenario *Difficile*.
+
+La media si parametrizza con la rete che predice il rumore:
+
+$$
+\boldsymbol{\mu}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)=\frac{1}{\sqrt{\alpha_t}}\Big(\mathbf{x}_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)\Big),\qquad \sigma_t^2=\tilde\beta_t=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\,\beta_t
+$$
+
+Il passo 3 della derivazione spiega da dove vengono. Ho et al. provano anche $\sigma_t^2=\beta_t$ con risultati simili; il laboratorio usa $\tilde\beta_t$, con $\bar\alpha_0=1$: all'ultimo passo, $t=1$, vale $\tilde\beta_1=0$ e non si aggiunge rumore.
+
+### L'obiettivo di addestramento
+
+La rete $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)$ riceve il dato rumoroso e il passo e deve predire il rumore $\boldsymbol{\varepsilon}$ con cui è stato costruito. La loss «semplificata» di Ho et al. (2020) è un errore quadratico medio, come nella lezione 2.1:
+
+$$
+\mathcal{L}_{\text{simple}}(\boldsymbol{\theta})=\mathbb{E}_{\mathbf{x}_0,\,t,\,\boldsymbol{\varepsilon}}\Big[\big\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}\big(\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon},\ t\big)\big\|^2\Big],\qquad t\sim\text{uniforme su }\{1,\dots,T\}
+$$
+
+Un passo di addestramento è quindi breve, grazie alla forma chiusa:
+
+1. prendi un dato $\mathbf{x}_0$ dal dataset;
+2. estrai un passo $t$ a caso in $\{1,\dots,T\}$ e un rumore $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$;
+3. costruisci $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$;
+4. calcola la loss $\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)\|^2$ e fai un passo di discesa del gradiente su $\boldsymbol{\theta}$ (lezioni 2.2 e 2.3).
+
+Senza la forma chiusa, per ottenere $\mathbf{x}_t$ dovresti eseguire $t$ passi. Questa è anche la risposta alla domanda «perché il processo in avanti può saltare direttamente a qualunque $t$»: perché la somma di gaussiane indipendenti è gaussiana, e il suo parametro $\bar\alpha_t$ si calcola in anticipo.
+
+### Campionare: DDPM e DDIM
+
+Per generare un dato nuovo si parte da $\mathbf{x}_T\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ e si scende fino a $\mathbf{x}_0$. Il campionamento **DDPM** (*ancestral sampling*) usa il passo inverso appena visto:
+
+$$
+\mathbf{x}_{t-1}=\boldsymbol{\mu}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)+\sigma_t\,\boldsymbol{\xi},\qquad \boldsymbol{\xi}\sim\mathcal{N}(\mathbf{0},\mathbf{I})\ \ (\boldsymbol{\xi}=\mathbf{0}\text{ a }t=1)
+$$
+
+Servono $T$ chiamate alla rete, una per passo. Il numero di chiamate si chiama **NFE** (*number of function evaluations*) ed è il costo del campionamento. Si può fare di meglio. Dalla predizione di rumore si ricava la predizione del dato pulito,
+
+$$
+\hat{\mathbf{x}}_0=\frac{\mathbf{x}_t-\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)}{\sqrt{\bar\alpha_t}}
+$$
+
+(è la forma chiusa risolta per $\mathbf{x}_0$), e da lì si può saltare a *qualunque* passo precedente $s<t$, non solo a $t-1$. Song, Meng e Ermon (2021) propongono il passo **DDIM** (*denoising diffusion implicit models*):
+
+$$
+\mathbf{x}_s=\sqrt{\bar\alpha_s}\,\hat{\mathbf{x}}_0+\sqrt{1-\bar\alpha_s-\sigma^2}\,\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)+\sigma\,\boldsymbol{\xi}
+$$
+
+Con $\sigma=0$ il campionamento è **deterministico**: lo stesso $\mathbf{x}_T$ dà sempre lo stesso campione. Con $\sigma^2=\frac{1-\bar\alpha_s}{1-\bar\alpha_t}\big(1-\frac{\bar\alpha_t}{\bar\alpha_s}\big)$ si ritrova esattamente il passo DDPM (anche quando $s\neq t-1$): DDPM è il caso più rumoroso della stessa famiglia. Scegliendo $N\ll T$ passi, equispaziati (il laboratorio usa $t_k=T(N-k)/N$), il costo scende da $T$ a $N$ chiamate.
+
+### Il denoiser ideale del laboratorio
+
+Nel laboratorio i dati sono una miscela di $K$ gaussiane di pari peso, $q(\mathbf{x}_0)=\frac1K\sum_{k=1}^{K}\mathcal{N}(\mathbf{m}_k,\sigma_{\mathrm{d}}^2\mathbf{I})$ (il pedice d sta per *dati*; gli $\mathbf{m}_k$ sono i centri, o «modi»). Sporcando una gaussiana si ottiene una gaussiana, quindi anche $q(\mathbf{x}_t)$ è una miscela, con centri $\sqrt{\bar\alpha_t}\,\mathbf{m}_k$ e varianza $v_t=\bar\alpha_t\sigma_{\mathrm{d}}^2+1-\bar\alpha_t$. Lo score ha una formula chiusa:
+
+$$
+\nabla_{\mathbf{x}}\ln q(\mathbf{x}_t)=\sum_{k=1}^{K}r_k(\mathbf{x}_t)\,\frac{\sqrt{\bar\alpha_t}\,\mathbf{m}_k-\mathbf{x}_t}{v_t},\qquad r_k(\mathbf{x}_t)\propto\exp\Big(-\frac{\|\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{m}_k\|^2}{2v_t}\Big)
+$$
+
+dove $r_k$ è la probabilità che $\mathbf{x}_t$ provenga dalla componente $k$ (con $\sum_k r_k=1$). Il passo 5 della derivazione mostra come da qui si ottengono sia il rumore ottimale $\boldsymbol{\varepsilon}^{*}$ sia la media $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$. Nei tre preset del laboratorio $K$ vale 2 (due blob), 8 (anello) e 21 (smiley), con $\sigma_{\mathrm{d}}=0.15$, $0.08$ e $0.05$.
+
+<Callout type="mistake">
+
+**Usare $\alpha_t$ al posto di $\bar\alpha_t$.** La forma chiusa usa il prodotto cumulato $\bar\alpha_t$, non il singolo $\alpha_t=1-\beta_t$. Con $\beta=(0.1,\ 0.2,\ 0.3)$ si ha $\alpha_3=0.7$ ma $\bar\alpha_3=0.9\cdot0.8\cdot0.7=0.504$: il peso del rumore è $\sqrt{1-\bar\alpha_3}=0.704$, non $\sqrt{1-\alpha_3}=0.548$. Usare $\alpha_t$ significherebbe aggiungere il rumore di *un solo* passo invece di tutti e tre. Un altro errore frequente è dimenticare le radici quadrate: i pesi $\sqrt{\bar\alpha_t}$ e $\sqrt{1-\bar\alpha_t}$ sono quelli che fanno restare uguale a 1 la varianza totale.
+
+</Callout>
+
+## Derivazione
+
+Dimostriamo i risultati dichiarati: la forma chiusa, la media del passo inverso, il legame tra loss e rumore, quello con lo score, e la parentela tra DDPM e DDIM.
+
+### Passo 1: la forma chiusa
+
+Scriviamo un passo come $\mathbf{x}_t=\sqrt{\alpha_t}\,\mathbf{x}_{t-1}+\sqrt{1-\alpha_t}\,\boldsymbol{\varepsilon}_t$ e sostituiamo $\mathbf{x}_{t-1}=\sqrt{\alpha_{t-1}}\,\mathbf{x}_{t-2}+\sqrt{1-\alpha_{t-1}}\,\boldsymbol{\varepsilon}_{t-1}$:
+
+$$
+\mathbf{x}_t=\sqrt{\alpha_t\alpha_{t-1}}\,\mathbf{x}_{t-2}+\underbrace{\sqrt{\alpha_t(1-\alpha_{t-1})}\,\boldsymbol{\varepsilon}_{t-1}+\sqrt{1-\alpha_t}\,\boldsymbol{\varepsilon}_t}_{\text{somma di due gaussiane indipendenti}}
+$$
+
+La somma di due vettori gaussiani indipendenti a media zero e covarianze $a\mathbf{I}$ e $b\mathbf{I}$ è gaussiana con covarianza $(a+b)\mathbf{I}$. Qui $a+b=\alpha_t(1-\alpha_{t-1})+(1-\alpha_t)=1-\alpha_t\alpha_{t-1}$, quindi i due rumori si possono sostituire con un solo rumore standard $\boldsymbol{\varepsilon}$ moltiplicato per $\sqrt{1-\alpha_t\alpha_{t-1}}$. Procediamo per induzione: se $\mathbf{x}_t=\sqrt{P}\,\mathbf{x}_{t-k}+\sqrt{1-P}\,\boldsymbol{\varepsilon}$ con $P=\alpha_t\cdots\alpha_{t-k+1}$, sostituendo $\mathbf{x}_{t-k}=\sqrt{\alpha_{t-k}}\,\mathbf{x}_{t-k-1}+\sqrt{1-\alpha_{t-k}}\,\boldsymbol{\varepsilon}'$ la varianza del rumore diventa $P(1-\alpha_{t-k})+(1-P)=1-P\alpha_{t-k}$, e il coefficiente del dato $\sqrt{P\alpha_{t-k}}$. Dopo $t$ passi $P=\bar\alpha_t$, che è la forma chiusa. Controllo con numeri, per $\beta=(0.1,\ 0.2,\ 0.3)$: la varianza del rumore dei tre passi in cascata è $0.7\cdot0.8\cdot0.1+0.7\cdot0.2+0.3=0.056+0.14+0.3=0.496=1-0.504=1-\bar\alpha_3$.
+
+### Passo 2: il posteriore del passo indietro
+
+Se conosciamo anche $\mathbf{x}_0$, il passo indietro ha una forma esatta. Per la regola di Bayes e perché $\mathbf{x}_t$ dipende solo da $\mathbf{x}_{t-1}$, $q(\mathbf{x}_{t-1}\mid\mathbf{x}_t,\mathbf{x}_0)\propto q(\mathbf{x}_t\mid\mathbf{x}_{t-1})\,q(\mathbf{x}_{t-1}\mid\mathbf{x}_0)$: il prodotto di due gaussiane in $\mathbf{x}_{t-1}$. Le coordinate sono indipendenti, quindi ne guardiamo una (indicata senza grassetto). L'esponente è, a meno del fattore $-\tfrac12$,
+
+$$
+\frac{(x_t-\sqrt{\alpha_t}\,x_{t-1})^2}{\beta_t}+\frac{(x_{t-1}-\sqrt{\bar\alpha_{t-1}}\,x_0)^2}{1-\bar\alpha_{t-1}}
+$$
+
+un polinomio di secondo grado in $x_{t-1}$: il prodotto è gaussiano. Il coefficiente di $x_{t-1}^2$ è l'inverso della varianza $\tilde\beta_t$:
+
+$$
+\frac{1}{\tilde\beta_t}=\frac{\alpha_t}{\beta_t}+\frac{1}{1-\bar\alpha_{t-1}}=\frac{\alpha_t(1-\bar\alpha_{t-1})+\beta_t}{\beta_t(1-\bar\alpha_{t-1})}=\frac{1-\bar\alpha_t}{\beta_t(1-\bar\alpha_{t-1})}
+$$
+
+(per l'ultima uguaglianza: $\alpha_t\bar\alpha_{t-1}=\bar\alpha_t$ e $\alpha_t+\beta_t=1$). La media è $\tilde\beta_t$ per il coefficiente lineare, cioè
+
+$$
+\tilde{\boldsymbol{\mu}}_t(\mathbf{x}_t,\mathbf{x}_0)=\tilde\beta_t\Big(\frac{\sqrt{\alpha_t}}{\beta_t}\mathbf{x}_t+\frac{\sqrt{\bar\alpha_{t-1}}}{1-\bar\alpha_{t-1}}\mathbf{x}_0\Big)=\frac{\sqrt{\alpha_t}\,(1-\bar\alpha_{t-1})}{1-\bar\alpha_t}\,\mathbf{x}_t+\frac{\sqrt{\bar\alpha_{t-1}}\,\beta_t}{1-\bar\alpha_t}\,\mathbf{x}_0,\qquad \tilde\beta_t=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\beta_t
+$$
+
+### Passo 3: la media in funzione del rumore
+
+Il rumore $\boldsymbol{\varepsilon}$ lega $\mathbf{x}_0$ a $\mathbf{x}_t$: $\mathbf{x}_0=(\mathbf{x}_t-\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon})/\sqrt{\bar\alpha_t}$. Sostituiamo nella media del passo 2 e usiamo $\sqrt{\bar\alpha_{t-1}}/\sqrt{\bar\alpha_t}=1/\sqrt{\alpha_t}$. Il coefficiente di $\mathbf{x}_t$ diventa
+
+$$
+\frac{\sqrt{\alpha_t}(1-\bar\alpha_{t-1})}{1-\bar\alpha_t}+\frac{\beta_t}{(1-\bar\alpha_t)\sqrt{\alpha_t}}=\frac{\alpha_t(1-\bar\alpha_{t-1})+\beta_t}{\sqrt{\alpha_t}\,(1-\bar\alpha_t)}=\frac{1-\bar\alpha_t}{\sqrt{\alpha_t}\,(1-\bar\alpha_t)}=\frac{1}{\sqrt{\alpha_t}}
+$$
+
+e quello di $\boldsymbol{\varepsilon}$ è $-\dfrac{\sqrt{\bar\alpha_{t-1}}\,\beta_t\sqrt{1-\bar\alpha_t}}{(1-\bar\alpha_t)\sqrt{\bar\alpha_t}}=-\dfrac{\beta_t}{\sqrt{\alpha_t}\sqrt{1-\bar\alpha_t}}$. Quindi
+
+$$
+\tilde{\boldsymbol{\mu}}_t=\frac{1}{\sqrt{\alpha_t}}\Big(\mathbf{x}_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\boldsymbol{\varepsilon}\Big)
+$$
+
+È la formula della media del processo inverso con $\boldsymbol{\varepsilon}$ al posto di $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}$: la rete deve soltanto stimare il rumore.
+
+### Passo 4: la loss come KL tra gaussiane
+
+Il limite inferiore (ELBO, lezione 8.1) della log-verosimiglianza del modello si scompone in un termine per ogni $t$ (più un termine $L_T$ che non dipende dai pesi e uno di ricostruzione $L_0$); non lo ricaviamo qui, rimandiamo a Ho et al. (2020, §3). Il termine del passo $t$ è la divergenza KL (lezione 0.5) tra il posteriore esatto del passo 2 e il passo del modello: per due gaussiane con la stessa covarianza $\sigma_t^2\mathbf{I}$ vale $D_{\mathrm{KL}}=\|\boldsymbol{\mu}_1-\boldsymbol{\mu}_2\|^2/(2\sigma_t^2)$. Con $\boldsymbol{\mu}_1=\tilde{\boldsymbol{\mu}}_t$ (passo 3) e $\boldsymbol{\mu}_2=\boldsymbol{\mu}_{\boldsymbol{\theta}}$, la differenza è $\tilde{\boldsymbol{\mu}}_t-\boldsymbol{\mu}_{\boldsymbol{\theta}}=\frac{\beta_t}{\sqrt{\alpha_t}\sqrt{1-\bar\alpha_t}}(\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}-\boldsymbol{\varepsilon})$, perciò
+
+$$
+D_{\mathrm{KL}}=\frac{\beta_t^2}{2\sigma_t^2\,\alpha_t(1-\bar\alpha_t)}\,\big\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)\big\|^2
+$$
+
+È una predizione del rumore con un peso che dipende da $t$. Ho et al. scoprono che **eliminare il peso** (la loss «semplificata» $\mathcal{L}_{\text{simple}}$) funziona meglio nella pratica, perché dà più importanza ai passi con molto rumore, più difficili. La loss semplificata non è più esattamente l'ELBO, ma ne conserva l'idea.
+
+### Passo 5: il legame con lo score (formula di Tweedie)
+
+Quale funzione impara la rete? Con l'errore quadratico, il minimo su tutte le funzioni $f(\mathbf{x}_t)$ di $\mathbb{E}\|\boldsymbol{\varepsilon}-f(\mathbf{x}_t)\|^2$ è la media condizionata $f^{*}(\mathbf{x}_t)=\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]$ (scrivendo $\boldsymbol{\varepsilon}-f=(\boldsymbol{\varepsilon}-f^{*})+(f^{*}-f)$ il doppio prodotto ha media nulla, e resta $\mathbb{E}\|\boldsymbol{\varepsilon}-f^{*}\|^2+\mathbb{E}\|f^{*}-f\|^2$). Resta da collegare $\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]$ allo score. Scriviamo lo score come $\nabla q/q$, scambiamo derivata e integrale (sotto condizioni di regolarità) e moltiplichiamo e dividiamo per $q(\mathbf{x}_t\mid\mathbf{x}_0)$:
+
+$$
+\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)=\frac{\nabla q(\mathbf{x}_t)}{q(\mathbf{x}_t)}=\frac{1}{q(\mathbf{x}_t)}\int q(\mathbf{x}_0)\,\nabla_{\mathbf{x}_t} q(\mathbf{x}_t\mid\mathbf{x}_0)\,d\mathbf{x}_0=\mathbb{E}\big[\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t\mid\mathbf{x}_0)\ \big|\ \mathbf{x}_t\big]
+$$
+
+Poiché $q(\mathbf{x}_t\mid\mathbf{x}_0)$ è gaussiana, $\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t\mid\mathbf{x}_0)=-\dfrac{\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{x}_0}{1-\bar\alpha_t}=-\dfrac{\boldsymbol{\varepsilon}}{\sqrt{1-\bar\alpha_t}}$. Sostituendo si ottiene la **formula di Tweedie** per questo rumore gaussiano:
+
+$$
+\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)=-\frac{\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]}{\sqrt{1-\bar\alpha_t}}\quad\Longrightarrow\quad \boldsymbol{\varepsilon}^{*}(\mathbf{x}_t,t)=-\sqrt{1-\bar\alpha_t}\ \nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t),\qquad \mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]=\frac{\mathbf{x}_t+(1-\bar\alpha_t)\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)}{\sqrt{\bar\alpha_t}}
+$$
+
+L'ultima uguaglianza viene da $\mathbf{x}_0=(\mathbf{x}_t-\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon})/\sqrt{\bar\alpha_t}$ e dalla linearità del valore atteso. Il risultato: **predire il rumore e stimare lo score sono la stessa cosa**, a meno del fattore $-\sqrt{1-\bar\alpha_t}$. È il ponte con i modelli «basati sullo score» (Song e Ermon, 2019; Song et al., 2021, che li descrivono con equazioni differenziali stocastiche).
+
+<Callout type="insight">
+
+Lo score $\nabla\ln q(\mathbf{x}_t)$ punta verso dove i dati rumorosi sono più probabili: è una freccia che dice «per avere un dato più plausibile, spostati così». Il denoiser sposta $\mathbf{x}_t$ proprio in quella direzione. Nel laboratorio attiva «Mostra il campo dello score» nello scenario *Medio*: a $t=500$ le frecce puntano quasi dritte verso il centro, e più avanti si dividono in bacini, uno per gaussiana.
+
+</Callout>
+
+Per la miscela del laboratorio ogni componente è una gaussiana, e il suo score è $(\sqrt{\bar\alpha_t}\,\mathbf{m}_k-\mathbf{x}_t)/v_t$. Il gradiente del logaritmo di una somma $\sum_k w_k g_k$ è $\sum_k r_k\nabla\ln g_k$ con $r_k=w_kg_k/\sum_j w_jg_j$: è la formula dello score della sezione precedente. Il rumore ottimale e $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$ seguono dalla formula di Tweedie. Nei test del laboratorio si verifica con il calcolo numerico che lo score coincide con il gradiente di $\ln q(\mathbf{x}_t)$ e che le due espressioni di $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$ concordano.
+
+### Passo 6: DDIM e DDPM
+
+Supponiamo di conoscere la predizione perfetta, $\hat{\mathbf{x}}_0=\mathbf{x}_0$ e $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}=\boldsymbol{\varepsilon}$, con $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$. Il passo DDIM dà $\mathbf{x}_s=\sqrt{\bar\alpha_s}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_s-\sigma^2}\,\boldsymbol{\varepsilon}+\sigma\boldsymbol{\xi}$, con $\boldsymbol{\xi}$ indipendente. La varianza del rumore è $(1-\bar\alpha_s-\sigma^2)+\sigma^2=1-\bar\alpha_s$ per *qualunque* $\sigma$ (con $\sigma^2\le1-\bar\alpha_s$): la legge di $\mathbf{x}_s$ è $q(\mathbf{x}_s\mid\mathbf{x}_0)$, quella giusta. Per questo ogni $\sigma$ è un campionatore valido, e $\sigma=0$ non aggiunge casualità. Con numeri, $\beta=(0.1,\ 0.2,\ 0.3)$, $x_0=2$, $\varepsilon=-1$: $x_3=0.7156$ e il passo DDIM verso $s=2$ dà $\sqrt{0.72}\cdot2+\sqrt{0.28}\cdot(-1)=1.1679$, che coincide con $x_2$ del processo in avanti. Con una predizione perfetta e $\sigma=0$ si ripercorre all'indietro il processo in avanti.
+
+<Callout type="deep-dive" title="DDPM è DDIM con la σ più grande">
+
+Mostriamo che con $\sigma^2=\frac{1-\bar\alpha_s}{1-\bar\alpha_t}\big(1-\frac{\bar\alpha_t}{\bar\alpha_s}\big)$ il passo DDIM è il posteriore del passo 2 (scritto tra $t$ e $s$ invece di $t-1$ e $t$). Sostituiamo $\boldsymbol{\varepsilon}=(\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{x}_0)/\sqrt{1-\bar\alpha_t}$ nella media DDIM: $\sqrt{\bar\alpha_s}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_s-\sigma^2}\,(\mathbf{x}_t-\sqrt{\bar\alpha_t}\,\mathbf{x}_0)/\sqrt{1-\bar\alpha_t}$. Con quel $\sigma^2$,
+
+$$
+1-\bar\alpha_s-\sigma^2=(1-\bar\alpha_s)\Big[1-\frac{1-\bar\alpha_t/\bar\alpha_s}{1-\bar\alpha_t}\Big]=(1-\bar\alpha_s)\,\frac{\bar\alpha_t(1/\bar\alpha_s-1)}{1-\bar\alpha_t}=\frac{(1-\bar\alpha_s)^2\,\bar\alpha_t/\bar\alpha_s}{1-\bar\alpha_t}
+$$
+
+e quindi $\sqrt{1-\bar\alpha_s-\sigma^2}/\sqrt{1-\bar\alpha_t}=(1-\bar\alpha_s)\sqrt{\bar\alpha_t/\bar\alpha_s}\,/(1-\bar\alpha_t)$. Questo è il coefficiente di $\mathbf{x}_t$, e coincide con quello del passo 2 (dove $\alpha_t$ diventa $\bar\alpha_t/\bar\alpha_s$). Il coefficiente di $\mathbf{x}_0$ è
+$\sqrt{\bar\alpha_s}-\dfrac{(1-\bar\alpha_s)\,\bar\alpha_t}{\sqrt{\bar\alpha_s}\,(1-\bar\alpha_t)}=\dfrac{\bar\alpha_s(1-\bar\alpha_t)-(1-\bar\alpha_s)\bar\alpha_t}{\sqrt{\bar\alpha_s}\,(1-\bar\alpha_t)}=\dfrac{\bar\alpha_s-\bar\alpha_t}{\sqrt{\bar\alpha_s}\,(1-\bar\alpha_t)}$, uguale a $\sqrt{\bar\alpha_s}\,\big(1-\bar\alpha_t/\bar\alpha_s\big)/(1-\bar\alpha_t)$, il coefficiente di $\mathbf{x}_0$ del posteriore. La varianza $\sigma^2$ è proprio $\tilde\beta$ tra $t$ e $s$. Le medie e le varianze coincidono: DDPM (con $\mathbf{x}_0$ sostituito dalla predizione $\hat{\mathbf{x}}_0$) e DDIM con questa $\sigma$ sono lo stesso passo.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+Il laboratorio, scenario *Difficile*, usa l'anello di 8 gaussiane con schedule lineare e misura la quota di campioni entro $3\sigma_{\mathrm{d}}$ da un modo (un campionatore perfetto arriva a circa il 99%). Ecco cosa si vede.
+
+**Pochi passi: i campioni finiscono tra i modi.** Con $N=5$ passi l'ultimo salto va da $t=200$ a $t=0$, e il denoiser ideale restituisce $\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$: una *media* su tutti i modi compatibili con $\mathbf{x}_t$. Se $\mathbf{x}_t$ è equidistante da due modi simmetrici, la media è il punto di mezzo, dove non ci sono dati. Sull'anello il raggio medio dei campioni scende a 0.61 invece di 1 e solo il 10% è entro $3\sigma_{\mathrm{d}}$. Aumentando $N$ la quota sale: 59% a $N=10$, 89% a $N=20$, 99% a $N=50$, 100% a $N=1000$ (DDPM; con DDIM: 17%, 67%, 92% e 99% per $N=5,\,10,\,20,\,50$).
+
+**Il costo è il numero di chiamate.** Con $N=1000$ servono 1000 chiamate alla rete per un solo campione, 20 volte più di $N=50$ per un risultato non percepibilmente migliore. È il motivo per cui il campionamento rapido è un'area di ricerca attiva.
+
+**Lo schedule conta quanto il campionatore.** Con $N=10$ passi, DDPM con schedule coseno raggiunge l'88% contro il 59% del lineare, perché l'ultimo salto parte da $t=100$, dove il coseno conserva $\bar\alpha=0.972$ (lineare: $0.897$). Nel nostro caso la differenza tra DDPM e DDIM, a parità di passi, è piccola: DDIM è un po' meglio a pochi passi (67% contro 59% a $N=10$) ma non risolve il problema dell'ultimo salto. Nei modelli di immagini reali il vantaggio di DDIM con pochi passi è più netto (Song et al., 2021): qui il denoiser è ideale e lo spazio ha solo 2 dimensioni.
+
+**Una rete non è il denoiser ideale.** Il laboratorio usa la funzione esatta. Una rete addestrata la approssima e sbaglia, soprattutto dove ha visto pochi esempi; gli errori si accumulano lungo i passi. Per un insieme *finito* di esempi l'ideale ricostruirebbe esattamente quegli esempi: se i modelli veri producono dati nuovi è perché approssimano l'ideale in modo regolare e imperfetto (su come questo avvenga la ricerca è ancora aperta).
+
+<Callout type="mistake">
+
+**Scambiare la predizione $\hat{\mathbf{x}}_0$ per un campione.** A un $t$ grande, $\hat{\mathbf{x}}_0=\mathbb{E}[\mathbf{x}_0\mid\mathbf{x}_t]$ è una media sfocata di tutti i dati compatibili, non un dato vero. Nel laboratorio, a $t=500$ sull'anello, la media è quasi il centro: nessun punto dei dati sta lì. Solo scendendo di passo in passo il denoiser sceglie un modo.
+
+</Callout>
+
+## Oltre il giocattolo: guida e spazio latente
+
+### Condizionamento e classifier-free guidance
+
+Per generare «un gatto» e non un'immagine qualunque, la rete riceve anche una condizione $c$ (una classe, o l'embedding di un testo, lezione 6.1): $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,c)$. Con la **classifier-free guidance** (Ho e Salimans, 2022) la rete è addestrata anche senza condizione (la condizione è omessa, $\varnothing$, in una frazione degli esempi) e al campionamento si combinano le due predizioni:
+
+$$
+\tilde{\boldsymbol{\varepsilon}}=\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,\varnothing)+g\,\big(\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,c)-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t,\varnothing)\big)
+$$
+
+dove $g$ è la scala di guida: $g=1$ dà la predizione condizionata, $g>1$ spinge il campione ancora di più verso la condizione, a spese della varietà. Per la formula di Tweedie, la differenza tra le due predizioni è (a meno di un fattore) la differenza tra due score: dice in che direzione la condizione rende il dato più probabile.
+
+### Diffusione latente
+
+Fare diffusione direttamente sui pixel è costoso. Nella **diffusione latente** (*latent diffusion*, Rombach et al., 2022, il metodo di Stable Diffusion) si usa un autoencoder, come quello della lezione 8.1 (il VAE): l'encoder comprime l'immagine in un vettore latente $\mathbf{z}=E(\mathbf{x})$ molto più piccolo, la diffusione lavora su $\mathbf{z}$, e il decoder $D$ riporta il risultato in pixel. Per un'immagine $512\times512\times3$ (786 432 numeri) il latente di Stable Diffusion v1 è $64\times64\times4$ (16 384 numeri): 48 volte meno, quindi ogni passo costa molto meno. Nei modelli testo-immagine il testo entra nella rete tramite meccanismi di attenzione (le basi sono nella lezione 7.1).
+
+### Verso i flow
+
+Il campionamento DDIM con $\sigma=0$ può leggersi come un'equazione differenziale ordinaria discretizzata: i punti scorrono lungo traiettorie lisce da rumore a dati. I modelli di *flow matching* (lezione 8.4, in arrivo) addestrano direttamente un campo di velocità con questa idea, e non richiedono necessariamente un processo in avanti gaussiano.
+
+## Riepilogo
+
+- Un **modello di diffusione** ha un processo in avanti fisso, che aggiunge rumore gaussiano in $T$ passi, e un processo inverso appreso, che toglie un po' di rumore alla volta.
+- Grazie alla **forma chiusa** $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$, con $\bar\alpha_t=\prod_{s\le t}(1-\beta_s)$, si salta a qualunque $t$: l'addestramento prende un solo $t$ casuale per esempio. Attenzione a usare $\bar\alpha_t$, non $\alpha_t$.
+- La rete $\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)$ si addestra a predire il rumore con un errore quadratico, $\|\boldsymbol{\varepsilon}-\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}\|^2$. Il minimo è $\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]=-\sqrt{1-\bar\alpha_t}\,\nabla\ln q(\mathbf{x}_t)$ (Tweedie): predire il rumore equivale a stimare lo score.
+- Il passo inverso è approssimativamente gaussiano solo per passi piccoli; la media è $\frac{1}{\sqrt{\alpha_t}}\big(\mathbf{x}_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\boldsymbol{\varepsilon}_{\boldsymbol{\theta}}\big)$ e la varianza $\tilde\beta_t$.
+- **DDPM** campiona aggiungendo rumore a ogni passo; **DDIM** con $\sigma=0$ è deterministico e permette di saltare passi, con $N\ll T$ chiamate. Con troppi pochi passi il denoiser ideale restituisce medie tra i modi e i campioni sono sfocati.
+- Lo **schedule** (lineare o coseno) decide come si distrugge il segnale; la **guida** classifier-free e la **diffusione latente** (con il VAE della lezione 8.1) rendono il metodo adatto a immagini condizionate dal testo. Il passo successivo, i flow, è in arrivo (lezione 8.4).

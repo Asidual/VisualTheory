@@ -1,0 +1,287 @@
+import forwardStarter from './code/forward.starter.py?raw';
+import forwardSolution from './code/forward.solution.py?raw';
+import forwardTests from './code/forward.tests.py?raw';
+import reverseStarter from './code/reverse.starter.py?raw';
+import reverseSolution from './code/reverse.solution.py?raw';
+import reverseTests from './code/reverse.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Why can the forward process jump straight from the data $\mathbf{x}_0$ to any step $t$, without taking the intermediate steps?"
+  options={[
+    {
+      text: "Because the sum of independent Gaussians is still Gaussian: $q(\\mathbf{x}_t\\mid\\mathbf{x}_0)$ is a Gaussian with mean $\\sqrt{\\bar\\alpha_t}\\,\\mathbf{x}_0$ and variance $1-\\bar\\alpha_t$, which can be computed in advance.",
+      correct: true,
+      explanation: "Right: each step adds independent Gaussian noise, and variances add up. After $t$ steps the total noise is a single Gaussian of variance $1-\\bar\\alpha_t$, so one $\\boldsymbol{\\varepsilon}$ is enough."
+    },
+    {
+      text: "Because the noise $\\boldsymbol{\\varepsilon}_t$ is the same at every step, so the same vector can be added $t$ times.",
+      explanation: "No: a new, independent noise is drawn at every step. The jump works because the sum of independent noises is equivalent to a single noise with the right variance, not because the noise is repeated."
+    },
+    {
+      text: "Because $\\beta_t$ is constant, so it is enough to raise $\\alpha$ to the power $t$.",
+      explanation: "No: in real schedules $\\beta_t$ changes with $t$ (in the linear one it goes from $10^{-4}$ to $0.02$), and $\\bar\\alpha_t$ is the product of different factors. The closed form holds in every case, also with non-constant $\\beta_t$."
+    },
+    {
+      text: "Because the neural network has learned to skip the intermediate steps.",
+      explanation: "No: the forward process is fixed, has no parameters and uses no network. The network is needed only in the reverse process."
+    }
+  ]}
+/>
+
+<Quiz
+  question="With the schedule $\beta=(0.1,\ 0.2,\ 0.3)$, what is $\bar\alpha_3$?"
+  options={[
+    {
+      text: "$0.504$",
+      correct: true,
+      explanation: "Right: $\\bar\\alpha_3=(1-0.1)(1-0.2)(1-0.3)=0.9\\cdot0.8\\cdot0.7=0.504$. It is the fraction of signal left after three steps."
+    },
+    {
+      text: "$0.7$",
+      explanation: "That is $\\alpha_3=1-\\beta_3$, the factor of a single step. The closed form uses the cumulative product $\\bar\\alpha_3=\\alpha_1\\alpha_2\\alpha_3$."
+    },
+    {
+      text: "$0.4$",
+      explanation: "That is $1-(\\beta_1+\\beta_2+\\beta_3)=1-0.6$: adding the $\\beta$'s is not the rule. The factors $1-\\beta_t$ are multiplied; $0.9\\cdot0.8\\cdot0.7=0.504$."
+    },
+    {
+      text: "$0.496$",
+      explanation: "That is $1-\\bar\\alpha_3$, the variance of the noise in $\\mathbf{x}_3$, not the fraction of signal."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="One training step of a diffusion model with the simplified loss of Ho et al. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The network receives the noisy data $\\mathbf{x}_t$ and also the step $t$.",
+      correct: true,
+      explanation: "Correct: the amount of noise to remove depends on $t$, so the network must know which noise level it is facing."
+    },
+    {
+      text: "The target is the noise $\\boldsymbol{\\varepsilon}$ with which $\\mathbf{x}_t$ was built.",
+      correct: true,
+      explanation: "Correct: the loss is $\\|\\boldsymbol{\\varepsilon}-\\boldsymbol{\\varepsilon}_{\\boldsymbol{\\theta}}(\\mathbf{x}_t,t)\\|^2$, a squared error as in the lesson on loss functions."
+    },
+    {
+      text: "For each example a single random step $t$ is drawn, thanks to the closed form.",
+      correct: true,
+      explanation: "Correct: $\\mathbf{x}_t=\\sqrt{\\bar\\alpha_t}\\,\\mathbf{x}_0+\\sqrt{1-\\bar\\alpha_t}\\,\\boldsymbol{\\varepsilon}$ is computed directly, so the $T$ steps are not needed."
+    },
+    {
+      text: "To compute the loss you must run the whole reverse chain from $T$ down to $1$.",
+      explanation: "No: the reverse chain is only for generating. Training uses a single $t$ and the closed form; this is why training is cheap."
+    },
+    {
+      text: "The target can only be $\\mathbf{x}_0$ and nothing else.",
+      explanation: "No: one can also predict $\\mathbf{x}_0$ or other combinations, but Ho et al. find that predicting the noise works well. They are parametrizations linked by the closed form."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The noise that minimizes the loss is $\boldsymbol{\varepsilon}^{*}(\mathbf{x}_t,t)=\mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{x}_t]$. How is it linked to the score $\nabla_{\mathbf{x}_t}\ln q(\mathbf{x}_t)$?"
+  options={[
+    {
+      text: "$\\boldsymbol{\\varepsilon}^{*}=-\\sqrt{1-\\bar\\alpha_t}\\;\\nabla_{\\mathbf{x}_t}\\ln q(\\mathbf{x}_t)$",
+      correct: true,
+      explanation: "Right (Tweedie's formula): the score points toward more probable data, that is, in the direction where noise is removed, so it has the opposite sign of the estimated noise."
+    },
+    {
+      text: "$\\boldsymbol{\\varepsilon}^{*}=+\\sqrt{1-\\bar\\alpha_t}\\;\\nabla_{\\mathbf{x}_t}\\ln q(\\mathbf{x}_t)$",
+      explanation: "The sign is wrong: $\\nabla\\ln q(\\mathbf{x}_t\\mid\\mathbf{x}_0)=-\\boldsymbol{\\varepsilon}/\\sqrt{1-\\bar\\alpha_t}$, with the minus. Following the score moves $\\mathbf{x}_t$ away from the noise."
+    },
+    {
+      text: "$\\boldsymbol{\\varepsilon}^{*}=\\nabla\\ln q(\\mathbf{x}_0)$, the score of the clean data.",
+      explanation: "No: the score of the clean data does not depend on $t$. What is needed is the score of the noisy distribution $q(\\mathbf{x}_t)$ at every noise level."
+    },
+    {
+      text: "There is no link: the score only concerns GANs.",
+      explanation: "No: the score is the concept behind \"score-based\" models, and Tweedie's formula shows that predicting the noise is equivalent to estimating it."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In the lab (Hard scenario), with $N=5$ DDPM steps on the ring the samples have a mean radius of $0.61$ instead of $1$. What is the main cause?"
+  options={[
+    {
+      text: "The last step returns $\\mathbb{E}[\\mathbf{x}_0\\mid\\mathbf{x}_t]$, an average over several nearby modes, which falls between the Gaussians.",
+      correct: true,
+      explanation: "Right: with $N=5$ the last jump starts at $t=200$, where $\\mathbf{x}_t$ is compatible with several modes. The ideal denoiser returns their weighted average, which lies closer to the center of the ring."
+    },
+    {
+      text: "The network has not been trained enough.",
+      explanation: "In the lab there is no network: the ideal denoiser is used in closed form, and it makes no mistakes. The problem is the jump being too large, not the training."
+    },
+    {
+      text: "With few steps the initial noise $\\mathbf{x}_T$ is not noisy enough.",
+      explanation: "No: the starting point is the same for any $N$, a standard Gaussian. What changes is the number of steps, not $\\mathbf{x}_T$."
+    },
+    {
+      text: "DDPM adds too much noise at the last step.",
+      explanation: "No: at the last step $\\tilde\\beta_1=0$ and no noise is added. The blur comes from the average, not from fresh noise."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="DDPM and DDIM compared, with the same trained network. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "DDIM with $\\sigma=0$ is deterministic: the same $\\mathbf{x}_T$ always gives the same sample.",
+      correct: true,
+      explanation: "Correct: with no fresh noise at each step, the path is a function of $\\mathbf{x}_T$. In the lab the DDIM trajectories are smooth, the DDPM ones zigzag."
+    },
+    {
+      text: "Both can use $N<T$ steps, skipping some of the timesteps.",
+      correct: true,
+      explanation: "Correct: the generalized step links any two timesteps. The lab uses from 5 to 1000 steps with both samplers."
+    },
+    {
+      text: "DDIM requires retraining the network with a different loss.",
+      explanation: "No: the network is the same. DDIM only changes how its predictions are used to move, not how it is trained."
+    },
+    {
+      text: "DDPM is deterministic, and DDIM adds noise at every step.",
+      explanation: "It is the opposite: DDPM adds fresh noise at every step (except the last), DDIM with $\\sigma=0$ does not."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="A short schedule and the closed form">
+
+Consider a schedule with $T=3$ and $\beta=(0.1,\ 0.2,\ 0.3)$, a data point $x_0=2$ (a single coordinate) and a noise $\varepsilon=-1$.
+
+**(a)** Compute $\alpha_t$ and $\bar\alpha_t$ for $t=1,2,3$.
+
+**(b)** Compute $x_3=\sqrt{\bar\alpha_3}\,x_0+\sqrt{1-\bar\alpha_3}\,\varepsilon$ (you can check the numbers with Python).
+
+**(c)** Why can the forward process jump straight to $t=3$? Check it: if the three steps use three independent noises, compute the total variance of the noise in $x_3$ and compare it with $1-\bar\alpha_3$.
+
+<Hint>
+
+For (c) write the three steps in cascade, $x_1=\sqrt{\alpha_1}\,x_0+\sqrt{\beta_1}\,\varepsilon_1$ and so on, and substitute: each noise reaches $x_3$ multiplied by the square roots of the $\alpha$ factors of the later steps. Variances of independent noises add up.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\alpha=(1-0.1,\ 1-0.2,\ 1-0.3)=(0.9,\ 0.8,\ 0.7)$. The cumulative product is $\bar\alpha_1=0.9$, $\bar\alpha_2=0.9\cdot0.8=0.72$, $\bar\alpha_3=0.72\cdot0.7=0.504$.
+
+**(b)** $\sqrt{\bar\alpha_3}=\sqrt{0.504}=0.7099$ and $\sqrt{1-\bar\alpha_3}=\sqrt{0.496}=0.7043$, so
+
+$$
+x_3=0.7099\cdot2+0.7043\cdot(-1)=1.4199-0.7043=0.7156
+$$
+
+**(c)** In cascade, $x_1=\sqrt{0.9}\,x_0+\sqrt{0.1}\,\varepsilon_1$, $x_2=\sqrt{0.8}\,x_1+\sqrt{0.2}\,\varepsilon_2$, $x_3=\sqrt{0.7}\,x_2+\sqrt{0.3}\,\varepsilon_3$. Substituting, in $x_3$ the noise $\varepsilon_1$ has coefficient $\sqrt{0.7}\sqrt{0.8}\sqrt{0.1}$, the noise $\varepsilon_2$ has $\sqrt{0.7}\sqrt{0.2}$ and $\varepsilon_3$ has $\sqrt{0.3}$. The variances are $0.7\cdot0.8\cdot0.1=0.056$, $0.7\cdot0.2=0.14$ and $0.3$, and for independent noises they add:
+
+$$
+0.056+0.14+0.3=0.496=1-0.504=1-\bar\alpha_3
+$$
+
+The squared coefficient of the data is $0.9\cdot0.8\cdot0.7=0.504=\bar\alpha_3$. The sum of independent Gaussians is a Gaussian whose variance is the sum of the variances: the noise of the three steps is equivalent to **a single** noise $\sqrt{0.496}\,\varepsilon$. This is why the closed form is enough, and the intermediate steps are not needed.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="One step backward">
+
+Take the schedule $\beta=(0.1,\ 0.2,\ 0.3)$ and the point $x_3=0.7156$ again. Suppose the network predicts the noise *perfectly*: $\varepsilon_{\theta}(x_3,3)=-1$.
+
+**(a)** Compute the clean-data prediction $\hat x_0=(x_3-\sqrt{1-\bar\alpha_3}\,\varepsilon_{\theta})/\sqrt{\bar\alpha_3}$.
+
+**(b)** Compute the mean of the reverse step, $\mu_\theta=\frac{1}{\sqrt{\alpha_3}}\big(x_3-\frac{\beta_3}{\sqrt{1-\bar\alpha_3}}\,\varepsilon_\theta\big)$.
+
+**(c)** Compute the variance $\tilde\beta_3=\frac{1-\bar\alpha_2}{1-\bar\alpha_3}\,\beta_3$ and the standard deviation $\sigma_3$.
+
+**(d)** Compute the DDIM step with $\sigma=0$ from $t=3$ to $s=2$ and compare it with $x_2$ of the forward process (with $x_0=2$, $\varepsilon=-1$). Which value of $\xi$ in the DDPM step would reproduce $x_2$ exactly?
+
+<Hint>
+
+The numbers $\alpha_3=0.7$, $\bar\alpha_2=0.72$ and $\bar\alpha_3=0.504$ are in the previous exercise. For (d) the DDIM step is $\sqrt{\bar\alpha_2}\,\hat x_0+\sqrt{1-\bar\alpha_2}\,\varepsilon_\theta$; $x_2$ of the forward process is $\sqrt{\bar\alpha_2}\,x_0+\sqrt{1-\bar\alpha_2}\,\varepsilon$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\hat x_0=(0.7156-0.7043\cdot(-1))/0.7099=1.4199/0.7099=2.000$: with a perfect prediction we recover exactly the data point $x_0=2$.
+
+**(b)** $\frac{\beta_3}{\sqrt{1-\bar\alpha_3}}=\frac{0.3}{0.7043}=0.4260$, so
+
+$$
+\mu_\theta=\frac{0.7156+0.4260}{\sqrt{0.7}}=\frac{1.1416}{0.8367}=1.3644
+$$
+
+**(c)** $\tilde\beta_3=\dfrac{1-0.72}{1-0.504}\cdot0.3=\dfrac{0.28}{0.496}\cdot0.3=0.1694$ and $\sigma_3=\sqrt{0.1694}=0.4115$. The DDPM step is therefore $x_2=1.3644+0.4115\,\xi$ with $\xi\sim\mathcal{N}(0,1)$.
+
+**(d)** The DDIM step with $\sigma=0$ gives $\sqrt{0.72}\cdot2+\sqrt{0.28}\cdot(-1)=0.8485\cdot2-0.5292=1.1679$, which is exactly $x_2=\sqrt{0.72}\cdot2+\sqrt{0.28}\cdot(-1)$ of the forward process: with a perfect prediction DDIM retraces the forward process. The DDPM step is instead random: it has mean $1.3644$ (the most probable value of the backward step, given $x_3$ and $x_0$) and standard deviation $0.4115$, and the fresh noise moves it. To obtain exactly $1.1679$ we would need $\xi=(1.1679-1.3644)/0.4115=-0.4775$, a perfectly plausible value for a standard Gaussian.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Tweedie's formula in one dimension">
+
+The data is $x_0\sim\mathcal{N}(0,\sigma_{\mathrm d}^2)$ with $\sigma_{\mathrm d}=0.5$, and at a certain step $\bar\alpha_t=0.5$. You observe $x_t=1$.
+
+**(a)** What is the distribution of $x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon$? Write it as $\mathcal{N}(0,v)$.
+
+**(b)** Compute the score $\frac{d}{dx_t}\ln q(x_t)$ at $x_t=1$.
+
+**(c)** With Tweedie's formula compute the optimal noise $\varepsilon^{*}=-\sqrt{1-\bar\alpha_t}\cdot\text{score}$ and $\mathbb{E}[x_0\mid x_t]=\big(x_t+(1-\bar\alpha_t)\cdot\text{score}\big)/\sqrt{\bar\alpha_t}$.
+
+**(d)** Check $\mathbb{E}[x_0\mid x_t]$ with the formula for jointly Gaussian variables: $\mathbb{E}[x_0\mid x_t]=\dfrac{\operatorname{Cov}(x_0,x_t)}{\operatorname{Var}(x_t)}\,x_t$.
+
+<Hint>
+
+For a Gaussian $\mathcal{N}(0,v)$ the score is $-x/v$. For (d): $\operatorname{Cov}(x_0,x_t)=\sqrt{\bar\alpha_t}\,\sigma_{\mathrm d}^2$, because $\varepsilon$ is independent of $x_0$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The sum of two independent Gaussians is Gaussian, with mean $0$ and variance $v=\bar\alpha_t\sigma_{\mathrm d}^2+(1-\bar\alpha_t)=0.5\cdot0.25+0.5=0.625$. So $x_t\sim\mathcal{N}(0,\,0.625)$.
+
+**(b)** The score is $\dfrac{d}{dx_t}\ln q(x_t)=-x_t/v=-1/0.625=-1.6$.
+
+**(c)** $\varepsilon^{*}=-\sqrt{0.5}\cdot(-1.6)=0.7071\cdot1.6=1.1314$. For the data, $\mathbb{E}[x_0\mid x_t]=\dfrac{1+0.5\cdot(-1.6)}{\sqrt{0.5}}=\dfrac{0.2}{0.7071}=0.2828$.
+
+**(d)** $\operatorname{Cov}(x_0,x_t)=\sqrt{0.5}\cdot0.25=0.1768$ and $\operatorname{Var}(x_t)=0.625$, so $\mathbb{E}[x_0\mid x_t]=\dfrac{0.1768}{0.625}\cdot1=0.2828$. It matches the result of (c): in this Gaussian case Tweedie's formula can be checked by hand. Note also that $0.2828$ is much closer to $0$ than $x_t=1$: with so much noise, the estimate of the clean data is "pulled" toward the mean of the data.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The forward noise, in closed form" starter={forwardStarter} solution={forwardSolution} tests={forwardTests}>
+
+Write two functions in plain Python (only the `math` module). The first, `alpha_bar(betas)`, receives the list $\beta_1,\dots,\beta_T$ and returns the list $\bar\alpha_1,\dots,\bar\alpha_T$, with $\bar\alpha_t=\prod_{s\le t}(1-\beta_s)$. The second, `forward_sample(x0, eps, betas, t)`, returns $x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon$, with $t$ from 1 to $T$ (the first step is $t=1$).
+
+The loop of `alpha_bar` and the line of `forward_sample` are for you to complete. Press *Run* to see the values of the example $\beta=(0.1,\ 0.2,\ 0.3)$ and *Check* to run the tests. The tests reject solutions that use $\alpha_t$ instead of $\bar\alpha_t$ or that forget a square root.
+
+</CodeExercise>
+
+<CodeExercise title="One reverse DDPM step" starter={reverseStarter} solution={reverseSolution} tests={reverseTests}>
+
+The function `alpha_bar` is already written. Complete `ddpm_step(x_t, eps_pred, betas, t, noise)`, which returns $x_{t-1}=\mu+\sigma_t\,\xi$ where $\mu=\frac{1}{\sqrt{\alpha_t}}\big(x_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\varepsilon_\theta\big)$, $\sigma_t^2=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\,\beta_t$ and $\bar\alpha_0=1$. The fresh noise `noise` has already been drawn from $\mathcal{N}(0,1)$: multiply it by $\sigma_t$.
+
+Press *Run* to see the mean (with `noise = 0`) and a sample (with `noise = 1`) for $t=3$. Then look at what happens at $t=1$: the fresh noise vanishes ($\sigma_1=0$) and with the perfect prediction you recover the original data point. If you use $\sqrt{\bar\alpha_t}$ instead of $\sqrt{\alpha_t}$ in the denominator, or $\beta_t$ instead of $\tilde\beta_t$ as the variance, the tests flag it.
+
+</CodeExercise>
+
+</ExerciseGroup>

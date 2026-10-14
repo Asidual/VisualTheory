@@ -1,0 +1,7 @@
+This lesson explains how a computer can **invent** images (or sounds, or other data) from scratch. In **diffusion models** the network does not learn to draw: it learns to **remove a little noise**. You take lots of real examples and dirty them bit by bit with random noise, until only TV "snow" is left. The network looks at a dirtied example and learns to guess which noise is inside. To create something new, you start from pure snow and remove noise step by step, until an image appears.
+
+<Example title="the erased blackboard">
+
+You write a sentence on a blackboard and wipe it with a sponge in small strokes: each pass leaves it a bit less readable, until only a gray smudge remains. Erasing is easy. Now imagine a friend who has watched a thousand blackboards being erased this way: facing a board that has just been wiped, they guess what it looked like a moment earlier. If you hand them a gray smudge and ask them to play the game again and again, step by step, they "reconstruct" a new but plausible sentence. The noise is the sponge, the friend is the network.
+
+</Example>

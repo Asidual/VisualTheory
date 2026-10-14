@@ -1,0 +1,244 @@
+import starter from './code/vae.starter.py?raw';
+import solution from './code/vae.solution.py?raw';
+import tests from './code/vae.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Perché un autoencoder addestrato soltanto a ricostruire le immagini non è un buon generatore di immagini nuove?"
+  options={[
+    {
+      text: "Perché il decoder non può produrre immagini a partire da un vettore $\\mathbf{z}$ scelto a caso.",
+      explanation: "No: il decoder è una funzione, e dà un'immagine per qualunque $\\mathbf{z}$. Il problema è la qualità: non è detto che sia una cifra."
+    },
+    {
+      text: "Perché lo spazio latente può avere zone vuote, mai usate dall'encoder, dove il decoder non è stato addestrato e produce immagini senza senso.",
+      correct: true,
+      explanation: "Giusto: nulla obbliga l'encoder a riempire lo spazio in modo compatto. Un punto estratto a caso può cadere in uno di questi buchi. Il VAE aggiunge il termine KL proprio per tenere lo spazio compatto."
+    },
+    {
+      text: "Perché ha troppi pochi parametri per ricostruire una cifra.",
+      explanation: "No: il numero di parametri decide quanto bene si ricostruisce, e un autoencoder ricostruisce benissimo. Il difetto è nell'uso da generatore, non nella ricostruzione."
+    },
+    {
+      text: "Perché non si può addestrare con la backpropagation.",
+      explanation: "No: l'autoencoder si addestra con la backpropagation come ogni altra rete, senza bisogno di trucchi. Il trucco della riparametrizzazione serve al VAE, non all'autoencoder semplice."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Nel trucco della riparametrizzazione $\mathbf{z} = \boldsymbol{\mu} + \boldsymbol{\sigma}\odot\boldsymbol{\varepsilon}$, con $\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\mathbf{I})$, quali affermazioni sono corrette? Seleziona tutte quelle giuste."
+  options={[
+    {
+      text: "Il caso entra solo attraverso $\\boldsymbol{\\varepsilon}$, che non dipende dai parametri: per questo il gradiente può arrivare a $\\boldsymbol{\\mu}$ e $\\boldsymbol{\\sigma}$.",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{z}$ diventa una funzione derivabile di $\\boldsymbol{\\mu}$ e $\\boldsymbol{\\sigma}$ una volta fissato $\\boldsymbol{\\varepsilon}$, con $\\partial z/\\partial\\mu = 1$ e $\\partial z/\\partial\\sigma = \\varepsilon$."
+    },
+    {
+      text: "Il punto $\\mathbf{z}$ ottenuto ha la stessa distribuzione $\\mathcal{N}(\\boldsymbol{\\mu}, \\boldsymbol{\\sigma}^2)$ che si avrebbe estraendolo direttamente.",
+      correct: true,
+      explanation: "Corretto: moltiplicare un rumore standard per $\\sigma$ e sommare $\\mu$ dà esattamente una gaussiana di media $\\mu$ e varianza $\\sigma^2$. Si cambia il modo di calcolare, non la distribuzione."
+    },
+    {
+      text: "Il trucco serve anche per generare cifre nuove dopo l'addestramento.",
+      explanation: "No: per generare si estrae $\\mathbf{z}$ dal prior $\\mathcal{N}(\\mathbf{0},\\mathbf{I})$ e si decodifica, senza encoder e senza $\\boldsymbol{\\mu}$ o $\\boldsymbol{\\sigma}$. Il trucco serve solo a far passare il gradiente durante l'addestramento."
+    },
+    {
+      text: "Rende il KL calcolabile in forma chiusa.",
+      explanation: "No: il KL tra due gaussiane si calcola in forma chiusa comunque, con e senza il trucco. Il trucco riguarda il termine di ricostruzione, che è un valore atteso e va stimato con un campione."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Per una certa immagine l'encoder dà $\boldsymbol{\mu} = (0, 0)$ e $\boldsymbol{\sigma} = (1, 1)$, e lo stesso vale per tutte le immagini. Quanto vale il KL e che cosa significa?"
+  options={[
+    {
+      text: "Vale 0: la nuvola coincide con il prior per ogni immagine, quindi $\\mathbf{z}$ non porta alcuna informazione sull'immagine.",
+      correct: true,
+      explanation: "Giusto: $\\tfrac12(0 + 1 - 1 - \\ln 1) = 0$ per ogni dimensione. Un KL nullo per tutte le immagini è il crollo del posterior: il decoder non può distinguere una cifra dall'altra partendo da $\\mathbf{z}$."
+    },
+    {
+      text: "Vale 0: è il modello perfetto, perché il KL più basso possibile è il migliore.",
+      explanation: "No: il KL basso è buono solo insieme a una buona ricostruzione. Qui il decoder riceve lo stesso rumore per ogni cifra e non può ricostruirle."
+    },
+    {
+      text: "Vale 1: ogni dimensione contribuisce con $\\sigma^2 = 1$.",
+      explanation: "No: i termini $\\mu^2 = 0$, $\\sigma^2 - 1 = 0$ e $\\ln\\sigma^2 = 0$ si annullano, e il KL è 0."
+    },
+    {
+      text: "Non si può dire: dipende dal decoder.",
+      explanation: "No: il KL tra $q$ e il prior dipende solo da $\\boldsymbol{\\mu}$ e $\\boldsymbol{\\sigma}$, non dal decoder."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Il divario tra $\ln p(\mathbf{x})$ e l'ELBO è esattamente:"
+  options={[
+    {
+      text: "$D_{\\mathrm{KL}}\\big(q(\\mathbf{z}\\mid\\mathbf{x})\\,\\|\\,p(\\mathbf{z}\\mid\\mathbf{x})\\big)$, il KL tra l'encoder e il posterior vero.",
+      correct: true,
+      explanation: "Giusto: $\\ln p(\\mathbf{x}) = \\mathrm{ELBO} + D_{\\mathrm{KL}}(q\\,\\|\\,p(\\mathbf{z}\\mid\\mathbf{x}))$ (passo 1 della derivazione). Poiché un KL non è negativo, l'ELBO è un limite inferiore."
+    },
+    {
+      text: "$D_{\\mathrm{KL}}\\big(q(\\mathbf{z}\\mid\\mathbf{x})\\,\\|\\,p(\\mathbf{z})\\big)$, il KL tra l'encoder e il prior.",
+      explanation: "No: questo è il secondo termine dell'ELBO, quello che si calcola in forma chiusa. Il divario riguarda il posterior vero $p(\\mathbf{z}\\mid\\mathbf{x})$, che non si conosce."
+    },
+    {
+      text: "Il termine di ricostruzione $\\mathbb{E}_q[\\ln p(\\mathbf{x}\\mid\\mathbf{z})]$.",
+      explanation: "No: la ricostruzione è una parte dell'ELBO, non il suo divario da $\\ln p(\\mathbf{x})$."
+    },
+    {
+      text: "Zero, sempre: l'ELBO è uguale a $\\ln p(\\mathbf{x})$.",
+      explanation: "No: sono uguali solo se $q$ coincide con il posterior vero, e con un encoder gaussiano a covarianza diagonale in generale non succede."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si passa da $\beta = 1$ a $\beta = 12$ (modelli del laboratorio: ricostruzione 154.5 nat e KL 5.7 nat con $\beta = 1$; ricostruzione 174.0 nat e KL 1.65 nat con $\beta = 12$). Che cosa è successo?"
+  options={[
+    {
+      text: "Il KL è sceso e la ricostruzione è peggiorata: il modello ha scambiato qualità delle immagini con una mappa più vicina al prior.",
+      correct: true,
+      explanation: "Giusto: con $\\beta$ più grande il KL pesa di più nella loss e il modello lo riduce (da 5.7 a 1.65 nat) a spese della ricostruzione (da 154.5 a 174.0 nat). Le immagini diventano più sfocate."
+    },
+    {
+      text: "Il KL è salito e la ricostruzione è migliorata.",
+      explanation: "No: è il contrario. È con $\\beta$ piccolo che il KL può crescere e la ricostruzione resta buona (153.5 nat e KL 27.0 nat con $\\beta = 0.005$)."
+    },
+    {
+      text: "Sono scesi entrambi: il modello è semplicemente migliore.",
+      explanation: "No: la ricostruzione è salita da 154.5 a 174.0 nat, cioè è peggiorata."
+    },
+    {
+      text: "Non è cambiato nulla di rilevante: $\\beta$ cambia solo la scala della loss.",
+      explanation: "No: $\\beta$ cambia l'equilibrio tra i due termini, quindi il modello che si ottiene. Non è un semplice fattore di scala."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Il gradiente attraverso il campionamento">
+
+Un encoder dà, per una cifra, $\mu = -0.4$ e $\sigma = 0.5$ (una sola dimensione). Si estrae $\varepsilon = -2$ e si usa la funzione $f(z) = (z - 1)^2$ come stand-in della loss del decoder.
+
+**(a)** Calcola $z = \mu + \sigma\varepsilon$ e il valore $f(z)$.
+
+**(b)** Calcola $\partial f/\partial\mu$ e $\partial f/\partial\sigma$ con la regola della catena.
+
+**(c)** Fai un passo di discesa del gradiente con $\eta = 0.01$ su $\mu$ e $\sigma$ (stesso $\varepsilon$). Quanto valgono i nuovi $\mu$, $\sigma$, $z$ e $f(z)$?
+
+**(d)** Spiega in due frasi perché, se $z$ fosse estratto direttamente da $\mathcal{N}(\mu, \sigma^2)$ come numero casuale, non si potrebbe calcolare $\partial f/\partial\sigma$.
+
+<Hint>
+
+La derivata di $f$ rispetto a $z$ è $2(z - 1)$. Poi usa $\partial z/\partial\mu = 1$ e $\partial z/\partial\sigma = \varepsilon$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = -0.4 + 0.5\cdot(-2) = -1.4$ e $f(z) = (-1.4 - 1)^2 = 5.76$.
+
+**(b)** $df/dz = 2(z - 1) = 2\cdot(-2.4) = -4.8$. Poiché $z = \mu + \sigma\varepsilon$:
+
+$$
+\frac{\partial f}{\partial\mu} = \frac{df}{dz}\cdot 1 = -4.8, \qquad \frac{\partial f}{\partial\sigma} = \frac{df}{dz}\cdot\varepsilon = -4.8\cdot(-2) = 9.6
+$$
+
+**(c)** Il passo è $\mu \leftarrow \mu - \eta\,\partial f/\partial\mu$ e $\sigma\leftarrow\sigma - \eta\,\partial f/\partial\sigma$:
+
+$$
+\mu' = -0.4 - 0.01\cdot(-4.8) = -0.352, \qquad \sigma' = 0.5 - 0.01\cdot 9.6 = 0.404
+$$
+
+Con lo stesso $\varepsilon = -2$: $z' = -0.352 + 0.404\cdot(-2) = -1.16$ e $f(z') = (-2.16)^2 = 4.6656$. La loss è scesa da 5.76 a 4.67: il punto si è avvicinato a $z = 1$, il minimo di $f$. (Con un $\eta$ grande come 0.1 si otterrebbe $\sigma' = 0.5 - 0.96 < 0$: nelle implementazioni reali l'encoder produce $\ln\sigma^2$ per evitare varianze negative.)
+
+**(d)** Se $z$ è "il numero uscito da un generatore casuale con media $\mu$ e deviazione $\sigma$", per la backpropagation è una costante: nel calcolo non c'è nessuna formula che lo colleghi a $\mu$ e $\sigma$, quindi non esiste una derivata di $z$ rispetto a loro e la catena si interrompe. Con la riparametrizzazione il caso è tutto in $\varepsilon$, che non dipende dai parametri, e $z$ è una funzione ordinaria di $\mu$ e $\sigma$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il KL tra gaussiane, a mano">
+
+Il KL tra $\mathcal{N}(\mu, \sigma^2)$ e $\mathcal{N}(0, 1)$ vale $\tfrac12(\mu^2 + \sigma^2 - 1 - \ln\sigma^2)$ (in nat, con $\ln$ naturale).
+
+**(a)** Calcolalo per $\mu = 2$, $\sigma = 1$.
+
+**(b)** Calcolalo per $\mu = 0$, $\sigma = 0.1$ (la nuvola è molto stretta).
+
+**(c)** Un encoder a due dimensioni dà $\boldsymbol{\mu} = (0.5, -1)$ e $\boldsymbol{\sigma} = (0.5, 2)$. Calcola il KL totale.
+
+**(d)** Che cosa ti dicono (a) e (b) sul tipo di nuvole che il termine KL penalizza?
+
+<Hint>
+
+Per (b) servono $\ln(0.1^2) = \ln 0.01 = -4.605$. Per (c) calcola le due dimensioni separatamente e somma.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\tfrac12(2^2 + 1 - 1 - \ln 1) = \tfrac12(4) = 2.0$ nat. La nuvola ha la larghezza giusta ma il centro è lontano dall'origine.
+
+**(b)** $\tfrac12(0 + 0.01 - 1 - \ln 0.01) = \tfrac12(0.01 - 1 + 4.605) = \tfrac12(3.615) = 1.808$ nat. Il centro è giusto, ma la nuvola è troppo stretta.
+
+**(c)** Prima dimensione: $\tfrac12(0.25 + 0.25 - 1 - \ln 0.25) = \tfrac12(-0.5 + 1.386) = 0.443$. Seconda: $\tfrac12(1 + 4 - 1 - \ln 4) = \tfrac12(4 - 1.386) = 1.307$. Totale $0.443 + 1.307 = 1.75$ nat. (I due logaritmi si compensano: $\ln 0.25 = -\ln 4$, quindi il totale è $\tfrac12(-0.5 + 4) = 1.75$ esatto.)
+
+**(d)** Il KL penalizza due difetti: centri lontani dall'origine ($\mu^2$ grande) e larghezze diverse da 1, sia troppo piccole (a (b) costa 1.81) sia troppo grandi (per $\sigma = 2$ costa $\tfrac12(4 - 1 - \ln 4) = 0.807$). Il costo cresce senza limite sia per $\sigma\to 0$ (per via di $-\ln\sigma^2$) sia per $\sigma\to\infty$ (per via di $\sigma^2$): è la ragione per cui il VAE non può ridurre $\sigma$ a zero come farebbe un autoencoder.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Che cosa minimizza il β-VAE">
+
+Per il modello del laboratorio con $\beta = 12$ la ricostruzione costa in media 174.0 nat e il KL 1.65 nat.
+
+**(a)** Calcola il valore della loss che il modello minimizza, $\text{ricostruzione} + \beta\,D_{\mathrm{KL}}$.
+
+**(b)** Calcola il $-\mathrm{ELBO}$ (cioè con $\beta = 1$).
+
+**(c)** Il modello con $\beta = 1$ ha ricostruzione 154.5 nat e KL 5.7 nat. Calcola il suo $-\mathrm{ELBO}$ e dì quale dei due modelli è migliore come modello di probabilità, motivando.
+
+<Hint>
+
+La stessa coppia (ricostruzione, KL) dà due numeri diversi a seconda di $\beta$. Il confronto tra modelli si fa con il $-\mathrm{ELBO}$ ($\beta = 1$).
+
+</Hint>
+
+<Solution>
+
+**(a)** $174.0 + 12\cdot 1.65 = 174.0 + 19.8 = 193.8$ nat.
+
+**(b)** $-\mathrm{ELBO} = 174.0 + 1.65 = 175.65$ nat, che nel laboratorio, con i valori non arrotondati, è 175.7.
+
+**(c)** $-\mathrm{ELBO} = 154.5 + 5.7 = 160.2$ nat. Il modello con $\beta = 1$ è migliore come modello di probabilità: ha un $-\mathrm{ELBO}$ più basso (160.2 contro 175.7), cioè un limite inferiore di $\ln p(\mathbf{x})$ più alto. Il KL più basso del modello con $\beta = 12$ non è un vantaggio: l'ha ottenuto rinunciando a 19.5 nat di ricostruzione, molto più dei 4 nat di KL risparmiati. Il modello a $\beta = 12$ può comunque avere altri pregi (come una mappa più compatta), ma non una ricostruzione migliore.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Riparametrizzazione e KL gaussiano" starter={starter} solution={solution} tests={tests}>
+
+Scrivi in Python puro (solo il modulo `math`, niente NumPy) le due funzioni del VAE.
+
+`reparameterize(mu, sigma, eps)` restituisce la lista $\mathbf{z}$ con $z_i = \mu_i + \sigma_i\varepsilon_i$ per ogni dimensione. `kl_gaussian(mu, sigma)` restituisce il KL in nat tra $\mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\sigma}^2)$ (varianze diagonali) e $\mathcal{N}(\mathbf{0}, \mathbf{I})$, cioè la somma sulle dimensioni di $\tfrac12(\mu_i^2 + \sigma_i^2 - 1 - \ln\sigma_i^2)$.
+
+Il ciclo di `kl_gaussian` è già impostato: devi scrivere la riga che aggiunge il termine di una dimensione. Premi *Esegui* per vedere due valori di prova (per $\mu = 1$, $\sigma = 0.5$ il KL vale 0.818) e *Verifica* per lanciare i test. I test controllano la formula e rifiutano le dimenticanze tipiche: il fattore $\tfrac12$, $\sigma$ al posto di $\sigma^2$, $\ln\sigma$ al posto di $\ln\sigma^2$, la media invece della somma sulle dimensioni.
+
+</CodeExercise>
+
+</ExerciseGroup>
