@@ -1,0 +1,335 @@
+import kvStarter from './code/kvcache.starter.py?raw';
+import kvSolution from './code/kvcache.solution.py?raw';
+import kvTests from './code/kvcache.tests.py?raw';
+import qStarter from './code/quant.starter.py?raw';
+import qSolution from './code/quant.solution.py?raw';
+import qTests from './code/quant.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="La KV cache conserva le chiavi e i valori dei token già elaborati, ma non le loro query. Perché?"
+  options={[
+    {
+      text: "Perché la query del token $j$ serve soltanto al passo $j$, per calcolare la sua uscita; i token successivi hanno bisogno della chiave e del valore di $j$, non della sua query.",
+      correct: true,
+      explanation: "Giusto: nell'attenzione mascherata il token $i$ confronta la propria query con le chiavi di tutti i $j\\le i$ e media i loro valori. La query di un token passato non viene mai più usata."
+    },
+    {
+      text: "Perché le query sono uguali per tutti i token, quindi ne basta una.",
+      explanation: "No: la query $\\mathbf{q}_i=\\mathbf{x}_i\\mathbf{W}_Q$ dipende dal token $i$, come la chiave e il valore. Semplicemente, dopo il passo $i$ non serve più."
+    },
+    {
+      text: "Perché le query occupano molta più memoria di chiavi e valori.",
+      explanation: "No: hanno la stessa dimensione $d_k$ per testa. Anzi, con GQA le teste di query sono più numerose di quelle di chiavi e valori; il motivo per non conservarle è che non servono."
+    },
+    {
+      text: "Perché con la maschera causale le query dei token passati cambiano a ogni passo.",
+      explanation: "No: è il contrario. Con la maschera causale chiavi e valori dei token passati non cambiano mai, ed è proprio per questo che si possono conservare."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si raddoppia la lunghezza del contesto $n$ e si raddoppia anche il batch $B$. Che cosa succede alla KV cache, a parità di tutto il resto?"
+  options={[
+    {
+      text: "Raddoppia.",
+      explanation: "Raddoppierebbe se cambiasse uno solo dei due: la formula $2\\,L\\,h_{kv}\\,d_k\\,n\\,B\\,c$ è lineare in $n$ e lineare in $B$, ma i fattori si moltiplicano."
+    },
+    {
+      text: "Diventa quattro volte più grande.",
+      correct: true,
+      explanation: "Giusto: $n\\to 2n$ e $B\\to 2B$ moltiplicano la cache per $2\\cdot 2=4$. Per esempio il 7B a 4096 token e batch 1 pesa 2 GiB, a 8192 token e batch 2 pesa 8 GiB."
+    },
+    {
+      text: "Diventa otto volte più grande, perché la cache cresce come $n^2$.",
+      explanation: "No: è il *lavoro* senza cache a crescere come $n^2$ (o $n^3$ per i punteggi). La memoria della cache è lineare in $n$."
+    },
+    {
+      text: "Resta uguale, perché dipende solo dall'architettura del modello.",
+      explanation: "No: dipende dall'architettura ($L$, $h_{kv}$, $d_k$) *e* dai dati serviti ($n$, $B$) e dalla precisione ($c$)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali interventi riducono la memoria occupata dalla KV cache di una sequenza? Seleziona tutte le risposte corrette."
+  options={[
+    {
+      text: "Passare dall'attenzione multi-testa alla GQA con meno teste di chiavi e valori.",
+      correct: true,
+      explanation: "Corretto: la cache è proporzionale a $h_{kv}$. Con 8 teste K/V invece di 64, per esempio, diventa 8 volte più piccola."
+    },
+    {
+      text: "Conservare la cache a 8 bit invece che a 16.",
+      correct: true,
+      explanation: "Corretto: $c$ passa da 2 a 1 byte per valore e la cache si dimezza."
+    },
+    {
+      text: "Ridurre la lunghezza massima del contesto.",
+      correct: true,
+      explanation: "Corretto: la cache è lineare in $n$."
+    },
+    {
+      text: "Quantizzare a 4 bit i pesi del modello.",
+      explanation: "No: riduce la memoria dei pesi, non quella della cache, che si conserva con la propria precisione (a meno di quantizzare anche quella)."
+    },
+    {
+      text: "Applicare LoRA al modello.",
+      explanation: "No: LoRA cambia quali parametri si addestrano, non $L$, $h_{kv}$, $d_k$, $n$, $B$ o $c$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In LoRA la matrice $\mathbf{B}$ si inizializza a zero e $\mathbf{A}$ con numeri casuali. Qual è la conseguenza?"
+  options={[
+    {
+      text: "$\\Delta\\mathbf{W}=\\mathbf{B}\\mathbf{A}=\\mathbf{0}$ all'inizio, quindi il modello parte esattamente da quello preaddestrato; e il gradiente di $\\mathbf{B}$, che vale $\\mathbf{G}\\mathbf{A}^{\\top}$, non è nullo, quindi l'addestramento parte.",
+      correct: true,
+      explanation: "Giusto: se $\\mathbf{B}=\\mathbf{0}$ il gradiente rispetto ad $\\mathbf{A}$ ($\\mathbf{B}^{\\top}\\mathbf{G}$) è zero al primo passo, ma quello rispetto a $\\mathbf{B}$ no; dopo il primo aggiornamento si muovono entrambe."
+    },
+    {
+      text: "Il rango dell'aggiornamento è zero per tutto l'addestramento.",
+      explanation: "No: dopo il primo passo $\\mathbf{B}$ non è più nulla e $\\Delta\\mathbf{W}$ può avere rango fino a $r$."
+    },
+    {
+      text: "Inizializzando a zero *entrambe* le matrici l'addestramento funzionerebbe lo stesso.",
+      explanation: "No: con $\\mathbf{A}=\\mathbf{B}=\\mathbf{0}$ entrambi i gradienti ($\\mathbf{G}\\mathbf{A}^{\\top}$ e $\\mathbf{B}^{\\top}\\mathbf{G}$) sono nulli e nulla si muove mai."
+    },
+    {
+      text: "Serve a ridurre il numero di parametri addestrati.",
+      explanation: "No: il numero di parametri è $r\\,(d_{\\text{out}}+d_{\\text{in}})$ qualunque sia l'inizializzazione."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Un tensore ha 1000 pesi tra $-0.05$ e $0.05$ e un solo outlier che vale $2.0$. Lo quantizzi a 8 bit con un'unica scala absmax. Quali affermazioni sono corrette?"
+  options={[
+    {
+      text: "La scala vale circa $2.0/127\\approx 0.0157$ e i pesi normali usano solo circa 7 livelli (da $-3$ a $3$).",
+      correct: true,
+      explanation: "Corretto: $0.05/0.0157\\approx 3.2$, quindi i pesi normali cadono sui livelli $-3,\\dots,3$ su 255 disponibili."
+    },
+    {
+      text: "Senza l'outlier la scala sarebbe circa 40 volte più piccola.",
+      correct: true,
+      explanation: "Corretto: il massimo passerebbe da $2.0$ a $0.05$, cioè un fattore $2.0/0.05=40$."
+    },
+    {
+      text: "Quantizzare per gruppi di 64 pesi lascia una scala piccola ai gruppi che non contengono l'outlier.",
+      correct: true,
+      explanation: "Corretto: ogni gruppo ha il proprio massimo; solo quello con l'outlier ha una scala grande."
+    },
+    {
+      text: "L'errore sui pesi normali è lo stesso con o senza l'outlier.",
+      explanation: "No: l'errore di arrotondamento di ogni peso è al più $s/2$ e $s$ è decisa dal massimo, quindi l'outlier lo moltiplica per circa 40."
+    },
+    {
+      text: "Usare la media dei valori assoluti come scala risolve il problema.",
+      explanation: "No: la media sarebbe molto più piccola del massimo e l'outlier uscirebbe dall'intervallo, dovendo essere tagliato a $127\\,s$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Mixtral 8x7B ha circa 47 miliardi di parametri totali e circa 13 miliardi di parametri attivi (Jiang et al., 2024). Che cosa significa «attivi»?"
+  options={[
+    {
+      text: "I parametri usati nei calcoli di un singolo token: i pesi condivisi (attenzione, embedding) più i 2 esperti scelti in ogni strato.",
+      correct: true,
+      explanation: "Giusto: per ogni token il router sceglie 2 esperti su 8 in ogni strato, quindi si calcolano soltanto quelli. Il calcolo per token è quello di un modello di circa 13 miliardi di parametri."
+    },
+    {
+      text: "I parametri che vengono aggiornati durante l'addestramento.",
+      explanation: "No: nell'addestramento di un MoE tutti gli esperti ricevono gradiente (ciascuno sui token che gli sono assegnati)."
+    },
+    {
+      text: "I parametri che bisogna tenere in memoria durante l'inferenza.",
+      explanation: "No: in memoria vanno tenuti *tutti* i 47 miliardi, perché il token successivo può scegliere esperti diversi."
+    },
+    {
+      text: "I 13 miliardi di parametri più importanti: gli altri vengono eliminati dopo l'addestramento.",
+      explanation: "No: nessun parametro viene eliminato; cambia solo quali si usano per ogni token."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In uno strato MoE ogni esperto ha capacità 12, ma un esperto riceve 22 token. Che cosa succede ai 10 token in eccesso?"
+  options={[
+    {
+      text: "Non sono elaborati da quell'esperto in quello strato: passano solo dalla connessione residua.",
+      correct: true,
+      explanation: "Giusto: sono i token *scartati* (*dropped*). Un fattore di capacità più alto ne scarta meno, ma riserva più posti vuoti, e la perdita di bilanciamento serve a evitare lo squilibrio."
+    },
+    {
+      text: "Vengono inviati automaticamente all'esperto meno carico.",
+      explanation: "No: il router li ha assegnati a quell'esperto; la capacità non li riassegna (in Switch Transformer i token in eccesso non vengono elaborati)."
+    },
+    {
+      text: "L'esperto li elabora tutti 22, ma più lentamente.",
+      explanation: "No: la capacità fissa la dimensione dei calcoli proprio per evitare che un esperto rallenti tutti gli altri."
+    },
+    {
+      text: "L'addestramento si ferma e deve ricominciare.",
+      explanation: "No: lo scarto è una perdita di qualità sui singoli token, non un errore."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Quanto pesa la KV cache?">
+
+Prendi Llama 2 70B: $L=80$ strati, $d=8192$, $h=64$ teste di query, $h_{kv}=8$ teste di chiavi e valori. Il contesto è di $n=2048$ token, il batch $B=4$ sequenze, la cache è conservata a 16 bit (2 byte per valore).
+
+**(a)** Quanti valori si conservano per ogni token, in tutti gli strati? E quanti byte?
+
+**(b)** Quanti byte e quanti GiB pesa la cache? Ricorda che $1\ \text{GiB}=2^{30}$ byte.
+
+**(c)** Quanto peserebbe con 64 teste di chiavi e valori (attenzione multi-testa)? Di quanto la riduce la GQA?
+
+**(d)** Quanto pesa se la cache è a 8 bit?
+
+<Hint>
+
+Prima $d_k=d/h$. Poi, per ogni token e ogni strato, si conservano $h_{kv}$ vettori di dimensione $d_k$ per le chiavi *e* altrettanti per i valori.
+
+</Hint>
+
+<Solution>
+
+**(a)** Intanto $d_k=8192/64=128$. Per ogni token e ogni strato: $2\cdot h_{kv}\cdot d_k=2\cdot 8\cdot 128=2048$ valori. In 80 strati: $80\cdot 2048=163\,840$ valori, che a 2 byte sono $327\,680$ byte.
+
+**(b)** Moltiplico per i token e per il batch:
+
+$$
+M_{\text{KV}}=327\,680\cdot 2048\cdot 4=2\,684\,354\,560\ \text{byte}
+$$
+
+Dividendo per $2^{30}=1\,073\,741\,824$ si ottiene $2.5$ GiB. (Controllo: $2\cdot 80\cdot 8\cdot 128\cdot 2048\cdot 4\cdot 2=2\,684\,354\,560$.)
+
+**(c)** Con $h_{kv}=64$ i valori per token sono $2\cdot 64\cdot 128\cdot 80=1\,310\,720$, cioè 8 volte di più, quindi la cache pesa $8\cdot 2.5=20$ GiB. La GQA con 8 teste K/V la riduce di un fattore $h/h_{kv}=64/8=8$.
+
+**(d)** A 8 bit $c=1$ invece di $2$: la cache si dimezza, $1.25$ GiB.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="LoRA su una matrice 4096 × 4096">
+
+Una matrice dei pesi $\mathbf{W}_0$ ha dimensione $4096\times 4096$.
+
+**(a)** Quanti parametri addestra il fine-tuning completo di questa matrice?
+
+**(b)** Quanti ne addestra LoRA con rango $r=8$, cioè $\Delta\mathbf{W}=\mathbf{B}\mathbf{A}$? Che frazione sono dei parametri della matrice?
+
+**(c)** Un aggiornamento $\Delta\mathbf{W}$ ha valori singolari $5,\ 3,\ 1$ (tutti gli altri sono zero). Qual è l'errore relativo (in norma di Frobenius) della sua migliore approssimazione di rango 1? E di rango 2?
+
+<Hint>
+
+Per (b): $\mathbf{B}$ è $4096\times 8$ e $\mathbf{A}$ è $8\times 4096$. Per (c): l'errore quadratico della SVD troncata è la somma dei quadrati dei valori singolari scartati.
+
+</Hint>
+
+<Solution>
+
+**(a)** $4096\cdot 4096=16\,777\,216$ parametri.
+
+**(b)** $\mathbf{B}$ ha $4096\cdot 8=32\,768$ elementi e $\mathbf{A}$ ne ha altrettanti: in tutto $r\,(d_{\text{out}}+d_{\text{in}})=8\cdot 8192=65\,536$ parametri. La frazione è $65\,536/16\,777\,216=1/256\approx 0.39\%$ (in generale $2r/d=16/4096$).
+
+**(c)** L'energia totale è $\sum_i\sigma_i^2=25+9+1=35$. Con rango 1 si scartano $3$ e $1$: errore quadratico $9+1=10$, errore relativo $\sqrt{10/35}=\sqrt{0.2857}\approx 0.535$ (circa il $53\%$). Con rango 2 si scarta solo $1$: $\sqrt{1/35}\approx 0.169$ (circa il $17\%$). L'approssimazione di rango 3 è esatta.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quantizzazione int8 a mano">
+
+Quantizza il vettore $\mathbf{x}=(0.9,\ -0.35,\ 0.12,\ -1.6)$ a 8 bit con la quantizzazione simmetrica absmax.
+
+**(a)** Calcola la scala $s$ e gli interi $q_i$.
+
+**(b)** Ricostruisci i valori $\hat{x}_i=s\,q_i$ e calcola l'errore $|x_i-\hat{x}_i|$ di ciascuno. Sono tutti sotto $s/2$?
+
+**(c)** Ripeti con 4 bit: scala, interi, errore massimo.
+
+<Hint>
+
+Con $b$ bit l'intero più grande è $q_{\max}=2^{b-1}-1$ ($127$ per $b=8$, $7$ per $b=4$) e la scala porta $\max|x_i|$ proprio su $q_{\max}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il massimo in valore assoluto è $1.6$, quindi $s=1.6/127\approx 0.012598$. I quozienti $x_i/s$ sono $71.44,\ -27.78,\ 9.525,\ -127$ e, arrotondati,
+
+$$
+q=(71,\ -28,\ 10,\ -127)
+$$
+
+**(b)** I valori ricostruiti sono $\hat{\mathbf{x}}=(0.8945,\ -0.3528,\ 0.1260,\ -1.6)$ e gli errori $0.0055,\ 0.0028,\ 0.0060,\ 0$. Il limite è $s/2\approx 0.0063$: tutti gli errori sono sotto.
+
+**(c)** Con 4 bit $q_{\max}=7$ e $s=1.6/7\approx 0.2286$. I quozienti sono $3.94,\ -1.53,\ 0.525,\ -7$, quindi $q=(4,\ -2,\ 1,\ -7)$ e $\hat{\mathbf{x}}=(0.9143,\ -0.4571,\ 0.2286,\ -1.6)$. Gli errori sono $0.0143,\ 0.1071,\ 0.1086,\ 0$; il massimo ($0.1086$) è sotto $s/2\approx 0.114$ ma è circa 18 volte quello a 8 bit: ogni bit in meno raddoppia più o meno la scala.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Parametri attivi di uno strato MoE">
+
+Uno strato Mixture of Experts ha $E=8$ esperti, ciascuno un blocco SwiGLU con tre matrici $d\times d_{\text{ff}}$, con $d=4096$ e $d_{\text{ff}}=14336$ (la configurazione di Mixtral 8x7B). Il router sceglie $k=2$ esperti per token.
+
+**(a)** Quanti parametri ha un esperto? Quanti hanno gli esperti dello strato in tutto, e quanti sono attivi per un token? Che frazione?
+
+**(b)** Un batch ha $n=64$ token e la capacità è calcolata con $\gamma=1.25$: quanti posti ha ogni esperto, $C=\lceil\gamma\,k\,n/E\rceil$?
+
+**(c)** Con $E=4$ esperti il router dà le frazioni di assegnazioni $\mathbf{f}=(0.4,\ 0.3,\ 0.2,\ 0.1)$ e le probabilità medie $\mathbf{P}=(0.35,\ 0.35,\ 0.2,\ 0.1)$. Quanto valgono $E\sum_i f_iP_i$ e la perdita $\mathcal{L}_{\text{aux}}$ con $\alpha=0.01$?
+
+<Hint>
+
+Per (c): calcola prima $\sum_i f_iP_i$ moltiplicando le componenti a due a due.
+
+</Hint>
+
+<Solution>
+
+**(a)** Un esperto ha $3\cdot 4096\cdot 14336=176\,160\,768$ parametri. Gli otto esperti dello strato: $8\cdot 176\,160\,768=1\,409\,286\,144$. Per un token ne sono attivi due: $2\cdot 176\,160\,768=352\,321\,536$. La frazione è $k/E=2/8=1/4$.
+
+**(b)** $C=\lceil 1.25\cdot 2\cdot 64/8\rceil=\lceil 20\rceil=20$ posti per esperto (il carico ideale è $2\cdot 64/8=16$ assegnazioni per esperto).
+
+**(c)** $\sum_i f_iP_i=0.4\cdot 0.35+0.3\cdot 0.35+0.2\cdot 0.2+0.1\cdot 0.1=0.14+0.105+0.04+0.01=0.295$. Allora $E\sum_i f_iP_i=4\cdot 0.295=1.18$ e $\mathcal{L}_{\text{aux}}=0.01\cdot 1.18=0.0118$. Il minimo possibile ($f_i=P_i=1/4$) è $1$, cioè $\mathcal{L}_{\text{aux}}=0.01$: il carico è un po' squilibrato.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="La memoria della KV cache" starter={kvStarter} solution={kvSolution} tests={kvTests}>
+
+Scrivi la funzione `kv_cache_bytes(layers, n_heads, n_kv_heads, d_model, tokens, batch=1, bytes_per_value=2)` che restituisce i **byte** della KV cache: $2\cdot L\cdot h_{kv}\cdot d_k\cdot n\cdot B\cdot c$, con $d_k=d/h$. Il 2 è per le chiavi e i valori; conta le teste di chiavi e valori, non quelle di query.
+
+Premi *Esegui* per vedere i GiB di Llama 2 7B con 4096 token (devono essere 2) e *Verifica* per i test. Poi prova la configurazione di Llama 2 70B: `kv_cache_bytes(80, 64, 8, 8192, 4096)` e confrontala con `kv_cache_bytes(80, 64, 64, 8192, 4096)`.
+
+</CodeExercise>
+
+<CodeExercise title="Quantizzazione absmax" starter={qStarter} solution={qSolution} tests={qTests}>
+
+Scrivi `absmax_quantize(values, bits)`, che restituisce la coppia `(ints, scale)`: la scala è il massimo valore assoluto diviso per l'intero più grande $2^{b-1}-1$, e gli interi sono i valori divisi per la scala e arrotondati, nell'intervallo da $-(2^{b-1}-1)$ a $2^{b-1}-1$. Se tutti i valori sono 0 la scala è 1.0. La funzione `dequantize` è già scritta.
+
+Premi *Esegui* per vedere il vettore dell'esempio a mano, poi *Verifica*. Prova anche a cambiare `bits` da 8 a 4 e a mettere un outlier nel vettore: che cosa succede agli interi dei valori piccoli?
+
+</CodeExercise>
+
+</ExerciseGroup>

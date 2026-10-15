@@ -1,0 +1,256 @@
+## Intuition
+
+A language model is trained once and used billions of times. Every time it generates a token you pay three costs: the **weights** must fit in memory, they must be **multiplied** (compute) and, as the sentence grows, you must remember what has already been read. In lesson 7.4 you counted the parameters of a Transformer block; here the question is how much it costs to run one and how to spend less without starting over.
+
+The four ideas of the lesson attack different costs:
+
+- the **KV cache** (*key–value cache*) trades memory for time: the keys and values of the tokens already generated never change, so they are computed once and kept;
+- **quantization** reduces memory, and memory traffic, by writing every number with fewer bits;
+- **LoRA** (*low-rank adaptation*) reduces the cost of adapting a model: instead of retraining all the weights you train a low-rank correction;
+- the **Mixture of Experts** (MoE) increases the parameters without increasing the compute per token: each token goes through only a few "experts".
+
+In the preview at the top of the page move the slider: the curve that rises like a parabola is the total work (rows of keys and values computed) when every step starts again from scratch, the straight line is the work when the cache is used. The rest of the lesson explains *how much* memory that cache costs, *how* to shrink it, and then the other three ideas. The lab has one level per technique: KV cache (easy), LoRA and quantization (medium), Mixture of Experts (hard).
+
+<Callout type="notation">
+
+- As in 7.1: $n$ is the number of tokens of the context, $d=d_{\text{model}}$ the size of the vectors, $d_k=d/h$ the size of one head (7.2), $h$ the number of *query* heads, $L$ the number of blocks (7.4). The index $i$ numbers the token being generated. The symbol $T$ of 7.5 (temperature) does not appear.
+- $h_{kv}$ is the number of key/value heads ($h_{kv}=h$ in the multi-head attention of 7.2); $B$ is the **batch** (the sequences served together); $c$ is the number of bytes of one stored value (2 for 16 bits). $N$ is the number of parameters without embeddings, $N\approx 12Ld^2$ (7.4). One GiB is $2^{30}$ bytes.
+- Quantization: $b$ is the number of bits, $s>0$ the **scale factor**, $q$ the integer and $\hat{x}=s\,q$ the reconstructed value; $g$ is the size of a group.
+- LoRA: $\mathbf{W}_0\in\mathbb{R}^{d_{\text{out}}\times d_{\text{in}}}$ is the frozen matrix (Hu et al. write $d\times k$; here $k$ is needed for the MoE), $\mathbf{B}\in\mathbb{R}^{d_{\text{out}}\times r}$ and $\mathbf{A}\in\mathbb{R}^{r\times d_{\text{in}}}$ the two factors, $r$ the **rank**, $\Delta\mathbf{W}=\mathbf{B}\mathbf{A}$.
+- MoE: $E$ is the number of experts, $k$ how many of them each token uses (here $k$ is *top-k* as in 7.5, but over experts rather than over the vocabulary), $\mathbf{W}_g$ the router. $f_i$ and $P_i$ are the share of tokens and the mean probability of expert $i$. In this lesson $\alpha$ is a coefficient of Hu et al. (LoRA) or of Fedus et al. (MoE) and has nothing to do with the attention weights $\alpha_{ij}$ of 7.1; $\mathcal{L}$ is the training loss (lesson 2.1) and $\boldsymbol{\theta}$ the parameters.
+
+</Callout>
+
+## Formalization
+
+### Where the cost goes
+
+With $N\approx 12Ld^2$ parameters (without embeddings, lesson 7.4), a forward pass for one token costs about $2N$ operations (the factor 2 comes from the multiply-accumulate of matrix products), plus a term that depends on the context (Kaplan et al., 2020):
+
+$$
+C_{\text{fwd}}\approx 2N+2L\,n\,d
+$$
+
+For GPT-3 ($N\approx 1.74\cdot 10^{11}$, lesson 7.4) that is about $3.5\cdot 10^{11}$ operations per token. The second term, the context one, is a small fraction of the total when $d>n/12$ (Kaplan et al.); but attention has a score matrix $\mathbf{A}$ of $n^2$ entries (lesson 7.1), so on long sequences the cost grows like $n^2$. For generation, moreover, the bottleneck is often not compute but **memory**: at every step all the weights and all the keys and values generated so far must be read from memory (Shazeer, 2019; Pope et al., 2022). Fewer bytes to read means faster generation too. A single pointer to FlashAttention (Dao et al., 2022), which is not the topic of this lesson: it computes the same exact attention, but reorganizes the reads and writes to memory (it is "IO-aware"), so it needs less memory and less time without approximating anything.
+
+### The KV cache
+
+When the model generates the token at position $i$, masked attention (lesson 7.4) computes
+
+$$
+\mathbf{o}_i=\sum_{j\le i}\alpha_{ij}\,\mathbf{v}_j,\qquad \alpha_{ij}=\operatorname{softmax}_j\!\left(\frac{\mathbf{q}_i^{\top}\mathbf{k}_j}{\sqrt{d_k}}\right)
+$$
+
+It needs the query $\mathbf{q}_i$ of the new token and the keys and values $\mathbf{k}_j,\mathbf{v}_j$ of *all* the tokens $j\le i$. Because of the causal mask, $\mathbf{k}_j$ and $\mathbf{v}_j$ in every layer depend only on the tokens up to $j$: when token $i$ arrives they no longer change. They are computed once and kept. This is the **KV cache**. At each step one new row of $\mathbf{K}$ and one of $\mathbf{V}$ per layer is computed and appended to the cache. The queries, instead, are not kept: the query of token $j$ is only needed at step $j$.
+
+Generation therefore has two phases. In the *prefill* the prompt is processed all at once and the cache is filled. In *decoding* one token at a time is generated, reading the cache and appending a row. The cache takes
+
+$$
+M_{\text{KV}}=2\cdot L\cdot h_{kv}\cdot d_k\cdot n\cdot B\cdot c\quad\text{bytes}
+$$
+
+The 2 is for keys *and* values; for every token and every layer $h_{kv}$ vectors of size $d_k$ are kept for each of the two. With the multi-head attention of 7.2, $h_{kv}=h$, so $h_{kv}d_k=d$ and $M_{\text{KV}}=2LdnBc$. The cache grows **linearly** with the context $n$ and with the batch $B$.
+
+### Sharing heads: MQA and GQA
+
+The factor you can change without touching the rest is $h_{kv}$. In **multi-query attention** (MQA, Shazeer, 2019) all $h$ query heads share a single key/value head ($h_{kv}=1$); in **grouped-query attention** (GQA, Ainslie et al., 2023) the $h$ query heads are split into $h_{kv}$ groups, with $1<h_{kv}<h$, and each group shares one K/V head. The cache is divided by $h/h_{kv}$. Ainslie and colleagues also show how to convert an already trained multi-head model using about 5% of the original pre-training compute. Llama 2 70B uses GQA with 8 K/V heads for 64 query heads (Touvron et al., 2023): its cache is 8 times smaller than it would be with multi-head attention. The same paper reports that GQA is comparable to multi-head attention on most tasks and better than MQA on average. The price is that the projection matrices of keys and values also become smaller: it is an architecture change, not a trick to apply afterwards.
+
+<Callout type="insight">
+
+The cache is not a detail: for a model like Llama 2 7B, with a 4096-token context and a batch of 32 sequences, it is 64 GiB, about five times the weights (computation in the Derivation). That is why reducing $h_{kv}$ and quantizing the cache matter as much as quantizing the weights.
+
+</Callout>
+
+### Quantization
+
+To quantize is to replace floating-point numbers with integers of a few bits plus a scale factor. The simplest form is **symmetric absolute-maximum** quantization (*absmax*): the scale maps the largest absolute value onto the largest representable integer,
+
+$$
+s=\frac{\max_i|x_i|}{2^{b-1}-1},\qquad q_i=\operatorname{clip}\!\big(\operatorname{round}(x_i/s),\,-(2^{b-1}-1),\,2^{b-1}-1\big),\qquad \hat{x}_i=s\,q_i
+$$
+
+With $b=8$ the integers go from $-127$ to $127$, with $b=4$ from $-7$ to $7$ (the value $-2^{b-1}$ is left unused, so the range is symmetric and zero is exact). **Zero-point** (or asymmetric) quantization instead uses the unsigned integer $0,\dots,2^b-1$ and shifts the range:
+
+$$
+s=\frac{x_{\max}-x_{\min}}{2^b-1},\qquad z=\operatorname{round}\!\left(-\frac{x_{\min}}{s}\right),\qquad q=\operatorname{clip}\!\big(\operatorname{round}(x/s)+z,\,0,\,2^b-1\big),\qquad \hat{x}=s\,(q-z)
+$$
+
+It suits values with a non-symmetric range, such as activations after a ReLU (lesson 1.2). The **granularity** says how many numbers share a scale: one for the whole tensor, one per channel (for example each row of $\mathbf{W}$), or one per **group** of $g$ consecutive weights. More scales means more precision, but also more numbers to store: if each scale takes 16 bits, a $b$-bit weight costs on average $b+16/g$ bits. With $b=4$ and $g=64$ that is $4.25$ bits.
+
+Quantizing large models has a specific difficulty: **outliers**. Dettmers and colleagues (2022) observe that in models of at least 6.7 billion parameters systematic features appear, in all layers, with a much larger magnitude than the others; with a single scale for the whole tensor they ruin the precision, that is, the scale is decided by a few huge values and all the others land on very few levels. Their LLM.int8() method quantizes almost everything to 8 bits with separate scales for each inner product and isolates the anomalous dimensions in a 16-bit multiplication; more than 99.9% of the values stay in 8 bits and a 175-billion-parameter model can be used with no loss of quality, with the memory halved. At 4 bits: QLoRA (Dettmers et al., 2023) keeps a 4-bit quantized model frozen, in a format designed for normally distributed weights (NormalFloat, NF4), also quantizes the scale constants (*double quantization*) and trains LoRA adapters on top of it: a 65-billion-parameter model can be fine-tuned on a single 48 GB GPU. Finally, quantization can be done after training (*post-training quantization*) or simulated during training (*quantization-aware training*).
+
+### LoRA
+
+Full **fine-tuning** updates all the weights $\mathbf{W}_0$ of a pretrained model: for a large model, every adapted version is a huge copy. LoRA (Hu et al., 2021) freezes $\mathbf{W}_0$ and learns only an update $\Delta\mathbf{W}$ constrained to have low **rank**. The rank of a matrix is the smallest number of outer products $\mathbf{u}\mathbf{v}^{\top}$ whose sum rebuilds it; a rank-$r$ matrix is therefore written as the product of two thin matrices:
+
+$$
+\Delta\mathbf{W}=\mathbf{B}\mathbf{A},\qquad \mathbf{B}\in\mathbb{R}^{d_{\text{out}}\times r},\quad \mathbf{A}\in\mathbb{R}^{r\times d_{\text{in}}},\qquad \mathbf{h}=\mathbf{W}_0\mathbf{x}+\frac{\alpha}{r}\,\mathbf{B}\mathbf{A}\mathbf{x}
+$$
+
+Only $\mathbf{B}$ and $\mathbf{A}$ are trained: $r\,(d_{\text{out}}+d_{\text{in}})$ parameters instead of $d_{\text{out}}\,d_{\text{in}}$. Hu and colleagues initialize $\mathbf{A}$ with random Gaussian numbers and $\mathbf{B}$ to zero, so $\Delta\mathbf{W}=\mathbf{0}$ at the start and the model begins exactly as the pretrained one; the factor $\alpha/r$ (with $\alpha$ constant in $r$) reduces the need to retune hyperparameters when $r$ changes. In the paper the update concerns the attention matrices and the MLP blocks stay frozen. As in any training, the parameters $\boldsymbol{\theta}=(\mathbf{A},\mathbf{B})$ are updated with gradient descent (lesson 2.2): the optimizer states for the frozen weights are not needed, and Hu and colleagues report a training memory saving of up to two thirds when $r\ll d$. After training you can compute $\mathbf{W}=\mathbf{W}_0+\tfrac{\alpha}{r}\mathbf{B}\mathbf{A}$ and use a single matrix: no extra cost at inference. On the 175-billion-parameter GPT-3, compared with full fine-tuning with Adam, they reduce the trainable parameters by 10,000 times and the GPU memory by 3 times.
+
+<Callout type="mistake">
+
+**Each technique reduces one thing only.** LoRA reduces the parameters that are *trained*, not those of the model: the matrix $\mathbf{W}_0$ stays whole. Quantizing the weights reduces the bytes of the weights, not the KV cache, which depends on $L$, $h_{kv}$, $d_k$, $n$, $B$ and on the precision at which it is stored. An MoE reduces the compute per token, not the memory of the weights.
+
+</Callout>
+
+### Mixture of Experts
+
+In the Transformer block of 7.4 the MLP holds two thirds of the parameters. A **Mixture of Experts** replaces the MLP with $E$ independent MLPs, the **experts**, and a small **router** that chooses which ones to use for each token (Shazeer et al., 2017). The router is linear: given the vector $\mathbf{x}$ of a token it computes $E$ scores $\boldsymbol{\ell}=\mathbf{W}_g^{\top}\mathbf{x}$, keeps the $k$ largest and applies a softmax to them (the choice of Mixtral, Jiang et al., 2024):
+
+$$
+\mathbf{g}=\operatorname{softmax}\big(\operatorname{TopK}(\boldsymbol{\ell})\big),\qquad \mathbf{y}=\sum_{i=1}^{E}g_i\,\operatorname{Expert}_i(\mathbf{x})
+$$
+
+where $\operatorname{TopK}$ keeps the $k$ largest values and puts $-\infty$ in the others, so $g_i=0$ for the experts not chosen, which are not computed. The result is a model with many **total parameters** but few **active parameters** per token: the compute depends on $k$, the capacity on $E$. The memory, however, must hold them all.
+
+Tokens do not spread evenly on their own. To keep the sizes of the computations fixed, each expert processes at most $C$ tokens, its **capacity**. With a **capacity factor** $\gamma$ and $n$ tokens to distribute, Fedus et al. (2021) define it as $C=\gamma\cdot n/E$ for $k=1$; here we generalize it to $C=\lceil\gamma\,k\,n/E\rceil$. Tokens beyond the capacity of an expert are **dropped**: for that layer they only travel through the residual connection. To keep the router from sending nearly everything to a few experts, the Switch Transformer **load-balancing loss** is added to the loss. Let $f_i$ be the fraction of tokens assigned to expert $i$ and $P_i$ the mean probability the router gives it,
+
+$$
+\mathcal{L}_{\text{aux}}=\alpha\,E\sum_{i=1}^{E}f_i\,P_i,\qquad f_i=\frac1n\sum_{\mathbf{x}}\mathbb{1}\{\operatorname{argmax}\mathbf{p}(\mathbf{x})=i\},\qquad P_i=\frac1n\sum_{\mathbf{x}}p_i(\mathbf{x})
+$$
+
+with $\mathbf{p}(\mathbf{x})=\operatorname{softmax}(\boldsymbol{\ell})$ and $\alpha=10^{-2}$ in Fedus et al. With more than one expert per token, in the lab $f_i$ is the fraction of the *assignments* and still $\sum_i f_i=1$.
+
+## Derivation
+
+Here we do the computations behind the four techniques: (1) how much the cache weighs and by how much it shrinks, (2) how much work it saves, (3) how much error quantization introduces, (4) how many parameters LoRA trains and why the SVD gives the best low-rank approximation, (5) how many parameters an MoE has and how many are active, (6) why the balancing loss pushes toward the uniform distribution.
+
+### Step 1: the cache memory
+
+We use the Llama 2 configurations (Touvron et al., 2023, sizes 7B and 70B and a 4096-token context; $L$, $d$ and heads from the `config.json` of the checkpoints). For the 7B: $L=32$, $d=4096$, $h=32$ query heads and $h_{kv}=32$, so $d_k=4096/32=128$. For every token and every layer $2\cdot h_{kv}\cdot d_k=2\cdot 32\cdot 128=8192$ values are kept, in all $32\cdot 8192=262{,}144$ values per token, which at 2 bytes are $524{,}288$ bytes, that is 0.5 MiB per token. With $n=4096$ and $B=1$:
+
+$$
+M_{\text{KV}}=2\cdot 32\cdot 32\cdot 128\cdot 4096\cdot 1\cdot 2=2{,}147{,}483{,}648=2\cdot 2^{30}\ \text{bytes}=2\ \text{GiB}
+$$
+
+For the 70B: $L=80$, $d=8192$, $h=64$, $h_{kv}=8$, again $d_k=128$. Per token $2\cdot 8\cdot 128\cdot 80=163{,}840$ values, at 2 bytes $327{,}680$ bytes, and with $n=4096$:
+
+$$
+M_{\text{KV}}=2\cdot 80\cdot 8\cdot 128\cdot 4096\cdot 1\cdot 2=1{,}342{,}177{,}280\ \text{bytes}=1.25\ \text{GiB}
+$$
+
+Without GQA, with $h_{kv}=64$, it would be 8 times as much: $10$ GiB. With MQA ($h_{kv}=1$) it would be $10/64\approx 0.16$ GiB. With the 7B, $n=4096$ and a batch $B=32$ you get $32\cdot 2=64$ GiB; the weights of the 7B, with $7\cdot 10^{9}$ nominal parameters at 2 bytes, are $14\cdot 10^{9}$ bytes, about $13.0$ GiB: the cache is about 4.9 times larger. Keeping the cache in 8 bits instead of 16 halves it ($c=1$): 1 GiB with $B=1$. The number of parameters of the model appears nowhere in these computations: the cache depends on the architecture and on the length, not on the nominal "size". The lab, Easy level, recomputes these numbers.
+
+### Step 2: the work with and without the cache
+
+Without the cache, at step $i$ the rows of $\mathbf{K}$ and $\mathbf{V}$ of all the $i$ tokens seen so far are recomputed; with the cache, a single one. After $n$ steps:
+
+$$
+\text{without cache: }\sum_{i=1}^{n} i=\frac{n(n+1)}{2},\qquad\text{with cache: }\sum_{i=1}^{n}1=n,\qquad\text{ratio }\frac{n+1}{2}
+$$
+
+For $n=8$ that is $36$ rows against $8$, ratio $4.5$ (what the grids of the lab show); for $n=4096$ it is $8{,}390{,}656$ against $4096$, about $2048$ times. The same holds for the matrix products (projections, MLP), proportional to the number of rows processed. The score matrix at step $i$ has $i^2$ entries without the cache and $i$ with it (a single row), and $\sum_{i=1}^n i^2=n(n+1)(2n+1)/6\approx n^3/3$ against $\sum_{i=1}^n i=n(n+1)/2\approx n^2/2$. In short the total work goes from growing like $n^3$ (scores) and $n^2$ (matrix products) to growing like $n^2$ and $n$. It is paid for with the memory of Step 1.
+
+### Step 3: the quantization error
+
+For a number $x$ not cut by the clip, rounding to the nearest integer gives $|x-\hat{x}|\le s/2$. If the error is uniformly distributed in $[-s/2,\,s/2]$, its mean squared error is
+
+$$
+\mathrm{MSE}=\frac1s\int_{-s/2}^{s/2}e^2\,de=\frac1s\cdot\frac{2}{3}\Big(\frac{s}{2}\Big)^3=\frac{s^2}{12}
+$$
+
+Since $s=\max|x|/(2^{b-1}-1)$, going from 8 to 4 bits multiplies $s$ by about $127/7\approx 18$ and the squared error by about $329$: each bit less roughly doubles $s$. A complete hand example with $b=8$ (the vector of the exercise): $\mathbf{x}=(0.31,\,-1.2,\,0.07,\,0.9)$. The maximum absolute value is $1.2$, so $s=1.2/127\approx 0.009449$. The quotients $x/s$ are $32.81,\,-127,\,7.41,\,95.25$, rounded $q=(33,\,-127,\,7,\,95)$. The reconstructed values are $\hat{\mathbf{x}}=(0.3118,\,-1.2,\,0.0661,\,0.8976)$ and the errors $0.0018,\,0,\,0.0039,\,0.0024$: all below $s/2\approx 0.0047$.
+
+With an outlier the scale is decided by a single number. Take $\mathbf{x}=(0.02,\,-0.03,\,0.01,\,0.04,\allowbreak\,1.0,\,-0.02,\,0.03,\,-0.01)$, again with $b=8$. A single scale gives $s=1/127\approx 0.00787$ and $q=(3,-4,1,5,127,-3,4,-1)$: the weight $0.01$ becomes $0.00787$ (relative error $21\%$) and $0.02$ becomes $0.0236$ (error $18\%$). With two groups of 4 weights, the first has $s=0.04/127\approx 0.000315$ and $q=(64,-95,32,127)$, with relative errors below $1\%$ (for example $0.01\to 0.01008$); the second, which contains the outlier, does not change. With $b=4$ and a single scale you get $s=1/7\approx 0.143$ and all the small weights (below $s/2\approx 0.071$) become $0$: only the outlier and zeros remain. In the lab, Medium level, you see the same thing on 256 weights.
+
+### Step 4: LoRA, counting and best approximation
+
+**Counting.** For a $d_{\text{out}}\times d_{\text{in}}$ matrix full fine-tuning trains $d_{\text{out}}d_{\text{in}}$ parameters; LoRA trains $r\,(d_{\text{out}}+d_{\text{in}})$. For square $d\times d$ matrices the ratio is $2r/d$. With $d=4096$ and $r=8$: $16{,}777{,}216$ against $65{,}536$, that is $1/256\approx 0.39\%$.
+
+**Gradients.** With $\Delta\mathbf{W}=\mathbf{B}\mathbf{A}$ and $\mathbf{G}=\partial\mathcal{L}/\partial\Delta\mathbf{W}$ (the derivative of the loss with respect to the matrix, computed as in backpropagation, lesson 2.3), the chain rule gives
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{B}}=\mathbf{G}\mathbf{A}^{\top},\qquad \frac{\partial\mathcal{L}}{\partial\mathbf{A}}=\mathbf{B}^{\top}\mathbf{G}
+$$
+
+If $\mathbf{B}=\mathbf{0}$, the second gradient is zero and the first is not: at the first step only $\mathbf{B}$ moves, and from then on $\mathbf{A}$ gets gradient too. If *both* factors were initialized to zero, both gradients would be zero forever: that is why only one of them starts at zero.
+
+**The best rank-$r$ approximation.** Every matrix $\mathbf{M}$ has a **singular value decomposition** (*SVD*) $\mathbf{M}=\sum_{i}\sigma_i\,\mathbf{u}_i\mathbf{v}_i^{\top}$, with $\sigma_1\ge\sigma_2\ge\dots\ge0$ (the *singular values*) and vectors $\mathbf{u}_i$ orthonormal among themselves and $\mathbf{v}_i$ orthonormal among themselves. The Eckart–Young theorem (1936) says that, among all matrices of rank at most $r$, the one closest to $\mathbf{M}$ in the Frobenius norm ($\|\mathbf{M}\|_F^2=\sum_{ij}M_{ij}^2$) is the **truncated SVD** $\mathbf{M}_r=\sum_{i\le r}\sigma_i\mathbf{u}_i\mathbf{v}_i^{\top}$. The error is quick to compute: $\mathbf{M}-\mathbf{M}_r=\sum_{i>r}\sigma_i\mathbf{u}_i\mathbf{v}_i^{\top}$ and the outer products $\mathbf{u}_i\mathbf{v}_i^{\top}$ are orthonormal for the Frobenius norm, because their inner product is $(\mathbf{u}_i^{\top}\mathbf{u}_j)(\mathbf{v}_j^{\top}\mathbf{v}_i)=\delta_{ij}$. Therefore
+
+$$
+\|\mathbf{M}-\mathbf{M}_r\|_F^2=\sum_{i>r}\sigma_i^2,\qquad \text{relative error}=\sqrt{\frac{\sum_{i>r}\sigma_i^2}{\sum_{i}\sigma_i^2}}
+$$
+
+In the lab $\Delta\mathbf{W}_{\text{true}}$ ($64\times 64$) is built with four strong directions (singular values about $10.0,\ 6.0,\ 3.5,\ 2.0$) plus small noise (the other singular values are at most about $0.3$): the relative error is $59\%$ for $r=1$, $34\%$ for $r=2$, $19\%$ for $r=3$, $9.7\%$ for $r=4$, and only $6.7\%$ for $r=16$. Past the true rank ($4$) the noise is all that is left and it cannot be "learned". Careful: this is the best *possible* approximation, a lower bound for the error of LoRA; LoRA finds $\mathbf{B}$ and $\mathbf{A}$ by gradient descent on a loss, without knowing the matrix $\Delta\mathbf{W}_{\text{true}}$.
+
+### Step 5: total and active parameters of an MoE
+
+For Mixtral 8x7B the architecture table (Jiang et al., 2024) gives $d=4096$, $L=32$ layers, expert hidden dimension $14336$, $32$ query heads and $8$ K/V heads of dimension $128$, vocabulary $32000$, $E=8$ experts and $k=2$. The experts are SwiGLU blocks, with three $d\times 14336$ matrices each (we also assume, as in the Mistral architecture, separate input and output embeddings and no biases). One expert in one layer therefore has
+
+$$
+3\cdot 4096\cdot 14336=176{,}160{,}768\ \text{parameters}
+$$
+
+The experts of one layer are $8\cdot 176{,}160{,}768=1{,}409{,}286{,}144$ and, in 32 layers, $45{,}097{,}156{,}608$. The part that does not depend on $k$ is: attention ($\mathbf{W}_Q,\mathbf{W}_O$ of $4096\times 4096$ and $\mathbf{W}_K,\mathbf{W}_V$ of $4096\times 1024$, $41{,}943{,}040$ in all per layer), router ($4096\cdot 8=32{,}768$) and two norms of $4096$ ($8192$): $41{,}984{,}000$ per layer, that is $1{,}343{,}488{,}000$ in 32 layers; plus the embeddings $2\cdot 32000\cdot 4096=262{,}144{,}000$ and the final norm $4096$. In all $1{,}605{,}636{,}096$. Then
+
+$$
+\text{total}=1{,}605{,}636{,}096+45{,}097{,}156{,}608=46{,}702{,}792{,}704\approx 46.7\ \text{billion}
+$$
+
+$$
+\text{active}=1{,}605{,}636{,}096+32\cdot 2\cdot 176{,}160{,}768=12{,}879{,}925{,}248\approx 12.9\ \text{billion}
+$$
+
+The paper reports "47B" total parameters and "13B" active: our computations, done from the table, agree (rounded). The active ones are $27.6\%$ of the total: the compute per token is that of a model of about 13 billion parameters, the memory for the weights that of one of 47. In the experts-only part of a layer the active fraction is exactly $k/E=2/8=1/4$.
+
+### Step 6: why the balancing loss pushes toward uniformity
+
+The definition of $f_i$ contains an argmax, which has no derivative: the gradient flows only through $P_i$. We have $\partial\mathcal{L}_{\text{aux}}/\partial P_i=\alpha E f_i$, so gradient descent (lesson 2.2) lowers the mean probability of an expert *in proportion to the share of tokens it already receives*. If the router is decisive ($P_i\approx f_i$), the loss becomes $\alpha E\sum_i f_i^2$ and by the Cauchy–Schwarz inequality
+
+$$
+1=\Big(\sum_{i=1}^{E}f_i\cdot 1\Big)^2\le\Big(\sum_{i=1}^{E}f_i^2\Big)\cdot E\quad\Longrightarrow\quad E\sum_i f_i^2\ge 1
+$$
+
+with equality if and only if all the $f_i$ equal $1/E$ (equality in Cauchy–Schwarz when the two vectors are proportional). The minimum of the loss is therefore $\alpha$, independent of $E$: that is why Fedus et al. multiply by $E$ (with the uniform distribution $\sum_i f_iP_i=E\cdot\tfrac1E\cdot\tfrac1E=\tfrac1E$). An example with $E=4$: $\mathbf{f}=(0.5,\,0.25,\,0.125,\,0.125)$, $\mathbf{P}=(0.4,\,0.3,\,0.2,\,0.1)$ give $\sum f_iP_i=0.2+0.075+0.025+0.0125=0.3125$, so $E\sum f_iP_i=1.25$ and, with $\alpha=0.01$, $\mathcal{L}_{\text{aux}}=0.0125$. The gradient with respect to $\mathbf{P}$ is $\alpha E\mathbf{f}=(0.02,\,0.01,\,0.005,\,0.005)$: the strongest push is on $P_1$, the busiest expert.
+
+A capacity example, the lab one: $n=48$ tokens, $E=4$, $k=2$, $\gamma=1$ give $C=\lceil 1\cdot 2\cdot 48/4\rceil=24$ slots per expert. Without balancing the loads are $29,\ 13,\ 19,\ 35$ assignments: $5+11=16$ are dropped out of $96$. With $\gamma=1.5$ the capacity rises to $36$ and nothing is dropped, but $4\cdot 36=144$ slots are reserved and $96$ are needed: $67\%$.
+
+## When things go wrong
+
+**The cache eats the memory before the compute does.** With large batches and contexts the cache exceeds the weights (64 GiB against about 13 for the 7B at batch 32 and context 4096). The levers are $h_{kv}$ (GQA, MQA), the cache precision, the context length.
+
+**A single scale for the whole tensor, with outliers.** This is the classic quantization mistake: the scale is decided by a few huge values and all the others land on zero or on very few levels. Remedies: per-group or per-channel scales, or handling the outliers separately (LLM.int8()). And at 4 bits it is always worth checking the quality of the model, not just the error on the weights.
+
+**A scale from the mean instead of the maximum.** If the mean of the absolute values is used as the scale, many values exceed the range and have to be clipped: the error on the large values is huge. The *absmax* scale guarantees that no value leaves the range.
+
+**Rank too low, or too high.** With $r$ too small LoRA cannot represent the important directions of the update (in the lab, $r=1$ leaves 59% of the error); with $r$ large you spend parameters representing noise.
+
+**Active parameters do not mean active memory.** An MoE computes only $k$ experts per token, but all $E$ must fit in memory. And if the router sends too many tokens to the same expert, the excess ones are dropped: you need adequate capacity and a balanced router.
+
+<Callout type="mistake">
+
+Three frequent errors in hand computations:
+
+- **Forgetting the 2 for keys and values** in the cache formula: you get half.
+- **Using the query heads instead of the key and value heads**: in GQA what counts is $h_{kv}$ (8 for Llama 2 70B), not $h$ (64). You are off by a factor $h/h_{kv}=8$.
+- **Getting the integer range wrong**: with $b$ bits the symmetric range is $-(2^{b-1}-1),\dots,2^{b-1}-1$ ($-127$ to $127$ for 8 bits), not $2^{b}-1$ nor $2^{b-1}$.
+
+</Callout>
+
+## Sources cited
+
+The numbers and statements of this lesson come from these sources. When the text says "about" or "nominal" the number is rounded.
+
+- Kaplan et al., *Scaling Laws for Neural Language Models* (2020): forward cost $2N+2Lnd$.
+- Shazeer, *Fast Transformer Decoding: One Write-Head is All You Need* (2019): multi-query attention and the memory traffic of keys and values.
+- Ainslie et al., *GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints* (2023): grouped-query attention, uptraining with about 5% of the original compute.
+- Pope et al., *Efficiently Scaling Transformer Inference* (2022): inference costs and cache memory.
+- Touvron et al., *Llama 2: Open Foundation and Fine-Tuned Chat Models* (2023): 7B and 70B models, 4096 context, GQA with 8 K/V projections; $L$, $d$, heads and K/V heads from the `config.json` of the Llama 2 checkpoints (the official repositories are gated: we checked a public copy of the same files).
+- Dettmers et al., *LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale* (2022), and Dettmers et al., *QLoRA: Efficient Finetuning of Quantized LLMs* (2023): outliers, 8-bit and 4-bit quantization.
+- Hu et al., *LoRA: Low-Rank Adaptation of Large Language Models* (2021): freezing, $\mathbf{B}=\mathbf{0}$, the factor $\alpha/r$, reductions on GPT-3 175B.
+- Shazeer et al., *Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer* (2017); Fedus, Zoph, Shazeer, *Switch Transformers* (2021): capacity, balancing loss, $\alpha=10^{-2}$.
+- Jiang et al., *Mixtral of Experts* (2024): 8 experts, top-2, architecture table, 47B total and 13B active.
+- Dao et al., *FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness* (2022).
+- Eckart and Young (1936): the best rank-$r$ approximation in the Frobenius norm.
+
+## Summary
+
+- Running a model costs weights in memory, about $2N$ operations per token and, in generation, the **KV cache**. The context cost grows like $n^2$.
+- The **KV cache** keeps the keys and values of the tokens already seen: the work for $n$ tokens goes from $n(n+1)/2$ rows to $n$, and the memory is $2\cdot L\cdot h_{kv}\cdot d_k\cdot n\cdot B\cdot c$ bytes. Llama 2 7B, 4096 tokens, 16 bits: 2 GiB; Llama 2 70B with GQA: 1.25 GiB, 8 times less than with 64 K/V heads.
+- **MQA and GQA** reduce $h_{kv}$ and divide the cache by $h/h_{kv}$.
+- Symmetric **absmax quantization** uses $s=\max|x|/(2^{b-1}-1)$ and integers from $-(2^{b-1}-1)$ to $2^{b-1}-1$; the error per number is at most $s/2$ and the squared error about $s^2/12$. One outlier decides the scale of the whole tensor: use per-group or per-channel scales, or handle the outliers separately.
+- **LoRA** freezes $\mathbf{W}_0$ and trains $\Delta\mathbf{W}=\mathbf{B}\mathbf{A}$ with $\mathbf{B}=\mathbf{0}$ at the start: $r(d_{\text{out}}+d_{\text{in}})$ parameters, for $4096\times 4096$ and $r=8$ that is $0.39\%$. The best rank-$r$ approximation is the truncated SVD (Eckart–Young), with relative error $\sqrt{\sum_{i>r}\sigma_i^2/\sum_i\sigma_i^2}$.
+- An **MoE** has many total parameters and few active ones: Mixtral 8x7B, 46.7 billion total and 12.9 active by our computation (47B and 13B in the paper). Capacity drops the excess tokens; the balancing loss $\alpha E\sum f_iP_i$ equals $\alpha$ at its minimum, when the load is uniform.
+- How these models are trained from scratch is the topic of lesson 7.6.

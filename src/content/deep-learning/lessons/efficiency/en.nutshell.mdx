@@ -1,0 +1,7 @@
+A huge language model has a very practical problem: running it is expensive. It costs **memory**, because billions of numbers must fit in a graphics card, and it costs **time**, because every word generated takes an ocean of multiplications. This lesson shows four tricks to spend less without rebuilding the model: remembering work already done (the **KV cache**), writing the numbers with fewer digits (**quantization**), adapting the model by changing very few numbers (**LoRA**) and letting only a few specialists work each time (**Mixture of Experts**).
+
+<Example title="the restaurant kitchen">
+
+A cook prepares a dish in several steps, and after every step the customer asks them to start over from the beginning to check: a waste. Better to jot the results already obtained on a sheet (the cache), even if the sheet takes up space on the counter. The recipe book is heavy, but quantities can be rounded to "a spoonful" at little loss (quantization). For a slightly different dish you do not rewrite the book: you add a slip of corrections (LoRA). And in a big kitchen not everyone works on every order: the head chef sends each dish to the two most suitable cooks (the experts).
+
+</Example>

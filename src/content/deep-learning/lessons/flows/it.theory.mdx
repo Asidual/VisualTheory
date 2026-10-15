@@ -1,0 +1,262 @@
+## Intuizione
+
+Finora abbiamo visto tre modi di imparare a generare dati. Il VAE (lezione 8.1) massimizza un *limite inferiore* della verosimiglianza, l'ELBO, e non la verosimiglianza stessa. La GAN (lezione 8.2) non ha nemmeno una densità: sa produrre campioni, ma non sa dire quanto è probabile un dato. La diffusione (lezione 8.3) ottimizza anch'essa un limite. Esiste una famiglia di modelli che calcola la verosimiglianza **esattamente**: i **normalizing flow** (*normalizing flow*, «flussi normalizzanti»).
+
+L'idea è una deformazione dello spazio. Parti da una variabile semplice $\mathbf{z}$, estratta da una gaussiana standard, e applichi una trasformazione **invertibile** $f$ che la porta nella variabile dei dati, $\mathbf{x}=f(\mathbf{z})$. Pensa al foglio di gomma della lezione 1.4 (lo spazio che si piega): la probabilità è come uno strato di sabbia sul foglio. Se $f$ stira il foglio in un punto, la stessa sabbia si spalma su più area e la densità cala; se lo comprime, la sabbia si ammucchia e la densità sale. Siccome $f$ è invertibile, da un dato $\mathbf{x}$ si risale a $\mathbf{z}=f^{-1}(\mathbf{x})$, e la densità di $\mathbf{x}$ è la densità di $\mathbf{z}$ corretta da un **fattore di stiramento**. Nella lezione 0.5 abbiamo visto che l'obiettivo naturale è la verosimiglianza; qui la si calcola senza approssimazioni.
+
+Il prezzo è che $f$ deve essere invertibile e che il fattore di stiramento deve essere economico da calcolare. Per questo i flow sono fatti di tanti strati semplici, ciascuno con un fattore di stiramento facile (strati di accoppiamento, rotazioni), che si compongono.
+
+Il **flow matching** (*flow matching*) cambia strada. Invece di costruire una rete invertibile, impara un **campo di velocità** $\mathbf{v}(\mathbf{x},t)$: una freccia in ogni punto e a ogni istante. I punti di rumore, lasciati scorrere lungo le frecce da $t=0$ a $t=1$, arrivano sui dati. L'addestramento è una semplice regressione, senza determinanti e senza invertire nulla; il campionamento è l'integrazione di un'equazione differenziale ordinaria (ODE) in $N$ passi, e $N$ piccolo vuol dire costo basso.
+
+Nell'anteprima in cima alla pagina muovi $t$ da 0 a 1: le frecce sono il campo $\mathbf{v}(\mathbf{x},t)$ e i punti lo seguono dalla gaussiana (a $t=0$) agli otto cerchi dell'anello (a $t=1$). Una precisazione onesta, come nella lezione 8.3: nei modelli veri il campo è una rete addestrata che *approssima* una funzione ideale. Nel laboratorio i dati sono una miscela di gaussiane, per cui il campo ideale ha una formula chiusa e la usiamo al posto della rete. Il laboratorio mostra quindi il meccanismo, non gli errori di una rete.
+
+<Callout type="notation">
+
+- $\mathbf{z}$ è la **variabile di base**, con densità $p_z(\mathbf{z})=\mathcal{N}(\mathbf{0},\mathbf{I})$; $\mathbf{x}$ è il dato, con densità $p_x(\mathbf{x})$. Come nella lezione 8.1 usiamo $\mathbf{z}$ e $\mathbf{x}$, ma qui $\mathbf{z}$ ha **la stessa dimensione $D$ di $\mathbf{x}$** (un'applicazione invertibile non può comprimere): non è un latente piccolo.
+- $f$ è l'applicazione invertibile, con inversa $f^{-1}$ (il verso «normalizzante», dal dato al rumore). Se $f=f_L\circ\cdots\circ f_1$ ha $L$ strati, $\mathbf{z}_0=\mathbf{z}$, $\mathbf{z}_\ell=f_\ell(\mathbf{z}_{\ell-1})$ e $\mathbf{z}_L=\mathbf{x}$.
+- $\mathbf{J}_f(\mathbf{z})=\partial f/\partial\mathbf{z}$ è la matrice **jacobiana** $D\times D$ (derivate parziali come nella lezione 0.4); $\ln|\det\mathbf{J}|$ è il **log-determinante**.
+- Negli strati di accoppiamento $\mathbf{s}(\cdot)$ è la funzione di scala (in logaritmo) e $\mathbf{m}(\cdot)$ la funzione di spostamento. L'articolo RealNVP chiama $t$ lo spostamento: qui è $\mathbf{m}$, perché $t$ è il tempo. $\odot$ è il prodotto elemento per elemento (lezione 8.1).
+- Nel flow matching seguiamo Lipman et al. (2023): $\mathbf{x}_0\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ è il **rumore**, $\mathbf{x}_1$ è il **dato**, $t\in[0,1]$ e $\mathbf{x}_t=(1-t)\,\mathbf{x}_0+t\,\mathbf{x}_1$. **Attenzione: il verso del tempo è opposto a quello della lezione 8.3**, dove $t=0$ è il dato e $\mathbf{x}_0$ è il dato pulito.
+- $\mathbf{v}(\mathbf{x},t)$ è il campo di velocità ideale (il bersaglio), $\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x},t)$ quello della rete con parametri $\boldsymbol{\theta}$; $\mathcal{L}$ è la loss. $N$ è il numero di passi di Eulero, $h=1/N$ la loro lunghezza, e NFE il numero di chiamate alla rete, come nella lezione 8.3. $\sigma_{\mathrm{d}}$ è la deviazione standard delle componenti gaussiane dei dati (come in 8.3).
+
+</Callout>
+
+## Formalizzazione
+
+### Il cambio di variabile in una dimensione
+
+Sia $z\sim\mathcal{N}(0,1)$ e $x=f(z)$ con $f$ crescente e derivabile. La densità di $x$ è
+
+$$
+p_x(x)=p_z\big(f^{-1}(x)\big)\,\Big|\frac{d f^{-1}}{dx}\Big|=\frac{p_z(z)}{|f'(z)|},\qquad z=f^{-1}(x)
+$$
+
+Il termine $|f'(z)|$ è il fattore di stiramento: se $f'>1$ la retta si allunga e la densità cala, se $f'<1$ si accorcia e la densità sale. Il passo 1 della derivazione lo dimostra. Prendiamo $x=az+b$: si ha $f'(z)=a$ e $z=(x-b)/a$, quindi
+
+$$
+p_x(x)=\frac{1}{|a|}\,p_z\Big(\frac{x-b}{a}\Big)
+$$
+
+che è la gaussiana $\mathcal{N}(b,a^2)$. Con $a=2$, $b=0$ e $x=0$ (primo esempio guidato del laboratorio) si ha $z=0$, $p_z(0)=0.3989$ e $p_x(0)=0.3989/2=0.1995$. In logaritmo i due termini si sommano:
+
+$$
+\ln p_x(0)=\underbrace{\ln p_z(0)}_{-0.919}\;\underbrace{-\ln 2}_{-0.693}=-1.612
+$$
+
+Il primo termine dice quanto è probabile $z$ nella base, il secondo quanto si è stirato.
+
+### Più dimensioni: il determinante della jacobiana
+
+In $D$ dimensioni il fattore di stiramento è il fattore con cui $f$ moltiplica i **volumi**, e questo è il valore assoluto del determinante della jacobiana:
+
+$$
+p_x(\mathbf{x})=p_z\big(f^{-1}(\mathbf{x})\big)\,\big|\det\mathbf{J}_{f^{-1}}(\mathbf{x})\big|=\frac{p_z(\mathbf{z})}{\big|\det\mathbf{J}_f(\mathbf{z})\big|},\qquad \ln p_x(\mathbf{x})=\ln p_z(\mathbf{z})-\ln\big|\det\mathbf{J}_f(\mathbf{z})\big|
+$$
+
+Il segno meno nell'ultima formula conta: se $f$ dilata i volumi ($\ln|\det|>0$) la densità scende. Per una trasformazione lineare $f(\mathbf{z})=\mathbf{A}\mathbf{z}$ la jacobiana è $\mathbf{A}$ e $|\det\mathbf{A}|$ è il fattore di scala dell'area (lezione 0.1). Una rotazione ha $|\det|=1$: non cambia i volumi.
+
+### Comporre più strati
+
+Un flow è una composizione $f=f_L\circ\cdots\circ f_1$. Per la regola della catena (lezione 0.3) la jacobiana della composizione è il prodotto delle jacobiane, e il determinante di un prodotto è il prodotto dei determinanti (lezione 0.1): i **log-determinanti si sommano**.
+
+$$
+\ln p_x(\mathbf{x})=\ln p_z(\mathbf{z}_0)-\sum_{\ell=1}^{L}\ln\big|\det\mathbf{J}_{f_\ell}(\mathbf{z}_{\ell-1})\big|
+$$
+
+Si addestra per massima verosimiglianza: dati $M$ esempi $\mathbf{x}^{(1)},\dots,\mathbf{x}^{(M)}$ si minimizza la verosimiglianza logaritmica negativa media, con i parametri $\boldsymbol{\theta}$ dentro $f$,
+
+$$
+\mathcal{L}(\boldsymbol{\theta})=-\frac{1}{M}\sum_{i=1}^{M}\ln p_x\big(\mathbf{x}^{(i)}\big)
+$$
+
+esattamente (nessun limite inferiore, a differenza dell'ELBO della lezione 8.1) e con un passo di discesa del gradiente come nelle lezioni 2.2 e 2.3. Per valutarla serve $f^{-1}$ (per risalire a $\mathbf{z}$) e il log-determinante; per generare serve $f$.
+
+### Il costo del determinante e gli strati di accoppiamento
+
+Per una matrice $D\times D$ generica il determinante costa dell'ordine di $D^3$ operazioni: per un'immagine ($D$ di migliaia o più) è proibitivo, e in addestramento va calcolato per ogni esempio. La soluzione è scegliere strati la cui jacobiana è **triangolare**: il determinante di una matrice triangolare è il prodotto della diagonale, un costo lineare in $D$. NICE (Dinh, Krueger e Bengio, 2015) e RealNVP (Dinh, Sohl-Dickstein e Bengio, 2017) lo fanno con lo **strato di accoppiamento affine** (*affine coupling layer*). Si divide l'ingresso in due metà, $\mathbf{x}=(\mathbf{x}_a,\mathbf{x}_b)$ (in 2D, le due coordinate), e si trasforma solo la seconda, condizionandola alla prima:
+
+$$
+\mathbf{y}_a=\mathbf{x}_a,\qquad \mathbf{y}_b=\mathbf{x}_b\odot\exp\big(\mathbf{s}(\mathbf{x}_a)\big)+\mathbf{m}(\mathbf{x}_a)
+$$
+
+Le funzioni $\mathbf{s}$ e $\mathbf{m}$ possono essere **reti arbitrarie**, anche molto profonde: non devono essere invertibili. La jacobiana è triangolare a blocchi,
+
+$$
+\mathbf{J}=\begin{pmatrix}\mathbf{I} & \mathbf{0}\\ \partial\mathbf{y}_b/\partial\mathbf{x}_a & \operatorname{diag}\big(\exp\mathbf{s}(\mathbf{x}_a)\big)\end{pmatrix}\quad\Longrightarrow\quad \ln|\det\mathbf{J}|=\sum_j s_j(\mathbf{x}_a)
+$$
+
+Il blocco in basso a sinistra, con le derivate di $\mathbf{m}$ e di $\mathbf{s}$, non entra nel determinante: è qui che si risparmia. L'inversione è altrettanto semplice, **senza invertire $\mathbf{s}$ e $\mathbf{m}$**: $\mathbf{x}_a=\mathbf{y}_a$ e $\mathbf{x}_b=\big(\mathbf{y}_b-\mathbf{m}(\mathbf{y}_a)\big)\odot\exp\big(-\mathbf{s}(\mathbf{y}_a)\big)$ (passo 3). Poiché lo strato lascia invariata la prima metà, si alternano strati che trasformano metà diverse, oppure si mescolano le coordinate con una permutazione o con una rotazione, che ha log-determinante nullo. Glow (Kingma e Dhariwal, 2018) sostituisce le permutazioni fisse con convoluzioni $1\times1$ invertibili apprese.
+
+Il laboratorio, scenario *Medio*, costruisce un flow 2D di tre strati: un accoppiamento con $s(c)=a_1\tanh c$ e $m(c)=b_1\sin c$ (il parametro $a_1$ è l'ampiezza della scala, $b_1$ quella dello spostamento), una rotazione di un angolo $\varphi$ e un secondo accoppiamento con $a_3$ e $b_3$. Le funzioni sono scelte a mano, al posto di una rete, perché si veda la struttura. In 2D la prima coordinata condiziona la seconda, e si ha $\ln|\det\mathbf{J}|=s(x_1)$.
+
+Esempio svolto, con il punto 1 del laboratorio, $\mathbf{z}=(1.403,\ 0.722)$, e $a_1=0.5$: il primo strato lascia $z_1=1.403$ e ha $\ln|\det\mathbf{J}_1|=0.5\tanh(1.403)=0.443$. Con $b_1=1.2$ la seconda coordinata diventa $0.722\cdot e^{0.443}+1.2\sin(1.403)\approx 2.308$. La densità, a parità di tutto il resto, scende di $0.443$ in logaritmo (le aree attorno al punto sono cresciute di un fattore $e^{0.443}=1.56$).
+
+### Flussi continui
+
+Si può prendere il limite di un numero infinito di strati infinitamente sottili: la trasformazione diventa il moto di un punto lungo un campo di velocità, $\dfrac{d\mathbf{x}}{dt}=\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x},t)$, e $f$ è l'effetto di integrare questa ODE da $t=0$ a $t=1$. Chen et al. (2018) introducono le *neural ODE* e questo flusso continuo (*continuous normalizing flow*). Il log-determinante diventa una traccia, con la **formula del cambio di variabile istantaneo**:
+
+$$
+\frac{d}{dt}\ln p_t\big(\mathbf{x}(t)\big)=-\operatorname{tr}\Big(\frac{\partial\mathbf{v}}{\partial\mathbf{x}}\Big)
+$$
+
+(il passo 4 la deriva dall'equazione di continuità). Non serve più una struttura triangolare: $\mathbf{v}_{\boldsymbol{\theta}}$ è una rete qualunque; si paga però l'integrazione numerica dell'ODE a ogni passo di addestramento, anche per la traccia. Il flow matching toglie anche questo costo.
+
+### Flow matching
+
+Si fissa un **percorso** di distribuzioni $p_t$ che va dal rumore $p_0=\mathcal{N}(\mathbf{0},\mathbf{I})$ ai dati $p_1$. Un campo di velocità $\mathbf{v}(\mathbf{x},t)$ *genera* il percorso se le sue traiettorie trasportano $p_0$ in $p_t$; la condizione è l'equazione di continuità $\partial_t p_t=-\nabla\cdot(p_t\,\mathbf{v})$, che dice che la probabilità non si crea e non si perde. Se conoscessimo $\mathbf{v}$ basterebbe la regressione $\mathbb{E}\|\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)-\mathbf{v}(\mathbf{x}_t,t)\|^2$, ma $\mathbf{v}$ non si conosce.
+
+Lipman et al. (2023) osservano che si può costruire il percorso con **percorsi condizionali** semplici, uno per ogni coppia (rumore, dato). Per il percorso lineare (quello della *rectified flow* di Liu, Gong e Liu, 2023):
+
+$$
+\mathbf{x}_t=(1-t)\,\mathbf{x}_0+t\,\mathbf{x}_1,\qquad \frac{d\mathbf{x}_t}{dt}=\mathbf{x}_1-\mathbf{x}_0
+$$
+
+La velocità condizionale è costante: una retta percorsa a velocità uniforme (a $t=0.25$, con $\mathbf{x}_0=(-1,2)$ e $\mathbf{x}_1=(3,0)$, si è in $(0,\ 1.5)$ con velocità $(4,\ -2)$). La loss di **flow matching condizionale** è una regressione:
+
+$$
+\mathcal{L}_{\mathrm{CFM}}(\boldsymbol{\theta})=\mathbb{E}_{t,\,\mathbf{x}_0,\,\mathbf{x}_1}\Big[\big\|\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)-(\mathbf{x}_1-\mathbf{x}_0)\big\|^2\Big],\qquad t\sim\text{uniforme su }[0,1]
+$$
+
+Un passo di addestramento: prendi un dato $\mathbf{x}_1$, un rumore $\mathbf{x}_0$ e un tempo $t$; costruisci $\mathbf{x}_t$; la rete deve predire la differenza $\mathbf{x}_1-\mathbf{x}_0$. Niente determinanti, niente ODE da integrare, niente inversione.
+
+Come mai la rete, che vede solo $\mathbf{x}_t$, non impara semplicemente a predire una delle rette? Perché dallo stesso $\mathbf{x}_t$ passano molte rette (a molte coppie corrispondono lo stesso punto allo stesso tempo), e con l'errore quadratico il minimo è la **media condizionata** (passo 5):
+
+$$
+\mathbf{v}(\mathbf{x},t)=\mathbb{E}\big[\mathbf{x}_1-\mathbf{x}_0\ \big|\ \mathbf{x}_t=\mathbf{x}\big]
+$$
+
+È il campo **marginale**. Lipman et al. dimostrano che la loss condizionale e quella marginale hanno gli stessi gradienti rispetto a $\boldsymbol{\theta}$. Le rette sono dritte; il campo marginale, media di rette che si incrociano, non lo è, e le traiettorie dell'ODE $d\mathbf{x}/dt=\mathbf{v}(\mathbf{x},t)$ si **curvano** dove i dati sono ambigui.
+
+**Campionare** significa integrare l'ODE da $t=0$ a $t=1$ partendo da $\mathbf{x}_0\sim\mathcal{N}(\mathbf{0},\mathbf{I})$. Con $N$ passi di Eulero, $h=1/N$ e $t_k=k\,h$:
+
+$$
+\mathbf{x}_{k+1}=\mathbf{x}_k+h\,\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_k,t_k),\qquad k=0,\dots,N-1
+$$
+
+Servono $N$ chiamate alla rete (NFE $=N$). Se i percorsi fossero rette, un solo passo sarebbe esatto: per questo si cercano percorsi *dritti*, e la rectified flow di Liu et al. li raddrizza ripetendo l'addestramento (*reflow*) sui campioni generati. Nel laboratorio, scenario *Difficile*, vedi che cosa succede con $N$ piccolo.
+
+**Il legame con la diffusione** (lezione 8.3). Anche DDIM con $\sigma=0$ è una ODE: i punti scorrono lungo traiettorie lisce dal rumore ai dati. Lipman et al. mostrano che i percorsi gaussiani della diffusione sono un caso particolare della famiglia dei loro percorsi condizionali, e che usare il flow matching *con* i percorsi della diffusione è un modo più stabile di addestrarla. La scelta del percorso lineare è la più semplice. Cambiano il percorso (là $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$, con curva di rumore data dallo schedule), il bersaglio (la velocità invece del rumore) e il verso del tempo. Nei generatori di immagini recenti si usa questa formulazione: Stable Diffusion 3 (Esser et al., 2024) è addestrato con la rectified flow.
+
+### Il campo della miscela del laboratorio
+
+Nel laboratorio i dati sono una miscela di $K$ gaussiane di pari peso, $\mathbf{x}_1\sim\frac1K\sum_k\mathcal{N}(\mathbf{m}_k,\sigma_{\mathrm{d}}^2\mathbf{I})$ (gli stessi preset della lezione 8.3). Con $v_t=(1-t)^2+t^2\sigma_{\mathrm{d}}^2$ il campo marginale ha la forma chiusa
+
+$$
+\mathbf{v}(\mathbf{x},t)=\sum_{k=1}^{K}r_k(\mathbf{x},t)\Big[\mathbf{m}_k+\frac{t\,\sigma_{\mathrm{d}}^2-(1-t)}{v_t}\,\big(\mathbf{x}-t\,\mathbf{m}_k\big)\Big],\qquad r_k(\mathbf{x},t)\propto\exp\Big(-\frac{\|\mathbf{x}-t\,\mathbf{m}_k\|^2}{2v_t}\Big)
+$$
+
+con $\sum_k r_k=1$ (il passo 6 la ricava). Due controlli: a $t=0$ è $\mathbf{v}(\mathbf{x},0)=\bar{\mathbf{m}}-\mathbf{x}$, con $\bar{\mathbf{m}}$ la media dei centri (per l'anello è l'origine, quindi $-\mathbf{x}$); a $t=1$ è $\mathbf{v}(\mathbf{x},1)=\mathbf{x}$ per ogni $\mathbf{x}$.
+
+Esempio svolto in una dimensione: due componenti con $m=\pm1$, $\sigma_{\mathrm{d}}=0.1$, $t=0.5$, $x=0.3$. Si ha $v_t=0.25+0.25\cdot0.01=0.2525$ e $\frac{t\sigma_{\mathrm{d}}^2-(1-t)}{v_t}=-1.960$. I pesi sono $r_{+}=0.766$ e $r_{-}=0.234$ (il punto sta più vicino a $0.5\cdot(+1)$ che a $0.5\cdot(-1)$). I contributi sono $1+(-1.960)(0.3-0.5)=1.392$ per $m=+1$ e $-1+(-1.960)(0.3+0.5)=-2.568$ per $m=-1$. Quindi $v(0.3,\,0.5)=0.766\cdot1.392+0.234\cdot(-2.568)=0.467$. Tutte le cifre sono ricalcolate nei test del laboratorio.
+
+<Callout type="mistake">
+
+**Dimenticare il termine del determinante, o sbagliarne il segno.** La verosimiglianza di un flow non è $p_z(f^{-1}(\mathbf{x}))$: manca il fattore di stiramento. Con $x=2z$ e $x=0$, il solo $p_z(0)=0.399$ sarebbe il doppio del valore giusto $0.199$ (e non si integrerebbe a 1). Quando passi da $f$ a $f^{-1}$ il log-determinante **cambia segno**: $\ln p_x(\mathbf{x})=\ln p_z(\mathbf{z})-\ln|\det\mathbf{J}_f(\mathbf{z})|=\ln p_z(\mathbf{z})+\ln|\det\mathbf{J}_{f^{-1}}(\mathbf{x})|$. Un altro errore frequente, per gli strati di accoppiamento, è trasformare anche la metà che condiziona: poi $\mathbf{s}$ e $\mathbf{m}$ non sono più calcolabili all'inversione e la jacobiana non è più triangolare.
+
+</Callout>
+
+## Derivazione
+
+Dimostriamo il cambio di variabile, il log-determinante dell'accoppiamento e la sua inversa, il cambio di variabile istantaneo, e i risultati sul flow matching.
+
+### Passo 1: il cambio di variabile
+
+In una dimensione, con $f$ crescente, $x\le x_*$ equivale a $z\le f^{-1}(x_*)$, quindi le funzioni di ripartizione coincidono, $F_x(x)=F_z\big(f^{-1}(x)\big)$. Derivando e usando la regola della catena,
+
+$$
+p_x(x)=\frac{d}{dx}F_z\big(f^{-1}(x)\big)=p_z\big(f^{-1}(x)\big)\,\frac{d f^{-1}}{dx}=\frac{p_z(z)}{f'(z)}
+$$
+
+(con $f$ decrescente si scambiano le disuguaglianze e compare il valore assoluto). In più dimensioni la stessa idea passa per la formula del cambio di variabile negli integrali: per un insieme $A$, $P(\mathbf{x}\in f(A))=P(\mathbf{z}\in A)$, e il volume di $f(A)$ è $\int_A|\det\mathbf{J}_f|\,d\mathbf{z}$; imponendo che la probabilità si conservi, la densità si divide per $|\det\mathbf{J}_f|$. Controllo con numeri: per $x=az+b$ con $a=2$, $b=1$, nel punto $x=3$ si ha $z=1$ e $p_x(3)=\phi(1)/2=0.2420/2=0.1210$; è il valore della gaussiana $\mathcal{N}(1,4)$ in $3$, $\frac{1}{2\sqrt{2\pi}}e^{-(3-1)^2/8}=0.1210$.
+
+### Passo 2: il log-determinante di uno strato di accoppiamento
+
+Per $\mathbf{y}_a=\mathbf{x}_a$ e $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}(\mathbf{x}_a)}+\mathbf{m}(\mathbf{x}_a)$, le derivate sono: $\partial\mathbf{y}_a/\partial\mathbf{x}_a=\mathbf{I}$, $\partial\mathbf{y}_a/\partial\mathbf{x}_b=\mathbf{0}$ (la prima metà non dipende dalla seconda), $\partial\mathbf{y}_b/\partial\mathbf{x}_b=\operatorname{diag}(e^{\mathbf{s}(\mathbf{x}_a)})$ (ogni componente di $\mathbf{y}_b$ dipende solo dalla corrispondente di $\mathbf{x}_b$) e $\partial\mathbf{y}_b/\partial\mathbf{x}_a$, un blocco pieno che contiene le derivate delle reti. La matrice è triangolare inferiore a blocchi. Il determinante di una matrice triangolare a blocchi è il prodotto dei determinanti dei blocchi diagonali:
+
+$$
+\det\mathbf{J}=\det\mathbf{I}\cdot\det\operatorname{diag}\big(e^{s_1},\dots,e^{s_d}\big)=\prod_{j=1}^{d}e^{s_j(\mathbf{x}_a)}=\exp\Big(\sum_j s_j(\mathbf{x}_a)\Big)
+$$
+
+Il determinante è positivo, quindi $\ln|\det\mathbf{J}|=\sum_j s_j(\mathbf{x}_a)$. Esempio con numeri: $\mathbf{x}_a=(1,-2)$, $\mathbf{x}_b=(0.5,3)$, $\mathbf{s}(\mathbf{x}_a)=(0.2\,x_{a1},\,-0.5\,x_{a2})=(0.2,\ 1)$: il log-determinante è $0.2+1=1.2$, qualunque sia $\mathbf{m}$.
+
+### Passo 3: l'inversa di uno strato di accoppiamento
+
+Dato $\mathbf{y}=(\mathbf{y}_a,\mathbf{y}_b)$, la prima metà è già $\mathbf{x}_a=\mathbf{y}_a$. Quindi $\mathbf{s}(\mathbf{x}_a)=\mathbf{s}(\mathbf{y}_a)$ e $\mathbf{m}(\mathbf{x}_a)=\mathbf{m}(\mathbf{y}_a)$ si **calcolano** dalle uscite; poi basta risolvere $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}}+\mathbf{m}$ per $\mathbf{x}_b$:
+
+$$
+\mathbf{x}_b=\big(\mathbf{y}_b-\mathbf{m}(\mathbf{y}_a)\big)\odot e^{-\mathbf{s}(\mathbf{y}_a)}
+$$
+
+Nessuna inversione di $\mathbf{s}$ o di $\mathbf{m}$. La jacobiana della mappa inversa è l'inversa della jacobiana diretta, con determinante $1/\det\mathbf{J}$, quindi il suo log-determinante vale $-\sum_j s_j(\mathbf{y}_a)$. Con i numeri del passo 2, $\mathbf{y}_b=(0.5e^{0.2}+m_1,\ 3e+m_2)$ e l'inversa ritrova $\mathbf{x}_b$. In una coordinata, con $s(x_a)=x_a/2$, $m(x_a)=x_a^2$, $x_a=2$, $x_b=3$: $y_b=3e^{1}+4=12.155$ e $(12.155-4)\,e^{-1}=3$.
+
+### Passo 4: il cambio di variabile istantaneo
+
+Sia $p_t$ la densità di $\mathbf{x}(t)$ lungo l'ODE $\dot{\mathbf{x}}=\mathbf{v}(\mathbf{x},t)$. L'equazione di continuità è $\partial_t p_t=-\nabla\cdot(p_t\mathbf{v})=-p_t\,\nabla\cdot\mathbf{v}-\mathbf{v}\cdot\nabla p_t$. La derivata della densità *lungo la traiettoria* è, per la regola della catena,
+
+$$
+\frac{d}{dt}\,p_t\big(\mathbf{x}(t)\big)=\partial_t p_t+\mathbf{v}\cdot\nabla p_t=-p_t\,\nabla\cdot\mathbf{v}
+\quad\Longrightarrow\quad
+\frac{d}{dt}\ln p_t\big(\mathbf{x}(t)\big)=-\nabla\cdot\mathbf{v}=-\operatorname{tr}\Big(\frac{\partial\mathbf{v}}{\partial\mathbf{x}}\Big)
+$$
+
+La divergenza è la traccia della jacobiana di $\mathbf{v}$. Integrando da $0$ a $1$ si ottiene $\ln p_1(\mathbf{x}(1))=\ln p_0(\mathbf{x}(0))-\int_0^1\operatorname{tr}(\partial\mathbf{v}/\partial\mathbf{x})\,dt$: l'analogo continuo della somma dei log-determinanti, dove ogni «strato» contribuisce $\operatorname{tr}\big(\partial\mathbf{v}/\partial\mathbf{x}\big)\,dt$. Il laboratorio verifica numericamente l'equazione di continuità per il campo della miscela.
+
+### Passo 5: dal campo condizionale al campo marginale
+
+Quale funzione minimizza $\mathbb{E}\|\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)-(\mathbf{x}_1-\mathbf{x}_0)\|^2$? Scrivendo $\mathbf{u}=\mathbf{x}_1-\mathbf{x}_0$ e $\mathbf{v}=\mathbb{E}[\mathbf{u}\mid\mathbf{x}_t]$ (a $t$ fissato), si scompone $\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{u}=(\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{v})+(\mathbf{v}-\mathbf{u})$. Il doppio prodotto ha media nulla, perché $\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{v}$ dipende solo da $\mathbf{x}_t$ e $\mathbb{E}[\mathbf{v}-\mathbf{u}\mid\mathbf{x}_t]=\mathbf{0}$ (è la definizione di $\mathbf{v}$). Resta
+
+$$
+\mathbb{E}\big\|\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{u}\big\|^2=\mathbb{E}\big\|\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{v}\big\|^2+\mathbb{E}\big\|\mathbf{v}-\mathbf{u}\big\|^2
+$$
+
+Il secondo termine non dipende da $\boldsymbol{\theta}$, quindi $\mathcal{L}_{\mathrm{CFM}}$ ha gli stessi gradienti della regressione sul campo marginale, e il minimo è $\mathbf{v}_{\boldsymbol{\theta}}=\mathbf{v}$: è lo stesso argomento usato nella lezione 8.3 (passo 5) per il rumore. Resta da verificare che $\mathbf{v}$ generi davvero il percorso delle $\mathbf{x}_t$: se $\mathbf{v}=\mathbb{E}[\mathbf{u}\mid\mathbf{x}_t]$ allora $p_t\,\mathbf{v}=\int p_t(\mathbf{x}\mid\mathbf{x}_0,\mathbf{x}_1)\,\mathbf{u}\,p(\mathbf{x}_0,\mathbf{x}_1)\,d\mathbf{x}_0\,d\mathbf{x}_1$, e ogni percorso condizionale soddisfa la continuità con la sua velocità $\mathbf{u}$; sommando (per linearità della divergenza) si ottiene la continuità per $p_t$ con $\mathbf{v}$. È l'argomento «dal condizionale al marginale» di Lipman et al. (2023).
+
+### Passo 6: la formula chiusa per la miscela
+
+Fissata la componente $k$, $\mathbf{x}_1\sim\mathcal{N}(\mathbf{m}_k,\sigma_{\mathrm{d}}^2\mathbf{I})$ e $\mathbf{x}_0\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ sono indipendenti, quindi $\mathbf{x}_t=(1-t)\mathbf{x}_0+t\mathbf{x}_1\sim\mathcal{N}(t\,\mathbf{m}_k,\ v_t\mathbf{I})$ con $v_t=(1-t)^2+t^2\sigma_{\mathrm{d}}^2$. La coppia $(\mathbf{x}_1-\mathbf{x}_0,\ \mathbf{x}_t)$ è congiuntamente gaussiana; per ogni coordinata, le covarianze con $x_t$ sono $\operatorname{Cov}(x_1,x_t)=t\sigma_{\mathrm{d}}^2$ e $\operatorname{Cov}(x_0,x_t)=1-t$. La media condizionata di una gaussiana è $\mathbb{E}[a\mid b]=\mathbb{E}[a]+\frac{\operatorname{Cov}(a,b)}{\operatorname{Var}(b)}(b-\mathbb{E}[b])$, quindi
+
+$$
+\mathbb{E}\big[\mathbf{x}_1-\mathbf{x}_0\mid\mathbf{x}_t=\mathbf{x},\,k\big]=\mathbf{m}_k+\frac{t\,\sigma_{\mathrm{d}}^2-(1-t)}{v_t}\,\big(\mathbf{x}-t\,\mathbf{m}_k\big)
+$$
+
+Per la legge della probabilità totale, $\mathbf{v}=\sum_k\Pr(k\mid\mathbf{x}_t=\mathbf{x})\,\mathbb{E}[\cdots\mid\mathbf{x},k]$, e per Bayes la probabilità della componente è proporzionale a $\frac1K\,\mathcal{N}(\mathbf{x};\,t\mathbf{m}_k,v_t\mathbf{I})\propto\exp\big(-\|\mathbf{x}-t\mathbf{m}_k\|^2/(2v_t)\big)$ (i fattori comuni si semplificano). È la formula chiusa. A $t=0$, $v_0=1$ e il coefficiente vale $-1$: $\mathbf{v}(\mathbf{x},0)=\sum_k r_k(\mathbf{m}_k-\mathbf{x})$ con $r_k=1/K$, cioè $\bar{\mathbf{m}}-\mathbf{x}$. A $t=1$ il coefficiente vale $\sigma_{\mathrm{d}}^2/\sigma_{\mathrm{d}}^2=1$ e $\mathbf{m}_k+(\mathbf{x}-\mathbf{m}_k)=\mathbf{x}$. Il laboratorio confronta questa formula con una stima Monte Carlo, ponderando campioni di $\mathbf{x}_1$ con la densità di $\mathbf{x}_t$.
+
+### Passo 7: un passo di Eulero da $t=0$
+
+Con $N=1$ si ha $h=1$ e $\mathbf{x}_1^{\mathrm{Eulero}}=\mathbf{x}_0+1\cdot\mathbf{v}(\mathbf{x}_0,0)=\mathbf{x}_0+(\bar{\mathbf{m}}-\mathbf{x}_0)=\bar{\mathbf{m}}$: **ogni** punto va nella media dei dati, qualunque sia il punto di partenza. È il limite estremo dei percorsi non dritti: il campo a $t=0$ è la media di tutte le direzioni possibili, e un salto unico fa sbagliare tutto. Con più passi il campo si aggiorna, e i punti si dividono tra i modi. Un esempio con una sola gaussiana come bersaglio, $\mathcal{N}(2,\ 0.5^2)$, e $x_0=0.5$: il flusso esatto è $x(t)=2t+\sqrt{v_t}\,x_0$, che a $t=1$ dà $2+0.5\cdot0.5=2.25$. Con $N=1$ si ottiene $2$, con $N=2$ si ottiene $2.1$ e con $N=4$ si ottiene $2.17$: l'errore (0.25, 0.15, 0.08) cala a ogni raddoppio dei passi, ma non si annulla: il campo non è costante lungo il percorso.
+
+<Callout type="insight">
+
+Il fattore di stiramento e il campo di velocità sono la stessa idea vista in due modi. Un flow discreto sposta la densità con un numero finito di deformazioni e tiene il conto di quanto ha stirato ($\sum\ln|\det|$); un flusso continuo lo fa con un'ODE e tiene il conto con la traccia $-\operatorname{tr}(\partial\mathbf{v}/\partial\mathbf{x})$. Nel laboratorio, scenario *Medio*, attiva il colore delle celle: dove la griglia si allarga il colore è rosso e la densità scende, dove si stringe è blu e la densità sale.
+
+</Callout>
+
+<Callout type="deep-dive" title="Perché il campo marginale non è dritto, anche se le rette lo sono">
+
+Due coppie diverse, $(\mathbf{x}_0,\mathbf{x}_1)$ e $(\mathbf{x}_0',\mathbf{x}_1')$, possono passare dallo stesso punto allo stesso tempo, con velocità diverse $\mathbf{x}_1-\mathbf{x}_0\neq\mathbf{x}_1'-\mathbf{x}_0'$. Un campo di velocità deve dare **una sola** velocità in quel punto: la media delle due. Un punto che segue il campo non segue nessuna delle due rette, e curva. Le traiettorie dell'ODE non si incrociano mai (un campo ha una sola direzione per punto), mentre le rette condizionali sì: la media «raddrizza» gli incroci. La rectified flow di Liu et al. usa questo fatto: i punti generati e i rumori che li hanno prodotti formano coppie le cui rette non si incrociano più, e si può ripetere l'addestramento su queste coppie (*reflow*) per ottenere un campo più dritto.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+Il laboratorio, scenario *Difficile*, usa l'anello di 8 gaussiane ($\sigma_{\mathrm{d}}=0.08$) e misura la quota di punti entro $3\sigma_{\mathrm{d}}$ da un modo (un campionatore perfetto arriva a circa il 99%, come nella lezione 8.3). Con 300 punti seminati sempre allo stesso modo:
+
+**Pochi passi: i punti finiscono tra i modi.** Con $N=1$ tutti i punti collassano nell'origine (raggio medio $0$, quota $0\%$); con $N=2$ la quota è circa il 2%; con $N=4$ circa il 65%; con $N=8$ circa il 93%; con $N=32$ circa il 99%; con $N=100$ resta circa il 99%. Il problema è lo stesso della lezione 8.3: il campo ideale restituisce una media su più modi compatibili, e un salto lungo fa cadere il punto nel mezzo. Il confronto con la diffusione (lezione 8.3: DDIM sullo stesso anello 17%, 67%, 92%, 99% per 5, 10, 20, 50 passi) è solo indicativo: i campioni e il percorso sono diversi, e il denoiser ideale ha costi di passo diversi. La motivazione della rectified flow di Liu et al. è proprio questa: percorsi più dritti permettono di usare meno passi.
+
+**Oltre qualche decina di passi si paga e basta.** Da 32 a 100 passi la qualità non cambia in modo percepibile, e il costo triplica.
+
+**Una rete non è il campo ideale.** Il laboratorio usa la formula esatta; una rete addestrata approssima il campo e sbaglia, soprattutto dove ha visto pochi esempi, e gli errori si accumulano lungo i passi. Per i normalizing flow i limiti sono altri: $f$ deve essere invertibile e avere lo stesso numero di dimensioni dei dati, e le architetture a strati di accoppiamento sono meno flessibili di una rete generica; un flow molto profondo costa tanto da addestrare.
+
+<Callout type="mistake">
+
+**Confondere il percorso condizionale con il percorso del modello.** Le rette tratteggiate del laboratorio sono i percorsi condizionali, usati solo per addestrare: congiungono un rumore con un dato scelto *a caso*. Il modello non le segue. Un punto che si muove con l'ODE segue il campo marginale, e arriva dove il campo lo porta, che non è necessariamente il dato della sua retta. Un altro errore frequente è dimenticare il verso del tempo: nel flow matching $t=0$ è il rumore, nella diffusione della lezione 8.3 è il dato.
+
+</Callout>
+
+## Riepilogo
+
+- Un **normalizing flow** deforma una variabile semplice $\mathbf{z}$ con un'applicazione invertibile $f$; la densità dei dati è $p_x(\mathbf{x})=p_z(\mathbf{z})\,/\,|\det\mathbf{J}_f(\mathbf{z})|$, cioè $\ln p_x=\ln p_z-\ln|\det\mathbf{J}_f|$. A differenza del VAE (lezione 8.1) e della GAN (lezione 8.2), la verosimiglianza è **esatta**.
+- I log-determinanti degli strati **si sommano**. Il determinante generico costa circa $D^3$: negli **strati di accoppiamento** (NICE, RealNVP) la jacobiana è triangolare e $\ln|\det\mathbf{J}|=\sum_j s_j(\mathbf{x}_a)$, con $\mathbf{s}$ e $\mathbf{m}$ reti arbitrarie e un'inversa che non le inverte. Glow aggiunge convoluzioni $1\times1$ invertibili.
+- Un **flusso continuo** (neural ODE, Chen et al.) integra $d\mathbf{x}/dt=\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x},t)$ e tiene i conti con $d\ln p/dt=-\operatorname{tr}(\partial\mathbf{v}/\partial\mathbf{x})$.
+- Il **flow matching** (Lipman et al.) e la **rectified flow** (Liu et al.) addestrano $\mathbf{v}_{\boldsymbol{\theta}}$ con una regressione sulla velocità condizionale $\mathbf{x}_1-\mathbf{x}_0$ del percorso lineare $\mathbf{x}_t=(1-t)\mathbf{x}_0+t\mathbf{x}_1$. Il minimo è il campo marginale $\mathbb{E}[\mathbf{x}_1-\mathbf{x}_0\mid\mathbf{x}_t=\mathbf{x}]$, che per una miscela di gaussiane ha una formula chiusa.
+- Si campiona con $N$ passi di Eulero: $N=1$ porta ogni punto nella media dei dati, poche decine di passi bastano per l'anello del laboratorio. Qui $t=0$ è il rumore: il verso opposto della lezione 8.3, di cui il flow matching è una generalizzazione (Stable Diffusion 3 usa la rectified flow).

@@ -1,0 +1,7 @@
+An image is a grid of numbers, but the Transformer you met for text works on sequences of "words". The **Vision Transformer** (ViT) solves the problem in a very simple way: it cuts the image into equal squares, the **patches**, and treats each square as if it were a word. Then it lets every piece look at all the others, exactly as attention does on sentences. No rule says "neighboring squares are related": if that is useful, the network learns it by itself from examples.
+
+<Example title="the jigsaw puzzle">
+
+You have a jigsaw puzzle of 16 pieces and you look at them one at a time: "light blue", "a bit of cloud", "a branch". If someone shuffles them and erases the number on the back, you still know what is on each piece but not where it goes, and the picture no longer makes sense. That is why every piece carries its position number. The ViT does the same: each piece is a patch, the number on the back is the position, and one extra, blank piece is there to sum up what the others said and give the final answer.
+
+</Example>

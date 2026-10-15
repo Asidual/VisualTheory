@@ -1,0 +1,352 @@
+import starter from './code/dpo.starter.py?raw';
+import solution from './code/dpo.solution.py?raw';
+import tests from './code/dpo.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una sequenza di $n=1000$ token attraversa un passaggio in avanti di pre-addestramento con la maschera causale. Quante predizioni del token successivo contribuiscono alla loss $\mathcal{L}=-\frac{1}{n-1}\sum_{t=2}^{n}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})$?"
+  options={[
+    {
+      text: "999: ogni posizione tranne la prima, che non ha contesto precedente.",
+      correct: true,
+      explanation: "Giusto: la posizione $t$ predice $x_t$ da $x_{<t}$, per $t=2,\\dots,n$. Grazie alla maschera causale tutte le $n-1=999$ predizioni escono dallo stesso passaggio in avanti."
+    },
+    {
+      text: "1000: una per ogni token, primo compreso.",
+      explanation: "No: il primo token non ha nulla prima di sé, quindi non c'è da cosa predirlo; è solo una condizione. (Alcune implementazioni aggiungono un token di inizio sequenza proprio per dargli un contesto.)"
+    },
+    {
+      text: "1: solo l'ultimo token, quello che completa il testo.",
+      explanation: "No: sprecherebbe le altre predizioni. Il pre-addestramento conta ogni posizione, ed è per questo che ricava tanto segnale da ogni sequenza."
+    },
+    {
+      text: "500: metà delle posizioni, perché l'altra metà è il contesto.",
+      explanation: "No: non c'è una divisione tra contesto e bersaglio. Ogni token è il bersaglio della predizione fatta dopo i precedenti e, allo stesso tempo, contesto per i successivi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un modello con $N=10^{10}$ parametri è addestrato su $D=2\cdot10^{11}$ token. Secondo la regola $C\approx 6ND$, quanti FLOP richiede l'addestramento?"
+  options={[
+    {
+      text: "$1.2\\cdot10^{22}$",
+      correct: true,
+      explanation: "Giusto: $6\\cdot 10^{10}\\cdot 2\\cdot 10^{11}=12\\cdot 10^{21}=1.2\\cdot10^{22}$ FLOP. Il fattore 6 è $2N$ (in avanti) più $4N$ (all'indietro) per token."
+    },
+    {
+      text: "$2\\cdot10^{21}$",
+      explanation: "È il solo $ND$: dimentica i 6 FLOP per parametro e per token."
+    },
+    {
+      text: "$4\\cdot10^{21}$",
+      explanation: "È $2ND$, il costo del solo passaggio in avanti. L'addestramento richiede anche quello all'indietro, che costa circa il doppio."
+    },
+    {
+      text: "$1.2\\cdot10^{21}$",
+      explanation: "Il fattore è giusto ma la potenza di dieci è sbagliata di uno: $10^{10}\\cdot 2\\cdot10^{11}=2\\cdot10^{21}$, e per 6 si ottiene $1.2\\cdot10^{22}$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sulle leggi di scala di Hoffmann et al. (2022) sono corrette? Seleziona tutte quelle valide."
+  options={[
+    {
+      text: "A budget di calcolo fissato, parametri e token di addestramento dovrebbero crescere quasi alla stessa velocità (esponenti vicini a $0.5$ ciascuno).",
+      correct: true,
+      explanation: "Corretto: i tre approcci dell'articolo danno $N^{*}\\propto C^{a}$ con $a$ tra $0.46$ e $0.50$, contro lo $0.73$ di Kaplan et al."
+    },
+    {
+      text: "Chinchilla ($70$ miliardi di parametri, $1.4$ mila miliardi di token) e Gopher ($280$ miliardi, $300$ miliardi) sono stati addestrati con lo stesso budget di calcolo, e Chinchilla è stato migliore su un'ampia gamma di compiti.",
+      correct: true,
+      explanation: "Corretto: è l'esperimento con cui l'articolo mette alla prova la sua conclusione che i grandi modelli dell'epoca fossero sotto-addestrati."
+    },
+    {
+      text: "Nel fit $\\hat{\\mathcal{L}}=E+A/N^{\\alpha}+B/D^{\\gamma}$ la costante $E=1.69$ è la parte della loss che nessun aumento di $N$ o $D$ elimina.",
+      correct: true,
+      explanation: "Corretto: quando $N$ e $D$ tendono a infinito gli altri due termini svaniscono e resta $E$."
+    },
+    {
+      text: "La loss del fit di Chinchilla si può confrontare con la loss di un modello che usa un altro tokenizzatore.",
+      explanation: "No: la loss è per token e il fit si riferisce ai dati e al tokenizzatore dell'articolo. Un altro tokenizzatore cambia il numero di token, e quindi la loss per token, senza cambiare la qualità."
+    },
+    {
+      text: "Aggiungere token vale sempre di più che aggiungere parametri.",
+      explanation: "No: la ripartizione migliore dipende dal budget. All'ottimo $\\alpha$ volte il termine del modello è uguale a $\\gamma$ volte il termine dei dati; lontano da lì una delle due risorse è sprecata."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel fine-tuning supervisionato (SFT) su coppie istruzione–risposta, quali token contribuiscono alla loss?"
+  options={[
+    {
+      text: "Solo i token della risposta (compreso il token di fine sequenza); l'istruzione è contesto con peso zero.",
+      correct: true,
+      explanation: "Giusto: $\\mathcal{L}_{\\text{SFT}}$ media $-\\ln p$ sull'insieme $\\mathcal{A}$ delle posizioni della risposta. L'istruzione viene comunque letta, come contesto di ogni predizione."
+    },
+    {
+      text: "Tutti i token, istruzione compresa, esattamente come nel pre-addestramento.",
+      explanation: "Quella è la loss del pre-addestramento. Con la maschera al modello non si chiede di predire le istruzioni, ma solo di rispondere."
+    },
+    {
+      text: "Solo il primo token della risposta.",
+      explanation: "No: ogni token della risposta è una predizione con il suo bersaglio, e il token di fine sequenza insegna al modello quando fermarsi."
+    },
+    {
+      text: "Solo i token dell'istruzione, perché sono ciò che il modello deve capire.",
+      explanation: "No: è il contrario. L'istruzione è l'ingresso; la risposta è ciò che vogliamo che il modello produca."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nell'obiettivo $\mathbb{E}_{\pi}[r]-\beta\,D_{\mathrm{KL}}(\pi\,\|\,\pi_{\text{ref}})$, cosa succede alla politica ottima $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$ quando $\beta$ cresce da $0.1$ a $4$?"
+  options={[
+    {
+      text: "Si avvicina a $\\pi_{\\text{ref}}$: la ricompensa conta meno rispetto alla penalità.",
+      correct: true,
+      explanation: "Giusto: $e^{r/\\beta}$ diventa più piatta e $\\pi^{*}\\to\\pi_{\\text{ref}}$. Nel laboratorio, per il primo prompt, $D_{\\mathrm{KL}}(\\pi^{*}\\|\\pi_{\\text{ref}})$ scende da $1.79$ nat con $\\beta=0.1$ a $0.03$ con $\\beta=4$."
+    },
+    {
+      text: "Si concentra sempre di più sulla risposta con la ricompensa più alta.",
+      explanation: "Questo succede quando $\\beta$ *diminuisce*: $r/\\beta$ diventa enorme e l'esponenziale ammassa la probabilità sulla risposta migliore."
+    },
+    {
+      text: "Non cambia: $\\pi^{*}$ dipende solo dalle ricompense.",
+      explanation: "No: $\\beta$ compare nell'esponente e decide quanto contano le ricompense rispetto a $\\pi_{\\text{ref}}$."
+    },
+    {
+      text: "Diventa uniforme su tutte le risposte.",
+      explanation: "No: per $\\beta$ grande tende a $\\pi_{\\text{ref}}$, che in generale non è uniforme (il modello SFT ha le sue preferenze)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul DPO (direct preference optimization) sono corrette? Seleziona tutte quelle valide."
+  options={[
+    {
+      text: "La loss richiede le log-probabilità di entrambe le risposte sotto la politica e sotto il modello di riferimento congelato.",
+      correct: true,
+      explanation: "Corretto: il margine è $\\beta[(\\ln\\pi_{\\boldsymbol{\\theta}}(y_w)-\\ln\\pi_{\\text{ref}}(y_w))-(\\ln\\pi_{\\boldsymbol{\\theta}}(y_l)-\\ln\\pi_{\\text{ref}}(y_l))]$."
+    },
+    {
+      text: "La quantità $\\beta\\ln(\\pi_{\\boldsymbol{\\theta}}/\\pi_{\\text{ref}})$ fa le veci di una ricompensa, la ricompensa implicita.",
+      correct: true,
+      explanation: "Corretto: invertendo l'ottimo $\\pi^{*}\\propto\\pi_{\\text{ref}}e^{r/\\beta}$ si ottiene $r=\\beta\\ln(\\pi^{*}/\\pi_{\\text{ref}})+\\beta\\ln Z$, e il DPO sostituisce $\\pi^{*}$ con il modello."
+    },
+    {
+      text: "Richiede un modello di ricompensa addestrato a parte.",
+      explanation: "No: è proprio ciò che il DPO evita. Le coppie di preferenze entrano direttamente nella loss."
+    },
+    {
+      text: "A ogni passo deve campionare nuove risposte dalla politica corrente.",
+      explanation: "No: si addestra su un insieme fisso di confronti, come un problema di classificazione. Il ciclo di campionamento appartiene all'RLHF con PPO."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Il calcolo di un addestramento delle dimensioni di Chinchilla">
+
+Prendi $N=70\cdot10^{9}$ parametri addestrati su $D=1.4\cdot10^{12}$ token.
+
+**(a)** Quanti FLOP costa un token (in avanti, all'indietro, totale) e quanti FLOP richiede tutto l'addestramento secondo $C\approx 6ND$?
+
+**(b)** Supponi che ogni GPU *sostenga* $150$ TFLOP/s, cioè $1.5\cdot10^{14}$ FLOP/s. Quanti giorni-GPU richiede l'addestramento?
+
+**(c)** Quanti giorni servono su $2048$ GPU, se lavorano tutte a quella velocità?
+
+**(d)** Controlla l'ipotesi di (b) con un'esecuzione reale: LLaMA 65B ($65.2\cdot10^{9}$ parametri, $1.4\cdot10^{12}$ token) ha richiesto $1\,022\,362$ ore-GPU (Touvron et al., 2023, Tabella 15). Quale potenza sostenuta per GPU implica $6ND$?
+
+<Hint>
+
+Un giorno-GPU sono $86\,400$ secondi-GPU. Per (d), dividi i FLOP per il numero di secondi-GPU.
+
+</Hint>
+
+<Solution>
+
+**(a)** In avanti: $2N=1.4\cdot10^{11}$ FLOP per token; all'indietro: $4N=2.8\cdot10^{11}$; totale $6N=4.2\cdot10^{11}$ FLOP per token. Su tutta l'esecuzione:
+
+$$
+C\approx 6ND=6\cdot 70\cdot10^{9}\cdot 1.4\cdot10^{12}=5.88\cdot10^{23}\ \text{FLOP}
+$$
+
+**(b)** Tempo in secondi-GPU, con l'ipotesi data:
+
+$$
+\frac{5.88\cdot10^{23}}{1.5\cdot10^{14}}=3.92\cdot10^{9}\ \text{secondi-GPU}\quad\Longrightarrow\quad\frac{3.92\cdot10^{9}}{86\,400}\approx 45\,370\ \text{giorni-GPU}
+$$
+
+**(c)** Su $2048$ GPU: $45\,370/2048\approx 22.2$ giorni, supponendo una scalabilità perfetta e nessuna interruzione (un'esecuzione reale avrà entrambi i limiti).
+
+**(d)** $C_{65}=6\cdot 65.2\cdot10^{9}\cdot 1.4\cdot10^{12}=5.4768\cdot10^{23}$ FLOP; i secondi-GPU sono $1\,022\,362\cdot 3600=3.680\cdot10^{9}$. La potenza implicita è
+
+$$
+\frac{5.4768\cdot10^{23}}{3.680\cdot10^{9}}\approx 1.49\cdot10^{14}\ \text{FLOP/s}
+$$
+
+cioè circa $149$ TFLOP/s per GPU, coerente con i $150$ TFLOP/s ipotizzati in (b). È solo un controllo di coerenza: si basa su $6ND$, che è un'approssimazione, e su una sola esecuzione pubblicata.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il fit di Chinchilla su due budget">
+
+Usa $\hat{\mathcal{L}}(N,D)=E+A/N^{\alpha}+B/D^{\gamma}$ con $E=1.69$, $A=406.4$, $B=410.7$, $\alpha=0.34$, $\gamma=0.28$.
+
+**(a)** Calcolalo per Gopher: $N=280\cdot10^{9}$, $D=300\cdot10^{9}$. Calcola separatamente i due termini.
+
+**(b)** Confronta con il valore $1.937$ di Chinchilla ($70\cdot10^{9}$, $1.4\cdot10^{12}$). Quale termine spiega la differenza?
+
+**(c)** Cosa dice $6ND$ sui due budget di calcolo? «Stesso budget» è esatto?
+
+<Hint>
+
+Scrivi $N^{\alpha}=e^{\alpha\ln N}$. Usa $\ln(2.8\cdot10^{11})\approx 26.358$ e $\ln(3\cdot10^{11})\approx 26.427$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Termine del modello: $N^{0.34}=e^{0.34\cdot 26.358}=e^{8.962}\approx 7799$, quindi $A/N^{\alpha}=406.4/7799\approx 0.0521$. Termine dei dati: $D^{0.28}=e^{0.28\cdot 26.427}=e^{7.400}\approx 1635$, quindi $B/D^{\gamma}=410.7/1635\approx 0.2511$. In totale:
+
+$$
+\hat{\mathcal{L}}=1.69+0.0521+0.2511=1.993
+$$
+
+**(b)** Chinchilla: $1.69+0.0835+0.1632=1.937$. Gopher è peggiore di $0.057$. Il termine del modello di Gopher è *più piccolo* ($0.0521$ contro $0.0835$: ha quattro volte i parametri), ma il termine dei dati è molto *più grande* ($0.2511$ contro $0.1632$: ha visto $300$ miliardi di token invece di $1.4$ mila miliardi). Ciò che perde nei dati supera ciò che guadagna nei parametri.
+
+**(c)** $6ND$ dà $5.88\cdot10^{23}$ FLOP per Chinchilla e $6\cdot 280\cdot10^{9}\cdot 300\cdot10^{9}=5.04\cdot10^{23}$ per Gopher: il $17\%$ in più per Chinchilla. L'articolo afferma che i due hanno usato lo stesso budget (per Gopher riporta $5.76\cdot10^{23}$ FLOP), quindi la differenza misura quanto è grossolano $6ND$ per questi modelli, non una vera differenza di costo. Anche con quel $17\%$ in più, il confronto tra le due *allocazioni* regge.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La loss DPO di una coppia">
+
+Una coppia ha $\ln\pi_{\boldsymbol{\theta}}(y_w)=-0.8$, $\ln\pi_{\boldsymbol{\theta}}(y_l)=-1.9$, $\ln\pi_{\text{ref}}(y_w)=-1.4$, $\ln\pi_{\text{ref}}(y_l)=-1.6$ e $\beta=0.2$.
+
+**(a)** Calcola il margine e la loss DPO.
+
+**(b)** Quanto varrebbe la loss scambiando vincente e perdente? E dimenticando il modello di riferimento?
+
+**(c)** Quanto varrebbe la loss con $\beta=2$, con le stesse log-probabilità?
+
+**(d)** Quale probabilità assegna la ricompensa implicita a «$y_w$ vince»?
+
+<Hint>
+
+$-\ln\sigma(m)=\ln(1+e^{-m})$. Calcola prima $e^{-0.18}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il margine è
+
+$$
+m=\beta\big[(\ln\pi_{\boldsymbol{\theta}}(y_w)-\ln\pi_{\text{ref}}(y_w))-(\ln\pi_{\boldsymbol{\theta}}(y_l)-\ln\pi_{\text{ref}}(y_l))\big]=0.2\,[(-0.8+1.4)-(-1.9+1.6)]=0.2\,[0.6+0.3]=0.18
+$$
+
+La loss è $-\ln\sigma(0.18)=\ln(1+e^{-0.18})=\ln(1.8353)=0.6072$. È un po' sotto $\ln 2=0.6931$: la politica preferisce già $y_w$ un po' più di quanto faccia il riferimento.
+
+**(b)** Scambiando vincente e perdente il margine cambia segno: $-\ln\sigma(-0.18)=\ln(1+e^{0.18})=0.7872$, sopra $\ln 2$. Dimenticando il riferimento si ottiene il margine $0.2\,(-0.8+1.9)=0.22$ e la loss $0.5892$: un valore sbagliato che non dipende affatto dal modello SFT.
+
+**(c)** Con $\beta=2$ il margine è $2\cdot 0.9=1.8$ e la loss $\ln(1+e^{-1.8})=0.1530$. Gli stessi rapporti logaritmici, letti con un $\beta$ più grande, sono un segnale molto più forte: $\beta$ moltiplica il margine, non la loss.
+
+**(d)** $\sigma(0.18)=1/(1+e^{-0.18})=0.5449$: la ricompensa implicita dice che $y_w$ vince in circa il $54.5\%$ dei casi. Nota che coincide con $e^{-\text{loss}}=e^{-0.6072}$: la loss è meno il logaritmo di questa probabilità.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="L'ottimo in forma chiusa con due risposte">
+
+Un prompt ha due risposte con probabilità di riferimento $\pi_{\text{ref}}=(0.5,\ 0.5)$ e ricompense $r=(1,\ 0)$. Prendi $\beta=0.5$.
+
+**(a)** Calcola $Z$ e la politica ottima $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$.
+
+**(b)** Calcola $D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})$ e $\mathbb{E}_{\pi^{*}}[r]$, e verifica che $\mathbb{E}_{\pi^{*}}[r]-\beta D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})=\beta\ln Z$.
+
+**(c)** Quanto varrebbe $\pi^{*}$ per $\beta\to\infty$? E per $\beta\to0$?
+
+<Hint>
+
+Qui $r/\beta=(2,\ 0)$. Usa i logaritmi naturali per la KL, così è in nat.
+
+</Hint>
+
+<Solution>
+
+**(a)** I pesi non normalizzati sono $\pi_{\text{ref}}\,e^{r/\beta}=(0.5\,e^{2},\ 0.5\,e^{0})=(3.6945,\ 0.5)$, quindi $Z=4.1945$ e
+
+$$
+\pi^{*}=\Big(\frac{3.6945}{4.1945},\ \frac{0.5}{4.1945}\Big)=(0.8808,\ 0.1192)
+$$
+
+(sono $e^{2}/(1+e^{2})$ e $1/(1+e^{2})$: una sigmoide di $2$).
+
+**(b)** $D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})=0.8808\ln\frac{0.8808}{0.5}+0.1192\ln\frac{0.1192}{0.5}=0.8808\cdot 0.5662+0.1192\cdot(-1.4338)=0.4987-0.1709=0.3278$ nat. La ricompensa attesa è $\mathbb{E}_{\pi^{*}}[r]=0.8808\cdot 1+0.1192\cdot 0=0.8808$. Poi $0.8808-0.5\cdot 0.3278=0.7169$, e $\beta\ln Z=0.5\ln 4.1945=0.5\cdot 1.4338=0.7169$: i due valori coincidono.
+
+**(c)** Per $\beta\to\infty$, $e^{r/\beta}\to 1$ per ogni risposta e $\pi^{*}\to\pi_{\text{ref}}=(0.5,\ 0.5)$. Per $\beta\to 0$, $e^{r/\beta}$ è enormemente più grande per la prima risposta e $\pi^{*}\to(1,\ 0)$: tutta la probabilità va alla ricompensa più alta.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quali token contano nell'SFT?">
+
+Un esempio di fine-tuning è tokenizzato come $x_1,\dots,x_7$ = `<user>`, `Say`, `hi`, `<assistant>`, `Hi`, `!`, `<eos>`, dove la risposta è `Hi`, `!`, `<eos>`. Il modello assegna ai veri token $x_2,\dots,x_7$, dati i precedenti, queste probabilità: $0.1,\ 0.2,\ 0.5,\ 0.8,\ 0.5,\ 0.9$.
+
+**(a)** Quanti token contano in una loss di pre-addestramento su questa sequenza, e quanti nella loss SFT?
+
+**(b)** Calcola entrambe le loss (in nat).
+
+**(c)** Perché qui la loss SFT è più bassa? Cosa impareresti dal suo valore se avessi contato anche l'istruzione?
+
+<Hint>
+
+$-\ln 0.1=2.3026$, $-\ln 0.2=1.6094$, $-\ln 0.5=0.6931$, $-\ln 0.8=0.2231$, $-\ln 0.9=0.1054$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Pre-addestramento: le posizioni $t=2,\dots,7$, cioè $6$ token (il primo non ha contesto). SFT: solo la risposta, $\mathcal{A}=\{5,6,7\}$, cioè $3$ token (`Hi`, `!`, `<eos>`). Il marcatore di ruolo `<assistant>` (posizione 4) fa parte del modello di conversazione che viene dato al modello, quindi è mascherato.
+
+**(b)** Pre-addestramento: $\frac{1}{6}(2.3026+1.6094+0.6931+0.2231+0.6931+0.1054)=\frac{5.6267}{6}=0.9378$ nat. SFT: $\frac{1}{3}(0.2231+0.6931+0.1054)=\frac{1.0216}{3}=0.3406$ nat.
+
+**(c)** I token dell'istruzione (`Say`, `hi`) sono difficili da predire ($p=0.1$ e $0.2$): portano la maggior parte della loss dell'intera sequenza ($2.3026+1.6094=3.912$ su $5.627$) e non dicono nulla su quanto bene il modello risponde. Contarli mescolerebbe due cose: quanto è sorprendente l'istruzione e quanto è buona la risposta. Mascherarli lascia una loss che misura solo la qualità della risposta, che è ciò che il fine-tuning deve migliorare.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="La loss DPO e la politica ottima" starter={starter} solution={solution} tests={tests}>
+
+Scrivi due funzioni.
+
+`dpo_loss(logp_w, logp_l, ref_w, ref_l, beta)` restituisce la loss DPO di una coppia, $-\ln\sigma\big(\beta[(\ln\pi_{\boldsymbol{\theta}}(y_w)-\ln\pi_{\text{ref}}(y_w))-(\ln\pi_{\boldsymbol{\theta}}(y_l)-\ln\pi_{\text{ref}}(y_l))]\big)$, a partire dalle quattro log-probabilità. L'aiuto `log_sigmoid(x)` deve essere numericamente stabile: con un margine di $-2000$ la forma ingenua $\ln(1+e^{2000})$ va in overflow, mentre la loss corretta vale semplicemente $2000$.
+
+`optimal_policy(ref, rewards, beta)` restituisce la politica ottima $\pi^{*}(y)=\pi_{\text{ref}}(y)\,e^{r(y)/\beta}/Z$ come array NumPy: `ref` contiene le *probabilità* del riferimento (che sommano a 1) e il risultato deve sommare a 1. Deve funzionare anche con ricompense molto grandi (per esempio $1000$) senza produrre `nan`: lavora con i logit e sottrai il massimo prima dell'esponenziale.
+
+Premi *Esegui* per vedere la loss della coppia della lezione e una piccola politica ottima, e *Verifica* per eseguire i test. I test intercettano gli errori tipici: scambiare vincente e perdente, dimenticare il modello di riferimento, un $\ln(1+e^{x})$ instabile e dimenticare di normalizzare.
+
+</CodeExercise>
+
+</ExerciseGroup>

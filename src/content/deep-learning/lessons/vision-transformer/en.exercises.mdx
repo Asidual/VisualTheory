@@ -1,0 +1,267 @@
+import starter from './code/vit.starter.py?raw';
+import solution from './code/vit.solution.py?raw';
+import tests from './code/vit.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A $28\times 28$ digit is cut into $7\times 7$ patches and a [CLS] token is added. How many tokens $n$ does the Transformer see, and how many weights does the attention matrix of one head have?"
+  options={[
+    {
+      text: "$n=17$ tokens and $17^2=289$ weights.",
+      correct: true,
+      explanation: "Right: $(28/7)^2=16$ patches plus the [CLS] token make $n=17$, and each head has an $n\\times n$ matrix of weights, $17^2=289$."
+    },
+    {
+      text: "$n=16$ tokens and $16^2=256$ weights.",
+      explanation: "This forgets the [CLS] token: it is a token like the others, with its own row and column in the attention matrix. The $16$ patches become $17$ tokens."
+    },
+    {
+      text: "$n=49$ tokens and $49^2=2401$ weights.",
+      explanation: "$49=7\\cdot 7$ is the number of pixels in a patch (the length of the flattened vector $\\mathbf{t}_i$), not the number of patches."
+    },
+    {
+      text: "$n=17$ tokens and $17\\cdot 49=833$ weights.",
+      explanation: "The number of tokens is right, but the attention matrix is $n\\times n$: every token has one weight for every token. The $49$ pixels of a patch do not enter the size of the matrix."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What is the patch embedding of a ViT, seen as a layer of a CNN?"
+  options={[
+    {
+      text: "A convolution with $d$ filters of size $P\\times P$ and stride $P$.",
+      correct: true,
+      explanation: "Right: with stride equal to the kernel the windows do not overlap, there is one output position per patch, and each position computes $\\mathbf{W}_E^{\\top}\\mathbf{t}_i+\\mathbf{b}_E$. That is why implementations use a convolution to cut and embed at once."
+    },
+    {
+      text: "A convolution with $d$ filters of size $P\\times P$ and stride $1$.",
+      explanation: "With stride $1$ the windows would overlap and there would be $(H-P+1)(W-P+1)$ output positions, not $HW/P^2$. It would not be the cut into patches."
+    },
+    {
+      text: "A max pooling with window $P\\times P$.",
+      explanation: "Pooling (lesson 4.3) takes one value per window and has no weights to learn. The embedding keeps all the $P^2C$ pixels of the patch and mixes them with learned weights."
+    },
+    {
+      text: "A self-attention layer between the pixels of each patch.",
+      explanation: "The patch embedding is linear and acts on each patch separately; attention enters afterwards, between tokens, in the blocks."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="The lab shuffles the 16 patches of a digit but leaves the position vectors in place, and the answer of the model often changes. Which statements are correct? Select all the correct ones."
+  options={[
+    {
+      text: "Without position vectors, shuffling the patches would leave the answer unchanged.",
+      correct: true,
+      explanation: "Correct: attention and all the other pieces of the block are equivariant to permutations, and [CLS] stays in place, so its final state does not depend on the order of the patches (Step 4)."
+    },
+    {
+      text: "The position vectors are the only way in which the order of the patches enters the model.",
+      correct: true,
+      explanation: "Correct: the cut into patches is done in a fixed order, but once the tokens are embedded only the vectors added to them distinguish one position from another."
+    },
+    {
+      text: "If each patch is moved together with its own position vector, the answer is still the same.",
+      correct: true,
+      explanation: "Correct: moving whole tokens is a permutation of the rows of $\\mathbf{X}^{(0)}$, and the stack commutes with permutations that leave [CLS] in place. The lab's unit tests check it to $10^{-9}$."
+    },
+    {
+      text: "The answer changes because shuffling destroys pixels of the digit.",
+      explanation: "No: shuffling moves whole patches and keeps all the pixels. What changes is the pairing between patches and positions."
+    },
+    {
+      text: "The position vectors contain the 2D coordinates of the patch from the start of training.",
+      explanation: "No: they start as random vectors. If any 2D structure appears (adjacent patches more similar), it is learned from the data."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why does a ViT trained on a mid-sized dataset tend to do worse than a CNN of similar size, according to Dosovitskiy et al. (2021)?"
+  options={[
+    {
+      text: "It has much less image-specific inductive bias (locality, weight sharing), so it must learn that structure from the data.",
+      correct: true,
+      explanation: "Right: only the MLP layers are local and translation-equivariant, attention is global and the 2D neighborhood is used very sparingly. With larger datasets (ImageNet-21k, JFT-300M) the gap closes and reverses."
+    },
+    {
+      text: "It always has more parameters than the CNN.",
+      explanation: "No: in the lab the ViT has 19,658 parameters, more than the CNN's 5,994, but the point is not the count. The comparison in the paper is between models of comparable size."
+    },
+    {
+      text: "Attention cannot take the pixels of the image as input.",
+      explanation: "It can: the patch embedding turns the pixels into tokens. The difficulty is not the input but what the model assumes about it."
+    },
+    {
+      text: "The [CLS] token loses information that average pooling would keep.",
+      explanation: "The paper compares [CLS] and global average pooling and finds that the difference is explained by the learning rate (Appendix D.3): it is not the reason of the gap with CNNs."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In the lab, layer 2, head 1 puts about 87% of the weight of [CLS] on the four central patches of the clean 9. What can you conclude?"
+  options={[
+    {
+      text: "In that head and layer, [CLS] reads mostly from the center of the image, where the ink is; it does not say how the model decides.",
+      correct: true,
+      explanation: "Right: attention weights say where a token reads, not how much each patch weighs in the decision. Besides, in layer 2 a patch token already contains information from the others."
+    },
+    {
+      text: "The model is sure that the digit is a 9, because the attention is concentrated.",
+      explanation: "No: the ambiguous 4 of the lab (50.8% against 48.5% for the 9) has a similar map. The map does not measure confidence."
+    },
+    {
+      text: "Only the four central patches affect the answer.",
+      explanation: "No: the other patches have weight in the other heads and layers, and tokens exchange information in every block. Changing a border patch can change the answer."
+    },
+    {
+      text: "The head has learned to recognize the digit 9.",
+      explanation: "The same head puts between 41% and 87% on the center for all the 16 digits of the lab: it is a rule about where the ink is, not about the 9."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="An image of 224 × 224 pixels">
+
+A ViT-B/16 (Dosovitskiy et al., 2021) receives color images ($C=3$) of $224\times 224$ pixels, with patches of $P=16$, a [CLS] token, $d=768$ and a patch embedding with bias.
+
+**(a)** How many patches $N$ and how many tokens $n$ does it get? What is the length of the flattened vector $\mathbf{t}_i$ of a patch?
+
+**(b)** How many weights does the attention matrix of one head in one layer have?
+
+**(c)** How many parameters does the patch embedding have?
+
+<Hint>
+
+$N=HW/P^2$ and $n=N+1$. The attention matrix is $n\times n$. The embedding is a linear map from $\mathbb{R}^{P^2C}$ to $\mathbb{R}^{d}$, with a bias of length $d$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The image is $224/16=14$ patches wide and tall, so $N=14\cdot 14=196$, and with [CLS] the sequence length is $n=196+1=197$. Each flattened patch has $P^2C=16\cdot 16\cdot 3=768$ numbers. Here it happens to equal $d=768$, but in general $P^2C\neq d$ (in the lab $49\neq 32$).
+
+**(b)** Each head has an $n\times n$ matrix:
+
+$$
+197^2=38{,}809
+$$
+
+weights, in each of the layers.
+
+**(c)** The matrix $\mathbf{W}_E$ is $768\times 768$ and the bias has $768$ components:
+
+$$
+P^2C\,d+d=768\cdot 768+768=589{,}824+768=590{,}592
+$$
+
+Whatever the image size, these parameters are shared by all the patches.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Halving the patch side">
+
+Take the same image and halve the patch side, from $P=16$ to $P=8$, leaving everything else unchanged.
+
+**(a)** How many tokens $n$ and how many attention weights per head does it get now? By what factor do they grow?
+
+**(b)** The linear layers of a block (projections and MLP) act on each token separately. By what factor does their cost grow?
+
+**(c)** How many parameters does the patch embedding have now, and how many products does it need per image (patches times parameters of the map without the bias)? Compare with $P=16$.
+
+<Hint>
+
+When $P$ is halved the number of patches in each direction doubles. For the cost of the embedding, multiply the number of patches by the weights of $\mathbf{W}_E$ ($P^2C\cdot d$).
+
+</Hint>
+
+<Solution>
+
+**(a)** There are $224/8=28$ patches per side, so $N=28\cdot 28=784$ and $n=785$. The attention weights per head are
+
+$$
+785^2=616{,}225
+$$
+
+The factor is $616{,}225/38{,}809=15.88$, which is $(785/197)^2$ with $785/197=3.98$: tokens grow by about $4$, the attention matrix by about $16$.
+
+**(b)** Linear layers are proportional to $n$, so they grow by $785/197=3.98$, about four times.
+
+**(c)** The embedding now has
+
+$$
+8\cdot 8\cdot 3\cdot 768+768=147{,}456+768=148{,}224
+$$
+
+parameters, $590{,}592/148{,}224=3.98$ times fewer. But the products per image do not change: $784\cdot(8\cdot 8\cdot 3\cdot 768)=784\cdot 147{,}456=115{,}605{,}504$, and for $P=16$ it is $196\cdot(16\cdot 16\cdot 3\cdot 768)=196\cdot 589{,}824=115{,}605{,}504$. In general $N\cdot P^2C\cdot d=HWCd$ does not depend on $P$: there are fewer weights but they are used on more patches.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The parameters of the lab's ViT">
+
+The model of the lab has $d=32$, $h=2$ heads, $L=2$ blocks, an MLP of width $2d=64$, patches of $7\times 7$ on $28\times 28$ digits with one channel, $n=17$ tokens, ten classes. Every linear layer has a bias and every LayerNorm has $\boldsymbol{\gamma}$ and $\boldsymbol{\beta}$.
+
+**(a)** Count the parameters of the patch embedding, of the [CLS] vector and of the position table.
+
+**(b)** Count the parameters of one block (attention, MLP, two LayerNorms) and of the two blocks.
+
+**(c)** Add the final LayerNorm and the classification head, and give the total.
+
+<Hint>
+
+Use the counts of lesson 7.4, but for the MLP the two matrices are $d\times 2d$ and $2d\times d$. The attention has four $d\times d$ matrices with their biases, whatever $h$ is.
+
+</Hint>
+
+<Solution>
+
+**(a)** Patch embedding: $P^2C\,d+d=49\cdot 32+32=1{,}600$. [CLS]: $d=32$. Positions: $n\cdot d=17\cdot 32=544$.
+
+**(b)** Attention: $4d^2+4d=4\cdot 1024+128=4{,}224$. MLP: $d\cdot 2d+2d+2d\cdot d+d=2048+64+2048+32=4{,}192$. LayerNorms: $2\cdot 2d=128$. One block:
+
+$$
+4{,}224+4{,}192+128=8{,}544
+$$
+
+(that is $8d^2+11d$), and two blocks have $2\cdot 8{,}544=17{,}088$.
+
+**(c)** Final LayerNorm: $2d=64$. Head: $32\cdot 10+10=330$. Total:
+
+$$
+1{,}600+32+544+17{,}088+64+330=19{,}658
+$$
+
+It is the number of values stored in the weights file of the lab. The CNN of lesson 4.4 has $5{,}994$ parameters: the ViT has $19{,}658/5{,}994=3.28$ times as many.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Cut an image into patches" starter={starter} solution={solution} tests={tests}>
+
+Write two plain Python functions. `num_tokens(h, w, p, cls=True)` returns the number of tokens a Transformer sees for an `h` by `w` image cut into `p` by `p` patches: one per patch, plus one for [CLS] if `cls` is true. `patchify(image, p)` takes the image as a list of rows (each row a list of numbers) and returns the **list of flattened patches**, in row-major order (left to right, then top to bottom), with the pixels of each patch also read row by row. If `p` does not divide the height and the width, both functions must raise `ValueError`.
+
+The `num_tokens` check and the patch loop are marked with `TODO`. Press *Run* to see the patches of a $4\times 4$ image and the tokens of a $224\times 224$ image, then *Check* to run the tests. They reject column-major order, a forgotten [CLS] token and sizes that are not divisible.
+
+Then experiment: how many tokens do you get for `num_tokens(28, 28, 4)`, `7` and `14`? Do you find the numbers of the lab?
+
+</CodeExercise>
+
+</ExerciseGroup>

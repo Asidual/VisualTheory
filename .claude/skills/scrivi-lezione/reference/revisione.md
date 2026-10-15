@@ -27,6 +27,9 @@ Per ogni lezione nuova, IT ed EN:
 - Video: il `why` descrive davvero il video (controllare titolo/canale con oEmbed); letture pertinenti.
 - Lingua: italiano naturale, termini inglesi tra parentesi alla prima occorrenza; inglese naturale; terminologia coerente con le lezioni precedenti.
 - Prerequisiti e conoscenze necessarie realistici.
+- Rimandi: le lezioni dello **stesso lotto** escono insieme, quindi non sono «in arrivo» (errore visto in 7.6, 7.7 e 7.8);
+  un rimando deve puntare a una lezione che tratta davvero quell'argomento. Numeri su modelli reali: devono coincidere
+  con la fonte citata, non con un ricalcolo da costanti arrotondate presentato come risultato dell'articolo (7.6).
 
 ## Revisore B — laboratorio, interfaccia, accessibilità
 Per ogni laboratorio nuovo (leggere codice e test; se serve, fare screenshot con Playwright su una build già fatta, porta ≠ 4321):
@@ -45,7 +48,10 @@ Per ogni laboratorio nuovo (leggere codice e test; se serve, fare screenshot con
 - Esponenti delle tacche logaritmiche: il font mono non ha ⁰ e ⁴–⁹, quindi niente caratteri in apice; usare `10` più un
   `<tspan dy="-4" fontSize="80%">` con cifre normali e il vero segno meno (errore già visto in 2.8 e 3.5).
 - Readout: etichette brevi, perché a 360 px etichette lunghe spezzano i numeri a metà (errore già visto in 3.3).
-- Tema chiaro e scuro: solo token CSS, contrasto AA, legenda coerente con i colori reali.
+- Tema chiaro e scuro: solo token CSS, contrasto AA, legenda coerente con i colori reali. `lk-swatch-band` (opacità 0,3)
+  è solo per le bande: per barre piene il campione usa la stessa classe di colore della barra (errore visto nei lotti D ed E).
+- `Heatmap` stampa i valori quando la cella è larga almeno 30 px, anche se il numero non ci sta; `BarList` ha colonne di
+  larghezza fissa: controllare valori sovrapposti o tagliati alla larghezza reale (4.6, 5.3, 7.7, 7.8).
 - Animazioni: `prefers-reduced-motion` → stato finale senza autoplay; cleanup di timer/rAF/three.js allo smontaggio.
 - Dati precalcolati: seed fisso, ≤ 500 KB per file, schema Zod validato, errore di caricamento mostrato (non attesa infinita).
 - Prestazioni: niente ricalcoli pesanti a ogni render senza `useMemo`; Surface3D sempre lazy.

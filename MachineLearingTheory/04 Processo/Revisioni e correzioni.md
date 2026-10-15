@@ -195,5 +195,23 @@ L'integrazione ha corretto: un `%` non protetto in una formula della 3.6 (KaTeX 
 
 **Processo**
 - Lo schema con l'`enum` degli slug ha funzionato: tutte le 27 segnalazioni sono arrivate a un agente Fix e hanno un esito.
+## Lotto E, lezioni 7.6, 7.7, 7.8, 8.4 (15 ottobre, 24 segnalazioni)
+L'integrazione ha corretto una sola cosa: nella 7.7 un vettore scritto come un'unica formula in linea era largo 434 px e allargava la pagina a 360 px (ora ha un punto di a capo).
+
+**Matematica e contenuti** (tutte corrette dagli agenti)
+- 7.6: l'allocazione ottima era calcolata con le costanti arrotondate pubblicate da Hoffmann et al. e presentata come la previsione dell'articolo, che dà un N* più alto di circa il 20% (40 miliardi di parametri per il budget di Gopher). Ora la lezione distingue le due cose.
+- 7.6: il callout di notazione diceva che β aveva «un terzo significato» dopo 8.1 e 8.3, che vengono dopo; prima ci sono già i β di Adam (2.5) e della LayerNorm (7.4). Un logaritmo scritto 27.964 invece di 27.967.
+- 7.6, 7.7, 7.8: **rimandi «in arrivo» a lezioni dello stesso lotto**, che escono insieme. La 7.8 mandava «avanti» alla 7.7 per l'attenzione efficiente, che la 7.7 non tratta.
+- 7.7: lo starter dell'esercizio sulla KV cache (`return 0`) superava un test (0 = 8·0).
+
+**Laboratori e interfaccia** (corrette dagli agenti)
+- 7.6: cursore di β in scala logaritmica che mostrava lo stesso valore a più pressioni di tasto; etichette dei modelli sovrapposte nel piano (N, D); etichetta «1T» tagliata; campioni della legenda sbiaditi; «Prova» invece di «Provalo».
+- 7.7: etichetta del valore tagliata nel `BarList` (spazio fisso di 58 px); la generazione non rispettava `prefers-reduced-motion`; secondo grafico MoE senza legenda; campioni sbiaditi; formula di LoRA nascosta in un riquadro a scorrimento a 360 px.
+- 7.8: separatori delle migliaia all'americana nella pagina italiana; numeri sovrapposti nella matrice 17×17 (il `Heatmap` del kit stampa i valori quando la cella è larga almeno 30 px, senza guardare la lunghezza del testo); didascalia «0 = nero» su una mappa viridis; «centre» britannico; «entries» nella formula italiana; stato di errore che diceva ancora «In attesa del modello».
+- 8.4: «(1 steps)» al singolare.
+
+**Ricorrenze da sistemare nel kit** → [[Backlog tecnico]]
+- Campioni della legenda con `lk-swatch-band` (opacità 0,3) usati per barre piene: visti nei lotti D ed E.
+- `Heatmap` che stampa valori più larghi delle celle (4.6 e 7.8) e `BarList` con colonne di larghezza fissa che tagliano etichette e valori (5.3 e 7.7).
 
 Collegamenti: [[Metodo di sviluppo con agenti]] · [[Test e qualità]] · [[Lezioni apprese]]

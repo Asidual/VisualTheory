@@ -19,6 +19,12 @@ npx.cmd astro dev --port 4400
 
 Usa una porta diversa da **4321**: la usano i test end-to-end.
 
+> [!warning] Laboratori che non si caricano in `astro dev`
+> Se un laboratorio resta vuoto e la console dice «Failed to fetch dynamically imported module», la cache delle dipendenze di Vite del server è vecchia (risposta 504 su `node_modules/.vite/deps/d3.js`): succede dopo aver aggiunto lezioni con il server già acceso. Basta **riavviare `astro dev`** (e ricaricare la pagina).
+
+> [!note] Un secondo `astro dev` accanto al primo
+> Astro 7 rifiuta un secondo server di sviluppo nello stesso progetto (`--force` chiuderebbe il primo). Per un controllo separato: `npx astro dev --ignore-lock --port 4410`, meglio con una configurazione temporanea che imposta `vite.cacheDir` fuori dal progetto, così le due istanze non si contendono la cache delle dipendenze.
+
 ## Comandi del progetto (da `package.json`)
 | Comando | Cosa fa |
 |---|---|

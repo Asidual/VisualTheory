@@ -1,0 +1,7 @@
+Un'immagine è una griglia di numeri, ma il Transformer che hai incontrato per il testo lavora su sequenze di «parole». Il **Vision Transformer** (*Vision Transformer*, ViT) risolve il problema in modo molto semplice: taglia l'immagine in quadratini uguali, le **patch**, e tratta ogni quadratino come se fosse una parola. Poi lascia che ogni pezzo guardi tutti gli altri, esattamente come fa l'attenzione sulle frasi. Nessuna regola dice «i quadratini vicini sono parenti»: se serve, la rete lo impara da sola dagli esempi.
+
+<Example title="il puzzle di tessere">
+
+Hai un puzzle di 16 tessere e le guardi una alla volta: «azzurro», «un pezzo di nuvola», «un ramo». Se qualcuno le mescola e toglie il numero scritto sul retro, sai ancora che cosa c'è su ogni tessera ma non dove va, e il quadro non si capisce più. Per questo ogni tessera porta con sé il suo numero di posizione. Il ViT fa lo stesso: ogni tessera è una patch, il numero sul retro è la posizione, e una tessera in più, vuota, serve a riassumere ciò che hanno detto le altre per dare la risposta finale.
+
+</Example>

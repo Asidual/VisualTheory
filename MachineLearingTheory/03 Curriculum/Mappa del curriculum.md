@@ -1,12 +1,12 @@
 ---
 tags: [curriculum, moc]
-aggiornato: 2026-10-14
+aggiornato: 2026-10-15
 ---
 
 # Mappa del curriculum: Deep Learning & Neural Networks
 
 > [!summary] Avanzamento
-> **44 / 52 lezioni pubblicate**: le 12 lezioni MVP e tutte le 27 della seconda ondata. I Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10), i modelli generativi 8.1–8.3 (14/10), il lotto D delle avanzate 3.6, 4.5, 4.6, 5.3 e 6.3 (14/10). Restano 8 lezioni avanzate: 7.6–7.8, 8.4, 9.1–9.4.
+> **48 / 52 lezioni pubblicate**: le 12 lezioni MVP e tutte le 27 della seconda ondata. I Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10), i modelli generativi 8.1–8.3 (14/10), il lotto D delle avanzate 3.6, 4.5, 4.6, 5.3 e 6.3 (14/10), il lotto E 7.6–7.8 e 8.4 (15/10). Moduli 0–8 completi; resta il Modulo 9 (9.1–9.4).
 > La fonte di verità è `src/content/deep-learning/modules.yaml`; la 9.5 *Deep Reinforcement Learning* è stata spostata nell'area [[Aree future|Reinforcement Learning]].
 
 Legenda: ★ MVP (prima ondata) · ● seconda ondata · ○ avanzato / futuro
@@ -107,9 +107,9 @@ Dal singolo neurone fino a come un LLM genera testo.
 | 7.3 | [[7.3 Codifica posizionale]] <br/><small>`positional-encoding` · Positional encoding</small> | ● 2ª ondata | ✅ pubblicata |
 | 7.4 | [[7.4 Il blocco Transformer completo]] <br/><small>`transformer-block` · The complete Transformer block</small> | ● 2ª ondata | ✅ pubblicata |
 | 7.5 | [[7.5 Generazione temperatura, top-k, top-p]] <br/><small>`sampling` · Generation: temperature, top-k, top-p</small> | ★ MVP | ✅ pubblicata |
-| 7.6 | Addestramento degli LLM <br/><small>`llm-training` · Training LLMs</small> | ○ avanzato | ⏳ da fare |
-| 7.7 | Efficienza <br/><small>`efficiency` · Efficiency</small> | ○ avanzato | ⏳ da fare |
-| 7.8 | Vision Transformer <br/><small>`vision-transformer` · Vision Transformer</small> | ○ avanzato | ⏳ da fare |
+| 7.6 | Addestramento degli LLM <br/><small>`llm-training` · Training LLMs</small> | ○ avanzato | ✅ pubblicata |
+| 7.7 | Efficienza <br/><small>`efficiency` · Efficiency</small> | ○ avanzato | ✅ pubblicata |
+| 7.8 | Vision Transformer <br/><small>`vision-transformer` · Vision Transformer</small> | ○ avanzato | ✅ pubblicata |
 
 ## Modulo 8 · Modelli generativi
 *Generative models*
@@ -119,7 +119,7 @@ Dal singolo neurone fino a come un LLM genera testo.
 | 8.1 | Autoencoder e VAE <br/><small>`vae` · Autoencoders and VAEs</small> | ● 2ª ondata | ✅ pubblicata |
 | 8.2 | GAN <br/><small>`gan` · GANs</small> | ● 2ª ondata | ✅ pubblicata |
 | 8.3 | Modelli di diffusione <br/><small>`diffusion` · Diffusion models</small> | ● 2ª ondata | ✅ pubblicata |
-| 8.4 | Normalizing flows e flow matching <br/><small>`flows` · Normalizing flows and flow matching</small> | ○ avanzato | ⏳ da fare |
+| 8.4 | Normalizing flows e flow matching <br/><small>`flows` · Normalizing flows and flow matching</small> | ○ avanzato | ✅ pubblicata |
 
 ## Modulo 9 · Temi avanzati
 *Advanced topics*

@@ -26,6 +26,10 @@ Punti aperti emersi dalle integrazioni, dalle revisioni e dalla mia verifica fin
 - [ ] **Avvisi di idratazione in sviluppo**: numeri non arrotondati negli attributi SVG o negli stili differiscono nell'ultima cifra tra Node e browser (corretti il 14/10 in `rnn` e `residual-connections`). La regola è nella checklist dei revisori; un controllo automatico richiederebbe gli end-to-end su `astro dev`.
 - [ ] **`astro dev` esaurisce la memoria** dopo aver aperto tutte le 39 lezioni di fila (heap di Node pieno, 14/10): per sessioni lunghe `NODE_OPTIONS=--max-old-space-size=8192`.
 
+- [ ] **Kit: valori nelle celle di `Heatmap`** (15/10): oggi si stampano quando la cella è larga almeno 30 px, anche se il testo non ci sta (4.6 e 7.8 li hanno spenti a mano). Meglio misurare la stringa più lunga, come fa `cellValuesFit` in `cnn-interpretability`.
+- [ ] **Kit: colonne di `BarList`** (15/10): etichette e valori hanno larghezze fisse (58 px per il valore) e si tagliano (5.3, 7.7). Calcolarle dal testo.
+- [ ] **Kit: campione di legenda per barre piene** (15/10): i laboratori usano `lk-swatch-band` (opacità 0,3) per le barre e la legenda risulta sbiadita (lotti D ed E).
+
 ## Priorità bassa
 - [ ] I `.lab-subtitle` hanno `text-transform: uppercase`, che trasforma le lettere greche (θ → Θ). Nel Modulo 2 i titoli sono stati riscritti a parole; si potrebbe togliere il maiuscolo CSS e scrivere i titoli già in maiuscolo, oppure aggiungere un controllo nei test.
 - [ ] A 320 px di larghezza, `sampling` e `loss-functions` scorrono orizzontalmente di qualche pixel (a 360 px e oltre va bene).

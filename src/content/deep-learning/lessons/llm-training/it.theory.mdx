@@ -1,0 +1,290 @@
+## Intuizione
+
+Un assistente per chat non si addestra in un colpo solo. La ricetta ha tre stadi, e il laboratorio in fondo alla pagina ti permette di percorrerli uno alla volta:
+
+1. **Pre-addestramento** (*pretraining*). Il modello legge una quantità enorme di testo e, a ogni posizione, prova a predire il token che viene dopo (i token: lezione 6.2). Nessuno scrive le risposte: le fornisce il testo stesso. Qui il modello acquisisce lingua, fatti e stile, e qui va quasi tutto il calcolo.
+2. **Fine-tuning supervisionato** (*supervised fine-tuning*, SFT). Il modello pre-addestrato completa testo; non segue istruzioni. Un insieme relativamente piccolo di coppie istruzione–risposta, scritte o scelte da persone, gli insegna il comportamento desiderato. La loss è la stessa, ma conta solo la risposta.
+3. **Ottimizzazione delle preferenze.** Scrivere una risposta perfetta è più difficile che scegliere la migliore tra due. Le persone confrontano le risposte e il modello viene spinto verso quelle preferite, senza allontanarsi troppo dal modello SFT. Due modi di farlo: l'*RLHF* (apprendimento per rinforzo da feedback umano) e il *DPO* (*direct preference optimization*).
+
+Dentro il primo stadio c'è una questione di budget. Il pre-addestramento si paga una volta sola, prima di sapere come andrà, quindi bisogna decidere in anticipo **quanti parametri** $N$ e **quanti token** $D$ usare per una certa quantità di calcolo $C$. Un modello troppo grande per i suoi dati spreca parametri; uno troppo piccolo per i suoi dati spreca token. Le *leggi di scala* (*scaling laws*) empiriche descrivono come la loss cala al crescere di $N$, $D$ e $C$, e nel 2022 Hoffmann et al. le hanno usate per concludere che i grandi modelli dell'epoca erano significativamente sotto-addestrati.
+
+Nell'anteprima in cima alla pagina sposta il budget $C$: ogni curva grigia è un modello di dimensione fissa, la linea tratteggiata è l'inviluppo dei migliori. Il resto della lezione spiega da dove vengono le curve, come trovare la migliore ripartizione di un budget e come funzionano i due metodi di preferenza. Generare testo dal modello addestrato è la lezione 7.5; rendere più economici addestramento e inferenza (cache KV, quantizzazione, LoRA, mixture of experts) è la lezione 7.7.
+
+<Callout type="notation">
+
+- Come nelle lezioni 7.1 e 7.4: $n$ è il numero di token di una sequenza, $d=d_{\text{model}}$ la dimensione dei vettori e $L$ il numero di blocchi. Una sequenza è $x_1,\dots,x_n$; qui l'indice $t$ scorre le posizioni. $\boldsymbol{\theta}$ sono i parametri, $\mathcal{L}$ la loss, $\ln$ il logaritmo naturale. $p_{\boldsymbol{\theta}}(x_t\mid x_{<t})$ è la probabilità che il modello assegna al vero token $x_t$ dopo i precedenti: la softmax dei logit, come nella lezione 7.5.
+- **Scala.** $N$ è il numero di **parametri** del modello, $D$ il numero di **token di addestramento**, $C$ il **calcolo di addestramento** in FLOP (operazioni in virgola mobile). Attenzione: $N$ non è la dimensione del vocabolario, che resta $|\mathcal{V}|$ come in 7.5, né il numero di esempi della lezione 2.1; e $C$ qui non è uno dei conteggi di parametri $C_{\text{block}}$ della 7.4. $\hat{\mathcal{L}}(N,D)$ è la loss prevista da un fit con costanti $E$, $A$, $B$ ed esponenti $\alpha$ e $\gamma$ (l'articolo di Hoffmann et al. chiama $\beta$ il secondo esponente; lo ribattezziamo $\gamma$ perché $\beta$ sarà altro più avanti).
+- **Preferenze.** $x$ è un **prompt** (la domanda) e $y$ una **risposta**, le lettere usate dagli articoli (qui $y$ non è l'etichetta della lezione 2.1). $\pi_{\boldsymbol{\theta}}(y\mid x)$ è la **politica** (*policy*): il modello visto come probabilità sulle risposte. $\pi_{\text{ref}}$ è una politica di **riferimento** congelata (il modello SFT). $r(x,y)$ è una **ricompensa** (*reward*); $y_w$ è la risposta preferita («vincente», *winner*) e $y_l$ quella scartata («perdente», *loser*). $\sigma(z)=1/(1+e^{-z})$ è la sigmoide delle lezioni 1.2 e 2.1. $\beta>0$ è la **forza della penalità KL**: non va confuso con i coefficienti $\beta_1,\beta_2$ di Adam (lezione 2.5) né con lo shift $\boldsymbol{\beta}$ della LayerNorm (lezione 7.4); più avanti, nelle lezioni 8.1 e 8.3, la stessa lettera avrà ancora altri significati. $D_{\mathrm{KL}}$ è come nella lezione 0.5.
+- Nel laboratorio la politica è una tabella su cinque risposte con ricompense inventate, e i parametri sono i logit $\mathbf{z}$ con $\pi_{\boldsymbol{\theta}}=\operatorname{softmax}(\mathbf{z})$.
+
+</Callout>
+
+## Formalizzazione
+
+### Pre-addestramento: predire il token successivo
+
+Prendi un testo, tagliato in token $x_1,\dots,x_n$, e applica la regola della catena della probabilità. Un modello con la maschera causale della lezione 7.4 produce, alla posizione $t-1$, una distribuzione su ciò che viene alla posizione $t$:
+
+$$
+p_{\boldsymbol{\theta}}(x_1,\dots,x_n)=p_{\boldsymbol{\theta}}(x_1)\prod_{t=2}^{n}p_{\boldsymbol{\theta}}(x_t\mid x_{<t})
+$$
+
+La loss di addestramento è la cross-entropy media (lezioni 0.5 e 2.1) tra il vero token successivo e la distribuzione prevista; il primo token non ha contesto precedente, quindi è solo una condizione:
+
+$$
+\mathcal{L}(\boldsymbol{\theta})=-\frac{1}{n-1}\sum_{t=2}^{n}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})
+$$
+
+In pratica si mediano anche le sequenze di un mini-batch (lezione 2.4) e si minimizza con un ottimizzatore della lezione 2.5. Grazie alla maschera causale **tutte** le $n-1$ predizioni escono da un solo passaggio in avanti (lezione 7.4, Passo 5). L'esponenziale della loss è la **perplessità** (*perplexity*): $e^{\mathcal{L}}$ è il numero di token ugualmente probabili tra cui il modello «sceglie» in media. Nella striscia del laboratorio la loss vale $0.958$ nat, una perplessità $e^{0.958}\approx 2.61$.
+
+La loss è misurata **per token**, quindi dipende dal tokenizzatore: lo stesso testo tagliato in più token ha una loss per token più piccola. Le loss di modelli con tokenizzatori o dati diversi non si confrontano direttamente.
+
+### I dati su larga scala
+
+Diamo solo il quadro qualitativo, perché i numeri cambiano da un rapporto all'altro e sono raramente completi:
+
+- **Raccolta**: crawl del web, libri, codice, articoli scientifici e così via, come testo grezzo.
+- **Filtraggio**: eliminare le pagine troppo corte, di scarsa qualità, in lingue non volute o con contenuti non voluti.
+- **Deduplicazione**: eliminare le copie esatte e quasi identiche. Il testo ripetuto viene memorizzato invece di essere generalizzato e consuma token che potevano essere nuovi.
+- **Miscela** (*mixture*): quanto spesso si campiona ciascuna fonte. Le proporzioni sono una scelta di progetto, con effetto su ciò che il modello sa.
+
+Le analisi delle leggi di scala che citiamo usano ogni token **al più una volta** (meno di un'epoca); cosa succede ripetendo i dati è fuori dal loro ambito.
+
+### Il calcolo di addestramento: la regola $6ND$
+
+Un transformer con $N$ parametri addestrato su $D$ token richiede circa
+
+$$
+C\approx 6\,N\,D\quad\text{FLOP}
+$$
+
+Il fattore 6 viene da $2N$ FLOP per token nel passaggio in avanti più $4N$ in quello all'indietro (Passo 1 della Derivazione). Per Chinchilla, con $N=70\cdot10^{9}$ e $D=1.4\cdot10^{12}$ (Hoffmann et al., 2022):
+
+$$
+C\approx 6\cdot 70\cdot 10^{9}\cdot 1.4\cdot 10^{12}=5.88\cdot 10^{23}\ \text{FLOP}
+$$
+
+La regola è un'approssimazione: ignora il termine dell'attenzione, che cresce con la lunghezza $n$ della sequenza, e gli embedding (Kaplan et al. contano solo i parametri senza embedding). Per confronto, Hoffmann et al. indicano $5.76\cdot10^{23}$ FLOP per il budget di Gopher (Figura 2), mentre $6ND$ dà $6\cdot 280\cdot 10^{9}\cdot 300\cdot 10^{9}=5.04\cdot 10^{23}$, circa il 12% in meno. Per pianificare basta.
+
+Per trasformare i FLOP in tempo si divide per la potenza che le GPU *sostengono* davvero, molto inferiore al loro picco. Un dato reale: Touvron et al. (2023) riportano 1 022 362 ore-GPU su GPU A100-80GB per LLaMA 65B, addestrato su $1.4\cdot10^{12}$ token (Tabella 15). Con $6ND$ significa $6\cdot 65.2\cdot10^{9}\cdot 1.4\cdot 10^{12}/(1\,022\,362\cdot 3600)\approx 1.49\cdot 10^{14}$ FLOP/s, cioè circa 149 TFLOP/s per GPU, sostenuti per circa tre settimane su 2048 GPU. È la cifra che usiamo negli esercizi.
+
+### Leggi di scala
+
+[Kaplan et al. (2020)](https://arxiv.org/abs/2001.08361) hanno addestrato transformer di molte dimensioni e hanno trovato che la loss di test segue **leggi di potenza**: contando in $N$ i parametri senza embedding, $\mathcal{L}(N)=(N_c/N)^{\alpha_N}$ con $\alpha_N\approx 0.076$, e analogamente in $D$ con $\alpha_D\approx 0.095$. Una legge di potenza è una retta sugli assi log–log e vuol dire *rendimenti decrescenti*: con $\alpha_N=0.076$ ogni aumento di dieci volte di $N$ moltiplica la loss, in quella forma della legge, per $10^{-0.076}\approx 0.84$. A budget di calcolo fissato, ne hanno concluso che il calcolo in più va speso soprattutto nella dimensione del modello: l'$N$ ottimo cresce come $C^{0.73}$ e il $D$ ottimo come $C^{0.27}$.
+
+Hoffmann et al. (2022) hanno ripetuto lo studio con più di 400 modelli, da 70 milioni a oltre 16 miliardi di parametri, addestrati su 5–500 miliardi di token. Una differenza, che loro stessi segnalano, è che Kaplan et al. usavano un numero fisso di token di addestramento e una schedule del learning rate fissa per tutti i modelli, mentre loro adattavano la schedule al numero di token. Hanno stimato l'allocazione ottima in tre modi. Se i valori ottimi scalano come $N^{*}\propto C^{a}$ e $D^{*}\propto C^{b}$, gli esponenti sono:
+
+- Approccio 1 (minimo sulle curve di addestramento): $a=0.50$, $b=0.50$.
+- Approccio 2 (profili IsoFLOP): $a=0.49$, $b=0.51$.
+- Approccio 3 (loss parametrica): $a=0.46$, $b=0.54$.
+- Kaplan et al.: $a=0.73$, $b=0.27$.
+
+Quindi parametri e token dovrebbero crescere **più o meno alla stessa velocità**: raddoppiando il budget bisogna moltiplicare sia $N$ sia $D$ per circa $\sqrt{2}\approx 1.41$. La loro conclusione: i grandi modelli attuali sono sotto-addestrati. Per verificarlo hanno addestrato Chinchilla ($70$ miliardi di parametri, $1.4$ mila miliardi di token) con lo stesso calcolo di Gopher ($280$ miliardi di parametri, $300$ miliardi di token): Chinchilla raggiunge un'accuratezza media del 67.5% su MMLU (sommario dell'articolo) e supera Gopher su un'ampia gamma di compiti.
+
+L'Approccio 3 adatta tutte le esecuzioni di addestramento con un'unica funzione di due variabili:
+
+$$
+\hat{\mathcal{L}}(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\gamma}},\qquad E=1.69,\ A=406.4,\ B=410.7,\ \alpha=0.34,\ \gamma=0.28
+$$
+
+(Hoffmann et al., 2022, Appendice D.2.) I tre termini hanno un significato: $E$ è la loss di un modello ideale con infiniti parametri e infiniti dati, la parte che nessuna scala elimina; $A/N^{\alpha}$ è la penalità per avere un modello finito; $B/D^{\gamma}$ la penalità per avere dati finiti. Esempio svolto per Chinchilla: $N^{0.34}=e^{0.34\ln(7\cdot10^{10})}=e^{0.34\cdot 24.972}\approx 4868$, quindi $A/N^{\alpha}\approx 0.0835$; $D^{0.28}=e^{0.28\cdot 27.967}\approx 2517$, quindi $B/D^{\gamma}\approx 0.1632$; in totale
+
+$$
+\hat{\mathcal{L}}(70\cdot10^{9},\,1.4\cdot10^{12})\approx 1.69+0.0835+0.1632=1.937
+$$
+
+Per Gopher la stessa funzione dà $1.993$: dice che la ripartizione del budget di Chinchilla è migliore. Due avvertenze. La loss del fit si riferisce ai dati e al tokenizzatore dell'articolo, quindi **non è confrontabile** con la loss di altri modelli; e la funzione è stata adattata su modelli tra $70$ milioni e $16$ miliardi di parametri, quindi tutto il resto (compresi Gopher e Chinchilla) è un'estrapolazione. Nel 2024 un tentativo di replica (Besiroglu et al.) ha trovato costanti diverse per questo approccio.
+
+Una sola parola prudente sulle «abilità emergenti»: Wei et al. (2022) hanno riportato abilità che sembrano comparire all'improvviso a una certa scala, mentre Schaeffer et al. (2023) hanno sostenuto che parte dell'improvvisità dipende dalla metrica scelta per misurarla.
+
+### Dal modello di base all'assistente: il fine-tuning supervisionato
+
+Un esempio SFT è una coppia (istruzione, risposta). La sequenza è tokenizzata come istruzione seguita dalla risposta, e la loss è la stessa cross-entropy **ristretta alle posizioni della risposta**, un insieme che chiamiamo $\mathcal{A}$ (include il token di fine sequenza):
+
+$$
+\mathcal{L}_{\text{SFT}}(\boldsymbol{\theta})=-\frac{1}{|\mathcal{A}|}\sum_{t\in\mathcal{A}}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})
+$$
+
+I token dell'istruzione vengono comunque *letti* (sono il contesto di ogni predizione), ma il loro peso nella loss è zero: vogliamo che il modello impari a produrre risposte, non a imitare lo stile delle domande. Nella striscia del laboratorio contano 13 bersagli nel pre-addestramento e 6 nell'SFT, con loss medie $0.958$ e $0.225$ nat. Per InstructGPT (Ouyang et al., 2022) i dati SFT sono circa 13 mila prompt con risposte scritte da annotatori, e il modello è addestrato per 16 epoche: la loss di validazione peggiora dopo la prima epoca, ma la qualità giudicata dalle persone continua a migliorare.
+
+### Le preferenze: il modello di ricompensa e l'RLHF
+
+Dati un prompt $x$ e due risposte, una persona dice quale è migliore. Il modello di **Bradley–Terry** assume che questa scelta dipenda da una ricompensa nascosta $r$:
+
+$$
+P(y_w\succ y_l\mid x)=\sigma\big(r(x,y_w)-r(x,y_l)\big)
+$$
+
+Un **modello di ricompensa** (*reward model*) è un transformer con un'uscita scalare, addestrato a massima verosimiglianza sui confronti:
+
+$$
+\mathcal{L}_{\text{RM}}=-\mathbb{E}_{(x,y_w,y_l)}\Big[\ln\sigma\big(r(x,y_w)-r(x,y_l)\big)\Big]
+$$
+
+In InstructGPT il modello di ricompensa ha 6 miliardi di parametri e circa 33 mila prompt, ciascuno con $K$ risposte ordinate ($K$ tra 4 e 9), e tutti i $\binom{K}{2}$ confronti di un prompt sono un elemento del batch. Il secondo passo è un problema di apprendimento per rinforzo: la politica genera risposte, il modello di ricompensa le valuta, e si massimizza
+
+$$
+\max_{\boldsymbol{\theta}}\ \ \mathbb{E}_{y\sim\pi_{\boldsymbol{\theta}}(\cdot\mid x)}\big[r(x,y)\big]-\beta\,D_{\mathrm{KL}}\big(\pi_{\boldsymbol{\theta}}(\cdot\mid x)\,\big\|\,\pi_{\text{ref}}(\cdot\mid x)\big)
+$$
+
+Questo è l'**RLHF**. Il termine KL tiene la politica vicina al modello SFT, dove il modello di ricompensa ha visto esempi e ci si può fidare. La massimizzazione si fa con un algoritmo chiamato PPO (*proximal policy optimization*), che non deriviamo: per noi è la scatola nera che sale su questo obiettivo. InstructGPT mescola anche un po' di gradienti di pre-addestramento, e alla fine gli annotatori preferiscono gli output del modello da 1.3B a quelli di GPT-3 da 175B (Ouyang et al., sommario).
+
+### Direct preference optimization (DPO)
+
+Rafailov et al. (2023) saltano sia il modello di ricompensa sia il ciclo di apprendimento per rinforzo. Addestrano la politica direttamente sui confronti con una loss di classificazione:
+
+$$
+\mathcal{L}_{\text{DPO}}(\boldsymbol{\theta})=-\mathbb{E}_{(x,y_w,y_l)}\left[\ln\sigma\!\left(\beta\left[\ln\frac{\pi_{\boldsymbol{\theta}}(y_w\mid x)}{\pi_{\text{ref}}(y_w\mid x)}-\ln\frac{\pi_{\boldsymbol{\theta}}(y_l\mid x)}{\pi_{\text{ref}}(y_l\mid x)}\right]\right)\right]
+$$
+
+La quantità $\hat{r}(x,y)=\beta\ln\big(\pi_{\boldsymbol{\theta}}(y\mid x)/\pi_{\text{ref}}(y\mid x)\big)$ è la **ricompensa implicita**: la loss spinge la ricompensa implicita della risposta preferita sopra quella della scartata. Servono solo le log-probabilità di due risposte sotto la politica e sotto il riferimento congelato: nessun campionamento durante l'addestramento e nessun modello di ricompensa separato.
+
+Un esempio svolto: $\ln\pi_{\boldsymbol{\theta}}(y_w)=-1.2$, $\ln\pi_{\boldsymbol{\theta}}(y_l)=-2.5$, $\ln\pi_{\text{ref}}(y_w)=-1.5$, $\ln\pi_{\text{ref}}(y_l)=-2.0$, $\beta=0.5$. Il margine è $0.5\,[(-1.2+1.5)-(-2.5+2.0)]=0.5\cdot 0.8=0.4$ e la loss è $-\ln\sigma(0.4)=\ln(1+e^{-0.4})=0.5130$. Scambiando vincente e perdente la loss sarebbe $0.9130$; dimenticando il riferimento il margine sarebbe $0.5\,(-1.2+2.5)=0.65$ e la loss $0.4201$, un valore sbagliato.
+
+<Callout type="mistake">
+
+**«Il DPO non ha bisogno di un modello di riferimento.»** Ne ha bisogno due volte: nella loss, attraverso $\ln\pi_{\text{ref}}$, e nel significato di $\beta$. Senza $\pi_{\text{ref}}$ non c'è penalità KL e nulla impedisce alla politica di allontanarsi quanto vuole. Ciò che il DPO elimina è il *modello di ricompensa* e il *ciclo di campionamento*, non il riferimento. L'esercizio di codice ha un test proprio per questo errore.
+
+</Callout>
+
+## Derivazione
+
+La derivazione risponde a quattro domande: da dove viene il $6$ di $6ND$; come ripartire un budget tra $N$ e $D$; perché l'obiettivo regolarizzato con la KL ha un ottimo in forma chiusa; e perché quell'ottimo diventa la loss DPO.
+
+### Passo 1: perché $6N$ FLOP per token
+
+Prendi uno strato lineare con matrice dei pesi $\mathbf{W}\in\mathbb{R}^{m\times k}$ (quindi $mk$ parametri) che agisce sul vettore $\mathbf{u}\in\mathbb{R}^{k}$ di un token. Il passaggio **in avanti** calcola $\mathbf{v}=\mathbf{W}\mathbf{u}$: $mk$ moltiplicazioni e circa $mk$ addizioni, cioè $2mk$ FLOP. Il passaggio **all'indietro** (lezione 2.3) richiede due prodotti con la stessa matrice: il gradiente rispetto all'ingresso, $\mathbf{W}^{\top}\,\partial\mathcal{L}/\partial\mathbf{v}$, che costa $2mk$, e il gradiente rispetto ai pesi, il prodotto esterno $(\partial\mathcal{L}/\partial\mathbf{v})\,\mathbf{u}^{\top}$, altri $2mk$. In totale
+
+$$
+\underbrace{2mk}_{\text{avanti}}+\underbrace{2mk+2mk}_{\text{indietro}}=6mk
+$$
+
+Sommando su tutte le matrici dei pesi del modello, $6N$ FLOP per token; su $D$ token, $C\approx 6ND$. Cosa resta fuori: i punteggi di attenzione $\mathbf{Q}\mathbf{K}^{\top}$ e il loro prodotto con $\mathbf{V}$ (non hanno pesi e il loro costo cresce con $n^2$), le normalizzazioni e le non linearità, che sono piccole rispetto ai prodotti tra matrici.
+
+### Passo 2: l'allocazione ottima del calcolo
+
+Vogliamo il minimo di $\hat{\mathcal{L}}(N,D)$ con il vincolo $6ND=C$. Eliminiamo $D=C/(6N)$ e studiamo una funzione del solo $N$:
+
+$$
+f(N)=E+A\,N^{-\alpha}+B\Big(\frac{6N}{C}\Big)^{\gamma}
+$$
+
+Nella variabile $u=\ln N$ entrambi i termini sono esponenziali, $Ae^{-\alpha u}$ e $B(6/C)^{\gamma}e^{\gamma u}$, quindi $f$ è **convessa** in $u$ e ha un solo minimo (per questo il laboratorio può cercarlo numericamente). Ponendo a zero la derivata rispetto a $N$:
+
+$$
+f'(N)=-\alpha A\,N^{-\alpha-1}+\gamma B\Big(\frac{6}{C}\Big)^{\gamma}N^{\gamma-1}=0
+\quad\Longrightarrow\quad
+\alpha\,\frac{A}{N^{\alpha}}=\gamma\,\frac{B}{D^{\gamma}}
+$$
+
+(moltiplicando per $N$ e riconoscendo $(6N/C)^{\gamma}=D^{-\gamma}$). All'ottimo, **$\alpha$ per il termine del modello è uguale a $\gamma$ per il termine dei dati**. Risolvendo in $N$: da $\alpha A\,N^{-\alpha}=\gamma B\,(6N/C)^{\gamma}$ si ottiene $N^{\alpha+\gamma}=\frac{\alpha A}{\gamma B}\,(C/6)^{\gamma}$, quindi
+
+$$
+N^{*}=G\Big(\frac{C}{6}\Big)^{a},\qquad D^{*}=\frac{C}{6N^{*}}=G^{-1}\Big(\frac{C}{6}\Big)^{b},\qquad G=\Big(\frac{\alpha A}{\gamma B}\Big)^{\frac{1}{\alpha+\gamma}},\quad a=\frac{\gamma}{\alpha+\gamma},\ b=\frac{\alpha}{\alpha+\gamma}
+$$
+
+Con le costanti del fit: $G=1.3447$, $a=0.4516\approx 0.45$, $b=0.5484\approx 0.55$ (l'articolo riporta $0.46/0.54$ per l'Approccio 3: le costanti pubblicate sono arrotondate, e con esse l'esponente viene un poco diverso). Con $C=5.88\cdot10^{23}$ FLOP:
+
+$$
+N^{*}=1.3447\,(9.8\cdot10^{22})^{0.4516}\approx 3.25\cdot10^{10},\qquad D^{*}=\frac{5.88\cdot10^{23}}{6\cdot 3.25\cdot10^{10}}\approx 3.02\cdot10^{12}
+$$
+
+cioè $32.5$ miliardi di parametri e $3.02$ mila miliardi di token. Verifica della condizione: in quel punto $A/N^{\alpha}=0.1084$ e $B/D^{\gamma}=0.1316$, e infatti $0.34\cdot 0.1084=0.0369=0.28\cdot 0.1316$. La loss lì vale $1.930$.
+
+Attenzione a cosa significano questi numeri. Sono la conseguenza delle costanti **arrotondate** pubblicate, non le proiezioni dell'articolo: l'Approccio 3 dell'articolo stesso proietta $40$ miliardi di parametri per il budget di Gopher (Figura 4), e la Tabella A3 dà per esempio $10$ miliardi a $2.46\cdot10^{22}$ FLOP e $67$ miliardi a $1.71\cdot10^{24}$, dove le costanti arrotondate darebbero $7.7$ e $52.6$ miliardi, circa il 20–25% in meno. Le costanti sono molto sensibili agli arrotondamenti (Besiroglu et al., 2024, documentano il problema). Il quadro qualitativo qui sotto resta, le cifre esatte no.
+
+<Callout type="insight">
+
+**Due cose che il fit dice e il folklore no.** Primo, l'ottimo è **piatto**: con le costanti arrotondate, il $(70\cdot10^{9},\,1.4\cdot10^{12})$ di Chinchilla è più del doppio di $N^{*}$ e ha una loss prevista solo $0.007$ più alta ($1.937$ contro $1.930$); con le proiezioni dell'articolo ($40$ miliardi per Gopher) il divario di dimensione sarebbe minore, ma il senso non cambia. Secondo, il rapporto $D^{*}/N^{*}$ **non** è una costante: con le costanti arrotondate cresce come $C^{\,b-a}=C^{0.097}$, da $50$ token per parametro a $10^{21}$ FLOP a $98$ a $10^{24}$ (la Tabella A3 dell'articolo ha valori più bassi, circa $41$–$61$). La regola «circa 20 token per parametro» è quello che si ottiene dividendo i token per i parametri nella tabella dell'articolo con le dimensioni ottime (Tabella 3), ed è esattamente la scelta di Chinchilla ($1.4\cdot10^{12}/70\cdot10^{9}=20$): l'articolo non la enuncia come una legge e il fit parametrico non la riproduce. Il laboratorio mostra le due cose affiancate.
+
+</Callout>
+
+### Passo 3: la loss di Bradley–Terry è una loss logistica
+
+La probabilità che $y_w$ vinca è $\sigma(\Delta r)$ con $\Delta r=r(x,y_w)-r(x,y_l)$. Massimizzare la verosimiglianza delle scelte osservate vuol dire minimizzare il logaritmo negativo, $-\ln\sigma(\Delta r)=\ln(1+e^{-\Delta r})$: una cross-entropy binaria (lezione 2.1) sulla differenza di due punteggi. È simmetrica nel senso che conta: compare solo $\Delta r$, quindi sommare la stessa costante a tutte le ricompense di un prompt non cambia nulla. Vedremo che questa libertà è proprio ciò che permette alla normalizzazione incognita di sparire nel DPO.
+
+### Passo 4: l'ottimo dell'obiettivo regolarizzato con la KL
+
+Fissa un prompt $x$ e toglilo dalla notazione. Massimizziamo sulle distribuzioni $\pi$ la quantità $J(\pi)=\sum_y\pi(y)\,r(y)-\beta\sum_y\pi(y)\ln\frac{\pi(y)}{\pi_{\text{ref}}(y)}$. Definiamo
+
+$$
+Z=\sum_y\pi_{\text{ref}}(y)\,e^{r(y)/\beta},\qquad \pi^{*}(y)=\frac{\pi_{\text{ref}}(y)\,e^{r(y)/\beta}}{Z}
+$$
+
+Allora $\pi^{*}$ è una distribuzione di probabilità (positiva, somma 1), e possiamo riscrivere $J$ mettendo in evidenza $-\beta$ e osservando che $r(y)/\beta=\ln\frac{\pi^{*}(y)Z}{\pi_{\text{ref}}(y)}$:
+
+$$
+\begin{aligned}
+J(\pi)&=-\beta\sum_y\pi(y)\left[\ln\frac{\pi(y)}{\pi_{\text{ref}}(y)}-\frac{r(y)}{\beta}\right]
+=-\beta\sum_y\pi(y)\ln\frac{\pi(y)}{\pi_{\text{ref}}(y)\,e^{r(y)/\beta}}\\
+&=-\beta\sum_y\pi(y)\ln\frac{\pi(y)}{Z\,\pi^{*}(y)}
+=\beta\ln Z-\beta\,D_{\mathrm{KL}}\big(\pi\,\|\,\pi^{*}\big)
+\end{aligned}
+$$
+
+La divergenza KL è $\ge 0$ e vale zero solo se $\pi=\pi^{*}$ (lezione 0.5), quindi il massimo di $J$ è $\beta\ln Z$ ed è raggiunto **esattamente** in $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$. Leggendo la formula: con $\beta$ piccolo $e^{r/\beta}$ è ripidissima e $\pi^{*}$ si ammassa sulla ricompensa più alta; con $\beta$ grande la appiattisce e $\pi^{*}\to\pi_{\text{ref}}$. Verifica numerica con il primo prompt del laboratorio, $\beta=1$: le probabilità di riferimento sono $(0.167,\,0.554,\,0.092,\,0.050,\,0.137)$ e le ricompense $(2,\,0,\,-1,\,-2,\,0.8)$, quindi $Z=2.1330$ e $\pi^{*}=(0.578,\,0.260,\,0.016,\,0.003,\,0.143)$. Allora $D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})=0.491$, $\mathbb{E}_{\pi^{*}}[r]=1.249$ e $J(\pi^{*})=1.249-0.491=0.758=\ln 2.1330$, come prevede la formula.
+
+### Passo 5: dall'ottimo alla loss DPO
+
+Prendi il logaritmo di $\pi^{*}$ e ricava la ricompensa:
+
+$$
+r(y)=\beta\ln\frac{\pi^{*}(y)}{\pi_{\text{ref}}(y)}+\beta\ln Z
+$$
+
+Ogni ricompensa è il logaritmo del rapporto tra la politica ottima e il riferimento, più un termine $\beta\ln Z$ che dipende dal prompt ma **non dalla risposta**. Inseriscilo in Bradley–Terry: nella differenza $r(y_w)-r(y_l)$ il termine $\beta\ln Z$ si cancella (è la stessa costante, come al Passo 3):
+
+$$
+P(y_w\succ y_l\mid x)=\sigma\!\left(\beta\ln\frac{\pi^{*}(y_w)}{\pi_{\text{ref}}(y_w)}-\beta\ln\frac{\pi^{*}(y_l)}{\pi_{\text{ref}}(y_l)}\right)
+$$
+
+Lo $Z$ impossibile da calcolare è sparito. La probabilità di una preferenza è ora scritta con la politica ottima stessa. Sostituendo $\pi^{*}$ con un modello $\pi_{\boldsymbol{\theta}}$ e massimizzando la verosimiglianza dei confronti osservati si ottiene esattamente $\mathcal{L}_{\text{DPO}}$. Da qui il titolo dell'articolo: *il tuo modello linguistico è segretamente un modello di ricompensa*.
+
+Il gradiente mostra cosa fa la loss. Scrivendo $\Delta=\hat{r}(y_w)-\hat{r}(y_l)$ per il margine implicito, la derivata di $-\ln\sigma(\Delta)$ è $-\sigma(-\Delta)$, quindi
+
+$$
+\nabla_{\boldsymbol{\theta}}\mathcal{L}_{\text{DPO}}=-\beta\,\mathbb{E}\Big[\sigma(-\Delta)\,\big(\nabla_{\boldsymbol{\theta}}\ln\pi_{\boldsymbol{\theta}}(y_w)-\nabla_{\boldsymbol{\theta}}\ln\pi_{\boldsymbol{\theta}}(y_l)\big)\Big]
+$$
+
+La risposta preferita diventa più probabile e quella scartata meno probabile, e ogni coppia è pesata da $\sigma(-\Delta)$: **grande quando la ricompensa implicita ordina male la coppia**, piccolo quando la ordina già correttamente.
+
+### Passo 6: perché il DPO converge a $\pi^{*}$ (il laboratorio)
+
+Il laboratorio applica tutto questo a una tabella: i parametri sono i cinque logit $\mathbf{z}$ e $\pi=\operatorname{softmax}(\mathbf{z})$, a partire da $\pi_{\text{ref}}$. Prendi una coppia di risposte $(a,b)$ il cui vincitore è estratto da Bradley–Terry, cioè $a$ vince con probabilità $p_{ab}=\sigma(r_a-r_b)$. La loss attesa di quella coppia è
+
+$$
+\ell_{ab}=-p_{ab}\ln\sigma(\Delta_{ab})-(1-p_{ab})\ln\sigma(-\Delta_{ab}),\qquad \Delta_{ab}=\beta\left[\ln\frac{\pi_a}{\pi_{\text{ref},a}}-\ln\frac{\pi_b}{\pi_{\text{ref},b}}\right]
+$$
+
+È una cross-entropy tra la Bernoulli di parametro $p_{ab}$ e quella di parametro $\sigma(\Delta_{ab})$; la sua derivata rispetto a $\Delta_{ab}$ è $\sigma(\Delta_{ab})-p_{ab}$, che si annulla quando $\sigma(\Delta_{ab})=p_{ab}$, cioè $\Delta_{ab}=r_a-r_b$. La loss su tutte le coppie è quindi minima quando $\beta\ln(\pi_a/\pi_{\text{ref},a})-r_a$ è uguale per ogni risposta: $\pi\propto\pi_{\text{ref}}\,e^{r/\beta}=\pi^{*}$. E nei logit il gradiente è semplice: poiché i termini della log-partizione della softmax si cancellano in ogni differenza, $\partial\Delta_{ab}/\partial z_k=\beta(\delta_{ak}-\delta_{bk})$, e la discesa del gradiente usa
+
+$$
+\frac{\partial\mathcal{L}}{\partial z_k}=\frac{\beta}{|\text{coppie}|}\sum_{(a,b)}\big(\sigma(\Delta_{ab})-p_{ab}\big)\,(\delta_{ak}-\delta_{bk})
+$$
+
+Il laboratorio lo esegue con un passo $\eta=0.6/\beta^{2}$ (la curvatura della loss nei logit è proporzionale a $\beta^{2}$, quindi la velocità non dipende da $\beta$) e verifica la convergenza: dopo 240 passi la distanza tra $\pi$ e $\pi^{*}$ (variazione totale) è sotto $0.01$ per ogni prompt e ogni $\beta$ del cursore, e la ricompensa implicita coincide con quella vera a meno di una costante. Nota l'ipotesi: le etichette sono *casuali* (Bradley–Terry) e il dataset è «infinito», cioè usiamo la loss attesa. Con etichette deterministiche, $p_{ab}=1$ ogni volta che $r_a>r_b$, la loss decresce solo per $\Delta_{ab}\to\infty$: non ha un minimo finito e la politica viene spinta arbitrariamente lontano da $\pi_{\text{ref}}$. Con un dataset finito, l'arresto anticipato e un $\beta$ non troppo piccolo tengono sotto controllo il fenomeno.
+
+## Limiti e buone pratiche
+
+**Le leggi di scala sono fit, non leggi di natura.** Le costanti dipendono dai dati, dal tokenizzatore e dalla ricetta di addestramento; il fit è validato dentro l'intervallo degli esperimenti ed estrapolato fuori; la funzione dell'Approccio 3 è in disaccordo con gli Approcci 1 e 2 sul rapporto token/parametri, e una replica del 2024 ha trovato costanti diverse. Sono uno strumento per pianificare un budget, non una garanzia.
+
+<Callout type="mistake">
+
+**Leggere la loss del fit come un punteggio.** $\hat{\mathcal{L}}=1.937$ per Chinchilla è una previsione sui dati e sul tokenizzatore dell'articolo; un modello con un altro tokenizzatore può avere una loss per token più bassa o più alta per ragioni che non c'entrano con la qualità. Confronta i modelli con la *stessa* valutazione, e usa il fit solo per confrontare *ripartizioni* dello stesso budget, con la stessa ricetta.
+
+</Callout>
+
+**Reward hacking.** Il modello di ricompensa è un surrogato imperfetto di ciò che vogliono le persone. Se lo ottimizzi con forza, la politica trova risposte che piacciono al surrogato e non alle persone. Gao et al. (2022) hanno studiato il fenomeno apposta in un contesto sintetico, con un modello di ricompensa «d'oro» fisso al posto delle persone: man mano che la politica si allontana da quella iniziale (misurato dalla KL), la ricompensa del surrogato continua a salire mentre quella d'oro prima sale e poi **scende**; la forma della curva è prevedibile, e i modelli di ricompensa più grandi si sovra-ottimizzano meno. La penalità KL $\beta$ è la manopola di controllo: nel laboratorio un $\beta$ piccolo lascia che $\pi^{*}$ insegua la ricompensa lontano da $\pi_{\text{ref}}$ (il regime in cui una ricompensa imperfetta fa danni), un $\beta$ grande la tiene vicina al riferimento al prezzo di usare poca ricompensa.
+
+**Cosa abbiamo lasciato fuori.** La qualità, la miscela e i curricula dei dati su larga scala, le scelte di architettura che cambiano le costanti delle leggi, l'ingegneria dell'addestramento su migliaia di GPU, altri metodi di preferenza e l'uso di segnali di ricompensa su più turni. Rendere efficienti addestramento e inferenza è la lezione 7.7 (cache KV, quantizzazione, LoRA, mixture of experts); le lezioni 9.1 (esempi avversari) e 9.4 (interpretabilità meccanicistica) sono in arrivo.
+
+## Riepilogo
+
+- Il **pre-addestramento** minimizza la cross-entropy media del token successivo su tutte le posizioni: $\mathcal{L}=-\frac{1}{n-1}\sum_{t}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})$. La loss è per token, quindi dipende dal tokenizzatore. La perplessità è $e^{\mathcal{L}}$.
+- Il calcolo di addestramento è $C\approx 6ND$: $2N$ FLOP per token in avanti e $4N$ all'indietro. È un'approssimazione (niente termine dell'attenzione, niente embedding); Chinchilla ha usato circa $5.88\cdot10^{23}$ FLOP.
+- La loss cala come una **legge di potenza** con rendimenti decrescenti. Kaplan et al. (2020): il calcolo in più va soprattutto nei parametri ($N\propto C^{0.73}$). Hoffmann et al. (2022): parametri e token vanno scalati quasi alla stessa velocità ($N^{*}\propto C^{0.5}$), perché i modelli dell'epoca erano sotto-addestrati; Chinchilla ($70$B, $1.4$T token) batte Gopher ($280$B, $300$B) a parità di calcolo.
+- Il fit $\hat{\mathcal{L}}=E+A/N^{\alpha}+B/D^{\gamma}$ ha la soluzione ottima $N^{*}=G(C/6)^{a}$, con la condizione $\alpha A/N^{\alpha}=\gamma B/D^{\gamma}$. L'ottimo è piatto, «20 token per parametro» è una regola empirica e il fit parametrico dà un rapporto che cresce con $C$ (le cifre esatte dipendono dall'arrotondamento delle costanti pubblicate); il fit vale per i dati e il tokenizzatore dell'articolo.
+- L'**SFT** è la stessa cross-entropy ristretta ai token della risposta $\mathcal{A}$; l'istruzione è solo contesto.
+- Un **modello di ricompensa** si addestra con la loss di Bradley–Terry $-\ln\sigma(r_w-r_l)$. L'**RLHF** massimizza $\mathbb{E}[r]-\beta D_{\mathrm{KL}}(\pi\|\pi_{\text{ref}})$ con PPO.
+- Quell'obiettivo vale $\beta\ln Z-\beta D_{\mathrm{KL}}(\pi\|\pi^{*})$, con l'ottimo in forma chiusa $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$. Invertendolo la ricompensa si esprime con la politica, lo $Z$ incognito si cancella in Bradley–Terry e il risultato è la loss **DPO**: niente modello di ricompensa, niente campionamento, ma sempre il riferimento.
+- $\beta$ scambia ricompensa con vicinanza al riferimento. Ottimizzare troppo un surrogato porta al **reward hacking**.

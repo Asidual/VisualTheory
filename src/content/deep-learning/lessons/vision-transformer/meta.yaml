@@ -1,0 +1,46 @@
+slug: vision-transformer
+level: advanced
+readingMinutes: 40
+oneLiner:
+  it: "Si taglia l'immagine in patch, ogni patch diventa un token, e lo stesso Transformer del testo fa il resto: la struttura 2D non è imposta, va imparata."
+  en: "Cut the image into patches, turn each patch into a token, and the same Transformer as for text does the rest: the 2D structure is not imposed, it has to be learned."
+prerequisites: [transformer-block, positional-encoding, convolution, mnist-live]
+knowledge:
+  it:
+    - "Il blocco Transformer pre-LN (attenzione multi-testa, MLP, residui) e la formula di self-attention con n token"
+    - "Codifica posizionale appresa come tabella di vettori sommata all'ingresso"
+    - "Convoluzione come filtro con pesi condivisi che scorre sull'immagine, con passo (stride)"
+    - "Prodotto scalare e similarità coseno tra due vettori"
+  en:
+    - "The pre-LN Transformer block (multi-head attention, MLP, residuals) and the self-attention formula with n tokens"
+    - "Learned positional encoding as a table of vectors added to the input"
+    - "Convolution as a weight-sharing filter sliding over the image, with a stride"
+    - "Dot product and cosine similarity between two vectors"
+lab: vision-transformer
+videos:
+  - youtubeId: "TrdevFK_am4"
+    title: "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale (Paper Explained)"
+    channel: "Yannic Kilcher"
+    lang: en
+    start: 0
+    why:
+      it: "Una lettura guidata del lavoro originale sul ViT: il taglio in patch, il token di classe, le posizioni apprese e le prove su dataset di dimensioni diverse."
+      en: "A guided read of the original ViT paper: the cut into patches, the class token, learned positions and the experiments on datasets of different sizes."
+  - youtubeId: "j3VNqtJUoz0"
+    title: "Vision Transformer Quick Guide - Theory and Code in (almost) 15 min"
+    channel: "DeepFindr"
+    lang: en
+    start: 0
+    why:
+      it: "Una versione compatta con teoria e codice: patching, token [CLS] e position embedding, poi l'implementazione. Utile per vedere le stesse operazioni del laboratorio scritte in codice."
+      en: "A compact version with theory and code: patching, the [CLS] token and position embeddings, then the implementation. Handy to see the same operations as the lab written as code."
+readings:
+  - title: "Dosovitskiy et al. (2021), An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale (ICLR)"
+    url: "https://arxiv.org/abs/2010.11929"
+    kind: article
+  - title: "Touvron et al. (2021), Training data-efficient image transformers & distillation through attention (DeiT)"
+    url: "https://arxiv.org/abs/2012.12877"
+    kind: article
+  - title: "Dive into Deep Learning - Vision Transformers"
+    url: "https://d2l.ai/chapter_attention-mechanisms-and-transformers/vision-transformer.html"
+    kind: book

@@ -1,0 +1,352 @@
+import starter from './code/dpo.starter.py?raw';
+import solution from './code/dpo.solution.py?raw';
+import tests from './code/dpo.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A sequence of $n=1000$ tokens goes through a pretraining forward pass with the causal mask. How many next-token predictions contribute to the loss $\mathcal{L}=-\frac{1}{n-1}\sum_{t=2}^{n}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})$?"
+  options={[
+    {
+      text: "999: every position except the first, which has no previous context.",
+      correct: true,
+      explanation: "Right: position $t$ predicts $x_t$ from $x_{<t}$, for $t=2,\\dots,n$. Thanks to the causal mask all $n-1=999$ predictions come out of the same forward pass."
+    },
+    {
+      text: "1000: one for each token, the first one included.",
+      explanation: "No: the first token has nothing before it, so there is nothing to predict it from; it is only a condition. (Some implementations add a start-of-sequence token precisely to give it a context.)"
+    },
+    {
+      text: "1: only the last token, the one that completes the text.",
+      explanation: "No: that would waste the other predictions. Pretraining counts every position, which is why it extracts so much signal from each sequence."
+    },
+    {
+      text: "500: half of the positions, because the other half is the context.",
+      explanation: "No: there is no split between context and target. Every token is the target of the prediction made after the ones before it and, at the same time, context for the later ones."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A model with $N=10^{10}$ parameters is trained on $D=2\cdot10^{11}$ tokens. According to the rule $C\approx 6ND$, how many FLOP does the training need?"
+  options={[
+    {
+      text: "$1.2\\cdot10^{22}$",
+      correct: true,
+      explanation: "Right: $6\\cdot 10^{10}\\cdot 2\\cdot 10^{11}=12\\cdot 10^{21}=1.2\\cdot10^{22}$ FLOP. The factor 6 is $2N$ (forward) plus $4N$ (backward) per token."
+    },
+    {
+      text: "$2\\cdot10^{21}$",
+      explanation: "This is $ND$ alone: it forgets the 6 FLOP per parameter and per token."
+    },
+    {
+      text: "$4\\cdot10^{21}$",
+      explanation: "This is $2ND$, the cost of the forward pass only. Training also needs the backward pass, which costs about twice as much again."
+    },
+    {
+      text: "$1.2\\cdot10^{21}$",
+      explanation: "The factor is right but the power of ten is off by one: $10^{10}\\cdot 2\\cdot10^{11}=2\\cdot10^{21}$, and times 6 gives $1.2\\cdot10^{22}$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about the scaling laws of Hoffmann et al. (2022) are correct? Select all that apply."
+  options={[
+    {
+      text: "For a fixed compute budget, parameters and training tokens should grow at about the same rate (exponents close to $0.5$ each).",
+      correct: true,
+      explanation: "Correct: the three approaches of the paper give $N^{*}\\propto C^{a}$ with $a$ between $0.46$ and $0.50$, against $0.73$ of Kaplan et al."
+    },
+    {
+      text: "Chinchilla ($70$B parameters, $1.4$T tokens) and Gopher ($280$B, $300$B) were trained with the same compute budget, and Chinchilla was better on a wide range of tasks.",
+      correct: true,
+      explanation: "Correct: this is the experiment with which the paper tests its conclusion that the large models of the time were undertrained."
+    },
+    {
+      text: "In the fit $\\hat{\\mathcal{L}}=E+A/N^{\\alpha}+B/D^{\\gamma}$, the constant $E=1.69$ is the part of the loss that no increase of $N$ or $D$ removes.",
+      correct: true,
+      explanation: "Correct: when $N$ and $D$ tend to infinity the two other terms vanish and $E$ remains."
+    },
+    {
+      text: "The fitted loss of Chinchilla can be compared with the loss of a model that uses a different tokenizer.",
+      explanation: "No: the loss is per token and the fit refers to the data and the tokenizer of the paper. A different tokenizer changes the number of tokens, and so the loss per token, with no change in quality."
+    },
+    {
+      text: "Adding tokens is always worth more than adding parameters.",
+      explanation: "No: the best split depends on the budget. At the optimum $\\alpha$ times the model term equals $\\gamma$ times the data term; away from it, one of the two resources is wasted."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In supervised fine-tuning (SFT) on instruction–answer pairs, which tokens contribute to the loss?"
+  options={[
+    {
+      text: "Only the tokens of the answer (including the end-of-sequence token); the instruction is context with weight zero.",
+      correct: true,
+      explanation: "Right: $\\mathcal{L}_{\\text{SFT}}$ averages $-\\ln p$ over the set $\\mathcal{A}$ of the answer positions. The instruction is still read, as context for every prediction."
+    },
+    {
+      text: "All the tokens, instruction included, exactly as in pretraining.",
+      explanation: "That is the loss of pretraining. With the mask, the model is not asked to predict the instructions, only to answer them."
+    },
+    {
+      text: "Only the first token of the answer.",
+      explanation: "No: every answer token is a prediction with its own target, and the end-of-sequence token teaches the model when to stop."
+    },
+    {
+      text: "Only the instruction tokens, because they are what the model must understand.",
+      explanation: "No: it is the other way round. The instruction is the input; the answer is what we want the model to produce."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In the objective $\mathbb{E}_{\pi}[r]-\beta\,D_{\mathrm{KL}}(\pi\,\|\,\pi_{\text{ref}})$, what happens to the optimal policy $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$ when $\beta$ grows from $0.1$ to $4$?"
+  options={[
+    {
+      text: "It moves closer to $\\pi_{\\text{ref}}$: the reward counts less compared with the penalty.",
+      correct: true,
+      explanation: "Right: $e^{r/\\beta}$ becomes flatter and $\\pi^{*}\\to\\pi_{\\text{ref}}$. In the lab, for the first prompt, $D_{\\mathrm{KL}}(\\pi^{*}\\|\\pi_{\\text{ref}})$ falls from $1.79$ nats at $\\beta=0.1$ to $0.03$ at $\\beta=4$."
+    },
+    {
+      text: "It concentrates more and more on the answer with the highest reward.",
+      explanation: "This is what happens when $\\beta$ *shrinks*: $r/\\beta$ becomes huge and the exponential piles the probability on the best answer."
+    },
+    {
+      text: "It does not change: $\\pi^{*}$ only depends on the rewards.",
+      explanation: "No: $\\beta$ appears in the exponent and decides how much the rewards count compared with $\\pi_{\\text{ref}}$."
+    },
+    {
+      text: "It becomes uniform over all the answers.",
+      explanation: "No: for large $\\beta$ it tends to $\\pi_{\\text{ref}}$, which is not uniform in general (the SFT model has its own preferences)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about DPO (direct preference optimization) are correct? Select all that apply."
+  options={[
+    {
+      text: "The loss needs the log-probabilities of both answers under the policy and under the frozen reference model.",
+      correct: true,
+      explanation: "Correct: the margin is $\\beta[(\\ln\\pi_{\\boldsymbol{\\theta}}(y_w)-\\ln\\pi_{\\text{ref}}(y_w))-(\\ln\\pi_{\\boldsymbol{\\theta}}(y_l)-\\ln\\pi_{\\text{ref}}(y_l))]$."
+    },
+    {
+      text: "The quantity $\\beta\\ln(\\pi_{\\boldsymbol{\\theta}}/\\pi_{\\text{ref}})$ plays the role of a reward, the implicit reward.",
+      correct: true,
+      explanation: "Correct: inverting the optimum $\\pi^{*}\\propto\\pi_{\\text{ref}}e^{r/\\beta}$ gives $r=\\beta\\ln(\\pi^{*}/\\pi_{\\text{ref}})+\\beta\\ln Z$, and DPO replaces $\\pi^{*}$ with the model."
+    },
+    {
+      text: "It requires a separately trained reward model.",
+      explanation: "No: that is precisely what DPO avoids. The preference pairs are used directly in the loss."
+    },
+    {
+      text: "At every step it must sample new answers from the current policy.",
+      explanation: "No: it is trained on a fixed set of comparisons, like a classification problem. The sampling loop belongs to RLHF with PPO."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Compute for a Chinchilla-sized run">
+
+Take $N=70\cdot10^{9}$ parameters trained on $D=1.4\cdot10^{12}$ tokens.
+
+**(a)** How many FLOP does one token cost (forward, backward, total) and how many FLOP does the whole training need according to $C\approx 6ND$?
+
+**(b)** Suppose each GPU *sustains* $150$ TFLOP/s, that is $1.5\cdot10^{14}$ FLOP/s. How many GPU-days does the training need?
+
+**(c)** How many days does it take on $2048$ GPUs, if they all work at that speed?
+
+**(d)** Check the assumption of (b) against a real run: LLaMA 65B ($65.2\cdot10^{9}$ parameters, $1.4\cdot10^{12}$ tokens) took $1{,}022{,}362$ GPU-hours (Touvron et al., 2023, Table 15). What sustained throughput per GPU does $6ND$ imply?
+
+<Hint>
+
+A GPU-day is $86{,}400$ GPU-seconds. For (d), divide the FLOP by the number of GPU-seconds.
+
+</Hint>
+
+<Solution>
+
+**(a)** Forward: $2N=1.4\cdot10^{11}$ FLOP per token; backward: $4N=2.8\cdot10^{11}$; total $6N=4.2\cdot10^{11}$ FLOP per token. Over the whole run:
+
+$$
+C\approx 6ND=6\cdot 70\cdot10^{9}\cdot 1.4\cdot10^{12}=5.88\cdot10^{23}\ \text{FLOP}
+$$
+
+**(b)** Time in GPU-seconds, with the stated assumption:
+
+$$
+\frac{5.88\cdot10^{23}}{1.5\cdot10^{14}}=3.92\cdot10^{9}\ \text{GPU-s}\quad\Longrightarrow\quad\frac{3.92\cdot10^{9}}{86{,}400}\approx 45{,}370\ \text{GPU-days}
+$$
+
+**(c)** On $2048$ GPUs: $45{,}370/2048\approx 22.2$ days, assuming perfect scaling and no interruptions (a real run will have both limits).
+
+**(d)** $C_{65}=6\cdot 65.2\cdot10^{9}\cdot 1.4\cdot10^{12}=5.4768\cdot10^{23}$ FLOP; the GPU-seconds are $1{,}022{,}362\cdot 3600=3.680\cdot10^{9}$. The implied throughput is
+
+$$
+\frac{5.4768\cdot10^{23}}{3.680\cdot10^{9}}\approx 1.49\cdot10^{14}\ \text{FLOP/s}
+$$
+
+that is about $149$ TFLOP/s per GPU, consistent with the $150$ TFLOP/s assumed in (b). It is only a consistency check: it rests on $6ND$, which is an approximation, and on a single published run.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The Chinchilla fit at two budgets">
+
+Use $\hat{\mathcal{L}}(N,D)=E+A/N^{\alpha}+B/D^{\gamma}$ with $E=1.69$, $A=406.4$, $B=410.7$, $\alpha=0.34$, $\gamma=0.28$.
+
+**(a)** Evaluate it for Gopher: $N=280\cdot10^{9}$, $D=300\cdot10^{9}$. Compute the two terms separately.
+
+**(b)** Compare with the value $1.937$ of Chinchilla ($70\cdot10^{9}$, $1.4\cdot10^{12}$). Which term explains the difference?
+
+**(c)** What does $6ND$ say about the two compute budgets? Is "same budget" exact?
+
+<Hint>
+
+Write $N^{\alpha}=e^{\alpha\ln N}$. Use $\ln(2.8\cdot10^{11})\approx 26.358$ and $\ln(3\cdot10^{11})\approx 26.427$.
+
+</Hint>
+
+<Solution>
+
+**(a)** For the model term: $N^{0.34}=e^{0.34\cdot 26.358}=e^{8.962}\approx 7799$, so $A/N^{\alpha}=406.4/7799\approx 0.0521$. For the data term: $D^{0.28}=e^{0.28\cdot 26.427}=e^{7.400}\approx 1635$, so $B/D^{\gamma}=410.7/1635\approx 0.2511$. In total:
+
+$$
+\hat{\mathcal{L}}=1.69+0.0521+0.2511=1.993
+$$
+
+**(b)** Chinchilla: $1.69+0.0835+0.1632=1.937$. Gopher is worse by $0.057$. The model term of Gopher is *smaller* ($0.0521$ against $0.0835$: it has four times the parameters), but the data term is much *larger* ($0.2511$ against $0.1632$: it saw $300$ billion tokens instead of $1.4$ trillion). The loss in data outweighs the gain in parameters.
+
+**(c)** $6ND$ gives $5.88\cdot10^{23}$ FLOP for Chinchilla and $6\cdot 280\cdot10^{9}\cdot 300\cdot10^{9}=5.04\cdot10^{23}$ for Gopher: $17\%$ more for Chinchilla. The paper states that the two used the same budget (it quotes $5.76\cdot10^{23}$ FLOP for Gopher), so the difference measures how rough $6ND$ is for these models, not a real difference in cost. Even with the extra $17\%$, the comparison between the two *allocations* holds.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The DPO loss of one pair">
+
+A pair has $\ln\pi_{\boldsymbol{\theta}}(y_w)=-0.8$, $\ln\pi_{\boldsymbol{\theta}}(y_l)=-1.9$, $\ln\pi_{\text{ref}}(y_w)=-1.4$, $\ln\pi_{\text{ref}}(y_l)=-1.6$ and $\beta=0.2$.
+
+**(a)** Compute the margin and the DPO loss.
+
+**(b)** What would the loss be if you swapped winner and loser? And if you forgot the reference model?
+
+**(c)** What would the loss be with $\beta=2$, same log-probabilities?
+
+**(d)** Which probability does the implicit reward assign to "$y_w$ wins"?
+
+<Hint>
+
+$-\ln\sigma(m)=\ln(1+e^{-m})$. Compute $e^{-0.18}$ first.
+
+</Hint>
+
+<Solution>
+
+**(a)** The margin is
+
+$$
+m=\beta\big[(\ln\pi_{\boldsymbol{\theta}}(y_w)-\ln\pi_{\text{ref}}(y_w))-(\ln\pi_{\boldsymbol{\theta}}(y_l)-\ln\pi_{\text{ref}}(y_l))\big]=0.2\,[(-0.8+1.4)-(-1.9+1.6)]=0.2\,[0.6+0.3]=0.18
+$$
+
+The loss is $-\ln\sigma(0.18)=\ln(1+e^{-0.18})=\ln(1.8353)=0.6072$. It is a bit below $\ln 2=0.6931$: the policy already prefers $y_w$ a little more than the reference does.
+
+**(b)** Swapping winner and loser changes the sign of the margin: $-\ln\sigma(-0.18)=\ln(1+e^{0.18})=0.7872$, above $\ln 2$. Forgetting the reference gives the margin $0.2\,(-0.8+1.9)=0.22$ and the loss $0.5892$: a wrong value that does not depend on the SFT model at all.
+
+**(c)** With $\beta=2$ the margin is $2\cdot 0.9=1.8$ and the loss $\ln(1+e^{-1.8})=0.1530$. The same log-ratios, read with a larger $\beta$, are a much stronger signal: $\beta$ multiplies the margin, it does not multiply the loss.
+
+**(d)** $\sigma(0.18)=1/(1+e^{-0.18})=0.5449$: the implicit reward says that $y_w$ wins in about $54.5\%$ of the cases. Note that this is also $e^{-\text{loss}}=e^{-0.6072}$: the loss is minus the log of this probability.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The closed-form optimum with two answers">
+
+A prompt has two answers with reference probabilities $\pi_{\text{ref}}=(0.5,\ 0.5)$ and rewards $r=(1,\ 0)$. Take $\beta=0.5$.
+
+**(a)** Compute $Z$ and the optimal policy $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$.
+
+**(b)** Compute $D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})$ and $\mathbb{E}_{\pi^{*}}[r]$, and check that $\mathbb{E}_{\pi^{*}}[r]-\beta D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})=\beta\ln Z$.
+
+**(c)** What would $\pi^{*}$ be for $\beta\to\infty$? And for $\beta\to0$?
+
+<Hint>
+
+Here $r/\beta=(2,\ 0)$. Use natural logarithms for the KL, so that it is in nats.
+
+</Hint>
+
+<Solution>
+
+**(a)** The unnormalized weights are $\pi_{\text{ref}}\,e^{r/\beta}=(0.5\,e^{2},\ 0.5\,e^{0})=(3.6945,\ 0.5)$, so $Z=4.1945$ and
+
+$$
+\pi^{*}=\Big(\frac{3.6945}{4.1945},\ \frac{0.5}{4.1945}\Big)=(0.8808,\ 0.1192)
+$$
+
+(this is $e^{2}/(1+e^{2})$ and $1/(1+e^{2})$: a sigmoid of $2$).
+
+**(b)** $D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})=0.8808\ln\frac{0.8808}{0.5}+0.1192\ln\frac{0.1192}{0.5}=0.8808\cdot 0.5662+0.1192\cdot(-1.4338)=0.4987-0.1709=0.3278$ nats. The expected reward is $\mathbb{E}_{\pi^{*}}[r]=0.8808\cdot 1+0.1192\cdot 0=0.8808$. Then $0.8808-0.5\cdot 0.3278=0.7169$, and $\beta\ln Z=0.5\ln 4.1945=0.5\cdot 1.4338=0.7169$: the two agree.
+
+**(c)** For $\beta\to\infty$, $e^{r/\beta}\to 1$ for every answer and $\pi^{*}\to\pi_{\text{ref}}=(0.5,\ 0.5)$. For $\beta\to 0$, $e^{r/\beta}$ is enormously larger for the first answer and $\pi^{*}\to(1,\ 0)$: all the probability goes to the highest reward.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Which tokens count in SFT?">
+
+A fine-tuning example is tokenized as $x_1,\dots,x_7$ = `<user>`, `Say`, `hi`, `<assistant>`, `Hi`, `!`, `<eos>`, where the answer is `Hi`, `!`, `<eos>`. The model assigns these probabilities to the true tokens $x_2,\dots,x_7$ given the previous ones: $0.1,\ 0.2,\ 0.5,\ 0.8,\ 0.5,\ 0.9$.
+
+**(a)** How many tokens count in a pretraining loss over this sequence, and how many in the SFT loss?
+
+**(b)** Compute both losses (in nats).
+
+**(c)** Why is the SFT loss lower here? What would you learn from its value if you had also counted the instruction?
+
+<Hint>
+
+$-\ln 0.1=2.3026$, $-\ln 0.2=1.6094$, $-\ln 0.5=0.6931$, $-\ln 0.8=0.2231$, $-\ln 0.9=0.1054$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Pretraining: the positions $t=2,\dots,7$, that is $6$ tokens (the first has no context). SFT: only the answer, $\mathcal{A}=\{5,6,7\}$, that is $3$ tokens (`Hi`, `!`, `<eos>`). The role marker `<assistant>` (position 4) is part of the template that the model is given, so it is masked.
+
+**(b)** Pretraining: $\frac{1}{6}(2.3026+1.6094+0.6931+0.2231+0.6931+0.1054)=\frac{5.6267}{6}=0.9378$ nats. SFT: $\frac{1}{3}(0.2231+0.6931+0.1054)=\frac{1.0216}{3}=0.3406$ nats.
+
+**(c)** The instruction tokens (`Say`, `hi`) are hard to predict ($p=0.1$ and $0.2$): they carry most of the loss of the full sequence ($2.3026+1.6094=3.912$ out of $5.627$), and they say nothing about how well the model answers. Counting them would mix two things: how surprising the instruction is and how good the answer is. Masking them leaves a loss that measures only the quality of the answer, which is what fine-tuning is meant to improve.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The DPO loss and the optimal policy" starter={starter} solution={solution} tests={tests}>
+
+Write two functions.
+
+`dpo_loss(logp_w, logp_l, ref_w, ref_l, beta)` returns the DPO loss of one pair, $-\ln\sigma\big(\beta[(\ln\pi_{\boldsymbol{\theta}}(y_w)-\ln\pi_{\text{ref}}(y_w))-(\ln\pi_{\boldsymbol{\theta}}(y_l)-\ln\pi_{\text{ref}}(y_l))]\big)$, from the four log-probabilities. The helper `log_sigmoid(x)` must be numerically stable: with a margin of $-2000$ the naive $\ln(1+e^{2000})$ overflows, while the correct loss is simply $2000$.
+
+`optimal_policy(ref, rewards, beta)` returns the optimal policy $\pi^{*}(y)=\pi_{\text{ref}}(y)\,e^{r(y)/\beta}/Z$ as a NumPy array: `ref` holds the *probabilities* of the reference (summing to 1) and the result must sum to 1. It must also work with very large rewards (for example $1000$) without producing `nan`: work with logits and subtract the maximum before the exponential.
+
+Press *Run* to see the loss of the pair of the lesson and a small optimal policy, and *Check* to run the tests. The tests catch the typical mistakes: swapping winner and loser, forgetting the reference model, an unstable $\ln(1+e^{x})$, and forgetting to normalize.
+
+</CodeExercise>
+
+</ExerciseGroup>

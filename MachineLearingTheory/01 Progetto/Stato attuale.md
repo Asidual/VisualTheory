@@ -1,6 +1,6 @@
 ---
 tags: [progetto, stato]
-aggiornato: 2026-10-14
+aggiornato: 2026-10-15
 ---
 
 # Stato attuale
@@ -10,25 +10,25 @@ aggiornato: 2026-10-14
 |---|---|
 | Piattaforma (layout, template, componenti, i18n) | ✅ completa |
 | Home, mappa dell'area, pagina Notazione | ✅ IT + EN |
-| Lezioni pubblicate | ✅ **44/52**: percorso MVP, seconda ondata completa e lotto D delle avanzate. Moduli 0–3 completi, CNN 4.1–4.6, reti ricorrenti 5.1–5.3, 6.2–6.3, Transformer 7.1–7.5, modelli generativi 8.1–8.3. Restano 7.6–7.8, 8.4, 9.1–9.4 |
-| Laboratori interattivi | ✅ 44, ciascuno con 3 scenari ed esempi guidati verificati da test |
-| Esercizi di codice eseguibili (Pyodide) | ✅ 56, tutti verificati nel vero Pyodide |
-| Dati precalcolati | ✅ space-warping, overfitting, word-embeddings, residual-connections (paesaggi della loss), mnist-live (pesi di una CNN addestrata su MNIST con NumPy, 92 KB), vae (tre VAE addestrati su MNIST con NumPy, 1,1 MB), latent-spaces (600 cifre MNIST per PCA e t-SNE, 308 KB); 3.6 e 4.6 riusano in sola lettura le cifre della 8.1 e la CNN della 4.4; il dataset resta fuori dal repository |
+| Lezioni pubblicate | ✅ **48/52**: percorso MVP, seconda ondata completa e lotti D ed E delle avanzate. Moduli 0–8 completi; resta il Modulo 9 (9.1–9.4) |
+| Laboratori interattivi | ✅ 48, ciascuno con 3 scenari ed esempi guidati verificati da test |
+| Esercizi di codice eseguibili (Pyodide) | ✅ 62, tutti verificati nel vero Pyodide |
+| Dati precalcolati | ✅ space-warping, overfitting, word-embeddings, residual-connections (paesaggi della loss), mnist-live (pesi di una CNN addestrata su MNIST con NumPy, 92 KB), vae (tre VAE addestrati su MNIST con NumPy, 1,1 MB), latent-spaces (600 cifre MNIST per PCA e t-SNE, 308 KB), vision-transformer (un piccolo ViT addestrato su MNIST con NumPy, 19 658 parametri, 97,7% sul test set, 147 KB di pesi); 3.6 e 4.6 riusano in sola lettura le cifre della 8.1 e la CNN della 4.4; il dataset resta fuori dal repository |
 | Aree Reinforcement Learning e Frontiera | 🕓 visibili in home come "In arrivo" |
 | Blocco «In breve» (spiegazione semplice + esempio) | ✅ in tutte le lezioni |
 | Skill `scrivi-lezione` | ✅ `.claude/skills/scrivi-lezione/` |
 | Ricerca nel sito (Pagefind) | ⏳ non ancora fatta |
 | Deploy pubblico | ⏳ non ancora (solo locale) |
-| Repository git | ✅ [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main` (primo commit `b16c5f2`, ultimo `5cd4a21`) |
+| Repository git | ✅ [github.com/Asidual/VisualTheory](https://github.com/Asidual/VisualTheory), branch `main` (primo commit `b16c5f2`, ultimo `01ba611`) |
 
-## Verifiche (ultima esecuzione: 14 ottobre 2026, dopo il lotto D)
+## Verifiche (ultima esecuzione: 15 ottobre 2026, dopo il lotto E)
 | Verifica | Risultato |
 |---|---|
 | `astro check` (tipi) | 0 errori, 0 avvisi |
-| Vitest (unitari) | **185 file, 4392 test** superati |
-| `astro build` | **95 pagine** (44 lezioni × 2 lingue + home, area, notazione, redirect) |
-| Playwright end-to-end (esclusi i lenti) | **1668 test**: 1667 al primo giro (4,0 minuti build inclusa); un test di trascinamento della 6.3 non portava la nuvola nello schermo, corretto e ripetuto 48 volte su 48 |
-| Esercizi di codice nel vero Pyodide | **56/56** (`npm run verify:exercises`): soluzioni OK, versioni di partenza falliscono |
+| Vitest (unitari) | **204 file, 4859 test** superati |
+| `astro build` | **103 pagine** (48 lezioni × 2 lingue + home, area, notazione, redirect) |
+| Playwright end-to-end (esclusi i lenti) | **1825 test**: tutti superati al primo giro (4,6 minuti build inclusa) |
+| Esercizi di codice nel vero Pyodide | **62/62** (`npm run verify:exercises`): soluzioni OK, versioni di partenza falliscono |
 | CI (GitHub Actions) | `.github/workflows/ci.yml`: job `verify`, `exercises`, `slow` a ogni push su `main` |
 
 ## Peso delle pagine (gzip)

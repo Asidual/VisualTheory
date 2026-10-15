@@ -47,6 +47,7 @@ Esegui un **Workflow** (l'utente ha chiesto esplicitamente lo sviluppo con agent
 
 Nello schema delle segnalazioni il campo `slug` deve essere un **`enum` con gli slug del lotto**: nel lotto C un revisore ha scritto un id della segnalazione al posto dello slug e 10 segnalazioni non sono arrivate a nessun agente Fix. A fine workflow controlla che ogni segnalazione abbia un esito nelle correzioni.
 Usa `pipeline()` per Write → (nessuna barriera) e una barriera solo prima di Integrate (serve tutto il codice). Le fasi Review e Fix possono andare in pipeline per lezione.
+Nel prompt comune di ogni agente Write di' quali lezioni sono pubblicate e quali escono **nello stesso lotto**: queste ultime non vanno indicate come «in arrivo» (nel lotto E tre lezioni l'hanno fatto).
 Nel prompt di ogni agente Write **non** incollare le regole: rimanda a `reference/prompt-agente.md` e passa solo i valori dei campi (slug, codice, titoli, prerequisiti, idea del lab, dati, note). Esempio di riferimento: il workflow del Modulo 0 (13/10/2026), 13 agenti, circa 53 minuti, 15 segnalazioni tutte corrette.
 Solo **un agente alla volta** può lanciare `astro build`, `astro check`, `astro dev` o Playwright: gli agenti Write usano solo `npx vitest run <percorsi propri>`.
 

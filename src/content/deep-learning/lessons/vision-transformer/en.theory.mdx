@@ -1,0 +1,182 @@
+## Intuition
+
+In lesson 4.4 a small CNN reads a digit through filters that slide over the image. Convolutions carry two beliefs about images, built into the architecture: *nearby pixels belong together* (locality) and *the same pattern means the same thing anywhere* (weight sharing, lesson 4.1). The Transformer of lesson 7.4 carries neither: it receives a set of vectors and lets every one of them look at all the others (lesson 7.1). The question of the **Vision Transformer** (ViT) is a bold one: can we give an image to that same Transformer, with almost no change, and let it discover by itself what a convolution takes for granted?
+
+The recipe has three steps:
+
+- **cut** the image into square patches, for example $16\times 16$ pixels, and read each patch as one long vector of pixels;
+- **embed**: a single linear map turns every patch into a vector of size $d$, a *token*, exactly like a word embedding (lesson 6.1);
+- **add the position**: attention does not know the order of its tokens (lesson 7.3), so each token receives a *learned* position vector, and one extra token, **[CLS]**, is placed at the head of the sequence. At the end of the stack, [CLS] is read to decide the class.
+
+From there on it is the encoder block of lesson 7.4, without the causal mask: every patch looks at every other patch, from the first layer. The paper that introduced it (Dosovitskiy et al., 2021) is titled *An Image is Worth 16x16 Words* for this reason.
+
+Nothing tells the model that patch 6 sits next to patch 7. The position vectors start random and are trained like any other parameter: if the model needs the 2D geometry, it has to find it in the data. This is the price and the interest of the idea. The price: more data are needed, because the CNN gets locality for free. The interest: nothing prevents the model from learning something a $3\times 3$ filter could never express, for instance to relate two patches at opposite corners already in the first layer.
+
+In the preview at the top of the page you see a real ViT that runs in your browser: a tiny one, with 19,658 parameters, trained on MNIST. Each patch is colored by how much the token [CLS] looks at it in the last layer. The rest of the lesson answers three questions: *how* an image becomes tokens and what that costs, *what* the position vectors do (we shuffle the patches and watch the model fail), and *why* a CNN, with a few thousand parameters, can match it on a problem this small.
+
+<Callout type="notation">
+
+- The image is $\mathbf{I}\in\mathbb{R}^{H\times W\times C}$ ($H$ rows, $W$ columns, $C$ channels; in the lab $28\times 28\times 1$). It is called $\mathbf{I}$ because $\mathbf{X}$ is the token matrix, as in 7.1.
+- $P$ is the **patch side** (a scalar, in pixels). The bold $\mathbf{P}$ of lesson 7.1 is the permutation matrix: here we write it $\mathbf{P}_\pi$. $N=HW/P^2$ is the number of patches.
+- $\mathbf{t}_i\in\mathbb{R}^{P^2C}$ is the $i$-th patch **flattened** (row by row, $i=1,\dots,N$, patches in row-major order, left to right then top to bottom); $\mathbf{T}\in\mathbb{R}^{N\times P^2C}$ has rows $\mathbf{t}_i^{\top}$. In lesson 4.1 the letter $\mathbf{p}_{ij}$ was a patch; here $\mathbf{p}_i$ is a position vector, as in 7.3.
+- The number of tokens is $n$, as in 7.1: here $n=N+1$, the $N$ patches plus the [CLS] token. Tokens are numbered from $0$ as in 7.3: token $0$ is [CLS], tokens $1,\dots,N$ are the patches. $d=d_{\text{model}}$, $h$ heads with $d_k=d/h$, $L$ blocks, $\alpha_{ij}$ and $\mathbf{A}=(\alpha_{ij})$ as in 7.1, $\operatorname{LN}$, $\operatorname{MHA}$, $\operatorname{MLP}$ as in 7.4.
+- $\mathbf{W}_E\in\mathbb{R}^{P^2C\times d}$ and $\mathbf{b}_E\in\mathbb{R}^{d}$ are the **patch embedding**; $\mathbf{x}_{\text{cls}}\in\mathbb{R}^{d}$ is the learned [CLS] vector; $\mathrm{PE}\in\mathbb{R}^{n\times d}$ is the table of learned positions, with rows $\mathbf{p}_i^{\top}$ (the PE of 7.3).
+- $c_{ij}=\dfrac{\mathbf{p}_i^{\top}\mathbf{p}_j}{\|\mathbf{p}_i\|\,\|\mathbf{p}_j\|}$ is the **cosine similarity** of two position vectors (lesson 0.2). The parameters are $\boldsymbol{\theta}$, the loss is $\mathcal{L}$, the learning rate is $\eta$.
+- In the lab: $d=32$, $h=2$, $L=2$, MLP of width $2d$ (not $4d$ as in 7.4), $P=7$, $n=17$. All figures about the lab come from the script that trained it (NumPy, fixed seed 7808) on the MNIST digits (LeCun, Cortes, Burges): 60,000 for training and the usual 10,000 for the test, to which every accuracy in this lesson refers.
+
+</Callout>
+
+## Formalization
+
+### From image to tokens
+
+Cutting the image gives $N=HW/P^2$ patches, which requires that $P$ divides $H$ and $W$. The paper writes it as the *effective input sequence length of the Transformer*. For the whole model, with the rows of $\mathbf{X}^{(0)}$ in the order [CLS], patch 1, …, patch $N$:
+
+$$
+\mathbf{X}^{(0)}=\begin{bmatrix}\mathbf{x}_{\text{cls}}^{\top}\\[2pt] \mathbf{T}\,\mathbf{W}_E+\mathbf{1}\,\mathbf{b}_E^{\top}\end{bmatrix}+\mathrm{PE}\in\mathbb{R}^{n\times d},\qquad n=N+1
+$$
+
+where $\mathbf{1}$ is the column of $N$ ones. The same matrix $\mathbf{W}_E$ is applied to every patch: a patch embedding has $P^2C\,d+d$ parameters, whatever the number of patches. Then come $L$ pre-LN blocks of lesson 7.4 with no mask:
+
+$$
+\mathbf{U}^{(l)}=\mathbf{X}^{(l-1)}+\operatorname{MHA}\!\big(\operatorname{LN}(\mathbf{X}^{(l-1)})\big),\qquad
+\mathbf{X}^{(l)}=\mathbf{U}^{(l)}+\operatorname{MLP}\!\big(\operatorname{LN}(\mathbf{U}^{(l)})\big)
+$$
+
+Without the mask the matrix $\mathbf{A}$ of each head is full: every token, [CLS] included, has a weight on all the others, and every row sums to 1 (lesson 7.1). Finally only the row of [CLS] is kept, normalized and sent to a linear layer, followed by the softmax:
+
+$$
+\mathbf{z}=\operatorname{LN}\!\big(\mathbf{x}_0^{(L)}\big),\qquad \hat{\mathbf{y}}=\operatorname{softmax}\!\big(\mathbf{W}_{\text{head}}^{\top}\mathbf{z}+\mathbf{b}_{\text{head}}\big),\qquad \mathcal{L}=-\log\hat y_c
+$$
+
+with $c$ the true class (cross-entropy, lesson 2.1). Everything is trained with gradient descent and backpropagation, from the patch embedding down to the position vectors, which are ordinary parameters.
+
+Numbers for the lab: a $28\times 28$ digit with $P=7$ gives $N=16$ patches of $49$ pixels and $n=17$ tokens. With $P=4$ it would be $N=49$, $n=50$ and $50^2=2{,}500$ weights in every attention matrix; with $P=14$, $N=4$, $n=5$ and $25$ weights. For a real ViT, the paper's example is the image $224\times 224$ with $P=16$: $N=196$, $n=197$ and $197^2=38{,}809$ weights per head and per layer.
+
+### The [CLS] token and the classification head
+
+The patch tokens do not carry the answer "which digit": one must be read out of the sequence. The paper follows BERT and prepends a learnable vector $\mathbf{x}_{\text{cls}}$ to the sequence; since attention lets it look at every patch in every layer, its final state $\mathbf{x}_0^{(L)}$ is a summary of the image, and the classification head reads that one only. The alternative is **global average pooling**: average the $N$ patch tokens of the last layer and classify the mean. The paper compares them (Appendix D.3): a variant with average pooling looked much worse at first, but the authors report that the difference is entirely explained by the need for a different learning rate. So [CLS] is a convention that works, not a necessity.
+
+### Position embeddings
+
+The attention of lesson 7.1 does not change if the tokens are shuffled (we prove it in Step 4), so without positions the model would see a *bag of patches*. The ViT of the paper adds to each token a learned vector, from a table with one row per position (the "learned positions" of lesson 7.3: simple, but fixed to the training size). The authors tried 2D-aware alternatives and report no significant gain over the plain one-dimensional table (Appendix D.4); in the same table, however, having no position embedding at all is somewhat worse (ImageNet 5-shot accuracy of ViT-B/16: 0.61 against 0.64). The sinusoidal variants of lesson 7.3 are also possible. When the model is fine-tuned on larger images, the pretrained table is interpolated in 2D according to the location of each patch.
+
+The 2D structure is therefore not in the architecture: at initialization the position vectors carry none. The paper looks at the trained model (Figure 7, Section 4.5) and observes that closer patches tend to have more similar position embeddings, and that patches in the same row or column are similar. In the lab (*Position matters* scenario) you can measure it on your own tiny model.
+
+### Inductive bias and data
+
+A CNN assumes locality and weight sharing in every layer: that is its *inductive bias* (lesson 4.1). The paper states it as follows: the ViT has much less image-specific inductive bias; only the MLP layers are local and translation-equivariant, while self-attention is global, and the 2D neighborhood structure is used very sparingly (when cutting the image and when interpolating the positions). The consequence, reported in Sections 1 and 4.3: trained on a mid-sized dataset such as ImageNet without strong regularization, ViT models are a few percentage points below ResNets of comparable size; when pretrained on the larger ImageNet-21k and JFT-300M, they match or surpass them. The authors sum it up as: *large-scale training trumps inductive bias*. Less built-in assumption means more freedom, but the structure must come from examples.
+
+### Variants
+
+- **DeiT** (Touvron et al., 2021) shows that a ViT can be trained on ImageNet alone, without external data, with a recipe based on strong data augmentation and regularization (lesson 3.6) and on a *distillation token* that learns from a CNN teacher.
+- **ConvNeXt** (Liu et al., 2022, lesson 4.5) answers from the CNN side: a ResNet rebuilt with the habits of the Transformer era, including a first layer that cuts the image into patches, and it stays competitive.
+- **Swin** (Liu et al., 2021) restores locality inside the Transformer: attention is computed in local windows that shift from one layer to the next, so the cost grows linearly with the number of patches instead of quadratically.
+- Hybrids (Section 3.1 of the paper) feed the Transformer with the feature map of a CNN instead of raw patches.
+
+<Callout type="insight">
+
+The patch embedding **is** a convolution: a layer with $d$ filters of size $P\times P$ and **stride** $P$ (lesson 4.2) produces, at each output position, exactly $\mathbf{W}_E^{\top}\mathbf{t}_i+\mathbf{b}_E$ (we prove it in Step 1). It is a convolution whose windows do not overlap: one position per patch. So a ViT starts with a single convolutional layer and then uses no more local filters: all the mixing between patches is left to attention. This is also why implementations write the embedding as a `Conv2d` with kernel and stride equal to $P$.
+
+</Callout>
+
+<Callout type="mistake">
+
+Four common mistakes:
+
+- **"A ViT is a CNN with attention."** After the patch embedding there are no more sliding filters. Two neighboring patches are no closer, for attention, than two opposite ones, unless the position vectors say so.
+- **Reading the maps of [CLS] as an explanation.** The weights tell where [CLS] reads in that head and layer; they do not say how much that patch weighs in the decision, nor how sure the model is. In the lab the ambiguous 4 (50.8% against 48.5% for the 9) has a map very similar to the ones of the confident digits (lesson 4.6 has the same warning for saliency maps). Besides, in layer 2 a "patch" is a vector that has already mixed information from all the others (lesson 7.4, residual stream).
+- **Comparing a ViT and a CNN trained differently.** The ViT of the lab has 19,658 parameters, 20 epochs and random translations; the CNN of lesson 4.4 has 5,994 parameters, 10 epochs and no translations. The accuracies (97.70% against 98.77%) say something about these two models on a tiny, centered problem, not about the two families.
+- **Taking the accuracy after shuffling as the ability to ignore the order.** The 25% of the lab is what a model trained *with* positions does when the positions lie to it. A ViT trained without position embeddings is a different model: it reaches 91.59% (same script).
+
+</Callout>
+
+## Derivation
+
+Here we answer five questions: (1) why the patch embedding is a convolution and how many parameters it has; (2) what the patch size costs in tokens, attention and parameters; (3) how many parameters the tiny ViT of the lab has; (4) why, without positions, the order of the patches is invisible; (5) what we can say about the position vectors that the lab learns.
+
+### Step 1: the patch embedding is a convolution with kernel and stride equal to $P$
+
+Take a convolution (lesson 4.1) with $d$ output channels, kernel $P\times P$ on $C$ input channels, stride $s=P$ and no padding. By the formula of lesson 4.2, $n_{\text{out}}=\lfloor (H-P)/P\rfloor+1=H/P$ rows of output (and $W/P$ columns), because $P$ divides $H$. The entry in row $a$, column $b$, channel $c$ is
+
+$$
+y_{abc}=\sum_{u=0}^{P-1}\sum_{v=0}^{P-1}\sum_{\kappa=1}^{C}K_{c\kappa uv}\,I_{aP+u,\;bP+v,\;\kappa}+\beta_c
+$$
+
+The window at $(a,b)$ is exactly the patch number $i=a\,(W/P)+b+1$ in row-major order, and the components of $\mathbf{t}_i$ are $I_{aP+u,\,bP+v,\,\kappa}$, listed for $(u,v,\kappa)$ in a fixed order. If column $c$ of $\mathbf{W}_E$ holds the filter $K_{c\cdot\cdot\cdot}$ listed in the same order and $\mathbf{b}_E=\boldsymbol{\beta}$, the sum is the dot product of a column of $\mathbf{W}_E$ with $\mathbf{t}_i$:
+
+$$
+y_{abc}=\big(\mathbf{W}_E^{\top}\mathbf{t}_i+\mathbf{b}_E\big)_c
+$$
+
+So the two computations are equal, and the parameters are $d\cdot P^2C+d=P^2C\,d+d$. A numerical check on a $4\times 4$ image with values $0,1,\dots,15$, $P=2$, $C=1$, $d=1$, filter $\begin{bmatrix}1&-1\\0&2\end{bmatrix}$ and bias $0.5$: the first patch is $(0,1,4,5)$ and gives $0\cdot 1+1\cdot(-1)+4\cdot 0+5\cdot 2+0.5=9.5$; the others (patches $(2,3,6,7)$, $(8,9,12,13)$, $(10,11,14,15)$) give $13.5$, $25.5$ and $29.5$. A convolution with these weights, stride 2, returns the same four numbers in a $2\times 2$ map.
+
+For ViT-B/16 ($P=16$, $C=3$, $d=768$) the embedding has $16\cdot16\cdot3\cdot768+768=590{,}592$ parameters. In the lab ($P=7$, $C=1$, $d=32$): $49\cdot 32+32=1{,}600$.
+
+### Step 2: the patch side, tokens and cost
+
+There are $N=HW/P^2$ patches and $n=N+1$ tokens. Three costs depend on $P$ in different ways.
+
+- **Attention.** Each head has $n^2$ weights and computes $n^2d_k$ products for the scores (lesson 7.1); the paper notes that the sequence length is inversely proportional to $P^2$, so small patches cost more. Halving $P$ from 16 to 8 on a $224\times 224$ image goes from $n=197$ to $n=785$: the weights per head and layer go from $38{,}809$ to $616{,}225$, that is $15.88$ times as many ($\approx(785/197)^2$); the scores with $d_k=64$ go from $2{,}483{,}776$ to $39{,}438{,}400$ products.
+- **Linear layers** of the block (the projections of the attention and the MLP) act on each token separately, so their cost is proportional to $n$: $785/197=3.98$ times as many.
+- **Embedding.** It costs $N\cdot P^2C\cdot d=HWCd$ products, which does not depend on $P$: $224\cdot224\cdot3\cdot768=115{,}605{,}504$ for both. Its parameters, instead, go down: $P^2Cd+d$ is $590{,}592$ for $P=16$ and $148{,}224$ for $P=8$, about $4$ times less.
+
+The trade is thus: a smaller patch gives more tokens (more detail per image) and an attention that grows like $n^2$; a larger patch is cheap but each token sums up a bigger piece of image. In the first scenario of the lab you see the three sizes of a $28\times 28$ digit: $P=4,7,14$ give $n=50,17,5$ and $2{,}500$, $289$, $25$ weights per head.
+
+### Step 3: the parameters of the tiny ViT
+
+We count, as in lesson 7.4, with a bias on every linear layer and $\boldsymbol{\gamma},\boldsymbol{\beta}$ on every LayerNorm, but with an MLP of width $2d$ (instead of $4d$). With $d=32$:
+
+- patch embedding: $49\cdot 32+32=1{,}600$; [CLS] vector: $32$; position table: $17\cdot 32=544$;
+- attention of a block: $4d^2+4d=4{,}224$; MLP: $d\cdot 2d+2d+2d\cdot d+d=4d^2+3d=4{,}192$; two LayerNorms: $4d=128$. The block has $8d^2+11d=8{,}544$ parameters (with $4d$ it would be the $12d^2+13d$ of lesson 7.4), and two blocks have $17{,}088$;
+- final LayerNorm: $2d=64$; classification head: $32\cdot 10+10=330$.
+
+$$
+1{,}600+32+544+17{,}088+64+330=19{,}658
+$$
+
+The same figure is obtained by counting the numbers stored in the weights file of the lab (a unit test does it). The CNN of lesson 4.4 has $208+3{,}216+2{,}570=5{,}994$: the ViT has $3.3$ times as many. For the sake of scale, ViT-B/16 (Table 1 of the paper: $L=12$, $d=768$, MLP $3072$, $h=12$) has blocks of $12d^2+13d=7{,}087{,}872$ parameters, so $85{,}054{,}464$ for the twelve; adding the embedding ($590{,}592$), [CLS] ($768$), $197$ positions ($151{,}296$), the final LayerNorm ($1{,}536$) and a head for $1{,}000$ classes ($769{,}000$) gives $86{,}567{,}656$, consistent with the $86$M of the table.
+
+### Step 4: without positions the order of the patches is invisible
+
+Let $\mathbf{P}_\pi$ be a permutation matrix of the $N$ patch rows that leaves row $0$ ([CLS]) in place. Lesson 7.1 proves that attention is equivariant to permutations: if the rows of $\mathbf{X}$ are permuted, so are the rows of $\mathbf{Q},\mathbf{K},\mathbf{V}$, the scores become $\mathbf{P}_\pi\mathbf{S}\mathbf{P}_\pi^{\top}$, the weights $\mathbf{P}_\pi\mathbf{A}\mathbf{P}_\pi^{\top}$, and the output $\mathbf{P}_\pi\mathbf{A}\mathbf{P}_\pi^{\top}\mathbf{P}_\pi\mathbf{V}=\mathbf{P}_\pi\mathbf{A}\mathbf{V}$, since $\mathbf{P}_\pi^{\top}\mathbf{P}_\pi=\mathbf{I}$. LayerNorm and MLP act on each row separately, and the sums with the stream are row by row: every block commutes with $\mathbf{P}_\pi$, and so does the whole stack. If $\mathbf{X}^{(0)}$ is replaced by $\mathbf{P}_\pi\mathbf{X}^{(0)}$, then $\mathbf{X}^{(L)}$ becomes $\mathbf{P}_\pi\mathbf{X}^{(L)}$. Row $0$ is fixed by $\mathbf{P}_\pi$: **the final vector of [CLS], and therefore the answer, does not change.**
+
+With the positions, the input is $\mathbf{X}^{(0)}=\mathbf{X}_{\text{tok}}+\mathrm{PE}$ with $\mathbf{X}_{\text{tok}}$ the embedded patches (and [CLS]). Two different operations can be done:
+
+- move **the whole token** (patch and position vector together): the input becomes $\mathbf{P}_\pi(\mathbf{X}_{\text{tok}}+\mathrm{PE})$ and by the above the answer is unchanged. The unit tests of the lab check it to $10^{-9}$;
+- move **the patches only**, leaving the positions in place: the input becomes $\mathbf{P}_\pi\mathbf{X}_{\text{tok}}+\mathrm{PE}$, which in general is not $\mathbf{P}_\pi(\mathbf{X}_{\text{tok}}+\mathrm{PE})$, because $\mathrm{PE}\ne\mathbf{P}_\pi\mathrm{PE}$. Every patch now carries a position that is not its own, and the answer can change. This is what the "shuffle" switch of the lab does.
+
+The result: the position vectors are the **only** channel through which the order of the patches enters the model.
+
+### Step 5: what the position vectors learn
+
+At initialization the 16 vectors are random vectors with independent components. For two such vectors in $\mathbb{R}^d$ the cosine similarity has mean $0$ and variance $1/d$, so a standard deviation of $1/\sqrt{32}=0.177$ for $d=32$: random embeddings have "similarities" of that size just by chance, positive and negative, and, if the pairs were independent, the mean over the $24$ pairs of adjacent patches would still fluctuate by about $0.04$. The lab computes the mean cosine similarity over all pairs of patches at the same grid distance (Manhattan distance on the $4\times4$ grid). The values, from the script:
+
+- at initialization: adjacent patches (distance 1) $+0.022$, far apart (distance $\ge 4$) $+0.048$: nothing to see, as it must be;
+- after training: adjacent $+0.139$, distance 2 $-0.107$, distance 3 $-0.102$, distance $\ge 4$ $-0.075$.
+
+Neighbors are therefore more similar than distant patches, as in Figure 7 of the paper, but the effect is moderate and not uniform: for 15 of the 16 patches the neighbors are more similar than the far ones, and the exception is patch 7, one of the central ones. And it is conditional on how the model is trained. The lab model is trained with random translations of the digits of up to 3 pixels; the same model, with the same seed and without translations, reaches 97.85% (against 97.70%: the test digits are centered) but its positions show **no** such structure: adjacent $-0.047$, far apart $-0.028$. One possible reading, which we have not tested: if the digit can be anywhere, a patch cannot rely only on its own position to know what it contains, and relations between neighboring positions become useful. Do not generalize beyond this problem: MNIST, 16 patches, $d=32$, 20 epochs.
+
+## When things go wrong
+
+**Small data.** The ViT of the lab works because MNIST is easy and centered. On harder problems with little data, the paper says a CNN of the same size wins: the inductive bias that the CNN has for free, the ViT has to learn. This is why DeiT adds augmentation and distillation, and why many practical models keep some locality (Swin, hybrids, ConvNeXt).
+
+**Shuffled patches.** On the whole MNIST test set, with the four fixed random orders of the lab, the accuracy of the model goes from 97.70% to 21.6%, 25.2%, 25.7% and 28.6% (mean 25.25%): about two and a half times chance, so the content of the patches still counts for something. On the 16 sample digits and the first order only 4 keep their answer (0, 1, 2 and the ambiguous 7 read as a 1). The 1 survives all four orders. It is a statement about this model, which uses the positions; it is not a measure of how well a ViT could do without them.
+
+**Positions and resolution.** The position table has one row per patch of the training size. A different image size means a different number of patches: the pretrained table has to be interpolated, and it is not obvious that it works without fine-tuning (lesson 7.3 discusses the same limit for text).
+
+**Cost.** The attention matrix grows like $n^2$: for a high-resolution image with small patches $n$ is in the thousands, and this is the reason of the windows of Swin and of the cheaper attentions for long sequences, which the course does not develop (lesson 7.7 is about the cost of generation: the KV cache and GQA, with a single mention of FlashAttention).
+
+**Interpretation.** The maps of [CLS] are a view on the model, not a proof of how it decides (see the mistake above, and lesson 4.6). In the lab layer 2, head 1 puts between 41% and 87% of the weight of [CLS] on the four central patches (uniform attention would give 25%), layer 1, head 2 never more than 27%: different heads do different jobs, and none of them says "here is the 7".
+
+The [lab](#lab) has three scenarios: **Easy**, from the image to the tokens, with patch side and cost; **Medium**, what [CLS] looks at layer by layer and head by head on test digits; **Hard**, position matters: similarity of position vectors, shuffled patches and comparison with the CNN of lesson 4.4.
+
+## Summary
+
+- A **Vision Transformer** cuts the image into $N=HW/P^2$ patches, flattens each into a vector of $P^2C$ numbers, embeds it with a shared linear map ($P^2Cd+d$ parameters), prepends a learned **[CLS]** token and adds a learned **position vector** to every token. Then it applies $L$ encoder blocks of lesson 7.4 without a mask and classifies the final state of [CLS]. The token count is $n=N+1$ and each attention head has $n^2$ weights.
+- The patch embedding is a convolution with kernel and stride equal to $P$. After that, locality is not in the architecture: attention is global from the first layer.
+- Halving $P$ multiplies the tokens by about 4, the attention weights by about 16 (for $n=197$ to $785$: $15.88$), the linear layers by about 4, and leaves the embedding cost unchanged ($HWCd$).
+- Without positions the answer would not depend on the order of the patches (Step 4). With them, shuffling the patches and leaving the positions in place drops the lab's accuracy from 97.70% to about 25%.
+- The ViT has less inductive bias than a CNN: it needs more data (Dosovitskiy et al., 2021: below ResNets on ImageNet alone, on par or better with ImageNet-21k and JFT-300M), or more augmentation and distillation (DeiT), or some locality put back (Swin, ConvNeXt, hybrids).
+- The tiny ViT of the lab has 19,658 parameters and 97.70% on the test set (230 errors in 10,000); the CNN of lesson 4.4, 5,994 parameters and 98.77%. The training conditions differ, so the comparison is only indicative. The position vectors of the ViT show some 2D structure (adjacent $+0.14$, far $-0.08$), but only when it is trained with translations.
+- Attention maps show where [CLS] reads, not why it decides (lesson 4.6). For the cost of attention during generation (KV cache, GQA) see lesson **7.7**; efficient attention for long sequences is beyond the course.

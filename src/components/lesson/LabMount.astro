@@ -46,6 +46,10 @@ import CnnArchitectures from '../../labs/cnn-architectures/Lab';
 import CnnInterpretability from '../../labs/cnn-interpretability/Lab';
 import Seq2seqAttention from '../../labs/seq2seq-attention/Lab';
 import LatentSpaces from '../../labs/latent-spaces/Lab';
+import LlmTraining from '../../labs/llm-training/Lab';
+import Efficiency from '../../labs/efficiency/Lab';
+import VisionTransformer from '../../labs/vision-transformer/Lab';
+import Flows from '../../labs/flows/Lab';
 
 type Props = { id: LabId; mode: LabMode; lang: Lang };
 
@@ -91,6 +95,10 @@ const { id, mode, lang } = Astro.props;
 {id === 'cnn-interpretability' && <CnnInterpretability client:visible mode={mode} lang={lang} />}
 {id === 'seq2seq-attention' && <Seq2seqAttention client:visible mode={mode} lang={lang} />}
 {id === 'latent-spaces' && <LatentSpaces client:visible mode={mode} lang={lang} />}
+{id === 'llm-training' && <LlmTraining client:visible mode={mode} lang={lang} />}
+{id === 'efficiency' && <Efficiency client:visible mode={mode} lang={lang} />}
+{id === 'vision-transformer' && <VisionTransformer client:visible mode={mode} lang={lang} />}
+{id === 'flows' && <Flows client:visible mode={mode} lang={lang} />}
 {id === 'overfitting' && <Overfitting client:visible mode={mode} lang={lang} />}
 {id === 'convolution' && <Convolution client:visible mode={mode} lang={lang} />}
 {id === 'word-embeddings' && <WordEmbeddings client:visible mode={mode} lang={lang} />}

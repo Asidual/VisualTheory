@@ -1,0 +1,285 @@
+import couplingStarter from './code/coupling.starter.py?raw';
+import couplingSolution from './code/coupling.solution.py?raw';
+import couplingTests from './code/coupling.tests.py?raw';
+import logprobStarter from './code/flowlogprob.starter.py?raw';
+import logprobSolution from './code/flowlogprob.solution.py?raw';
+import logprobTests from './code/flowlogprob.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="An invertible map $x=f(z)$ stretches the line at a point, with $f'(z)=3$. What happens to the density $p_x(x)$ at $x=f(z)$ compared with $p_z(z)$?"
+  options={[
+    {
+      text: "It drops by a factor 3: $p_x(x)=p_z(z)/3$, because the same probability is spread over a length three times as long.",
+      correct: true,
+      explanation: "Right: the probability of a small interval $dz$ is conserved, but the interval becomes $3\\,dz$ long. Density is probability per unit length, so it is divided by the stretching factor."
+    },
+    {
+      text: "It triples: $p_x(x)=3\\,p_z(z)$, because the map amplifies values.",
+      explanation: "No: the map lengthens, it does not amplify probability. Multiplying by $f'$ instead of dividing is the most frequent mistake."
+    },
+    {
+      text: "It stays the same, because total probability is conserved.",
+      explanation: "Total probability (the area under the density) is conserved, not the value of the density. Where the line gets longer, the same area needs a lower curve."
+    },
+    {
+      text: "It depends on the sign of $f'(z)$, not on its value.",
+      explanation: "No: what matters is the absolute value $|f'(z)|$. The sign only says whether the map reverses orientation, but the density stays positive."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Affine coupling layers $\mathbf{y}_a=\mathbf{x}_a$, $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}(\mathbf{x}_a)}+\mathbf{m}(\mathbf{x}_a)$. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The Jacobian is block triangular, so $\\ln|\\det\\mathbf{J}|=\\sum_j s_j(\\mathbf{x}_a)$.",
+      correct: true,
+      explanation: "Correct: the determinant of a block triangular matrix is the product of the determinants of the diagonal blocks, $\\det\\mathbf{I}\\cdot\\prod_j e^{s_j}$."
+    },
+    {
+      text: "$\\mathbf{s}$ and $\\mathbf{m}$ can be arbitrary networks, even non-invertible ones.",
+      correct: true,
+      explanation: "Correct: the layer is invertible by construction, thanks to the two-half structure, whatever $\\mathbf{s}$ and $\\mathbf{m}$ are."
+    },
+    {
+      text: "To invert the layer you have to compute the inverse of $\\mathbf{s}$ and of $\\mathbf{m}$.",
+      explanation: "No: $\\mathbf{x}_a=\\mathbf{y}_a$ is already known, so $\\mathbf{s}(\\mathbf{y}_a)$ and $\\mathbf{m}(\\mathbf{y}_a)$ are computed forward, and $\\mathbf{x}_b=(\\mathbf{y}_b-\\mathbf{m})\\odot e^{-\\mathbf{s}}$."
+    },
+    {
+      text: "The log-determinant depends on the derivatives of $\\mathbf{m}$ with respect to $\\mathbf{x}_a$.",
+      explanation: "No: those derivatives sit in the off-diagonal block, which does not enter the determinant of a block triangular matrix."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A flow has three layers. At a given point their log-determinants are $0.5$, $0$ and $-0.2$, and $\ln p_z(\mathbf{z}_0)=-3$. What is $\ln p_x(\mathbf{x})$?"
+  options={[
+    {
+      text: "$-3.3$",
+      correct: true,
+      explanation: "Right: $\\ln p_x=\\ln p_z-\\sum_\\ell\\ln|\\det\\mathbf{J}_\\ell|=-3-(0.5+0-0.2)=-3.3$. Log-determinants add up with their sign."
+    },
+    {
+      text: "$-2.7$",
+      explanation: "That is the wrong sign: $-3+0.3$. If the flow expands volumes ($\\sum\\ln|\\det|>0$) the density goes down, not up."
+    },
+    {
+      text: "$-3.7$",
+      explanation: "Summing absolute values ($0.5+0+0.2=0.7$) is not the rule: a negative term (a contraction) partly compensates a positive one."
+    },
+    {
+      text: "$-3$",
+      explanation: "That is $\\ln p_z$ alone: it ignores the stretching factor, the very term that distinguishes a flow from plain sampling."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Which of these generative models lets you compute $\ln p(\mathbf{x})$ **exactly** for a data point $\mathbf{x}$?"
+  options={[
+    {
+      text: "A normalizing flow.",
+      correct: true,
+      explanation: "Right: thanks to invertibility and the Jacobian determinant, $\\ln p_x(\\mathbf{x})=\\ln p_z(\\mathbf{z})-\\ln|\\det\\mathbf{J}_f|$ is computed with no approximation."
+    },
+    {
+      text: "A VAE.",
+      explanation: "No: the VAE (lesson 8.1) optimizes the ELBO, a lower bound on $\\ln p(\\mathbf{x})$, because the integral over the latent cannot be computed."
+    },
+    {
+      text: "A GAN.",
+      explanation: "No: the GAN (lesson 8.2) has no explicit density: it produces samples but does not say how probable a data point is."
+    },
+    {
+      text: "All three, with longer or shorter computations.",
+      explanation: "No: for the VAE and the GAN there is no exact calculation with their structure; the flow is the case where invertibility makes it possible."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In flow matching with linear conditional paths, why can the trajectories of the ODE $d\mathbf{x}/dt=\mathbf{v}(\mathbf{x},t)$ bend, even though every conditional path is a straight line?"
+  options={[
+    {
+      text: "Because several lines with different velocities pass through a point, and the field $\\mathbf{v}(\\mathbf{x},t)$ is their conditional average: it coincides with none of the lines.",
+      correct: true,
+      explanation: "Right: $\\mathbf{v}(\\mathbf{x},t)=\\mathbb{E}[\\mathbf{x}_1-\\mathbf{x}_0\\mid\\mathbf{x}_t=\\mathbf{x}]$. An average of different velocities is a third velocity, and following it bends the path."
+    },
+    {
+      text: "Because the Euler steps are too long.",
+      explanation: "No: the Euler error is a different one, and it adds on top. Even with an exact integrator the trajectories of the marginal field bend."
+    },
+    {
+      text: "Because the network is too small to learn a line.",
+      explanation: "No: the ideal target $\\mathbf{v}$ is itself curved; it is not a defect of the network. The lab uses the exact formula and the trajectories still bend."
+    },
+    {
+      text: "Because the linear path $\\mathbf{x}_t=(1-t)\\mathbf{x}_0+t\\mathbf{x}_1$ is not really linear.",
+      explanation: "No: it is linear in $t$ for every fixed pair. It is the average over all pairs that makes the field curved."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In the lab (Hard scenario) with $N=1$, $t=1$ and the ring data, where are the 300 points?"
+  options={[
+    {
+      text: "All at the origin, the mean of the data.",
+      correct: true,
+      explanation: "Right: with a single step from $t=0$, $\\mathbf{x}+\\mathbf{v}(\\mathbf{x},0)=\\mathbf{x}+(\\bar{\\mathbf{m}}-\\mathbf{x})=\\bar{\\mathbf{m}}=\\mathbf{0}$ for every point. None is within $3\\sigma_{\\mathrm{d}}$ of a mode."
+    },
+    {
+      text: "On the eight modes of the ring, chosen at random.",
+      explanation: "No: with a single step the field at $t=0$ does not tell the modes apart. Points split among the modes only with more steps, when the field updates."
+    },
+    {
+      text: "Where they were at the start: one step is too little to move.",
+      explanation: "No: the step is as long as the whole interval, $h=1$, so the displacement is the largest possible, not zero."
+    },
+    {
+      text: "All on the same mode, the one closest to the origin.",
+      explanation: "No: the ring has no mode closer to the origin; all modes are at distance 1, and the points end at the origin, at distance 1 from each."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Time and direction: comparing this lesson with lesson 8.3. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "In the flow matching of this lesson $t=0$ is the noise and $t=1$ is the data.",
+      correct: true,
+      explanation: "Correct: we follow Lipman et al. (2023), with $\\mathbf{x}_0$ the noise and $\\mathbf{x}_1$ the data."
+    },
+    {
+      text: "In the diffusion of lesson 8.3 $t=0$ is the clean data and $t=T$ is almost pure noise.",
+      correct: true,
+      explanation: "Correct: there $\\mathbf{x}_0$ is the data and the forward process dirties it up to $\\mathbf{x}_T$."
+    },
+    {
+      text: "The direction of time is the same in the two lessons, only the names of the variables change.",
+      explanation: "No: the direction is opposite. When comparing formulas you must swap the direction of time, and remember that $\\mathbf{x}_0$ is the data in 8.3 and the noise here."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The change of variables by hand">
+
+Let $z\sim\mathcal{N}(0,1)$ and $x=2z+1$ (here $a=2$ and $b=1$).
+
+**(a)** What is the distribution of $x$?
+
+**(b)** Compute $p_x(3)$ with the change-of-variables formula, $p_x(x)=p_z(f^{-1}(x))\,/\,|f'|$. Recall $p_z(1)=0.2420$.
+
+**(c)** Write $\ln p_x(3)$ as the sum of the two terms $\ln p_z(z)$ and $-\ln|f'|$, with their values.
+
+**(d)** Add a second layer $x'=0.5\,x-1$ (two layers in all, $z\to x\to x'$). Compute $\ln p_{x'}(0)$: start from $x'=0$, go back to $x$ and then to $z$, and add the two log-determinants.
+
+<Hint>
+
+For (d) invert from the last layer to the first: from $x'=0$ you get $x=(x'+1)/0.5$, then $z=(x-1)/2$. The two stretching factors are $2$ and $0.5$.
+
+</Hint>
+
+<Solution>
+
+**(a)** An affine transformation of a Gaussian is Gaussian: $x\sim\mathcal{N}(b,a^2)=\mathcal{N}(1,\,4)$ (mean $1$, standard deviation $2$).
+
+**(b)** $f^{-1}(3)=(3-1)/2=1$ and $f'=2$, so $p_x(3)=p_z(1)/2=0.2420/2=0.1210$. Check with the Gaussian $\mathcal{N}(1,4)$: $\frac{1}{2\sqrt{2\pi}}e^{-(3-1)^2/8}=0.1995\cdot e^{-0.5}=0.1210$.
+
+**(c)** $\ln p_z(1)=-\tfrac12-\tfrac12\ln(2\pi)=-0.5-0.9189=-1.4189$ and $-\ln 2=-0.6931$, so $\ln p_x(3)=-1.4189-0.6931=-2.1121$ (and $\ln 0.1210=-2.1121$, consistent).
+
+**(d)** From $x'=0$: $x=(0+1)/0.5=2$ and $z=(2-1)/2=0.5$. The log-determinants are $\ln 2=0.6931$ (first layer) and $\ln 0.5=-0.6931$ (second), and they cancel: the sum is $0$. So $\ln p_{x'}(0)=\ln p_z(0.5)-0=-0.125-0.9189=-1.0439$. Indeed the two layers together give $x'=0.5(2z+1)-1=z-0.5$: a pure shift, which does not change areas, and the density at $x'=0$ is that of $z$ at $0.5$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="An affine coupling">
+
+A coupling layer in 4 dimensions, with $\mathbf{x}_a=(1,\,-2)$ (the conditioning half) and $\mathbf{x}_b=(0.5,\,3)$. The functions are $\mathbf{s}(\mathbf{x}_a)=(0.2\,x_{a1},\ -0.5\,x_{a2})$ and $\mathbf{m}(\mathbf{x}_a)=(x_{a2},\ x_{a1})$.
+
+**(a)** Compute $\mathbf{s}(\mathbf{x}_a)$, $\mathbf{m}(\mathbf{x}_a)$ and the log-determinant $\ln|\det\mathbf{J}|$ of the layer.
+
+**(b)** Compute the output $\mathbf{y}=(\mathbf{y}_a,\mathbf{y}_b)$.
+
+**(c)** Apply the inverse to $\mathbf{y}$ and check that you recover $\mathbf{x}_b$. What is the log-determinant of the inverse?
+
+**(d)** If the density of the input at the point $\mathbf{x}$ is such that $\ln p=-5$ before the layer, what is $\ln p$ of the variable $\mathbf{y}$ after the layer, at the transformed point?
+
+<Hint>
+
+The log-determinant is the sum of the components of $\mathbf{s}$. For (d) the density goes down when volumes grow: $\ln p_y=\ln p_x-\ln|\det\mathbf{J}|$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{s}(\mathbf{x}_a)=(0.2\cdot1,\ -0.5\cdot(-2))=(0.2,\ 1)$ and $\mathbf{m}(\mathbf{x}_a)=(-2,\ 1)$. The log-determinant is the sum of $\mathbf{s}$: $0.2+1=1.2$ (it does not depend on $\mathbf{m}$ or on $\mathbf{x}_b$).
+
+**(b)** $\mathbf{y}_a=\mathbf{x}_a=(1,-2)$ and $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}}+\mathbf{m}=(0.5\,e^{0.2}-2,\ 3\,e^{1}+1)=(0.5\cdot1.2214-2,\ 3\cdot2.7183+1)=(-1.3893,\ 9.1548)$.
+
+**(c)** $\mathbf{s}(\mathbf{y}_a)=(0.2,\,1)$ and $\mathbf{m}(\mathbf{y}_a)=(-2,\,1)$ (computed on $\mathbf{y}_a=\mathbf{x}_a$). Then $\mathbf{x}_b=(\mathbf{y}_b-\mathbf{m})\odot e^{-\mathbf{s}}=\big((-1.3893+2)\,e^{-0.2},\ (9.1548-1)\,e^{-1}\big)=(0.6107\cdot0.8187,\ 8.1548\cdot0.3679)=(0.5,\ 3)$. The log-determinant of the inverse is $-1.2$: the sign flips.
+
+**(d)** The layer expands volumes, since $\ln|\det\mathbf{J}|=1.2>0$: $\ln p_y=-5-1.2=-6.2$. A density of $-5$ in logarithm is $e^{-5}$; after the expansion the same probability occupies a volume $e^{1.2}=3.32$ times larger and the density is $e^{-6.2}$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Conditional velocity and one Euler step">
+
+**(a)** The linear path joins $\mathbf{x}_0=(-1,\,2)$ to $\mathbf{x}_1=(3,\,0)$. Compute the conditional velocity and the position $\mathbf{x}_t$ at $t=0.25$.
+
+**(b)** A 1D flow carries a standard Gaussian toward the data $\mathcal{N}(2,\,0.5^2)$. The ideal field is $v(x,t)=2+\dfrac{0.25\,t-(1-t)}{(1-t)^2+0.25\,t^2}\,(x-2t)$. Start from $x_0=0.5$ and compute $x(1)$ with **one** Euler step ($N=1$), then with two steps ($N=2$, $h=0.5$).
+
+**(c)** The exact flow is $x(t)=2t+\sqrt{(1-t)^2+0.25\,t^2}\;x_0$. What is $x(1)$, and what is the error with $N=1$ and with $N=2$?
+
+<Hint>
+
+For (b) at $t=0$ the coefficient is $-1$ and $x-2t=x$, so $v(x,0)=2-x$. For the second step first compute $x$ at $t=0.5$, then $v(x,0.5)$: $(1-t)^2+0.25t^2=0.3125$ and the coefficient is $(0.125-0.5)/0.3125=-1.2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The conditional velocity is $\mathbf{x}_1-\mathbf{x}_0=(4,\,-2)$, constant in time. At $t=0.25$: $\mathbf{x}_t=0.75\cdot(-1,2)+0.25\cdot(3,0)=(-0.75+0.75,\ 1.5+0)=(0,\ 1.5)$.
+
+**(b)** With $N=1$: $h=1$, $v(0.5,0)=2-0.5=1.5$ and $x(1)\approx0.5+1\cdot1.5=2$. With $N=2$: first step $x=0.5+0.5\cdot1.5=1.25$ at $t=0.5$. Then $v(1.25,0.5)=2-1.2\cdot(1.25-1)=2-0.3=1.7$ and the second step gives $x(1)\approx1.25+0.5\cdot1.7=2.1$.
+
+**(c)** At $t=1$: $\sqrt{0+0.25}=0.5$, so $x(1)=2+0.5\cdot0.5=2.25$. The error is $2.25-2=0.25$ with $N=1$ and $2.25-2.1=0.15$ with $N=2$: doubling the steps reduces it but does not remove it, because the field changes along the path and an Euler step keeps it fixed. With $N=4$ the error drops to about $0.08$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="An affine coupling layer" starter={couplingStarter} solution={couplingSolution} tests={couplingTests}>
+
+Write in plain Python (only the `math` module) the two functions of an affine coupling layer. `affine_coupling_forward(x, s, m)` receives a list $\mathbf{x}$ of $2d$ numbers and two functions $\mathbf{s}$ and $\mathbf{m}$ (each takes a list of $d$ numbers and returns one of $d$). It leaves the first half $\mathbf{x}_a$ unchanged, transforms the second with $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}(\mathbf{x}_a)}+\mathbf{m}(\mathbf{x}_a)$ and returns the pair $(\mathbf{y},\ \ln|\det\mathbf{J}|)$. `affine_coupling_inverse(y, s, m)` does the reverse path and returns $(\mathbf{x},\ \text{log-determinant of the inverse})$.
+
+The bodies of the two functions are yours to complete. Press *Run* to see $\mathbf{y}$ and the log-determinant of the example $\mathbf{x}=(1,-2,0.5,3)$ and *Check* to run the tests. The tests reject solutions that forget the determinant term, that get the sign of the log-determinant wrong in the inverse, and that also transform the conditioning half.
+
+</CodeExercise>
+
+<CodeExercise title="The likelihood of a 1D flow" starter={logprobStarter} solution={logprobSolution} tests={logprobTests}>
+
+A 1D flow is a list of affine layers $(a_\ell,\,b_\ell)$: $z_0\sim\mathcal{N}(0,1)$, $z_\ell=a_\ell\,z_{\ell-1}+b_\ell$ and $x=z_L$. Complete `flow_log_prob(x, layers)`, which returns $\ln p_x(x)=\ln p_z(z_0)-\sum_\ell\ln|a_\ell|$: go back from $x$ to $z_0$ by inverting the layers **from the last to the first**, $z\leftarrow(z-b_\ell)/a_\ell$, and at each layer add $\ln|a_\ell|$ to the log-determinant. The function `log_normal` is already written.
+
+Press *Run* to see the values at $x=0$ with one and with two layers, and *Check* for the tests. They reject solutions that forget the determinant term, that get its sign wrong, that invert the layers in the wrong order or that forget the absolute value (a layer with $a<0$).
+
+</CodeExercise>
+
+</ExerciseGroup>

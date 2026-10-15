@@ -1,0 +1,267 @@
+import starter from './code/vit.starter.py?raw';
+import solution from './code/vit.solution.py?raw';
+import tests from './code/vit.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una cifra $28\times 28$ è tagliata in patch $7\times 7$ e si aggiunge un token [CLS]. Quanti token $n$ vede il Transformer, e quanti pesi ha la matrice di attenzione di una testa?"
+  options={[
+    {
+      text: "$n=17$ token e $17^2=289$ pesi.",
+      correct: true,
+      explanation: "Giusto: $(28/7)^2=16$ patch più il token [CLS] fanno $n=17$, e ogni testa ha una matrice $n\\times n$ di pesi, $17^2=289$."
+    },
+    {
+      text: "$n=16$ token e $16^2=256$ pesi.",
+      explanation: "Così si dimentica il token [CLS]: è un token come gli altri, con la sua riga e la sua colonna nella matrice di attenzione. Le $16$ patch diventano $17$ token."
+    },
+    {
+      text: "$n=49$ token e $49^2=2401$ pesi.",
+      explanation: "$49=7\\cdot 7$ è il numero di pixel di una patch (la lunghezza del vettore appiattito $\\mathbf{t}_i$), non il numero di patch."
+    },
+    {
+      text: "$n=17$ token e $17\\cdot 49=833$ pesi.",
+      explanation: "Il numero di token è giusto, ma la matrice di attenzione è $n\\times n$: ogni token ha un peso per ogni token. I $49$ pixel di una patch non entrano nella dimensione della matrice."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Che cos'è l'embedding delle patch di un ViT, visto come un livello di una CNN?"
+  options={[
+    {
+      text: "Una convoluzione con $d$ filtri $P\\times P$ e passo $P$.",
+      correct: true,
+      explanation: "Giusto: con passo uguale al kernel le finestre non si sovrappongono, c'è una posizione di uscita per patch, e ogni posizione calcola $\\mathbf{W}_E^{\\top}\\mathbf{t}_i+\\mathbf{b}_E$. Per questo le implementazioni usano una convoluzione per tagliare e proiettare in un colpo solo."
+    },
+    {
+      text: "Una convoluzione con $d$ filtri $P\\times P$ e passo $1$.",
+      explanation: "Con passo $1$ le finestre si sovrapporrebbero e ci sarebbero $(H-P+1)(W-P+1)$ posizioni di uscita, non $HW/P^2$. Non sarebbe il taglio in patch."
+    },
+    {
+      text: "Un max pooling con finestra $P\\times P$.",
+      explanation: "Il pooling (lezione 4.3) prende un valore per finestra e non ha pesi da imparare. L'embedding tiene tutti i $P^2C$ pixel della patch e li combina con pesi appresi."
+    },
+    {
+      text: "Un livello di self-attention tra i pixel di ogni patch.",
+      explanation: "L'embedding delle patch è lineare e agisce su ogni patch separatamente; l'attenzione entra dopo, tra i token, nei blocchi."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Il laboratorio rimescola le 16 patch di una cifra lasciando i vettori di posizione al loro posto, e la risposta del modello spesso cambia. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Senza vettori di posizione, rimescolare le patch lascerebbe invariata la risposta.",
+      correct: true,
+      explanation: "Corretto: l'attenzione e tutti gli altri pezzi del blocco sono equivarianti rispetto alle permutazioni, e [CLS] resta al suo posto, quindi il suo stato finale non dipende dall'ordine delle patch (Passo 4)."
+    },
+    {
+      text: "I vettori di posizione sono l'unico modo in cui l'ordine delle patch entra nel modello.",
+      correct: true,
+      explanation: "Corretto: il taglio in patch segue un ordine fisso, ma una volta proiettati i token solo i vettori che vi si sommano distinguono una posizione dall'altra."
+    },
+    {
+      text: "Se ogni patch viene spostata insieme al proprio vettore di posizione, la risposta resta la stessa.",
+      correct: true,
+      explanation: "Corretto: spostare token interi è una permutazione delle righe di $\\mathbf{X}^{(0)}$, e la pila commuta con le permutazioni che lasciano [CLS] al suo posto. I test unitari del laboratorio lo verificano a $10^{-9}$."
+    },
+    {
+      text: "La risposta cambia perché rimescolare distrugge dei pixel della cifra.",
+      explanation: "No: il rimescolamento sposta patch intere e conserva tutti i pixel. Cambia l'abbinamento tra patch e posizioni."
+    },
+    {
+      text: "I vettori di posizione contengono le coordinate 2D della patch fin dall'inizio dell'addestramento.",
+      explanation: "No: partono come vettori casuali. Se compare una struttura 2D (patch adiacenti più simili), è appresa dai dati."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché un ViT addestrato su un dataset di dimensione media tende ad andare peggio di una CNN di dimensione simile, secondo Dosovitskiy et al. (2021)?"
+  options={[
+    {
+      text: "Ha molto meno bias induttivo specifico per le immagini (località, pesi condivisi), quindi deve imparare quella struttura dai dati.",
+      correct: true,
+      explanation: "Giusto: solo i livelli MLP sono locali ed equivarianti alla traslazione, l'attenzione è globale e il vicinato 2D è usato con molta parsimonia. Con dataset più grandi (ImageNet-21k, JFT-300M) il divario si chiude e si inverte."
+    },
+    {
+      text: "Ha sempre più parametri della CNN.",
+      explanation: "No: nel laboratorio il ViT ha 19 658 parametri, più dei 5 994 della CNN, ma il punto non è il conteggio. Il confronto dell'articolo è tra modelli di dimensione comparabile."
+    },
+    {
+      text: "L'attenzione non può prendere in ingresso i pixel dell'immagine.",
+      explanation: "Può: l'embedding delle patch trasforma i pixel in token. La difficoltà non è l'ingresso ma ciò che il modello assume su di esso."
+    },
+    {
+      text: "Il token [CLS] perde informazione che il pooling medio conserverebbe.",
+      explanation: "L'articolo confronta [CLS] e global average pooling e trova che la differenza si spiega con il learning rate (Appendice D.3): non è la ragione del divario con le CNN."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel laboratorio lo strato 2, testa 1 mette circa l'87% del peso di [CLS] sulle quattro patch centrali del 9 pulito. Che cosa puoi concludere?"
+  options={[
+    {
+      text: "In quella testa e in quello strato [CLS] legge soprattutto dal centro dell'immagine, dove c'è l'inchiostro; non dice come il modello decide.",
+      correct: true,
+      explanation: "Giusto: i pesi di attenzione dicono dove legge un token, non quanto pesa ogni patch nella decisione. Inoltre nello strato 2 un token di patch contiene già informazione delle altre."
+    },
+    {
+      text: "Il modello è sicuro che la cifra sia un 9, perché l'attenzione è concentrata.",
+      explanation: "No: il 4 ambiguo del laboratorio (50.8% contro 48.5% per il 9) ha una mappa simile. La mappa non misura la sicurezza."
+    },
+    {
+      text: "Solo le quattro patch centrali influenzano la risposta.",
+      explanation: "No: le altre patch hanno peso nelle altre teste e negli altri strati, e i token si scambiano informazione in ogni blocco. Cambiare una patch del bordo può cambiare la risposta."
+    },
+    {
+      text: "La testa ha imparato a riconoscere la cifra 9.",
+      explanation: "La stessa testa mette tra il 41% e l'87% sul centro per tutte le 16 cifre del laboratorio: è una regola su dove sta l'inchiostro, non sul 9."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Un'immagine di 224 × 224 pixel">
+
+Un ViT-B/16 (Dosovitskiy et al., 2021) riceve immagini a colori ($C=3$) di $224\times 224$ pixel, con patch di lato $P=16$, un token [CLS], $d=768$ e un embedding delle patch con bias.
+
+**(a)** Quante patch $N$ e quanti token $n$ ottiene? Quanto è lungo il vettore appiattito $\mathbf{t}_i$ di una patch?
+
+**(b)** Quanti pesi ha la matrice di attenzione di una testa in uno strato?
+
+**(c)** Quanti parametri ha l'embedding delle patch?
+
+<Hint>
+
+$N=HW/P^2$ e $n=N+1$. La matrice di attenzione è $n\times n$. L'embedding è una mappa lineare da $\mathbb{R}^{P^2C}$ a $\mathbb{R}^{d}$, con un bias di lunghezza $d$.
+
+</Hint>
+
+<Solution>
+
+**(a)** L'immagine è larga e alta $224/16=14$ patch, quindi $N=14\cdot 14=196$, e con [CLS] la lunghezza della sequenza è $n=196+1=197$. Ogni patch appiattita ha $P^2C=16\cdot 16\cdot 3=768$ numeri. Qui coincide con $d=768$, ma in generale $P^2C\neq d$ (nel laboratorio $49\neq 32$).
+
+**(b)** Ogni testa ha una matrice $n\times n$:
+
+$$
+197^2=38\,809
+$$
+
+pesi, in ciascuno degli strati.
+
+**(c)** La matrice $\mathbf{W}_E$ è $768\times 768$ e il bias ha $768$ componenti:
+
+$$
+P^2C\,d+d=768\cdot 768+768=589\,824+768=590\,592
+$$
+
+Qualunque sia la dimensione dell'immagine, questi parametri sono condivisi da tutte le patch.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Dimezzare il lato della patch">
+
+Prendi la stessa immagine e dimezza il lato della patch, da $P=16$ a $P=8$, lasciando invariato il resto.
+
+**(a)** Quanti token $n$ e quanti pesi di attenzione per testa ottiene ora? Di che fattore crescono?
+
+**(b)** I livelli lineari di un blocco (proiezioni e MLP) agiscono su ogni token separatamente. Di che fattore cresce il loro costo?
+
+**(c)** Quanti parametri ha ora l'embedding delle patch, e di quanti prodotti ha bisogno per immagine (patch per parametri della mappa senza il bias)? Confrontalo con $P=16$.
+
+<Hint>
+
+Quando $P$ si dimezza il numero di patch in ogni direzione raddoppia. Per il costo dell'embedding, moltiplica il numero di patch per i pesi di $\mathbf{W}_E$ ($P^2C\cdot d$).
+
+</Hint>
+
+<Solution>
+
+**(a)** Ci sono $224/8=28$ patch per lato, quindi $N=28\cdot 28=784$ e $n=785$. I pesi di attenzione per testa sono
+
+$$
+785^2=616\,225
+$$
+
+Il fattore è $616\,225/38\,809=15.88$, cioè $(785/197)^2$ con $785/197=3.98$: i token crescono di circa $4$ volte, la matrice di attenzione di circa $16$.
+
+**(b)** I livelli lineari sono proporzionali a $n$, quindi crescono di $785/197=3.98$, circa quattro volte.
+
+**(c)** L'embedding ha ora
+
+$$
+8\cdot 8\cdot 3\cdot 768+768=147\,456+768=148\,224
+$$
+
+parametri, $590\,592/148\,224=3.98$ volte meno. Ma i prodotti per immagine non cambiano: $784\cdot(8\cdot 8\cdot 3\cdot 768)=784\cdot 147\,456=115\,605\,504$, e per $P=16$ è $196\cdot(16\cdot 16\cdot 3\cdot 768)=196\cdot 589\,824=115\,605\,504$. In generale $N\cdot P^2C\cdot d=HWCd$ non dipende da $P$: ci sono meno pesi, ma sono usati su più patch.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="I parametri del ViT del laboratorio">
+
+Il modello del laboratorio ha $d=32$, $h=2$ teste, $L=2$ blocchi, un MLP di larghezza $2d=64$, patch $7\times 7$ su cifre $28\times 28$ a un canale, $n=17$ token, dieci classi. Ogni livello lineare ha il bias e ogni LayerNorm ha $\boldsymbol{\gamma}$ e $\boldsymbol{\beta}$.
+
+**(a)** Conta i parametri dell'embedding delle patch, del vettore [CLS] e della tabella delle posizioni.
+
+**(b)** Conta i parametri di un blocco (attenzione, MLP, due LayerNorm) e dei due blocchi.
+
+**(c)** Aggiungi la LayerNorm finale e la testa di classificazione, e dai il totale.
+
+<Hint>
+
+Usa i conteggi della lezione 7.4, ma per l'MLP le due matrici sono $d\times 2d$ e $2d\times d$. L'attenzione ha quattro matrici $d\times d$ con i loro bias, qualunque sia $h$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Embedding delle patch: $P^2C\,d+d=49\cdot 32+32=1\,600$. [CLS]: $d=32$. Posizioni: $n\cdot d=17\cdot 32=544$.
+
+**(b)** Attenzione: $4d^2+4d=4\cdot 1024+128=4\,224$. MLP: $d\cdot 2d+2d+2d\cdot d+d=2048+64+2048+32=4\,192$. LayerNorm: $2\cdot 2d=128$. Un blocco:
+
+$$
+4\,224+4\,192+128=8\,544
+$$
+
+(cioè $8d^2+11d$), e due blocchi hanno $2\cdot 8\,544=17\,088$.
+
+**(c)** LayerNorm finale: $2d=64$. Testa: $32\cdot 10+10=330$. Totale:
+
+$$
+1\,600+32+544+17\,088+64+330=19\,658
+$$
+
+È il numero di valori memorizzati nel file dei pesi del laboratorio. La CNN della lezione 4.4 ha $5\,994$ parametri: il ViT ne ha $19\,658/5\,994=3.28$ volte tanti.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Taglia un'immagine in patch" starter={starter} solution={solution} tests={tests}>
+
+Scrivi due funzioni in Python puro. `num_tokens(h, w, p, cls=True)` restituisce il numero di token che un Transformer vede per un'immagine `h` per `w` tagliata in patch `p` per `p`: uno per patch, più uno per [CLS] se `cls` è vero. `patchify(image, p)` riceve l'immagine come lista di righe (ogni riga è una lista di numeri) e restituisce la **lista delle patch appiattite**, in ordine di riga (da sinistra a destra, poi dall'alto in basso), con i pixel di ogni patch letti anch'essi per righe. Se `p` non divide altezza e larghezza, entrambe le funzioni devono sollevare `ValueError`.
+
+Il controllo di `num_tokens` e il ciclo sulle patch sono segnati con `TODO`. Premi *Esegui* per vedere le patch di un'immagine $4\times 4$ e i token di un'immagine $224\times 224$, poi *Verifica* per lanciare i test. I test rifiutano l'ordine per colonne, il token [CLS] dimenticato e le dimensioni non divisibili.
+
+Poi sperimenta: quanti token ottieni con `num_tokens(28, 28, 4)`, `7` e `14`? Ritrovi i numeri del laboratorio?
+
+</CodeExercise>
+
+</ExerciseGroup>

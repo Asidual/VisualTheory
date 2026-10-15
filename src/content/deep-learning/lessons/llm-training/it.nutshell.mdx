@@ -1,0 +1,7 @@
+Un modello linguistico come quelli degli assistenti per chat impara in tre tempi. Prima **legge** una quantità enorme di testo e si esercita a indovinare il pezzetto che viene dopo (il *token*): è il **pre-addestramento** (*pretraining*) e costa quasi tutto il calcolo. Poi vede domande con risposte scritte bene e impara a imitarle. Infine gli si mostrano due risposte alla stessa domanda, dicendo quale è migliore, così impara a preferire il tipo di risposta che le persone apprezzano. C'è anche una scelta costosa da fare in anticipo: con un budget di calcolo fissato, conviene un modello più grande con meno testo o uno più piccolo con più testo? Le **leggi di scala** (*scaling laws*) servono a decidere.
+
+<Example title="la cuoca apprendista">
+
+Una cuoca impara in tre tempi. Prima legge mille ricettari, provando a indovinare l'ingrediente che viene dopo in ogni ricetta. Poi un cuoco esperto le mostra cinquanta piatti riusciti e lei li rifà. Infine degli assaggiatori, davanti a due versioni dello stesso piatto, le dicono quale preferiscono. Con un budget fisso deve anche scegliere come spenderlo: una cucina enorme ma pochi libri letti, oppure una cucina normale e molti libri. Entrambe le scelte estreme sprecano qualcosa, ed è proprio quello che le leggi di scala misurano.
+
+</Example>

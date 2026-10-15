@@ -1,0 +1,182 @@
+## Intuizione
+
+Nella lezione 4.4 una piccola CNN legge una cifra attraverso filtri che scorrono sull'immagine. La convoluzione porta con sé due convinzioni sulle immagini, scritte nell'architettura: *i pixel vicini stanno insieme* (località) e *lo stesso motivo vale lo stesso ovunque* (pesi condivisi, lezione 4.1). Il Transformer della lezione 7.4 non ne ha nessuna: riceve un insieme di vettori e lascia che ognuno guardi tutti gli altri (lezione 7.1). La domanda del **Vision Transformer** (ViT) è audace: possiamo dare un'immagine a quello stesso Transformer, quasi senza modifiche, e lasciargli scoprire da solo ciò che una convoluzione dà per scontato?
+
+La ricetta ha tre passi:
+
+- **tagliare** l'immagine in patch quadrate, per esempio di $16\times 16$ pixel, e leggere ogni patch come un unico lungo vettore di pixel;
+- **proiettare** (*embedding*): una sola mappa lineare trasforma ogni patch in un vettore di dimensione $d$, un *token*, esattamente come un embedding di parola (lezione 6.1);
+- **aggiungere la posizione**: l'attenzione non conosce l'ordine dei suoi token (lezione 7.3), quindi ogni token riceve un vettore di posizione *appreso*, e un token in più, **[CLS]**, viene messo in testa alla sequenza. In fondo alla pila si legge [CLS] per decidere la classe.
+
+Da qui in poi è il blocco encoder della lezione 7.4, senza maschera causale: ogni patch guarda ogni altra patch fin dal primo strato. L'articolo che lo ha introdotto (Dosovitskiy et al., 2021) si intitola *An Image is Worth 16x16 Words* proprio per questo.
+
+Nessuno dice al modello che la patch 6 sta accanto alla patch 7. I vettori di posizione partono casuali e si addestrano come ogni altro parametro: se al modello serve la geometria 2D, deve trovarla nei dati. È il prezzo e l'interesse dell'idea. Il prezzo: servono più dati, perché la CNN ha la località gratis. L'interesse: niente impedisce al modello di imparare qualcosa che un filtro $3\times 3$ non potrebbe mai esprimere, per esempio mettere in relazione due patch ai lati opposti già nel primo strato.
+
+Nell'anteprima in cima alla pagina vedi un vero ViT che gira nel tuo browser: uno minuscolo, con 19 658 parametri, addestrato su MNIST. Ogni patch è colorata secondo quanto il token [CLS] la guarda nell'ultimo strato. Il resto della lezione risponde a tre domande: *come* un'immagine diventa token e quanto costa, *che cosa* fanno i vettori di posizione (rimescoliamo le patch e guardiamo il modello sbagliare) e *perché* una CNN con poche migliaia di parametri può eguagliarlo su un problema così piccolo.
+
+<Callout type="notation">
+
+- L'immagine è $\mathbf{I}\in\mathbb{R}^{H\times W\times C}$ ($H$ righe, $W$ colonne, $C$ canali; nel laboratorio $28\times 28\times 1$). Si chiama $\mathbf{I}$ perché $\mathbf{X}$ è la matrice dei token, come in 7.1.
+- $P$ è il **lato della patch** (uno scalare, in pixel). La $\mathbf{P}$ in grassetto della lezione 7.1 è la matrice di permutazione: qui la scriviamo $\mathbf{P}_\pi$. $N=HW/P^2$ è il numero di patch.
+- $\mathbf{t}_i\in\mathbb{R}^{P^2C}$ è la $i$-esima patch **appiattita** (riga per riga, $i=1,\dots,N$, patch in ordine di riga: da sinistra a destra e poi dall'alto in basso); $\mathbf{T}\in\mathbb{R}^{N\times P^2C}$ ha come righe $\mathbf{t}_i^{\top}$. Nella lezione 4.1 la lettera $\mathbf{p}_{ij}$ indicava una patch; qui $\mathbf{p}_i$ è un vettore di posizione, come in 7.3.
+- Il numero di token è $n$, come in 7.1: qui $n=N+1$, le $N$ patch più il token [CLS]. I token sono numerati da $0$ come in 7.3: il token $0$ è [CLS], i token $1,\dots,N$ sono le patch. $d=d_{\text{model}}$, $h$ teste con $d_k=d/h$, $L$ blocchi, $\alpha_{ij}$ e $\mathbf{A}=(\alpha_{ij})$ come in 7.1, $\operatorname{LN}$, $\operatorname{MHA}$, $\operatorname{MLP}$ come in 7.4.
+- $\mathbf{W}_E\in\mathbb{R}^{P^2C\times d}$ e $\mathbf{b}_E\in\mathbb{R}^{d}$ sono l'**embedding delle patch**; $\mathbf{x}_{\text{cls}}\in\mathbb{R}^{d}$ è il vettore appreso di [CLS]; $\mathrm{PE}\in\mathbb{R}^{n\times d}$ è la tabella delle posizioni apprese, con righe $\mathbf{p}_i^{\top}$ (la PE di 7.3).
+- $c_{ij}=\dfrac{\mathbf{p}_i^{\top}\mathbf{p}_j}{\|\mathbf{p}_i\|\,\|\mathbf{p}_j\|}$ è la **similarità coseno** (*cosine similarity*) di due vettori di posizione (lezione 0.2). I parametri sono $\boldsymbol{\theta}$, la loss è $\mathcal{L}$, il learning rate è $\eta$.
+- Nel laboratorio: $d=32$, $h=2$, $L=2$, MLP di larghezza $2d$ (non $4d$ come in 7.4), $P=7$, $n=17$. Tutti i numeri sul laboratorio vengono dallo script che lo ha addestrato (NumPy, seme fisso 7808) sulle cifre di MNIST (LeCun, Cortes, Burges): 60 000 per l'addestramento e le solite 10 000 per il test, a cui si riferisce ogni accuratezza di questa lezione.
+
+</Callout>
+
+## Formalizzazione
+
+### Dall'immagine ai token
+
+Il taglio dà $N=HW/P^2$ patch, e richiede che $P$ divida $H$ e $W$. L'articolo la chiama *lunghezza effettiva della sequenza in ingresso al Transformer*. Per l'intero modello, con le righe di $\mathbf{X}^{(0)}$ nell'ordine [CLS], patch 1, …, patch $N$:
+
+$$
+\mathbf{X}^{(0)}=\begin{bmatrix}\mathbf{x}_{\text{cls}}^{\top}\\[2pt] \mathbf{T}\,\mathbf{W}_E+\mathbf{1}\,\mathbf{b}_E^{\top}\end{bmatrix}+\mathrm{PE}\in\mathbb{R}^{n\times d},\qquad n=N+1
+$$
+
+dove $\mathbf{1}$ è la colonna di $N$ uni. La stessa matrice $\mathbf{W}_E$ si applica a ogni patch: un embedding di patch ha $P^2C\,d+d$ parametri, qualunque sia il numero di patch. Poi vengono $L$ blocchi pre-LN della lezione 7.4 senza maschera:
+
+$$
+\mathbf{U}^{(l)}=\mathbf{X}^{(l-1)}+\operatorname{MHA}\!\big(\operatorname{LN}(\mathbf{X}^{(l-1)})\big),\qquad
+\mathbf{X}^{(l)}=\mathbf{U}^{(l)}+\operatorname{MLP}\!\big(\operatorname{LN}(\mathbf{U}^{(l)})\big)
+$$
+
+Senza maschera la matrice $\mathbf{A}$ di ogni testa è piena: ogni token, [CLS] compreso, ha un peso su tutti gli altri, e ogni riga somma a 1 (lezione 7.1). Alla fine si tiene solo la riga di [CLS], la si normalizza e la si manda a un livello lineare, seguito dalla softmax:
+
+$$
+\mathbf{z}=\operatorname{LN}\!\big(\mathbf{x}_0^{(L)}\big),\qquad \hat{\mathbf{y}}=\operatorname{softmax}\!\big(\mathbf{W}_{\text{head}}^{\top}\mathbf{z}+\mathbf{b}_{\text{head}}\big),\qquad \mathcal{L}=-\log\hat y_c
+$$
+
+con $c$ la classe vera (entropia incrociata, lezione 2.1). Tutto si addestra con la discesa del gradiente e la backpropagation, dall'embedding delle patch fino ai vettori di posizione, che sono parametri come gli altri.
+
+Numeri per il laboratorio: una cifra $28\times 28$ con $P=7$ dà $N=16$ patch da $49$ pixel e $n=17$ token. Con $P=4$ sarebbero $N=49$, $n=50$ e $50^2=2\,500$ pesi in ogni matrice di attenzione; con $P=14$, $N=4$, $n=5$ e $25$ pesi. Per un ViT vero, l'esempio dell'articolo è l'immagine $224\times 224$ con $P=16$: $N=196$, $n=197$ e $197^2=38\,809$ pesi per testa e per strato.
+
+### Il token [CLS] e la testa di classificazione
+
+I token delle patch non portano la risposta «quale cifra»: bisogna estrarla dalla sequenza. L'articolo segue BERT e antepone alla sequenza un vettore apprendibile $\mathbf{x}_{\text{cls}}$; poiché l'attenzione gli permette di guardare ogni patch in ogni strato, il suo stato finale $\mathbf{x}_0^{(L)}$ è un riassunto dell'immagine, e la testa di classificazione legge solo quello. L'alternativa è il **global average pooling**: fare la media degli $N$ token di patch dell'ultimo strato e classificare la media. L'articolo li confronta (Appendice D.3): una variante con il pooling medio all'inizio andava molto peggio, ma gli autori riportano che la differenza si spiega interamente con la necessità di un learning rate diverso. Quindi [CLS] è una convenzione che funziona, non una necessità.
+
+### Gli embedding di posizione
+
+L'attenzione della lezione 7.1 non cambia se i token vengono rimescolati (lo dimostriamo nel Passo 4), quindi senza posizioni il modello vedrebbe un *sacco di patch*. Il ViT dell'articolo aggiunge a ogni token un vettore appreso, preso da una tabella con una riga per posizione (le «posizioni apprese» della lezione 7.3: semplici, ma legate alla dimensione dell'addestramento). Gli autori hanno provato alternative consapevoli del 2D e non riportano un guadagno significativo rispetto alla semplice tabella unidimensionale (Appendice D.4); nella stessa tabella, però, non avere alcun embedding di posizione è un po' peggio (accuratezza a 5 esempi su ImageNet di ViT-B/16: 0.61 contro 0.64). Sono possibili anche le varianti sinusoidali della lezione 7.3. Quando il modello viene rifinito su immagini più grandi, la tabella preaddestrata viene interpolata in 2D secondo la posizione di ogni patch.
+
+La struttura 2D non sta quindi nell'architettura: all'inizializzazione i vettori di posizione non ne portano nessuna. L'articolo guarda il modello addestrato (Figura 7, Sezione 4.5) e osserva che le patch più vicine tendono ad avere embedding di posizione più simili, e che le patch della stessa riga o colonna si somigliano. Nel laboratorio (scenario *La posizione conta*) puoi misurarlo sul tuo modello minuscolo.
+
+### Bias induttivo e dati
+
+Una CNN assume località e pesi condivisi in ogni strato: è il suo *bias induttivo* (*inductive bias*, lezione 4.1). L'articolo lo dice così: il ViT ha molto meno bias induttivo specifico per le immagini; solo i livelli MLP sono locali ed equivarianti alla traslazione, mentre la self-attention è globale, e la struttura di vicinato bidimensionale è usata con molta parsimonia (nel taglio dell'immagine e nell'interpolazione delle posizioni). La conseguenza, riportata nelle Sezioni 1 e 4.3: addestrati su un dataset di dimensione media come ImageNet senza una forte regolarizzazione, i modelli ViT restano di qualche punto percentuale sotto le ResNet di dimensione comparabile; preaddestrati sui dataset più grandi ImageNet-21k e JFT-300M, le eguagliano o le superano. Gli autori lo riassumono così: *l'addestramento su larga scala batte il bias induttivo*. Meno assunzioni incorporate significano più libertà, ma la struttura deve venire dagli esempi.
+
+### Varianti
+
+- **DeiT** (Touvron et al., 2021) mostra che un ViT si può addestrare solo su ImageNet, senza dati esterni, con una ricetta fatta di forte data augmentation e regolarizzazione (lezione 3.6) e di un *token di distillazione* che impara da un maestro CNN.
+- **ConvNeXt** (Liu et al., 2022, lezione 4.5) risponde dal lato CNN: una ResNet ricostruita con le abitudini dell'era dei Transformer, compreso un primo strato che taglia l'immagine in patch, e che resta competitiva.
+- **Swin** (Liu et al., 2021) rimette la località dentro il Transformer: l'attenzione è calcolata in finestre locali che si spostano da uno strato al successivo, così il costo cresce linearmente con il numero di patch invece che quadraticamente.
+- Gli **ibridi** (Sezione 3.1 dell'articolo) alimentano il Transformer con la mappa di feature di una CNN invece che con patch grezze.
+
+<Callout type="insight">
+
+L'embedding delle patch **è** una convoluzione: un livello con $d$ filtri di dimensione $P\times P$ e **passo** (*stride*) $P$ (lezione 4.2) produce, in ogni posizione di uscita, esattamente $\mathbf{W}_E^{\top}\mathbf{t}_i+\mathbf{b}_E$ (lo dimostriamo nel Passo 1). È una convoluzione le cui finestre non si sovrappongono: una posizione per patch. Un ViT comincia quindi con un solo livello convoluzionale e poi non usa più filtri locali: tutto il mescolamento tra patch è lasciato all'attenzione. Per questo le implementazioni scrivono l'embedding come una `Conv2d` con kernel e passo uguali a $P$.
+
+</Callout>
+
+<Callout type="mistake">
+
+Quattro errori frequenti:
+
+- **«Un ViT è una CNN con l'attenzione.»** Dopo l'embedding delle patch non ci sono più filtri che scorrono. Due patch vicine non sono più vicine, per l'attenzione, di due patch opposte, a meno che lo dicano i vettori di posizione.
+- **Leggere le mappe di [CLS] come una spiegazione.** I pesi dicono dove legge [CLS] in quella testa e in quello strato; non dicono quanto quella patch pesi nella decisione, né quanto il modello sia sicuro. Nel laboratorio il 4 ambiguo (50.8% contro 48.5% per il 9) ha una mappa molto simile a quelle delle cifre sicure (la lezione 4.6 ha lo stesso avvertimento per le mappe di salienza). Inoltre nello strato 2 una «patch» è un vettore che ha già mescolato informazioni di tutte le altre (lezione 7.4, flusso residuo).
+- **Confrontare un ViT e una CNN addestrati in modo diverso.** Il ViT del laboratorio ha 19 658 parametri, 20 epoche e traslazioni casuali; la CNN della lezione 4.4 ha 5 994 parametri, 10 epoche e nessuna traslazione. Le accuratezze (97.70% contro 98.77%) dicono qualcosa di questi due modelli su un problema piccolo e centrato, non delle due famiglie.
+- **Prendere l'accuratezza dopo il rimescolamento come la capacità di ignorare l'ordine.** Il 25% del laboratorio è ciò che fa un modello addestrato *con* le posizioni quando le posizioni mentono. Un ViT addestrato senza embedding di posizione è un altro modello: arriva a 91.59% (stesso script).
+
+</Callout>
+
+## Derivazione
+
+Qui rispondiamo a cinque domande: (1) perché l'embedding delle patch è una convoluzione e quanti parametri ha; (2) quanto costa la dimensione della patch in token, attenzione e parametri; (3) quanti parametri ha il ViT minuscolo del laboratorio; (4) perché, senza posizioni, l'ordine delle patch è invisibile; (5) che cosa possiamo dire dei vettori di posizione appresi nel laboratorio.
+
+### Passo 1: l'embedding delle patch è una convoluzione con kernel e passo uguali a $P$
+
+Prendiamo una convoluzione (lezione 4.1) con $d$ canali di uscita, kernel $P\times P$ su $C$ canali di ingresso, passo $s=P$ e nessun padding. Con la formula della lezione 4.2, $n_{\text{out}}=\lfloor (H-P)/P\rfloor+1=H/P$ righe di uscita (e $W/P$ colonne), perché $P$ divide $H$. La voce in riga $a$, colonna $b$, canale $c$ è
+
+$$
+y_{abc}=\sum_{u=0}^{P-1}\sum_{v=0}^{P-1}\sum_{\kappa=1}^{C}K_{c\kappa uv}\,I_{aP+u,\;bP+v,\;\kappa}+\beta_c
+$$
+
+La finestra in $(a,b)$ è esattamente la patch numero $i=a\,(W/P)+b+1$ in ordine di riga, e le componenti di $\mathbf{t}_i$ sono $I_{aP+u,\,bP+v,\,\kappa}$, elencate per $(u,v,\kappa)$ in un ordine fissato. Se la colonna $c$ di $\mathbf{W}_E$ contiene il filtro $K_{c\cdot\cdot\cdot}$ elencato nello stesso ordine e $\mathbf{b}_E=\boldsymbol{\beta}$, la somma è il prodotto scalare di una colonna di $\mathbf{W}_E$ con $\mathbf{t}_i$:
+
+$$
+y_{abc}=\big(\mathbf{W}_E^{\top}\mathbf{t}_i+\mathbf{b}_E\big)_c
+$$
+
+Le due operazioni sono quindi uguali, e i parametri sono $d\cdot P^2C+d=P^2C\,d+d$. Una verifica numerica su un'immagine $4\times 4$ con valori $0,1,\dots,15$, $P=2$, $C=1$, $d=1$, filtro $\begin{bmatrix}1&-1\\0&2\end{bmatrix}$ e bias $0.5$: la prima patch è $(0,1,4,5)$ e dà $0\cdot 1+1\cdot(-1)+4\cdot 0+5\cdot 2+0.5=9.5$; le altre (patch $(2,3,6,7)$, $(8,9,12,13)$, $(10,11,14,15)$) danno $13.5$, $25.5$ e $29.5$. Una convoluzione con questi pesi e passo 2 restituisce gli stessi quattro numeri in una mappa $2\times 2$.
+
+Per ViT-B/16 ($P=16$, $C=3$, $d=768$) l'embedding ha $16\cdot16\cdot3\cdot768+768=590\,592$ parametri. Nel laboratorio ($P=7$, $C=1$, $d=32$): $49\cdot 32+32=1\,600$.
+
+### Passo 2: lato della patch, token e costo
+
+Ci sono $N=HW/P^2$ patch e $n=N+1$ token. Tre costi dipendono da $P$ in modi diversi.
+
+- **Attenzione.** Ogni testa ha $n^2$ pesi e calcola $n^2d_k$ prodotti per i punteggi (lezione 7.1); l'articolo osserva che la lunghezza della sequenza è inversamente proporzionale a $P^2$, quindi le patch piccole costano di più. Dimezzare $P$ da 16 a 8 su un'immagine $224\times 224$ porta da $n=197$ a $n=785$: i pesi per testa e per strato passano da $38\,809$ a $616\,225$, cioè $15.88$ volte tanti ($\approx(785/197)^2$); i punteggi con $d_k=64$ passano da $2\,483\,776$ a $39\,438\,400$ prodotti.
+- **Livelli lineari** del blocco (le proiezioni dell'attenzione e l'MLP) agiscono su ogni token separatamente, quindi il loro costo è proporzionale a $n$: $785/197=3.98$ volte tanto.
+- **Embedding.** Costa $N\cdot P^2C\cdot d=HWCd$ prodotti, che non dipende da $P$: $224\cdot224\cdot3\cdot768=115\,605\,504$ in entrambi i casi. I suoi parametri invece calano: $P^2Cd+d$ vale $590\,592$ per $P=16$ e $148\,224$ per $P=8$, circa $4$ volte meno.
+
+Lo scambio è dunque: una patch piccola dà più token (più dettaglio per immagine) e un'attenzione che cresce come $n^2$; una patch grande costa poco ma ogni token riassume un pezzo d'immagine più grande. Nel primo scenario del laboratorio vedi le tre dimensioni su una cifra $28\times 28$: $P=4,7,14$ danno $n=50,17,5$ e $2\,500$, $289$, $25$ pesi per testa.
+
+### Passo 3: i parametri del ViT minuscolo
+
+Contiamo come nella lezione 7.4, con un bias su ogni livello lineare e $\boldsymbol{\gamma},\boldsymbol{\beta}$ su ogni LayerNorm, ma con un MLP di larghezza $2d$ (invece di $4d$). Con $d=32$:
+
+- embedding delle patch: $49\cdot 32+32=1\,600$; vettore [CLS]: $32$; tabella delle posizioni: $17\cdot 32=544$;
+- attenzione di un blocco: $4d^2+4d=4\,224$; MLP: $d\cdot 2d+2d+2d\cdot d+d=4d^2+3d=4\,192$; due LayerNorm: $4d=128$. Il blocco ha $8d^2+11d=8\,544$ parametri (con $4d$ sarebbero i $12d^2+13d$ della lezione 7.4), e due blocchi ne hanno $17\,088$;
+- LayerNorm finale: $2d=64$; testa di classificazione: $32\cdot 10+10=330$.
+
+$$
+1\,600+32+544+17\,088+64+330=19\,658
+$$
+
+Lo stesso numero si ottiene contando i valori memorizzati nel file dei pesi del laboratorio (lo fa un test unitario). La CNN della lezione 4.4 ha $208+3\,216+2\,570=5\,994$: il ViT ne ha $3.3$ volte tanti. Per avere la scala, ViT-B/16 (Tabella 1 dell'articolo: $L=12$, $d=768$, MLP $3072$, $h=12$) ha blocchi da $12d^2+13d=7\,087\,872$ parametri, quindi $85\,054\,464$ per i dodici; aggiungendo l'embedding ($590\,592$), [CLS] ($768$), $197$ posizioni ($151\,296$), la LayerNorm finale ($1\,536$) e una testa per $1\,000$ classi ($769\,000$) si ottiene $86\,567\,656$, coerente con gli $86$M della tabella.
+
+### Passo 4: senza posizioni l'ordine delle patch è invisibile
+
+Sia $\mathbf{P}_\pi$ una matrice di permutazione delle $N$ righe di patch che lascia al suo posto la riga $0$ ([CLS]). La lezione 7.1 dimostra che l'attenzione è equivariante rispetto alle permutazioni: se le righe di $\mathbf{X}$ vengono permutate, lo sono anche quelle di $\mathbf{Q},\mathbf{K},\mathbf{V}$, i punteggi diventano $\mathbf{P}_\pi\mathbf{S}\mathbf{P}_\pi^{\top}$, i pesi $\mathbf{P}_\pi\mathbf{A}\mathbf{P}_\pi^{\top}$, e l'uscita $\mathbf{P}_\pi\mathbf{A}\mathbf{P}_\pi^{\top}\mathbf{P}_\pi\mathbf{V}=\mathbf{P}_\pi\mathbf{A}\mathbf{V}$, perché $\mathbf{P}_\pi^{\top}\mathbf{P}_\pi=\mathbf{I}$. LayerNorm e MLP agiscono su ogni riga separatamente, e le somme con il flusso sono riga per riga: ogni blocco commuta con $\mathbf{P}_\pi$, e così l'intera pila. Se $\mathbf{X}^{(0)}$ è sostituita da $\mathbf{P}_\pi\mathbf{X}^{(0)}$, allora $\mathbf{X}^{(L)}$ diventa $\mathbf{P}_\pi\mathbf{X}^{(L)}$. La riga $0$ è fissata da $\mathbf{P}_\pi$: **il vettore finale di [CLS], e quindi la risposta, non cambia.**
+
+Con le posizioni, l'ingresso è $\mathbf{X}^{(0)}=\mathbf{X}_{\text{tok}}+\mathrm{PE}$ con $\mathbf{X}_{\text{tok}}$ le patch proiettate (e [CLS]). Si possono fare due operazioni diverse:
+
+- spostare **l'intero token** (patch e vettore di posizione insieme): l'ingresso diventa $\mathbf{P}_\pi(\mathbf{X}_{\text{tok}}+\mathrm{PE})$ e per quanto sopra la risposta non cambia. I test unitari del laboratorio lo verificano a $10^{-9}$;
+- spostare **solo le patch**, lasciando le posizioni dove sono: l'ingresso diventa $\mathbf{P}_\pi\mathbf{X}_{\text{tok}}+\mathrm{PE}$, che in generale non è $\mathbf{P}_\pi(\mathbf{X}_{\text{tok}}+\mathrm{PE})$, perché $\mathrm{PE}\ne\mathbf{P}_\pi\mathrm{PE}$. Ogni patch porta ora una posizione che non è la sua, e la risposta può cambiare. È ciò che fa l'interruttore «rimescola» del laboratorio.
+
+Il risultato: i vettori di posizione sono **l'unico** canale attraverso cui l'ordine delle patch entra nel modello.
+
+### Passo 5: che cosa imparano i vettori di posizione
+
+All'inizializzazione i 16 vettori sono vettori casuali con componenti indipendenti. Per due vettori così in $\mathbb{R}^d$ la similarità coseno ha media $0$ e varianza $1/d$, quindi una deviazione standard di $1/\sqrt{32}=0.177$ per $d=32$: embedding casuali hanno «somiglianze» di quella grandezza per puro caso, positive e negative, e, se le coppie fossero indipendenti, la media sulle $24$ coppie di patch adiacenti fluttuerebbe comunque di circa $0.04$. Il laboratorio calcola la similarità coseno media su tutte le coppie di patch alla stessa distanza sulla griglia (distanza di Manhattan sulla griglia $4\times4$). I valori, dallo script:
+
+- all'inizializzazione: patch adiacenti (distanza 1) $+0.022$, lontane (distanza $\ge 4$) $+0.048$: niente da vedere, come deve essere;
+- dopo l'addestramento: adiacenti $+0.139$, distanza 2 $-0.107$, distanza 3 $-0.102$, distanza $\ge 4$ $-0.075$.
+
+I vicini sono quindi più simili delle patch lontane, come nella Figura 7 dell'articolo, ma l'effetto è moderato e non uniforme: per 15 delle 16 patch i vicini sono più simili dei lontani, e l'eccezione è la patch 7, una delle centrali. Ed è condizionato dal modo in cui il modello è addestrato. Il modello del laboratorio è addestrato con traslazioni casuali delle cifre fino a 3 pixel; lo stesso modello, con lo stesso seme e senza traslazioni, arriva al 97.85% (contro 97.70%: le cifre di test sono centrate) ma le sue posizioni **non** mostrano una struttura simile: adiacenti $-0.047$, lontane $-0.028$. Una lettura possibile, che non abbiamo verificato: se la cifra può stare ovunque, una patch non può affidarsi solo alla propria posizione per sapere che cosa contiene, e le relazioni tra posizioni vicine diventano utili. Non generalizzare oltre questo problema: MNIST, 16 patch, $d=32$, 20 epoche.
+
+## Quando le cose vanno storte
+
+**Pochi dati.** Il ViT del laboratorio funziona perché MNIST è facile e centrato. Su problemi più difficili con pochi dati, l'articolo dice che una CNN della stessa dimensione vince: il bias induttivo che la CNN ha gratis, il ViT deve impararlo. Per questo DeiT aggiunge augmentation e distillazione, e per questo molti modelli pratici mantengono un po' di località (Swin, ibridi, ConvNeXt).
+
+**Patch rimescolate.** Sull'intero test di MNIST, con i quattro ordini casuali fissi del laboratorio, l'accuratezza del modello passa da 97.70% a 21.6%, 25.2%, 25.7% e 28.6% (media 25.25%): circa due volte e mezzo il caso, quindi il contenuto delle patch conta ancora qualcosa. Sulle 16 cifre di esempio e il primo ordine solo 4 mantengono la risposta (0, 1, 2 e il 7 ambiguo letto come 1). L'1 sopravvive a tutti e quattro gli ordini. È un'affermazione su questo modello, che usa le posizioni; non misura quanto bene potrebbe andare un ViT senza di esse.
+
+**Posizioni e risoluzione.** La tabella delle posizioni ha una riga per ogni patch della dimensione di addestramento. Una dimensione dell'immagine diversa significa un numero diverso di patch: la tabella preaddestrata va interpolata, e non è ovvio che funzioni senza rifinitura (la lezione 7.3 discute lo stesso limite per il testo).
+
+**Costo.** La matrice di attenzione cresce come $n^2$: per un'immagine ad alta risoluzione con patch piccole $n$ è nell'ordine delle migliaia, ed è la ragione delle finestre di Swin e delle attenzioni più economiche per sequenze lunghe, che il corso non sviluppa (la lezione 7.7 riguarda il costo della generazione: cache KV e GQA, con un solo cenno a FlashAttention).
+
+**Interpretazione.** Le mappe di [CLS] sono una vista sul modello, non una prova di come decide (vedi l'errore sopra e la lezione 4.6). Nel laboratorio lo strato 2, testa 1 mette tra il 41% e l'87% del peso di [CLS] sulle quattro patch centrali (un'attenzione uniforme ne darebbe il 25%), lo strato 1, testa 2 mai più del 27%: teste diverse fanno lavori diversi, e nessuna dice «ecco il 7».
+
+Il [laboratorio](#lab) ha tre scenari: **Facile**, dall'immagine ai token, con lato della patch e costo; **Medio**, che cosa guarda [CLS] strato per strato e testa per testa su cifre di test; **Difficile**, la posizione conta: somiglianza dei vettori di posizione, patch rimescolate e confronto con la CNN della lezione 4.4.
+
+## Riepilogo
+
+- Un **Vision Transformer** taglia l'immagine in $N=HW/P^2$ patch, appiattisce ognuna in un vettore di $P^2C$ numeri, lo proietta con una mappa lineare condivisa ($P^2Cd+d$ parametri), antepone un token **[CLS]** appreso e aggiunge a ogni token un **vettore di posizione** appreso. Poi applica $L$ blocchi encoder della lezione 7.4 senza maschera e classifica lo stato finale di [CLS]. Il numero di token è $n=N+1$ e ogni testa di attenzione ha $n^2$ pesi.
+- L'embedding delle patch è una convoluzione con kernel e passo uguali a $P$. Dopo di esso la località non è nell'architettura: l'attenzione è globale fin dal primo strato.
+- Dimezzare $P$ moltiplica i token per circa 4, i pesi di attenzione per circa 16 (con $n$ da 197 a 785: $15.88$), i livelli lineari per circa 4, e lascia invariato il costo dell'embedding ($HWCd$).
+- Senza posizioni la risposta non dipenderebbe dall'ordine delle patch (Passo 4). Con le posizioni, rimescolare le patch lasciandole al loro posto fa scendere l'accuratezza del laboratorio dal 97.70% a circa il 25%.
+- Il ViT ha meno bias induttivo di una CNN: servono più dati (Dosovitskiy et al., 2021: sotto le ResNet su ImageNet da solo, alla pari o meglio con ImageNet-21k e JFT-300M), oppure più augmentation e distillazione (DeiT), oppure un po' di località rimessa dentro (Swin, ConvNeXt, ibridi).
+- Il ViT minuscolo del laboratorio ha 19 658 parametri e il 97.70% sul test (230 errori su 10 000); la CNN della lezione 4.4, 5 994 parametri e il 98.77%. Le condizioni di addestramento sono diverse, quindi il confronto è solo indicativo. I vettori di posizione del ViT mostrano una certa struttura 2D (adiacenti $+0.14$, lontane $-0.08$), ma solo se è addestrato con traslazioni.
+- Le mappe di attenzione mostrano dove legge [CLS], non perché decide (lezione 4.6). Per il costo dell'attenzione in generazione (cache KV, GQA) vedi la lezione **7.7**; l'attenzione efficiente su sequenze lunghe resta fuori dal corso.

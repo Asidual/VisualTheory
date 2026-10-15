@@ -1,0 +1,7 @@
+Un modello linguistico enorme ha un problema molto pratico: usarlo costa. Costa **memoria**, perché miliardi di numeri devono stare in una scheda grafica, e costa **tempo**, perché ogni parola generata richiede un mare di moltiplicazioni. Questa lezione mostra quattro trucchi per spendere meno senza ricostruire il modello: ricordare il lavoro già fatto (la **KV cache**), scrivere i numeri con meno cifre (la **quantizzazione**), adattare il modello cambiando pochissimi numeri (**LoRA**) e far lavorare ogni volta solo alcuni specialisti (i **Mixture of Experts**).
+
+<Example title="la cucina del ristorante">
+
+Un cuoco prepara un piatto in più passaggi, e dopo ogni passaggio il cliente gli chiede di rifare tutto dall'inizio per controllare: uno spreco. Meglio appuntarsi su un foglio i risultati già ottenuti (la cache), anche se il foglio occupa spazio sul banco. Il ricettario pesa tanto, ma si possono arrotondare le quantità a «un cucchiaio» perdendo poco (quantizzazione). Per un piatto un po' diverso non si riscrive il libro: si aggiunge un foglietto di correzioni (LoRA). E in una cucina grande non lavorano tutti su ogni ordine: il capo manda ciascun piatto ai due cuochi più adatti (gli esperti).
+
+</Example>

@@ -1,0 +1,290 @@
+## Intuition
+
+A chat assistant is not trained in one go. The recipe has three stages, and the lab at the bottom of the page lets you walk through them:
+
+1. **Pretraining.** The model reads an enormous amount of text and, at every position, tries to predict the token that comes next (tokens: lesson 6.2). Nobody writes the answers: the text itself provides them. This is where the model acquires language, facts and style, and it uses almost all of the compute.
+2. **Supervised fine-tuning** (*SFT*). The pretrained model completes text; it does not follow instructions. A relatively small set of instruction–answer pairs, written or selected by people, teaches it the behavior we want. The loss is the same, but it counts only the answer.
+3. **Preference tuning.** Writing a perfect answer is harder than choosing the better of two. People compare answers, and the model is nudged toward the preferred ones, without drifting too far from the SFT model. Two ways of doing it: *RLHF* (reinforcement learning from human feedback) and *DPO* (direct preference optimization).
+
+Running through the first stage is a question of budget. Pretraining is paid once, before knowing how it will turn out, so you must decide in advance **how many parameters** $N$ and **how many tokens** $D$ to use for a given amount of compute $C$. A model that is too big for its data wastes parameters; a model that is too small for its data wastes tokens. The empirical *scaling laws* describe how the loss falls as $N$, $D$ and $C$ grow, and in 2022 Hoffmann et al. used them to conclude that the large models of the time were significantly undertrained.
+
+In the preview at the top of the page, move the budget $C$: every gray curve is a model of fixed size, the dashed line is the envelope of the best ones. The rest of the lesson explains where the curves come from, how to find the best split of a budget, and how the two preference methods work. Generating text from the trained model is lesson 7.5; making training and inference cheaper (KV cache, quantization, LoRA, mixture of experts) is lesson 7.7.
+
+<Callout type="notation">
+
+- As in lessons 7.1 and 7.4: $n$ is the number of tokens of a sequence, $d=d_{\text{model}}$ the dimension of the vectors and $L$ the number of blocks. A sequence is $x_1,\dots,x_n$; here the index $t$ runs over positions. $\boldsymbol{\theta}$ are the parameters, $\mathcal{L}$ the loss, $\ln$ the natural logarithm. $p_{\boldsymbol{\theta}}(x_t\mid x_{<t})$ is the probability that the model assigns to the true token $x_t$ after the previous ones: the softmax of the logits, as in lesson 7.5.
+- **Scale.** $N$ is the number of **parameters** of the model, $D$ the number of **training tokens**, $C$ the **training compute** in FLOP (floating-point operations). Careful: $N$ is neither the vocabulary size, which stays $|\mathcal{V}|$ as in 7.5, nor the number of examples of lesson 2.1; and $C$ here is not one of the parameter counts $C_{\text{block}}$ of 7.4. $\hat{\mathcal{L}}(N,D)$ is the loss predicted by a fit with constants $E$, $A$, $B$ and exponents $\alpha$ and $\gamma$ (the paper of Hoffmann et al. calls the second exponent $\beta$; we rename it $\gamma$ because $\beta$ will be something else below).
+- **Preferences.** $x$ is a **prompt** and $y$ an **answer**, the letters used by the papers (here $y$ is not the label of lesson 2.1). $\pi_{\boldsymbol{\theta}}(y\mid x)$ is the **policy**: the model seen as a probability over answers. $\pi_{\text{ref}}$ is a frozen **reference** policy (the SFT model). $r(x,y)$ is a **reward**; $y_w$ is the preferred answer ("winner") and $y_l$ the rejected one ("loser"). $\sigma(z)=1/(1+e^{-z})$ is the sigmoid of lessons 1.2 and 2.1. $\beta>0$ is the **strength of the KL penalty**: do not confuse it with the Adam coefficients $\beta_1,\beta_2$ (lesson 2.5) or with the LayerNorm shift $\boldsymbol{\beta}$ (lesson 7.4); later, in lessons 8.1 and 8.3, the same letter will take yet other meanings. $D_{\mathrm{KL}}$ is as in lesson 0.5.
+- In the lab the policy is a table over five answers with invented rewards, and $\pi_{\boldsymbol{\theta}}=\operatorname{softmax}(\mathbf{z})$ with logits $\mathbf{z}$ as the parameters.
+
+</Callout>
+
+## Formalization
+
+### Pretraining: predicting the next token
+
+Take a text, cut it into tokens $x_1,\dots,x_n$ and apply the chain rule of probability. A model with the causal mask of lesson 7.4 outputs, at position $t-1$, a distribution over what comes at position $t$:
+
+$$
+p_{\boldsymbol{\theta}}(x_1,\dots,x_n)=p_{\boldsymbol{\theta}}(x_1)\prod_{t=2}^{n}p_{\boldsymbol{\theta}}(x_t\mid x_{<t})
+$$
+
+The training loss is the average cross-entropy (lessons 0.5 and 2.1) between the true next token and the predicted distribution; the first token has no previous context, so it is only a condition:
+
+$$
+\mathcal{L}(\boldsymbol{\theta})=-\frac{1}{n-1}\sum_{t=2}^{n}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})
+$$
+
+In practice it is also averaged over the sequences of a mini-batch (lesson 2.4) and minimized with an optimizer of lesson 2.5. Thanks to the causal mask, **all** $n-1$ predictions come out of one forward pass (lesson 7.4, Step 5). The exponential of the loss is the **perplexity**: $e^{\mathcal{L}}$ is the number of equally likely tokens among which the model is "choosing" on average. In the lab strip the loss is $0.958$ nats, a perplexity of $e^{0.958}\approx 2.61$.
+
+The loss is measured **per token**, so it depends on the tokenizer: the same text cut into more tokens has a smaller loss per token. Losses of models with different tokenizers or different data cannot be compared directly.
+
+### Data at scale
+
+We only give the qualitative picture, because the numbers change from report to report and are rarely complete:
+
+- **Collection**: web crawls, books, code, scientific papers and so on, as raw text.
+- **Filtering**: removing pages that are too short, low quality, in unwanted languages or with unwanted content.
+- **Deduplication**: removing exact and near-identical copies. Repeated text is memorized instead of generalized, and it uses up tokens that could have been new.
+- **Mixture**: how often each source is sampled. The proportions are a design choice, with an effect on what the model knows.
+
+The scaling-law analyses we quote use each token **at most once** (less than one epoch); what happens when data are repeated is outside their scope.
+
+### Training compute: the $6ND$ rule
+
+A transformer with $N$ parameters trained on $D$ tokens needs about
+
+$$
+C\approx 6\,N\,D\quad\text{FLOP}
+$$
+
+The factor 6 comes from $2N$ FLOP per token for the forward pass plus $4N$ for the backward pass (Step 1 of the Derivation). For Chinchilla, with $N=70\cdot10^{9}$ and $D=1.4\cdot10^{12}$ (Hoffmann et al., 2022):
+
+$$
+C\approx 6\cdot 70\cdot 10^{9}\cdot 1.4\cdot 10^{12}=5.88\cdot 10^{23}\ \text{FLOP}
+$$
+
+The rule is an approximation: it ignores the attention term, which grows with the sequence length $n$, and the embeddings (Kaplan et al. count only non-embedding parameters). For comparison, Hoffmann et al. give $5.76\cdot10^{23}$ FLOP for the budget of Gopher (Figure 2), while $6ND$ gives $6\cdot 280\cdot 10^{9}\cdot 300\cdot 10^{9}=5.04\cdot 10^{23}$, about 12% less. For planning it is good enough.
+
+To convert FLOP into time you divide by the throughput that the GPUs *sustain*, which is well below their peak. A real data point: Touvron et al. (2023) report 1,022,362 GPU-hours on A100-80GB GPUs for LLaMA 65B, trained on $1.4\cdot10^{12}$ tokens (Table 15). With $6ND$, that means $6\cdot 65.2\cdot10^{9}\cdot 1.4\cdot 10^{12}/(1{,}022{,}362\cdot 3600)\approx 1.49\cdot 10^{14}$ FLOP/s, about 149 TFLOP/s per GPU, sustained for about three weeks on 2048 GPUs. This is the figure we use for the exercises.
+
+### Scaling laws
+
+[Kaplan et al. (2020)](https://arxiv.org/abs/2001.08361) trained transformers of many sizes and found that the test loss follows **power laws**: with $N$ counting the non-embedding parameters, $\mathcal{L}(N)=(N_c/N)^{\alpha_N}$ with $\alpha_N\approx 0.076$, and similarly in $D$ with $\alpha_D\approx 0.095$. A power law is a straight line on log–log axes, and it means *diminishing returns*: with $\alpha_N=0.076$ each tenfold increase of $N$ multiplies the loss, in that form of the law, by $10^{-0.076}\approx 0.84$. For a fixed compute budget they concluded that most of the extra compute should go into model size: the optimal $N$ grows like $C^{0.73}$ and the optimal $D$ like $C^{0.27}$.
+
+Hoffmann et al. (2022) repeated the study with more than 400 models, from 70 million to over 16 billion parameters, trained on 5 to 500 billion tokens. One difference, which they point out, is that Kaplan et al. used a fixed number of training tokens and learning-rate schedule for all models, while they matched the schedule to the number of tokens. They estimated the optimal allocation in three ways. If the optimal values scale as $N^{*}\propto C^{a}$ and $D^{*}\propto C^{b}$, the exponents are:
+
+- Approach 1 (minimum over training curves): $a=0.50$, $b=0.50$.
+- Approach 2 (IsoFLOP profiles): $a=0.49$, $b=0.51$.
+- Approach 3 (parametric loss): $a=0.46$, $b=0.54$.
+- Kaplan et al.: $a=0.73$, $b=0.27$.
+
+So parameters and tokens should grow **at about the same rate**: doubling the budget should multiply both $N$ and $D$ by about $\sqrt{2}\approx 1.41$. Their conclusion: current large models are undertrained. To test it, they trained Chinchilla ($70$B parameters, $1.4$T tokens) with the same compute as Gopher ($280$B parameters, $300$B tokens): Chinchilla reaches an average accuracy of 67.5% on MMLU (abstract of the paper) and outperforms Gopher on a wide range of tasks.
+
+Approach 3 fits all the training runs with a single function of two variables:
+
+$$
+\hat{\mathcal{L}}(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\gamma}},\qquad E=1.69,\ A=406.4,\ B=410.7,\ \alpha=0.34,\ \gamma=0.28
+$$
+
+(Hoffmann et al., 2022, Appendix D.2.) The three terms have a meaning: $E$ is the loss of an ideal model with infinite parameters and infinite data, the part that no scale removes; $A/N^{\alpha}$ is the penalty for having a finite model; $B/D^{\gamma}$ the penalty for having finite data. Worked example for Chinchilla: $N^{0.34}=e^{0.34\ln(7\cdot10^{10})}=e^{0.34\cdot 24.972}\approx 4868$, so $A/N^{\alpha}\approx 0.0835$; $D^{0.28}=e^{0.28\cdot 27.967}\approx 2517$, so $B/D^{\gamma}\approx 0.1632$; in total
+
+$$
+\hat{\mathcal{L}}(70\cdot10^{9},\,1.4\cdot10^{12})\approx 1.69+0.0835+0.1632=1.937
+$$
+
+For Gopher the same function gives $1.993$: it says that Chinchilla's split of the budget is better. Two warnings. The fitted loss refers to the data and the tokenizer of the paper, so it is **not comparable** with the loss of other models; and the function was fitted on models between $70$M and $16$B parameters, so everything else (including both Gopher and Chinchilla) is an extrapolation. In 2024 a replication attempt (Besiroglu et al.) found different constants for this approach.
+
+A single cautious word on "emergent abilities": Wei et al. (2022) reported abilities that seem to appear abruptly at some scale, while Schaeffer et al. (2023) argued that part of the abruptness depends on the metric chosen to measure it.
+
+### From base model to assistant: supervised fine-tuning
+
+An SFT example is a pair (instruction, answer). The sequence is tokenized as instruction followed by answer, and the loss is the same cross-entropy **restricted to the positions of the answer**, a set that we call $\mathcal{A}$ (it includes the end-of-sequence token):
+
+$$
+\mathcal{L}_{\text{SFT}}(\boldsymbol{\theta})=-\frac{1}{|\mathcal{A}|}\sum_{t\in\mathcal{A}}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})
+$$
+
+The instruction tokens are still *read* (they are the context of every prediction), but their weight in the loss is zero: we want the model to learn to produce answers, not to imitate the style of the questions. In the strip of the lab, 13 targets count in pretraining and 6 in SFT, with mean losses $0.958$ and $0.225$ nats. For InstructGPT (Ouyang et al., 2022) the SFT data are about 13 thousand prompts with answers written by labelers, and the model is trained for 16 epochs: the validation loss gets worse after the first epoch, but the quality judged by people keeps improving.
+
+### Preferences: the reward model and RLHF
+
+Given a prompt $x$ and two answers, a person says which is better. The **Bradley–Terry** model assumes that this choice depends on a hidden reward $r$:
+
+$$
+P(y_w\succ y_l\mid x)=\sigma\big(r(x,y_w)-r(x,y_l)\big)
+$$
+
+A **reward model** is a transformer with a scalar output, trained by maximum likelihood on the comparisons:
+
+$$
+\mathcal{L}_{\text{RM}}=-\mathbb{E}_{(x,y_w,y_l)}\Big[\ln\sigma\big(r(x,y_w)-r(x,y_l)\big)\Big]
+$$
+
+In InstructGPT the reward model has 6 billion parameters and about 33 thousand prompts, each with $K$ ranked answers ($K$ between 4 and 9), and all the $\binom{K}{2}$ comparisons of a prompt are one batch element. The second step is a reinforcement-learning problem: the policy generates answers, the reward model scores them, and we maximize
+
+$$
+\max_{\boldsymbol{\theta}}\ \ \mathbb{E}_{y\sim\pi_{\boldsymbol{\theta}}(\cdot\mid x)}\big[r(x,y)\big]-\beta\,D_{\mathrm{KL}}\big(\pi_{\boldsymbol{\theta}}(\cdot\mid x)\,\big\|\,\pi_{\text{ref}}(\cdot\mid x)\big)
+$$
+
+This is **RLHF**. The KL term keeps the policy close to the SFT model, where the reward model has seen examples and can be trusted. The maximization is done with an algorithm called PPO (*proximal policy optimization*), which we do not derive: for us it is the black box that climbs this objective. InstructGPT also mixes in some pretraining gradients, and in the end labelers prefer the outputs of the 1.3B model to those of the 175B GPT-3 (Ouyang et al., abstract).
+
+### Direct preference optimization (DPO)
+
+Rafailov et al. (2023) skip both the reward model and the reinforcement-learning loop. They train the policy directly on the comparisons with a classification loss:
+
+$$
+\mathcal{L}_{\text{DPO}}(\boldsymbol{\theta})=-\mathbb{E}_{(x,y_w,y_l)}\left[\ln\sigma\!\left(\beta\left[\ln\frac{\pi_{\boldsymbol{\theta}}(y_w\mid x)}{\pi_{\text{ref}}(y_w\mid x)}-\ln\frac{\pi_{\boldsymbol{\theta}}(y_l\mid x)}{\pi_{\text{ref}}(y_l\mid x)}\right]\right)\right]
+$$
+
+The quantity $\hat{r}(x,y)=\beta\ln\big(\pi_{\boldsymbol{\theta}}(y\mid x)/\pi_{\text{ref}}(y\mid x)\big)$ is the **implicit reward**: the loss pushes the implicit reward of the preferred answer above that of the rejected one. It needs only the log-probabilities of two answers under the policy and under the frozen reference: no sampling during training and no separate reward model.
+
+A worked example: $\ln\pi_{\boldsymbol{\theta}}(y_w)=-1.2$, $\ln\pi_{\boldsymbol{\theta}}(y_l)=-2.5$, $\ln\pi_{\text{ref}}(y_w)=-1.5$, $\ln\pi_{\text{ref}}(y_l)=-2.0$, $\beta=0.5$. The margin is $0.5\,[(-1.2+1.5)-(-2.5+2.0)]=0.5\cdot 0.8=0.4$ and the loss is $-\ln\sigma(0.4)=\ln(1+e^{-0.4})=0.5130$. If you swapped winner and loser the loss would be $0.9130$; if you forgot the reference the margin would be $0.5\,(-1.2+2.5)=0.65$ and the loss $0.4201$, a wrong value.
+
+<Callout type="mistake">
+
+**"DPO does not need a reference model."** It needs it twice: in the loss, through $\ln\pi_{\text{ref}}$, and in the meaning of $\beta$. Without $\pi_{\text{ref}}$ there is no KL penalty and nothing stops the policy from moving arbitrarily far. What DPO removes is the *reward model* and the *sampling loop*, not the reference. The code exercise has a test for exactly this mistake.
+
+</Callout>
+
+## Derivation
+
+The derivation answers four questions: where the $6$ in $6ND$ comes from; how to split a budget between $N$ and $D$; why the KL-regularized objective has a closed-form optimum; and why that optimum turns into the DPO loss.
+
+### Step 1: why $6N$ FLOP per token
+
+Take a linear layer with weight matrix $\mathbf{W}\in\mathbb{R}^{m\times k}$ (so $mk$ parameters) acting on the vector $\mathbf{u}\in\mathbb{R}^{k}$ of one token. The **forward** pass computes $\mathbf{v}=\mathbf{W}\mathbf{u}$: $mk$ multiplications and about $mk$ additions, that is $2mk$ FLOP. The **backward** pass (lesson 2.3) needs two products with the same matrix: the gradient with respect to the input, $\mathbf{W}^{\top}\,\partial\mathcal{L}/\partial\mathbf{v}$, which costs $2mk$, and the gradient with respect to the weights, the outer product $(\partial\mathcal{L}/\partial\mathbf{v})\,\mathbf{u}^{\top}$, another $2mk$. In total
+
+$$
+\underbrace{2mk}_{\text{forward}}+\underbrace{2mk+2mk}_{\text{backward}}=6mk
+$$
+
+Summing over all the weight matrices of the model, $6N$ FLOP per token; over $D$ tokens, $C\approx 6ND$. What is left out: the attention scores $\mathbf{Q}\mathbf{K}^{\top}$ and their product with $\mathbf{V}$ (they have no weights, and their cost grows with $n^2$), the normalizations and the nonlinearities, which are small compared with the matrix products.
+
+### Step 2: the compute-optimal allocation
+
+We want the minimum of $\hat{\mathcal{L}}(N,D)$ under the constraint $6ND=C$. We eliminate $D=C/(6N)$ and study a function of $N$ alone:
+
+$$
+f(N)=E+A\,N^{-\alpha}+B\Big(\frac{6N}{C}\Big)^{\gamma}
+$$
+
+In the variable $u=\ln N$ both terms are exponentials, $Ae^{-\alpha u}$ and $B(6/C)^{\gamma}e^{\gamma u}$, so $f$ is **convex** in $u$ and has a single minimum (this is why the lab can search for it numerically). Setting the derivative with respect to $N$ to zero:
+
+$$
+f'(N)=-\alpha A\,N^{-\alpha-1}+\gamma B\Big(\frac{6}{C}\Big)^{\gamma}N^{\gamma-1}=0
+\quad\Longrightarrow\quad
+\alpha\,\frac{A}{N^{\alpha}}=\gamma\,\frac{B}{D^{\gamma}}
+$$
+
+(multiplying by $N$ and recognizing $(6N/C)^{\gamma}=D^{-\gamma}$). At the optimum, **$\alpha$ times the model term equals $\gamma$ times the data term**. Solving for $N$: from $\alpha A\,N^{-\alpha}=\gamma B\,(6N/C)^{\gamma}$ we get $N^{\alpha+\gamma}=\frac{\alpha A}{\gamma B}\,(C/6)^{\gamma}$, hence
+
+$$
+N^{*}=G\Big(\frac{C}{6}\Big)^{a},\qquad D^{*}=\frac{C}{6N^{*}}=G^{-1}\Big(\frac{C}{6}\Big)^{b},\qquad G=\Big(\frac{\alpha A}{\gamma B}\Big)^{\frac{1}{\alpha+\gamma}},\quad a=\frac{\gamma}{\alpha+\gamma},\ b=\frac{\alpha}{\alpha+\gamma}
+$$
+
+With the constants of the fit: $G=1.3447$, $a=0.4516\approx 0.45$, $b=0.5484\approx 0.55$ (the paper reports $0.46/0.54$ for Approach 3: the published constants are rounded, and with them the exponent comes out slightly different). At $C=5.88\cdot10^{23}$ FLOP:
+
+$$
+N^{*}=1.3447\,(9.8\cdot10^{22})^{0.4516}\approx 3.25\cdot10^{10},\qquad D^{*}=\frac{5.88\cdot10^{23}}{6\cdot 3.25\cdot10^{10}}\approx 3.02\cdot10^{12}
+$$
+
+that is $32.5$ billion parameters and $3.02$ trillion tokens. Check of the condition: at that point $A/N^{\alpha}=0.1084$ and $B/D^{\gamma}=0.1316$, and indeed $0.34\cdot 0.1084=0.0369=0.28\cdot 0.1316$. The loss there is $1.930$.
+
+Be careful about what these numbers mean. They are a consequence of the published **rounded** constants, not the projections of the paper: Approach 3 of the paper itself projects $40$ billion parameters for Gopher's budget (Figure 4), and Table A3 gives for example $10$ billion at $2.46\cdot10^{22}$ FLOP and $67$ billion at $1.71\cdot10^{24}$, where the rounded constants would give $7.7$ and $52.6$ billion, about 20–25% lower. The constants are very sensitive to rounding (Besiroglu et al., 2024, document the problem). The qualitative picture below stands; the exact figures do not.
+
+<Callout type="insight">
+
+**Two things the fit says that the folklore does not.** First, the optimum is **flat**: with the rounded constants, Chinchilla's $(70\cdot10^{9},\,1.4\cdot10^{12})$ is more than twice as large as $N^{*}$ and has a predicted loss only $0.007$ higher ($1.937$ against $1.930$); with the paper's own projections ($40$ billion for Gopher) the size gap would be smaller, but the point stands. Second, the ratio $D^{*}/N^{*}$ is **not** a constant: with the rounded constants it grows like $C^{\,b-a}=C^{0.097}$, from $50$ tokens per parameter at $10^{21}$ FLOP to $98$ at $10^{24}$ (Table A3 of the paper has lower values, about $41$ to $61$). The rule of "about 20 tokens per parameter" is what you get by dividing tokens by parameters in the paper’s table of compute-optimal model sizes (Table 3), and it is exactly Chinchilla's choice, $1.4\cdot10^{12}/70\cdot10^{9}=20$): the paper does not state it as a law, and the parametric fit does not reproduce it. The lab shows both, side by side.
+
+</Callout>
+
+### Step 3: the Bradley–Terry loss is a logistic loss
+
+The probability that $y_w$ wins is $\sigma(\Delta r)$ with $\Delta r=r(x,y_w)-r(x,y_l)$. Maximizing the likelihood of the observed choices means minimizing the negative logarithm, $-\ln\sigma(\Delta r)=\ln(1+e^{-\Delta r})$: a binary cross-entropy (lesson 2.1) on the difference of two scores. It is symmetric in the sense that matters: only $\Delta r$ appears, so adding the same constant to all rewards of a prompt changes nothing. We will see that this freedom is exactly what lets the unknown normalization cancel in DPO.
+
+### Step 4: the optimum of the KL-regularized objective
+
+Fix a prompt $x$ and drop it from the notation. We maximize over distributions $\pi$ the quantity $J(\pi)=\sum_y\pi(y)\,r(y)-\beta\sum_y\pi(y)\ln\frac{\pi(y)}{\pi_{\text{ref}}(y)}$. Define
+
+$$
+Z=\sum_y\pi_{\text{ref}}(y)\,e^{r(y)/\beta},\qquad \pi^{*}(y)=\frac{\pi_{\text{ref}}(y)\,e^{r(y)/\beta}}{Z}
+$$
+
+Then $\pi^{*}$ is a probability distribution (positive, summing to 1), and we can rewrite $J$ by pulling out $-\beta$ and noting that $r(y)/\beta=\ln\frac{\pi^{*}(y)Z}{\pi_{\text{ref}}(y)}$:
+
+$$
+\begin{aligned}
+J(\pi)&=-\beta\sum_y\pi(y)\left[\ln\frac{\pi(y)}{\pi_{\text{ref}}(y)}-\frac{r(y)}{\beta}\right]
+=-\beta\sum_y\pi(y)\ln\frac{\pi(y)}{\pi_{\text{ref}}(y)\,e^{r(y)/\beta}}\\
+&=-\beta\sum_y\pi(y)\ln\frac{\pi(y)}{Z\,\pi^{*}(y)}
+=\beta\ln Z-\beta\,D_{\mathrm{KL}}\big(\pi\,\|\,\pi^{*}\big)
+\end{aligned}
+$$
+
+The KL divergence is $\ge 0$ and equals zero only when $\pi=\pi^{*}$ (lesson 0.5), so the maximum of $J$ is $\beta\ln Z$ and it is reached **exactly** at $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$. Reading the formula: $\beta$ small makes $e^{r/\beta}$ extremely steep and $\pi^{*}$ piles up on the highest reward; $\beta$ large flattens it and $\pi^{*}\to\pi_{\text{ref}}$. Numerical check with the first prompt of the lab, $\beta=1$: the reference probabilities are $(0.167,\,0.554,\,0.092,\,0.050,\,0.137)$ and the rewards $(2,\,0,\,-1,\,-2,\,0.8)$, so $Z=2.1330$ and $\pi^{*}=(0.578,\,0.260,\,0.016,\,0.003,\,0.143)$. Then $D_{\mathrm{KL}}(\pi^{*}\|\pi_{\text{ref}})=0.491$, $\mathbb{E}_{\pi^{*}}[r]=1.249$ and $J(\pi^{*})=1.249-0.491=0.758=\ln 2.1330$, as the formula predicts.
+
+### Step 5: from the optimum to the DPO loss
+
+Take the logarithm of $\pi^{*}$ and solve for the reward:
+
+$$
+r(y)=\beta\ln\frac{\pi^{*}(y)}{\pi_{\text{ref}}(y)}+\beta\ln Z
+$$
+
+Every reward is the log-ratio between the optimal policy and the reference, plus a term $\beta\ln Z$ that depends on the prompt but **not on the answer**. Insert this in Bradley–Terry: in the difference $r(y_w)-r(y_l)$ the term $\beta\ln Z$ cancels (it is the same constant, as in Step 3):
+
+$$
+P(y_w\succ y_l\mid x)=\sigma\!\left(\beta\ln\frac{\pi^{*}(y_w)}{\pi_{\text{ref}}(y_w)}-\beta\ln\frac{\pi^{*}(y_l)}{\pi_{\text{ref}}(y_l)}\right)
+$$
+
+The impossible-to-compute $Z$ has disappeared. The probability of a preference is now written with the optimal policy itself. Replacing $\pi^{*}$ with a model $\pi_{\boldsymbol{\theta}}$ and maximizing the likelihood of the observed comparisons gives exactly $\mathcal{L}_{\text{DPO}}$. Hence the title of the paper: *your language model is secretly a reward model*.
+
+The gradient shows what the loss does. Writing $\Delta=\hat{r}(y_w)-\hat{r}(y_l)$ for the implicit margin, the derivative of $-\ln\sigma(\Delta)$ is $-\sigma(-\Delta)$, so
+
+$$
+\nabla_{\boldsymbol{\theta}}\mathcal{L}_{\text{DPO}}=-\beta\,\mathbb{E}\Big[\sigma(-\Delta)\,\big(\nabla_{\boldsymbol{\theta}}\ln\pi_{\boldsymbol{\theta}}(y_w)-\nabla_{\boldsymbol{\theta}}\ln\pi_{\boldsymbol{\theta}}(y_l)\big)\Big]
+$$
+
+The preferred answer is made more likely and the rejected one less likely, and each pair is weighted by $\sigma(-\Delta)$: **large when the implicit reward ranks the pair wrongly**, small when it already ranks it correctly.
+
+### Step 6: why DPO converges to $\pi^{*}$ (the lab)
+
+The lab applies this to a table: the parameters are the five logits $\mathbf{z}$ and $\pi=\operatorname{softmax}(\mathbf{z})$, starting from $\pi_{\text{ref}}$. Take a pair of answers $(a,b)$ whose winner is drawn by Bradley–Terry, that is $a$ wins with probability $p_{ab}=\sigma(r_a-r_b)$. The expected loss of that pair is
+
+$$
+\ell_{ab}=-p_{ab}\ln\sigma(\Delta_{ab})-(1-p_{ab})\ln\sigma(-\Delta_{ab}),\qquad \Delta_{ab}=\beta\left[\ln\frac{\pi_a}{\pi_{\text{ref},a}}-\ln\frac{\pi_b}{\pi_{\text{ref},b}}\right]
+$$
+
+This is a cross-entropy between the Bernoulli of parameter $p_{ab}$ and the one of parameter $\sigma(\Delta_{ab})$; its derivative with respect to $\Delta_{ab}$ is $\sigma(\Delta_{ab})-p_{ab}$, which vanishes when $\sigma(\Delta_{ab})=p_{ab}$, that is $\Delta_{ab}=r_a-r_b$. The loss over all pairs is therefore minimized when $\beta\ln(\pi_a/\pi_{\text{ref},a})-r_a$ is the same for every answer: $\pi\propto\pi_{\text{ref}}\,e^{r/\beta}=\pi^{*}$. And in the logits the gradient is simple: since the log-partition terms of the softmax cancel inside each difference, $\partial\Delta_{ab}/\partial z_k=\beta(\delta_{ak}-\delta_{bk})$, and gradient descent uses
+
+$$
+\frac{\partial\mathcal{L}}{\partial z_k}=\frac{\beta}{|\text{pairs}|}\sum_{(a,b)}\big(\sigma(\Delta_{ab})-p_{ab}\big)\,(\delta_{ak}-\delta_{bk})
+$$
+
+The lab runs this with a step $\eta=0.6/\beta^{2}$ (the curvature of the loss in the logits is proportional to $\beta^{2}$, so the speed does not depend on $\beta$) and verifies the convergence: after 240 steps the distance between $\pi$ and $\pi^{*}$ (total variation) is below $0.01$ for every prompt and every $\beta$ of the slider, and the implicit reward matches the true one up to a constant. Note the assumption: the labels are *random* (Bradley–Terry) and the dataset is "infinite", that is we use the expected loss. With deterministic labels, $p_{ab}=1$ whenever $r_a>r_b$, the loss only decreases as $\Delta_{ab}\to\infty$: it has no finite minimum and the policy is pushed arbitrarily far from $\pi_{\text{ref}}$. With a finite dataset, early stopping and a not-too-small $\beta$ keep this in check.
+
+## Limits and good practice
+
+**Scaling laws are fits, not laws of nature.** The constants depend on the data, the tokenizer and the training recipe; the fit is validated inside the range of the experiments and extrapolated outside it; the Approach 3 function disagrees with Approaches 1 and 2 on the ratio of tokens to parameters, and a 2024 replication found different constants for it. They are a tool for planning a budget, not a guarantee.
+
+<Callout type="mistake">
+
+**Reading the fitted loss as a score.** $\hat{\mathcal{L}}=1.937$ for Chinchilla is a prediction on the paper's own data and tokenizer; a model with another tokenizer can have a loss per token that is lower or higher for reasons unrelated to quality. Compare models with the *same* evaluation, and use the fit only to compare *allocations* of the same budget, within the same recipe.
+
+</Callout>
+
+**Reward hacking.** The reward model is an imperfect proxy for what people want. If you optimize it hard, the policy finds answers that the proxy likes and people do not. Gao et al. (2022) studied this on purpose in a synthetic setup, with a fixed "gold" reward model playing the role of the people: as the policy moves away from the initial one (measured by the KL), the proxy reward keeps rising while the gold reward first rises and then **falls**; the shape of the curve is predictable, and larger reward models overoptimize less. The KL penalty $\beta$ is the control knob: in the lab, a small $\beta$ lets $\pi^{*}$ chase the reward far from $\pi_{\text{ref}}$ (the regime where an imperfect reward does damage), a large $\beta$ keeps it near the reference at the cost of using little of the reward.
+
+**What we left out.** Data quality, mixing and curricula at scale, the architecture choices that change the constants of the laws, the engineering of training on thousands of GPUs, other preference methods and the multi-turn use of reward signals. Making training and inference efficient is lesson 7.7 (KV cache, quantization, LoRA, mixture of experts); lessons 9.1 (adversarial examples) and 9.4 (mechanistic interpretability) are coming soon.
+
+## Summary
+
+- **Pretraining** minimizes the average cross-entropy of the next token over all positions: $\mathcal{L}=-\frac{1}{n-1}\sum_{t}\ln p_{\boldsymbol{\theta}}(x_t\mid x_{<t})$. The loss is per token, so it depends on the tokenizer. The perplexity is $e^{\mathcal{L}}$.
+- Training compute is $C\approx 6ND$: $2N$ FLOP per token forward and $4N$ backward. It is an approximation (no attention term, no embeddings); Chinchilla used about $5.88\cdot10^{23}$ FLOP.
+- Loss falls as a **power law** with diminishing returns. Kaplan et al. (2020): spend extra compute mostly on parameters ($N\propto C^{0.73}$). Hoffmann et al. (2022): scale parameters and tokens at about the same rate ($N^{*}\propto C^{0.5}$), because the models of the time were undertrained; Chinchilla ($70$B, $1.4$T tokens) beats Gopher ($280$B, $300$B) at the same compute.
+- The fit $\hat{\mathcal{L}}=E+A/N^{\alpha}+B/D^{\gamma}$ has the compute-optimal solution $N^{*}=G(C/6)^{a}$, with the condition $\alpha A/N^{\alpha}=\gamma B/D^{\gamma}$. The optimum is flat, "20 tokens per parameter" is a rule of thumb and the parametric fit gives a ratio that grows with $C$ (the exact figures depend on the rounding of the published constants); the fit holds for the paper's data and tokenizer.
+- **SFT** is the same cross-entropy restricted to the answer tokens $\mathcal{A}$; the instruction is only context.
+- A **reward model** is trained with the Bradley–Terry loss $-\ln\sigma(r_w-r_l)$. **RLHF** maximizes $\mathbb{E}[r]-\beta D_{\mathrm{KL}}(\pi\|\pi_{\text{ref}})$ with PPO.
+- That objective equals $\beta\ln Z-\beta D_{\mathrm{KL}}(\pi\|\pi^{*})$, with the closed-form optimum $\pi^{*}\propto\pi_{\text{ref}}\,e^{r/\beta}$. Inverting it expresses the reward through the policy, the unknown $Z$ cancels in Bradley–Terry, and the result is the **DPO** loss: no reward model, no sampling, but still the reference.
+- $\beta$ trades reward for closeness to the reference. Optimizing a proxy reward too hard leads to **reward hacking**.

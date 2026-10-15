@@ -1,0 +1,7 @@
+Questa lezione spiega due modi di trasformare una nuvola di punti semplice (una campana gaussiana) in una nuvola complicata, quella dei dati veri. Nei **normalizing flow** (*normalizing flow*) la trasformazione è una deformazione reversibile dello spazio, come stirare un telo di gomma senza strapparlo: poiché si può sempre tornare indietro, si può anche calcolare con esattezza quanto è probabile un dato. Nel **flow matching** (*flow matching*) si impara invece un campo di frecce che dice a ogni punto dove andare, e si trasportano i punti seguendo le frecce, un passo dopo l'altro.
+
+<Example title="la sabbia sul telo">
+
+Spargi un chilo di sabbia in modo uniforme su un telo elastico. Se stiri il telo fino a raddoppiarne l'area la sabbia resta un chilo, ma ogni centimetro quadrato ne contiene la metà; dove invece lo schiacci, la sabbia si ammucchia. Conoscendo come hai deformato il telo, sai dire quanta sabbia c'è in ogni punto senza contare i granelli. Ora immagina un vento che spinge la sabbia: una freccia in ogni punto, che cambia con il tempo. Lasciala soffiare e la sabbia si sposta fino a formare i mucchi che volevi. Il telo è il flow, il vento è il flow matching.
+
+</Example>

@@ -1,0 +1,52 @@
+slug: flows
+level: advanced
+readingMinutes: 45
+oneLiner:
+  it: "Un normalizing flow deforma una gaussiana con una mappa invertibile e calcola la verosimiglianza esatta; il flow matching impara invece un campo di velocità che trasporta il rumore sui dati."
+  en: "A normalizing flow deforms a Gaussian with an invertible map and computes the exact likelihood; flow matching instead learns a velocity field that carries noise onto the data."
+prerequisites: [diffusion, vae, probability-information, derivatives-chain-rule, space-warping]
+knowledge:
+  it:
+    - "Determinante di una matrice come fattore di scala delle aree (lezione 0.1) e regola della catena (lezione 0.3)"
+    - "Densità di probabilità e logaritmo della verosimiglianza (lezione 0.5), con la gaussiana N(0, I)"
+    - "Il VAE e il suo limite inferiore ELBO (lezione 8.1); il campionamento DDIM come ODE (lezione 8.3)"
+  en:
+    - "The determinant of a matrix as an area scale factor (lesson 0.1) and the chain rule (lesson 0.3)"
+    - "Probability density and the log-likelihood (lesson 0.5), with the Gaussian N(0, I)"
+    - "The VAE and its ELBO lower bound (lesson 8.1); DDIM sampling as an ODE (lesson 8.3)"
+lab: flows
+videos:
+  - youtubeId: "i7LjDvsLWCg"
+    title: "What are Normalizing Flows?"
+    channel: "Ari Seff"
+    lang: en
+    start: 0
+    why:
+      it: "Un tutorial breve: trasformazione biiettiva, formula del cambio di variabile, determinante della jacobiana, confronto con VAE e GAN, poi strati di accoppiamento triangolari (NICE). È lo stesso percorso della prima metà della teoria."
+      en: "A short tutorial: bijective transformation, the change-of-variables formula, the Jacobian determinant, comparison with VAEs and GANs, then triangular coupling layers (NICE). It follows the same path as the first half of the theory."
+  - youtubeId: "7cMzfkWFWhI"
+    title: "Flow Matching | Explanation + PyTorch Implementation"
+    channel: "Outlier"
+    lang: en
+    start: 0
+    why:
+      it: "Prima una spiegazione intuitiva con pochissime formule, poi la derivazione del paper di flow matching e un'implementazione in PyTorch. Corrisponde al percorso lineare e alla loss di regressione della seconda metà della teoria."
+      en: "First an intuitive explanation with very few formulas, then the derivation from the flow matching paper and a PyTorch implementation. It matches the linear path and the regression loss of the second half of the theory."
+  - youtubeId: "7NNxK3CqaDk"
+    title: "Flow Matching for Generative Modeling (Paper Explained)"
+    channel: "Yannic Kilcher"
+    lang: en
+    start: 0
+    why:
+      it: "Una lettura lenta e completa del paper di Lipman et al. (2023): flussi continui, percorsi di probabilità condizionali, loss di flow matching e legame con la diffusione. Utile dopo la teoria, per vedere le dimostrazioni nel paper."
+      en: "A slow, complete reading of the paper by Lipman et al. (2023): continuous flows, conditional probability paths, the flow matching loss and the link with diffusion. Useful after the theory, to see the proofs in the paper."
+readings:
+  - title: "Papamakarios et al. (2021) - Normalizing Flows for Probabilistic Modeling and Inference"
+    url: "https://www.jmlr.org/papers/v22/19-1028.html"
+    kind: article
+  - title: "Lipman et al. (2023) - Flow Matching for Generative Modeling"
+    url: "https://arxiv.org/abs/2210.02747"
+    kind: article
+  - title: "Liu, Gong, Liu (2023) - Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow"
+    url: "https://arxiv.org/abs/2209.03003"
+    kind: article

@@ -43,6 +43,10 @@ export const labIds = [
   'cnn-interpretability',
   'seq2seq-attention',
   'latent-spaces',
+  'llm-training',
+  'efficiency',
+  'vision-transformer',
+  'flows',
 ] as const;
 
 export type LabId = (typeof labIds)[number];

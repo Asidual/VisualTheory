@@ -92,4 +92,10 @@ tags: [progetto, cronologia]
   - Lezione nuova: gli esempi guidati con t-SNE non possono promettere cifre esatte calcolate in Node, perché in Chromium cambiano → [[Revisioni e correzioni]].
   - Verifica: tipi 0 errori, 4392 unitari, 95 pagine, 1668 end-to-end (uno spec corretto), 56/56 esercizi in Pyodide, console pulita in sviluppo.
 
+## 15 ottobre 2026
+- Commit e push del lotto D (`01ba611`).
+- **Lotto E, Moduli 7 e 8 completi (48/52)**: 7.6 addestramento degli LLM (leggi di scala di Chinchilla, allocazione ottima, DPO contro l'ottimo RLHF), 7.7 efficienza (KV cache, LoRA, quantizzazione, Mixture of Experts), 7.8 Vision Transformer (un piccolo ViT addestrato su MNIST con NumPy, 97,7%), 8.4 normalizing flows e flow matching (esatto su miscele di gaussiane).
+  - Workflow: 11 agenti, circa 84 minuti; 24 segnalazioni, tutte corrette dagli agenti.
+  - Verifica: tipi 0 errori, 4859 unitari, 103 pagine, 1825/1825 end-to-end al primo giro (4,6 minuti), console pulita in sviluppo, 62/62 esercizi in Pyodide.
+
 Collegamenti: [[Stato attuale]] · [[Roadmap]]

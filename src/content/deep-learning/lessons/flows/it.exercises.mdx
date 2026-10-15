@@ -1,0 +1,285 @@
+import couplingStarter from './code/coupling.starter.py?raw';
+import couplingSolution from './code/coupling.solution.py?raw';
+import couplingTests from './code/coupling.tests.py?raw';
+import logprobStarter from './code/flowlogprob.starter.py?raw';
+import logprobSolution from './code/flowlogprob.solution.py?raw';
+import logprobTests from './code/flowlogprob.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Una trasformazione invertibile $x=f(z)$ stira la retta in un punto, con $f'(z)=3$. Che cosa succede alla densità $p_x(x)$ in $x=f(z)$ rispetto a $p_z(z)$?"
+  options={[
+    {
+      text: "Cala di un fattore 3: $p_x(x)=p_z(z)/3$, perché la stessa probabilità si spalma su una lunghezza tripla.",
+      correct: true,
+      explanation: "Giusto: la probabilità di un intervallino $dz$ si conserva, ma l'intervallino diventa $3\\,dz$ lungo. La densità è probabilità per unità di lunghezza, quindi si divide per il fattore di stiramento."
+    },
+    {
+      text: "Triplica: $p_x(x)=3\\,p_z(z)$, perché la mappa amplifica i valori.",
+      explanation: "No: la mappa allunga, non amplifica la probabilità. Moltiplicare per $f'$ invece di dividere è l'errore più frequente."
+    },
+    {
+      text: "Resta uguale, perché la probabilità totale si conserva.",
+      explanation: "Si conserva la probabilità totale (l'area sotto la densità), non il valore della densità. Dove la retta si allunga l'area si ottiene con una curva più bassa."
+    },
+    {
+      text: "Dipende dal segno di $f'(z)$, non dal suo valore.",
+      explanation: "No: conta il valore assoluto $|f'(z)|$. Il segno dice solo se la mappa inverte l'orientamento, ma la densità resta positiva."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Strati di accoppiamento affini $\mathbf{y}_a=\mathbf{x}_a$, $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}(\mathbf{x}_a)}+\mathbf{m}(\mathbf{x}_a)$. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "La jacobiana è triangolare a blocchi, quindi $\\ln|\\det\\mathbf{J}|=\\sum_j s_j(\\mathbf{x}_a)$.",
+      correct: true,
+      explanation: "Corretto: il determinante di una matrice triangolare a blocchi è il prodotto dei determinanti dei blocchi diagonali, $\\det\\mathbf{I}\\cdot\\prod_j e^{s_j}$."
+    },
+    {
+      text: "$\\mathbf{s}$ e $\\mathbf{m}$ possono essere reti qualunque, anche non invertibili.",
+      correct: true,
+      explanation: "Corretto: lo strato è invertibile per costruzione, grazie alla struttura a due metà, qualunque siano $\\mathbf{s}$ e $\\mathbf{m}$."
+    },
+    {
+      text: "Per invertire lo strato bisogna calcolare l'inversa di $\\mathbf{s}$ e di $\\mathbf{m}$.",
+      explanation: "No: $\\mathbf{x}_a=\\mathbf{y}_a$ è già nota, quindi $\\mathbf{s}(\\mathbf{y}_a)$ e $\\mathbf{m}(\\mathbf{y}_a)$ si calcolano in avanti, e $\\mathbf{x}_b=(\\mathbf{y}_b-\\mathbf{m})\\odot e^{-\\mathbf{s}}$."
+    },
+    {
+      text: "Il log-determinante dipende dalle derivate di $\\mathbf{m}$ rispetto a $\\mathbf{x}_a$.",
+      explanation: "No: quelle derivate stanno nel blocco fuori dalla diagonale, che non entra nel determinante di una matrice triangolare a blocchi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un flow ha tre strati. In un certo punto i loro log-determinanti sono $0.5$, $0$ e $-0.2$, e $\ln p_z(\mathbf{z}_0)=-3$. Quanto vale $\ln p_x(\mathbf{x})$?"
+  options={[
+    {
+      text: "$-3.3$",
+      correct: true,
+      explanation: "Giusto: $\\ln p_x=\\ln p_z-\\sum_\\ell\\ln|\\det\\mathbf{J}_\\ell|=-3-(0.5+0-0.2)=-3.3$. I log-determinanti si sommano con il loro segno."
+    },
+    {
+      text: "$-2.7$",
+      explanation: "È il segno sbagliato: $-3+0.3$. Se il flow dilata i volumi ($\\sum\\ln|\\det|>0$) la densità scende, non sale."
+    },
+    {
+      text: "$-3.7$",
+      explanation: "Sommare i valori assoluti ($0.5+0+0.2=0.7$) non è la regola: un termine negativo (contrazione) compensa in parte uno positivo."
+    },
+    {
+      text: "$-3$",
+      explanation: "È $\\ln p_z$ da solo: trascura il fattore di stiramento, cioè il termine che distingue un flow da una semplice campionatura."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quale di questi modelli generativi permette di calcolare **esattamente** $\ln p(\mathbf{x})$ per un dato $\mathbf{x}$?"
+  options={[
+    {
+      text: "Un normalizing flow.",
+      correct: true,
+      explanation: "Giusto: grazie all'invertibilità e al determinante della jacobiana, $\\ln p_x(\\mathbf{x})=\\ln p_z(\\mathbf{z})-\\ln|\\det\\mathbf{J}_f|$ si calcola senza approssimazioni."
+    },
+    {
+      text: "Un VAE.",
+      explanation: "No: il VAE (lezione 8.1) ottimizza l'ELBO, un limite inferiore di $\\ln p(\\mathbf{x})$, perché l'integrale sul latente non si sa calcolare."
+    },
+    {
+      text: "Una GAN.",
+      explanation: "No: la GAN (lezione 8.2) non ha una densità esplicita: produce campioni ma non dice quanto è probabile un dato."
+    },
+    {
+      text: "Tutti e tre, con calcoli più o meno lunghi.",
+      explanation: "No: per VAE e GAN non esiste un calcolo esatto con la loro struttura; il flow è il caso in cui l'invertibilità lo rende possibile."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel flow matching con percorsi condizionali lineari, perché le traiettorie dell'ODE $d\mathbf{x}/dt=\mathbf{v}(\mathbf{x},t)$ possono curvarsi, anche se ogni percorso condizionale è una retta?"
+  options={[
+    {
+      text: "Perché in un punto passano più rette con velocità diverse, e il campo $\\mathbf{v}(\\mathbf{x},t)$ è la loro media condizionata: non coincide con nessuna delle rette.",
+      correct: true,
+      explanation: "Giusto: $\\mathbf{v}(\\mathbf{x},t)=\\mathbb{E}[\\mathbf{x}_1-\\mathbf{x}_0\\mid\\mathbf{x}_t=\\mathbf{x}]$. Una media di velocità diverse è una terza velocità, e seguirla piega il percorso."
+    },
+    {
+      text: "Perché i passi di Eulero sono troppo lunghi.",
+      explanation: "No: l'imprecisione di Eulero è un altro errore, che si aggiunge. Anche con un integratore esatto le traiettorie del campo marginale si curvano."
+    },
+    {
+      text: "Perché la rete è troppo piccola per imparare una retta.",
+      explanation: "No: il bersaglio ideale $\\mathbf{v}$ è esso stesso curvo; non è un difetto della rete. Il laboratorio usa la formula esatta e le traiettorie si curvano lo stesso."
+    },
+    {
+      text: "Perché il percorso lineare $\\mathbf{x}_t=(1-t)\\mathbf{x}_0+t\\mathbf{x}_1$ non è davvero lineare.",
+      explanation: "No: lo è, in $t$, per ogni coppia fissata. È la media su tutte le coppie che rende curvo il campo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel laboratorio (scenario Difficile) con $N=1$, $t=1$ e i dati ad anello, dove si trovano i 300 punti?"
+  options={[
+    {
+      text: "Tutti nell'origine, la media dei dati.",
+      correct: true,
+      explanation: "Giusto: con un solo passo da $t=0$, $\\mathbf{x}+\\mathbf{v}(\\mathbf{x},0)=\\mathbf{x}+(\\bar{\\mathbf{m}}-\\mathbf{x})=\\bar{\\mathbf{m}}=\\mathbf{0}$ per ogni punto. Nessuno è entro $3\\sigma_{\\mathrm{d}}$ da un modo."
+    },
+    {
+      text: "Sugli otto modi dell'anello, con una scelta a caso.",
+      explanation: "No: con un passo solo il campo a $t=0$ non distingue i modi. I punti si dividono tra i modi solo con più passi, quando il campo si aggiorna."
+    },
+    {
+      text: "Dove erano all'inizio: un passo è troppo poco per muoversi.",
+      explanation: "No: il passo è lungo quanto tutto l'intervallo, $h=1$, quindi lo spostamento è massimo, non nullo."
+    },
+    {
+      text: "Tutti sullo stesso modo, il più vicino all'origine.",
+      explanation: "No: l'anello non ha un modo più vicino all'origine; tutti i modi sono a distanza 1, e i punti finiscono nell'origine, a distanza 1 da ognuno."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Tempo e verso: confronto tra questa lezione e la lezione 8.3. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Nel flow matching di questa lezione $t=0$ è il rumore e $t=1$ è il dato.",
+      correct: true,
+      explanation: "Corretto: seguiamo Lipman et al. (2023), con $\\mathbf{x}_0$ rumore e $\\mathbf{x}_1$ dato."
+    },
+    {
+      text: "Nella diffusione della lezione 8.3 $t=0$ è il dato pulito e $t=T$ è quasi solo rumore.",
+      correct: true,
+      explanation: "Corretto: là $\\mathbf{x}_0$ è il dato e il processo in avanti lo sporca fino a $\\mathbf{x}_T$."
+    },
+    {
+      text: "Il verso del tempo è lo stesso nelle due lezioni, cambia solo il nome delle variabili.",
+      explanation: "No: il verso è opposto. Confrontando le formule bisogna scambiare il verso del tempo, oltre a ricordare che $\\mathbf{x}_0$ è il dato in 8.3 e il rumore qui."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Il cambio di variabile a mano">
+
+Sia $z\sim\mathcal{N}(0,1)$ e $x=2z+1$ (qui $a=2$ e $b=1$).
+
+**(a)** Qual è la distribuzione di $x$?
+
+**(b)** Calcola $p_x(3)$ con la formula del cambio di variabile, $p_x(x)=p_z(f^{-1}(x))\,/\,|f'|$. Ricorda $p_z(1)=0.2420$.
+
+**(c)** Scrivi $\ln p_x(3)$ come somma dei due termini $\ln p_z(z)$ e $-\ln|f'|$, con i loro valori.
+
+**(d)** Aggiungi un secondo strato $x'=0.5\,x-1$ (due strati in tutto, $z\to x\to x'$). Calcola $\ln p_{x'}(0)$: parti da $x'=0$, risali a $x$ e poi a $z$, e somma i due log-determinanti.
+
+<Hint>
+
+Per (d) inverti dall'ultimo strato al primo: da $x'=0$ si ottiene $x=(x'+1)/0.5$, poi $z=(x-1)/2$. I due fattori di stiramento sono $2$ e $0.5$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Una trasformazione affine di una gaussiana è gaussiana: $x\sim\mathcal{N}(b,a^2)=\mathcal{N}(1,\,4)$ (media $1$, deviazione standard $2$).
+
+**(b)** $f^{-1}(3)=(3-1)/2=1$ e $f'=2$, quindi $p_x(3)=p_z(1)/2=0.2420/2=0.1210$. Controllo con la gaussiana $\mathcal{N}(1,4)$: $\frac{1}{2\sqrt{2\pi}}e^{-(3-1)^2/8}=0.1995\cdot e^{-0.5}=0.1210$.
+
+**(c)** $\ln p_z(1)=-\tfrac12-\tfrac12\ln(2\pi)=-0.5-0.9189=-1.4189$ e $-\ln 2=-0.6931$, quindi $\ln p_x(3)=-1.4189-0.6931=-2.1121$ (e $\ln 0.1210=-2.1121$, coerente).
+
+**(d)** Da $x'=0$: $x=(0+1)/0.5=2$ e $z=(2-1)/2=0.5$. I log-determinanti sono $\ln 2=0.6931$ (primo strato) e $\ln 0.5=-0.6931$ (secondo), e si annullano: la somma è $0$. Quindi $\ln p_{x'}(0)=\ln p_z(0.5)-0=-0.125-0.9189=-1.0439$. Infatti i due strati insieme danno $x'=0.5(2z+1)-1=z-0.5$: uno spostamento puro, che non cambia le aree, e la densità in $x'=0$ è quella di $z$ in $0.5$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un accoppiamento affine">
+
+Uno strato di accoppiamento in 4 dimensioni, con $\mathbf{x}_a=(1,\,-2)$ (la metà che condiziona) e $\mathbf{x}_b=(0.5,\,3)$. Le funzioni sono $\mathbf{s}(\mathbf{x}_a)=(0.2\,x_{a1},\ -0.5\,x_{a2})$ e $\mathbf{m}(\mathbf{x}_a)=(x_{a2},\ x_{a1})$.
+
+**(a)** Calcola $\mathbf{s}(\mathbf{x}_a)$, $\mathbf{m}(\mathbf{x}_a)$ e il log-determinante $\ln|\det\mathbf{J}|$ dello strato.
+
+**(b)** Calcola l'uscita $\mathbf{y}=(\mathbf{y}_a,\mathbf{y}_b)$.
+
+**(c)** Applica l'inversa a $\mathbf{y}$ e controlla di ritrovare $\mathbf{x}_b$. Quanto vale il log-determinante dell'inversa?
+
+**(d)** Se la densità dell'ingresso nel punto $\mathbf{x}$ è tale che $\ln p=-5$ prima dello strato, quanto vale $\ln p$ della variabile $\mathbf{y}$ dopo lo strato, nel punto trasformato?
+
+<Hint>
+
+Il log-determinante è la somma delle componenti di $\mathbf{s}$. Per (d) la densità scende quando i volumi crescono: $\ln p_y=\ln p_x-\ln|\det\mathbf{J}|$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{s}(\mathbf{x}_a)=(0.2\cdot1,\ -0.5\cdot(-2))=(0.2,\ 1)$ e $\mathbf{m}(\mathbf{x}_a)=(-2,\ 1)$. Il log-determinante è la somma di $\mathbf{s}$: $0.2+1=1.2$ (non dipende da $\mathbf{m}$ né da $\mathbf{x}_b$).
+
+**(b)** $\mathbf{y}_a=\mathbf{x}_a=(1,-2)$ e $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}}+\mathbf{m}=(0.5\,e^{0.2}-2,\ 3\,e^{1}+1)=(0.5\cdot1.2214-2,\ 3\cdot2.7183+1)=(-1.3893,\ 9.1548)$.
+
+**(c)** $\mathbf{s}(\mathbf{y}_a)=(0.2,\,1)$ e $\mathbf{m}(\mathbf{y}_a)=(-2,\,1)$ (si calcolano su $\mathbf{y}_a=\mathbf{x}_a$). Allora $\mathbf{x}_b=(\mathbf{y}_b-\mathbf{m})\odot e^{-\mathbf{s}}=\big((-1.3893+2)\,e^{-0.2},\ (9.1548-1)\,e^{-1}\big)=(0.6107\cdot0.8187,\ 8.1548\cdot0.3679)=(0.5,\ 3)$. Il log-determinante dell'inversa è $-1.2$: il segno si ribalta.
+
+**(d)** Lo strato dilata i volumi, perché $\ln|\det\mathbf{J}|=1.2>0$: $\ln p_y=-5-1.2=-6.2$. Una densità $-5$ in logaritmo è $e^{-5}$; dopo la dilatazione la stessa probabilità occupa un volume $e^{1.2}=3.32$ volte più grande e la densità è $e^{-6.2}$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Velocità condizionale e un passo di Eulero">
+
+**(a)** Il percorso lineare congiunge $\mathbf{x}_0=(-1,\,2)$ a $\mathbf{x}_1=(3,\,0)$. Calcola la velocità condizionale e la posizione $\mathbf{x}_t$ a $t=0.25$.
+
+**(b)** Un flusso 1D porta una gaussiana standard verso il dato $\mathcal{N}(2,\,0.5^2)$. Il campo ideale è $v(x,t)=2+\dfrac{0.25\,t-(1-t)}{(1-t)^2+0.25\,t^2}\,(x-2t)$. Parti da $x_0=0.5$ e calcola $x(1)$ con **un** passo di Eulero ($N=1$), poi con due passi ($N=2$, $h=0.5$).
+
+**(c)** Il flusso esatto è $x(t)=2t+\sqrt{(1-t)^2+0.25\,t^2}\;x_0$. Quanto vale $x(1)$, e quanto è l'errore con $N=1$ e con $N=2$?
+
+<Hint>
+
+Per (b) a $t=0$ il coefficiente vale $-1$ e $x-2t=x$, quindi $v(x,0)=2-x$. Per il secondo passo calcola prima $x$ a $t=0.5$, poi $v(x,0.5)$: $(1-t)^2+0.25t^2=0.3125$ e il coefficiente è $(0.125-0.5)/0.3125=-1.2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La velocità condizionale è $\mathbf{x}_1-\mathbf{x}_0=(4,\,-2)$, costante nel tempo. A $t=0.25$: $\mathbf{x}_t=0.75\cdot(-1,2)+0.25\cdot(3,0)=(-0.75+0.75,\ 1.5+0)=(0,\ 1.5)$.
+
+**(b)** Con $N=1$: $h=1$, $v(0.5,0)=2-0.5=1.5$ e $x(1)\approx0.5+1\cdot1.5=2$. Con $N=2$: primo passo $x=0.5+0.5\cdot1.5=1.25$ a $t=0.5$. Poi $v(1.25,0.5)=2-1.2\cdot(1.25-1)=2-0.3=1.7$ e il secondo passo dà $x(1)\approx1.25+0.5\cdot1.7=2.1$.
+
+**(c)** A $t=1$: $\sqrt{0+0.25}=0.5$, quindi $x(1)=2+0.5\cdot0.5=2.25$. L'errore è $2.25-2=0.25$ con $N=1$ e $2.25-2.1=0.15$ con $N=2$: raddoppiare i passi lo riduce ma non lo annulla, perché il campo cambia lungo il percorso e un passo di Eulero lo tiene fisso. Con $N=4$ l'errore scende a circa $0.08$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Uno strato di accoppiamento affine" starter={couplingStarter} solution={couplingSolution} tests={couplingTests}>
+
+Scrivi in Python puro (solo il modulo `math`) le due funzioni di uno strato di accoppiamento affine. `affine_coupling_forward(x, s, m)` riceve una lista $\mathbf{x}$ di $2d$ numeri e due funzioni $\mathbf{s}$ e $\mathbf{m}$ (ciascuna prende una lista di $d$ numeri e ne restituisce una di $d$). Lascia invariata la prima metà $\mathbf{x}_a$, trasforma la seconda con $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}(\mathbf{x}_a)}+\mathbf{m}(\mathbf{x}_a)$ e restituisce la coppia $(\mathbf{y},\ \ln|\det\mathbf{J}|)$. `affine_coupling_inverse(y, s, m)` fa il percorso inverso e restituisce $(\mathbf{x},\ \text{log-determinante dell'inversa})$.
+
+Il corpo delle due funzioni è da completare. Premi *Esegui* per vedere $\mathbf{y}$ e il log-determinante dell'esempio $\mathbf{x}=(1,-2,0.5,3)$ e *Verifica* per lanciare i test. I test respingono le soluzioni che dimenticano il termine del determinante, che sbagliano il segno del log-determinante nell'inversa e che trasformano anche la metà che condiziona.
+
+</CodeExercise>
+
+<CodeExercise title="La verosimiglianza di un flow 1D" starter={logprobStarter} solution={logprobSolution} tests={logprobTests}>
+
+Un flow 1D è una lista di strati affini $(a_\ell,\,b_\ell)$: $z_0\sim\mathcal{N}(0,1)$, $z_\ell=a_\ell\,z_{\ell-1}+b_\ell$ e $x=z_L$. Completa `flow_log_prob(x, layers)`, che restituisce $\ln p_x(x)=\ln p_z(z_0)-\sum_\ell\ln|a_\ell|$: si risale da $x$ a $z_0$ invertendo gli strati **dall'ultimo al primo**, $z\leftarrow(z-b_\ell)/a_\ell$, e a ogni strato si somma $\ln|a_\ell|$ al log-determinante. La funzione `log_normal` è già scritta.
+
+Premi *Esegui* per vedere i valori di $x=0$ con uno e con due strati, e *Verifica* per i test. Respingono le soluzioni che dimenticano il termine del determinante, che ne sbagliano il segno, che invertono gli strati nell'ordine sbagliato o che dimenticano il valore assoluto (strato con $a<0$).
+
+</CodeExercise>
+
+</ExerciseGroup>

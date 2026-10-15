@@ -1,0 +1,262 @@
+## Intuition
+
+So far we have seen three ways of learning to generate data. The VAE (lesson 8.1) maximizes a *lower bound* on the likelihood, the ELBO, and not the likelihood itself. The GAN (lesson 8.2) does not even have a density: it can produce samples, but it cannot say how probable a data point is. Diffusion (lesson 8.3) also optimizes a bound. There is a family of models that computes the likelihood **exactly**: **normalizing flows**.
+
+The idea is a deformation of space. You start from a simple variable $\mathbf{z}$, drawn from a standard Gaussian, and apply an **invertible** transformation $f$ that carries it into the data variable, $\mathbf{x}=f(\mathbf{z})$. Think of the rubber sheet of lesson 1.4 (space that bends): probability is like a layer of sand on the sheet. If $f$ stretches the sheet at some point, the same sand is spread over more area and the density drops; if it squeezes the sheet, the sand piles up and the density rises. Because $f$ is invertible, from a data point $\mathbf{x}$ you can go back to $\mathbf{z}=f^{-1}(\mathbf{x})$, and the density of $\mathbf{x}$ is the density of $\mathbf{z}$ corrected by a **stretching factor**. In lesson 0.5 we saw that the natural objective is the likelihood; here it is computed with no approximation.
+
+The price is that $f$ must be invertible and that the stretching factor must be cheap to compute. That is why flows are made of many simple layers, each with an easy stretching factor (coupling layers, rotations), which are composed.
+
+**Flow matching** takes a different road. Instead of building an invertible network, it learns a **velocity field** $\mathbf{v}(\mathbf{x},t)$: an arrow at every point and at every instant. Noise points, left to drift along the arrows from $t=0$ to $t=1$, land on the data. Training is a plain regression, with no determinants and nothing to invert; sampling is the integration of an ordinary differential equation (ODE) in $N$ steps, and a small $N$ means a low cost.
+
+In the preview at the top of the page move $t$ from 0 to 1: the arrows are the field $\mathbf{v}(\mathbf{x},t)$ and the points follow it from the Gaussian (at $t=0$) to the eight circles of the ring (at $t=1$). An honest caveat, as in lesson 8.3: in real models the field is a trained network that *approximates* an ideal function. In the lab the data is a mixture of Gaussians, so the ideal field has a closed form and we use it in place of a network. The lab therefore shows the mechanism, not the errors of a network.
+
+<Callout type="notation">
+
+- $\mathbf{z}$ is the **base variable**, with density $p_z(\mathbf{z})=\mathcal{N}(\mathbf{0},\mathbf{I})$; $\mathbf{x}$ is the data, with density $p_x(\mathbf{x})$. As in lesson 8.1 we use $\mathbf{z}$ and $\mathbf{x}$, but here $\mathbf{z}$ has **the same dimension $D$ as $\mathbf{x}$** (an invertible map cannot compress): it is not a small latent.
+- $f$ is the invertible map, with inverse $f^{-1}$ (the "normalizing" direction, from data to noise). If $f=f_L\circ\cdots\circ f_1$ has $L$ layers, $\mathbf{z}_0=\mathbf{z}$, $\mathbf{z}_\ell=f_\ell(\mathbf{z}_{\ell-1})$ and $\mathbf{z}_L=\mathbf{x}$.
+- $\mathbf{J}_f(\mathbf{z})=\partial f/\partial\mathbf{z}$ is the $D\times D$ **Jacobian** matrix (partial derivatives as in lesson 0.4); $\ln|\det\mathbf{J}|$ is the **log-determinant**.
+- In coupling layers $\mathbf{s}(\cdot)$ is the (log) scale function and $\mathbf{m}(\cdot)$ the shift function. The RealNVP paper calls the shift $t$: here it is $\mathbf{m}$, because $t$ is time. $\odot$ is the elementwise product (lesson 8.1).
+- In flow matching we follow Lipman et al. (2023): $\mathbf{x}_0\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ is the **noise**, $\mathbf{x}_1$ is the **data**, $t\in[0,1]$ and $\mathbf{x}_t=(1-t)\,\mathbf{x}_0+t\,\mathbf{x}_1$. **Careful: the direction of time is the opposite of lesson 8.3**, where $t=0$ is the data and $\mathbf{x}_0$ is the clean data point.
+- $\mathbf{v}(\mathbf{x},t)$ is the ideal velocity field (the target), $\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x},t)$ the network's, with parameters $\boldsymbol{\theta}$; $\mathcal{L}$ is the loss. $N$ is the number of Euler steps, $h=1/N$ their length, and NFE the number of network calls, as in lesson 8.3. $\sigma_{\mathrm{d}}$ is the standard deviation of the Gaussian components of the data (as in 8.3).
+
+</Callout>
+
+## Formalization
+
+### Change of variables in one dimension
+
+Let $z\sim\mathcal{N}(0,1)$ and $x=f(z)$ with $f$ increasing and differentiable. The density of $x$ is
+
+$$
+p_x(x)=p_z\big(f^{-1}(x)\big)\,\Big|\frac{d f^{-1}}{dx}\Big|=\frac{p_z(z)}{|f'(z)|},\qquad z=f^{-1}(x)
+$$
+
+The term $|f'(z)|$ is the stretching factor: if $f'>1$ the line gets longer and the density drops, if $f'<1$ it gets shorter and the density rises. Step 1 of the derivation proves it. Take $x=az+b$: then $f'(z)=a$ and $z=(x-b)/a$, so
+
+$$
+p_x(x)=\frac{1}{|a|}\,p_z\Big(\frac{x-b}{a}\Big)
+$$
+
+which is the Gaussian $\mathcal{N}(b,a^2)$. With $a=2$, $b=0$ and $x=0$ (the first guided example of the lab) we get $z=0$, $p_z(0)=0.3989$ and $p_x(0)=0.3989/2=0.1995$. In logarithms the two terms add up:
+
+$$
+\ln p_x(0)=\underbrace{\ln p_z(0)}_{-0.919}\;\underbrace{-\ln 2}_{-0.693}=-1.612
+$$
+
+The first term says how probable $z$ is in the base, the second how much it was stretched.
+
+### More dimensions: the Jacobian determinant
+
+In $D$ dimensions the stretching factor is the factor by which $f$ multiplies **volumes**, and that is the absolute value of the determinant of the Jacobian:
+
+$$
+p_x(\mathbf{x})=p_z\big(f^{-1}(\mathbf{x})\big)\,\big|\det\mathbf{J}_{f^{-1}}(\mathbf{x})\big|=\frac{p_z(\mathbf{z})}{\big|\det\mathbf{J}_f(\mathbf{z})\big|},\qquad \ln p_x(\mathbf{x})=\ln p_z(\mathbf{z})-\ln\big|\det\mathbf{J}_f(\mathbf{z})\big|
+$$
+
+The minus sign in the last formula matters: if $f$ expands volumes ($\ln|\det|>0$) the density goes down. For a linear map $f(\mathbf{z})=\mathbf{A}\mathbf{z}$ the Jacobian is $\mathbf{A}$ and $|\det\mathbf{A}|$ is the area scale factor (lesson 0.1). A rotation has $|\det|=1$: it does not change volumes.
+
+### Composing layers
+
+A flow is a composition $f=f_L\circ\cdots\circ f_1$. By the chain rule (lesson 0.3) the Jacobian of the composition is the product of the Jacobians, and the determinant of a product is the product of the determinants (lesson 0.1): **log-determinants add up**.
+
+$$
+\ln p_x(\mathbf{x})=\ln p_z(\mathbf{z}_0)-\sum_{\ell=1}^{L}\ln\big|\det\mathbf{J}_{f_\ell}(\mathbf{z}_{\ell-1})\big|
+$$
+
+Training is maximum likelihood: given $M$ examples $\mathbf{x}^{(1)},\dots,\mathbf{x}^{(M)}$ we minimize the average negative log-likelihood, with the parameters $\boldsymbol{\theta}$ inside $f$,
+
+$$
+\mathcal{L}(\boldsymbol{\theta})=-\frac{1}{M}\sum_{i=1}^{M}\ln p_x\big(\mathbf{x}^{(i)}\big)
+$$
+
+exactly (no lower bound, unlike the ELBO of lesson 8.1) and with a gradient descent step as in lessons 2.2 and 2.3. To evaluate it you need $f^{-1}$ (to get back to $\mathbf{z}$) and the log-determinant; to generate you need $f$.
+
+### The cost of the determinant and coupling layers
+
+For a generic $D\times D$ matrix the determinant costs on the order of $D^3$ operations: for an image ($D$ in the thousands or more) that is prohibitive, and in training it has to be computed for every example. The fix is to choose layers whose Jacobian is **triangular**: the determinant of a triangular matrix is the product of its diagonal, a cost linear in $D$. NICE (Dinh, Krueger and Bengio, 2015) and RealNVP (Dinh, Sohl-Dickstein and Bengio, 2017) do it with the **affine coupling layer**. The input is split into two halves, $\mathbf{x}=(\mathbf{x}_a,\mathbf{x}_b)$ (in 2D, the two coordinates), and only the second is transformed, conditioned on the first:
+
+$$
+\mathbf{y}_a=\mathbf{x}_a,\qquad \mathbf{y}_b=\mathbf{x}_b\odot\exp\big(\mathbf{s}(\mathbf{x}_a)\big)+\mathbf{m}(\mathbf{x}_a)
+$$
+
+The functions $\mathbf{s}$ and $\mathbf{m}$ can be **arbitrary networks**, even very deep ones: they do not need to be invertible. The Jacobian is block triangular,
+
+$$
+\mathbf{J}=\begin{pmatrix}\mathbf{I} & \mathbf{0}\\ \partial\mathbf{y}_b/\partial\mathbf{x}_a & \operatorname{diag}\big(\exp\mathbf{s}(\mathbf{x}_a)\big)\end{pmatrix}\quad\Longrightarrow\quad \ln|\det\mathbf{J}|=\sum_j s_j(\mathbf{x}_a)
+$$
+
+The lower-left block, with the derivatives of $\mathbf{m}$ and $\mathbf{s}$, does not enter the determinant: that is where the saving comes from. Inversion is just as easy, **without inverting $\mathbf{s}$ and $\mathbf{m}$**: $\mathbf{x}_a=\mathbf{y}_a$ and $\mathbf{x}_b=\big(\mathbf{y}_b-\mathbf{m}(\mathbf{y}_a)\big)\odot\exp\big(-\mathbf{s}(\mathbf{y}_a)\big)$ (step 3). Since the layer leaves the first half unchanged, one alternates layers that transform different halves, or mixes the coordinates with a permutation or a rotation, which has zero log-determinant. Glow (Kingma and Dhariwal, 2018) replaces the fixed permutations with learned invertible $1\times1$ convolutions.
+
+The lab, *Medium* scenario, builds a 2D flow of three layers: a coupling with $s(c)=a_1\tanh c$ and $m(c)=b_1\sin c$ (the parameter $a_1$ is the amplitude of the scale, $b_1$ that of the shift), a rotation by an angle $\varphi$ and a second coupling with $a_3$ and $b_3$. The functions are hand-picked, in place of a network, so that the structure is visible. In 2D the first coordinate conditions the second, and $\ln|\det\mathbf{J}|=s(x_1)$.
+
+Worked example, with point 1 of the lab, $\mathbf{z}=(1.403,\ 0.722)$, and $a_1=0.5$: the first layer leaves $z_1=1.403$ alone and has $\ln|\det\mathbf{J}_1|=0.5\tanh(1.403)=0.443$. With $b_1=1.2$ the second coordinate becomes $0.722\cdot e^{0.443}+1.2\sin(1.403)\approx 2.308$. Everything else being equal, the density drops by $0.443$ in logarithm (the areas around the point have grown by a factor $e^{0.443}=1.56$).
+
+### Continuous flows
+
+One can take the limit of infinitely many infinitely thin layers: the transformation becomes the motion of a point along a velocity field, $\dfrac{d\mathbf{x}}{dt}=\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x},t)$, and $f$ is the effect of integrating this ODE from $t=0$ to $t=1$. Chen et al. (2018) introduce *neural ODEs* and this continuous flow (*continuous normalizing flow*). The log-determinant becomes a trace, through the **instantaneous change of variables formula**:
+
+$$
+\frac{d}{dt}\ln p_t\big(\mathbf{x}(t)\big)=-\operatorname{tr}\Big(\frac{\partial\mathbf{v}}{\partial\mathbf{x}}\Big)
+$$
+
+(step 4 derives it from the continuity equation). A triangular structure is no longer needed: $\mathbf{v}_{\boldsymbol{\theta}}$ is any network; but one pays for the numerical integration of the ODE at every training step, trace included. Flow matching removes this cost too.
+
+### Flow matching
+
+One fixes a **path** of distributions $p_t$ going from noise $p_0=\mathcal{N}(\mathbf{0},\mathbf{I})$ to data $p_1$. A velocity field $\mathbf{v}(\mathbf{x},t)$ *generates* the path if its trajectories carry $p_0$ into $p_t$; the condition is the continuity equation $\partial_t p_t=-\nabla\cdot(p_t\,\mathbf{v})$, which says that probability is neither created nor destroyed. If we knew $\mathbf{v}$ the regression $\mathbb{E}\|\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)-\mathbf{v}(\mathbf{x}_t,t)\|^2$ would be enough, but $\mathbf{v}$ is not known.
+
+Lipman et al. (2023) observe that the path can be built from simple **conditional paths**, one for each (noise, data) pair. For the linear path (the one of the *rectified flow* of Liu, Gong and Liu, 2023):
+
+$$
+\mathbf{x}_t=(1-t)\,\mathbf{x}_0+t\,\mathbf{x}_1,\qquad \frac{d\mathbf{x}_t}{dt}=\mathbf{x}_1-\mathbf{x}_0
+$$
+
+The conditional velocity is constant: a straight line traveled at uniform speed (at $t=0.25$, with $\mathbf{x}_0=(-1,2)$ and $\mathbf{x}_1=(3,0)$, you are at $(0,\ 1.5)$ with velocity $(4,\ -2)$). The **conditional flow matching** loss is a regression:
+
+$$
+\mathcal{L}_{\mathrm{CFM}}(\boldsymbol{\theta})=\mathbb{E}_{t,\,\mathbf{x}_0,\,\mathbf{x}_1}\Big[\big\|\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)-(\mathbf{x}_1-\mathbf{x}_0)\big\|^2\Big],\qquad t\sim\text{uniform on }[0,1]
+$$
+
+One training step: take a data point $\mathbf{x}_1$, a noise $\mathbf{x}_0$ and a time $t$; build $\mathbf{x}_t$; the network must predict the difference $\mathbf{x}_1-\mathbf{x}_0$. No determinants, no ODE to integrate, no inversion.
+
+Why does the network, which only sees $\mathbf{x}_t$, not simply learn to predict one of the lines? Because many lines pass through the same $\mathbf{x}_t$ (many pairs correspond to the same point at the same time), and with the squared error the minimizer is the **conditional mean** (step 5):
+
+$$
+\mathbf{v}(\mathbf{x},t)=\mathbb{E}\big[\mathbf{x}_1-\mathbf{x}_0\ \big|\ \mathbf{x}_t=\mathbf{x}\big]
+$$
+
+This is the **marginal** field. Lipman et al. prove that the conditional and the marginal losses have the same gradients with respect to $\boldsymbol{\theta}$. The lines are straight; the marginal field, an average of lines that cross, is not, and the trajectories of the ODE $d\mathbf{x}/dt=\mathbf{v}(\mathbf{x},t)$ **bend** where the data is ambiguous.
+
+**Sampling** means integrating the ODE from $t=0$ to $t=1$ starting from $\mathbf{x}_0\sim\mathcal{N}(\mathbf{0},\mathbf{I})$. With $N$ Euler steps, $h=1/N$ and $t_k=k\,h$:
+
+$$
+\mathbf{x}_{k+1}=\mathbf{x}_k+h\,\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_k,t_k),\qquad k=0,\dots,N-1
+$$
+
+This takes $N$ network calls (NFE $=N$). If the paths were straight lines a single step would be exact: that is why one looks for *straight* paths, and the rectified flow of Liu et al. straightens them by repeating the training (*reflow*) on the generated samples. In the lab, *Hard* scenario, you can see what happens with a small $N$.
+
+**The link with diffusion** (lesson 8.3). DDIM with $\sigma=0$ is also an ODE: the points drift along smooth trajectories from noise to data. Lipman et al. show that the Gaussian paths of diffusion are a particular case of the family of their conditional paths, and that using flow matching *with* diffusion paths is a more stable way of training them. The linear path is the simplest choice. What changes is the path (there $\mathbf{x}_t=\sqrt{\bar\alpha_t}\,\mathbf{x}_0+\sqrt{1-\bar\alpha_t}\,\boldsymbol{\varepsilon}$, with a noise curve given by the schedule), the target (the velocity instead of the noise) and the direction of time. Recent image generators use this formulation: Stable Diffusion 3 (Esser et al., 2024) is trained with rectified flow.
+
+### The mixture field of the lab
+
+In the lab the data is a mixture of $K$ equally weighted Gaussians, $\mathbf{x}_1\sim\frac1K\sum_k\mathcal{N}(\mathbf{m}_k,\sigma_{\mathrm{d}}^2\mathbf{I})$ (the same presets as lesson 8.3). With $v_t=(1-t)^2+t^2\sigma_{\mathrm{d}}^2$ the marginal field has the closed form
+
+$$
+\mathbf{v}(\mathbf{x},t)=\sum_{k=1}^{K}r_k(\mathbf{x},t)\Big[\mathbf{m}_k+\frac{t\,\sigma_{\mathrm{d}}^2-(1-t)}{v_t}\,\big(\mathbf{x}-t\,\mathbf{m}_k\big)\Big],\qquad r_k(\mathbf{x},t)\propto\exp\Big(-\frac{\|\mathbf{x}-t\,\mathbf{m}_k\|^2}{2v_t}\Big)
+$$
+
+with $\sum_k r_k=1$ (step 6 derives it). Two checks: at $t=0$ it is $\mathbf{v}(\mathbf{x},0)=\bar{\mathbf{m}}-\mathbf{x}$, with $\bar{\mathbf{m}}$ the mean of the centers (for the ring it is the origin, so $-\mathbf{x}$); at $t=1$ it is $\mathbf{v}(\mathbf{x},1)=\mathbf{x}$ for every $\mathbf{x}$.
+
+Worked example in one dimension: two components with $m=\pm1$, $\sigma_{\mathrm{d}}=0.1$, $t=0.5$, $x=0.3$. We have $v_t=0.25+0.25\cdot0.01=0.2525$ and $\frac{t\sigma_{\mathrm{d}}^2-(1-t)}{v_t}=-1.960$. The weights are $r_{+}=0.766$ and $r_{-}=0.234$ (the point is closer to $0.5\cdot(+1)$ than to $0.5\cdot(-1)$). The contributions are $1+(-1.960)(0.3-0.5)=1.392$ for $m=+1$ and $-1+(-1.960)(0.3+0.5)=-2.568$ for $m=-1$. Hence $v(0.3,\,0.5)=0.766\cdot1.392+0.234\cdot(-2.568)=0.467$. All the digits are recomputed in the lab's tests.
+
+<Callout type="mistake">
+
+**Forgetting the determinant term, or getting its sign wrong.** The likelihood of a flow is not $p_z(f^{-1}(\mathbf{x}))$: the stretching factor is missing. With $x=2z$ and $x=0$, $p_z(0)=0.399$ alone would be twice the right value $0.199$ (and it would not integrate to 1). When you go from $f$ to $f^{-1}$ the log-determinant **changes sign**: $\ln p_x(\mathbf{x})=\ln p_z(\mathbf{z})-\ln|\det\mathbf{J}_f(\mathbf{z})|=\ln p_z(\mathbf{z})+\ln|\det\mathbf{J}_{f^{-1}}(\mathbf{x})|$. Another frequent error, for coupling layers, is to transform the conditioning half as well: then $\mathbf{s}$ and $\mathbf{m}$ can no longer be computed at inversion time and the Jacobian is no longer triangular.
+
+</Callout>
+
+## Derivation
+
+We prove the change of variables, the log-determinant of the coupling layer and its inverse, the instantaneous change of variables, and the results on flow matching.
+
+### Step 1: the change of variables
+
+In one dimension, with $f$ increasing, $x\le x_*$ is equivalent to $z\le f^{-1}(x_*)$, so the cumulative distribution functions coincide, $F_x(x)=F_z\big(f^{-1}(x)\big)$. Differentiating and using the chain rule,
+
+$$
+p_x(x)=\frac{d}{dx}F_z\big(f^{-1}(x)\big)=p_z\big(f^{-1}(x)\big)\,\frac{d f^{-1}}{dx}=\frac{p_z(z)}{f'(z)}
+$$
+
+(with $f$ decreasing the inequalities swap and the absolute value appears). In more dimensions the same idea goes through the change of variables formula for integrals: for a set $A$, $P(\mathbf{x}\in f(A))=P(\mathbf{z}\in A)$, and the volume of $f(A)$ is $\int_A|\det\mathbf{J}_f|\,d\mathbf{z}$; requiring probability to be conserved, the density is divided by $|\det\mathbf{J}_f|$. Check with numbers: for $x=az+b$ with $a=2$, $b=1$, at the point $x=3$ we have $z=1$ and $p_x(3)=\phi(1)/2=0.2420/2=0.1210$; this is the value of the Gaussian $\mathcal{N}(1,4)$ at $3$, $\frac{1}{2\sqrt{2\pi}}e^{-(3-1)^2/8}=0.1210$.
+
+### Step 2: the log-determinant of a coupling layer
+
+For $\mathbf{y}_a=\mathbf{x}_a$ and $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}(\mathbf{x}_a)}+\mathbf{m}(\mathbf{x}_a)$ the derivatives are: $\partial\mathbf{y}_a/\partial\mathbf{x}_a=\mathbf{I}$, $\partial\mathbf{y}_a/\partial\mathbf{x}_b=\mathbf{0}$ (the first half does not depend on the second), $\partial\mathbf{y}_b/\partial\mathbf{x}_b=\operatorname{diag}(e^{\mathbf{s}(\mathbf{x}_a)})$ (each component of $\mathbf{y}_b$ depends only on the corresponding one of $\mathbf{x}_b$) and $\partial\mathbf{y}_b/\partial\mathbf{x}_a$, a full block that contains the derivatives of the networks. The matrix is block lower triangular. The determinant of a block triangular matrix is the product of the determinants of the diagonal blocks:
+
+$$
+\det\mathbf{J}=\det\mathbf{I}\cdot\det\operatorname{diag}\big(e^{s_1},\dots,e^{s_d}\big)=\prod_{j=1}^{d}e^{s_j(\mathbf{x}_a)}=\exp\Big(\sum_j s_j(\mathbf{x}_a)\Big)
+$$
+
+The determinant is positive, so $\ln|\det\mathbf{J}|=\sum_j s_j(\mathbf{x}_a)$. Example with numbers: $\mathbf{x}_a=(1,-2)$, $\mathbf{x}_b=(0.5,3)$, $\mathbf{s}(\mathbf{x}_a)=(0.2\,x_{a1},\,-0.5\,x_{a2})=(0.2,\ 1)$: the log-determinant is $0.2+1=1.2$, whatever $\mathbf{m}$ is.
+
+### Step 3: the inverse of a coupling layer
+
+Given $\mathbf{y}=(\mathbf{y}_a,\mathbf{y}_b)$, the first half is already $\mathbf{x}_a=\mathbf{y}_a$. Therefore $\mathbf{s}(\mathbf{x}_a)=\mathbf{s}(\mathbf{y}_a)$ and $\mathbf{m}(\mathbf{x}_a)=\mathbf{m}(\mathbf{y}_a)$ can be **computed** from the outputs; then it is enough to solve $\mathbf{y}_b=\mathbf{x}_b\odot e^{\mathbf{s}}+\mathbf{m}$ for $\mathbf{x}_b$:
+
+$$
+\mathbf{x}_b=\big(\mathbf{y}_b-\mathbf{m}(\mathbf{y}_a)\big)\odot e^{-\mathbf{s}(\mathbf{y}_a)}
+$$
+
+No inversion of $\mathbf{s}$ or $\mathbf{m}$. The Jacobian of the inverse map is the inverse of the forward Jacobian, with determinant $1/\det\mathbf{J}$, so its log-determinant is $-\sum_j s_j(\mathbf{y}_a)$. With the numbers of step 2, $\mathbf{y}_b=(0.5e^{0.2}+m_1,\ 3e+m_2)$ and the inverse recovers $\mathbf{x}_b$. In one coordinate, with $s(x_a)=x_a/2$, $m(x_a)=x_a^2$, $x_a=2$, $x_b=3$: $y_b=3e^{1}+4=12.155$ and $(12.155-4)\,e^{-1}=3$.
+
+### Step 4: the instantaneous change of variables
+
+Let $p_t$ be the density of $\mathbf{x}(t)$ along the ODE $\dot{\mathbf{x}}=\mathbf{v}(\mathbf{x},t)$. The continuity equation is $\partial_t p_t=-\nabla\cdot(p_t\mathbf{v})=-p_t\,\nabla\cdot\mathbf{v}-\mathbf{v}\cdot\nabla p_t$. The derivative of the density *along the trajectory* is, by the chain rule,
+
+$$
+\frac{d}{dt}\,p_t\big(\mathbf{x}(t)\big)=\partial_t p_t+\mathbf{v}\cdot\nabla p_t=-p_t\,\nabla\cdot\mathbf{v}
+\quad\Longrightarrow\quad
+\frac{d}{dt}\ln p_t\big(\mathbf{x}(t)\big)=-\nabla\cdot\mathbf{v}=-\operatorname{tr}\Big(\frac{\partial\mathbf{v}}{\partial\mathbf{x}}\Big)
+$$
+
+The divergence is the trace of the Jacobian of $\mathbf{v}$. Integrating from $0$ to $1$ gives $\ln p_1(\mathbf{x}(1))=\ln p_0(\mathbf{x}(0))-\int_0^1\operatorname{tr}(\partial\mathbf{v}/\partial\mathbf{x})\,dt$: the continuous analogue of the sum of log-determinants, where each "layer" contributes $\operatorname{tr}\big(\partial\mathbf{v}/\partial\mathbf{x}\big)\,dt$. The lab numerically checks the continuity equation for the mixture field.
+
+### Step 5: from the conditional field to the marginal field
+
+Which function minimizes $\mathbb{E}\|\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x}_t,t)-(\mathbf{x}_1-\mathbf{x}_0)\|^2$? Writing $\mathbf{u}=\mathbf{x}_1-\mathbf{x}_0$ and $\mathbf{v}=\mathbb{E}[\mathbf{u}\mid\mathbf{x}_t]$ (at fixed $t$), split $\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{u}=(\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{v})+(\mathbf{v}-\mathbf{u})$. The cross term has zero mean, because $\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{v}$ depends only on $\mathbf{x}_t$ and $\mathbb{E}[\mathbf{v}-\mathbf{u}\mid\mathbf{x}_t]=\mathbf{0}$ (that is the definition of $\mathbf{v}$). What remains is
+
+$$
+\mathbb{E}\big\|\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{u}\big\|^2=\mathbb{E}\big\|\mathbf{v}_{\boldsymbol{\theta}}-\mathbf{v}\big\|^2+\mathbb{E}\big\|\mathbf{v}-\mathbf{u}\big\|^2
+$$
+
+The second term does not depend on $\boldsymbol{\theta}$, so $\mathcal{L}_{\mathrm{CFM}}$ has the same gradients as the regression on the marginal field, and the minimizer is $\mathbf{v}_{\boldsymbol{\theta}}=\mathbf{v}$: it is the same argument used in lesson 8.3 (step 5) for the noise. It remains to check that $\mathbf{v}$ really generates the path of the $\mathbf{x}_t$: if $\mathbf{v}=\mathbb{E}[\mathbf{u}\mid\mathbf{x}_t]$ then $p_t\,\mathbf{v}=\int p_t(\mathbf{x}\mid\mathbf{x}_0,\mathbf{x}_1)\,\mathbf{u}\,p(\mathbf{x}_0,\mathbf{x}_1)\,d\mathbf{x}_0\,d\mathbf{x}_1$, and each conditional path satisfies continuity with its velocity $\mathbf{u}$; summing (the divergence is linear) gives continuity for $p_t$ with $\mathbf{v}$. This is the "from conditional to marginal" argument of Lipman et al. (2023).
+
+### Step 6: the closed form for the mixture
+
+Fix component $k$: $\mathbf{x}_1\sim\mathcal{N}(\mathbf{m}_k,\sigma_{\mathrm{d}}^2\mathbf{I})$ and $\mathbf{x}_0\sim\mathcal{N}(\mathbf{0},\mathbf{I})$ are independent, so $\mathbf{x}_t=(1-t)\mathbf{x}_0+t\mathbf{x}_1\sim\mathcal{N}(t\,\mathbf{m}_k,\ v_t\mathbf{I})$ with $v_t=(1-t)^2+t^2\sigma_{\mathrm{d}}^2$. The pair $(\mathbf{x}_1-\mathbf{x}_0,\ \mathbf{x}_t)$ is jointly Gaussian; for each coordinate, the covariances with $x_t$ are $\operatorname{Cov}(x_1,x_t)=t\sigma_{\mathrm{d}}^2$ and $\operatorname{Cov}(x_0,x_t)=1-t$. The conditional mean of a Gaussian is $\mathbb{E}[a\mid b]=\mathbb{E}[a]+\frac{\operatorname{Cov}(a,b)}{\operatorname{Var}(b)}(b-\mathbb{E}[b])$, so
+
+$$
+\mathbb{E}\big[\mathbf{x}_1-\mathbf{x}_0\mid\mathbf{x}_t=\mathbf{x},\,k\big]=\mathbf{m}_k+\frac{t\,\sigma_{\mathrm{d}}^2-(1-t)}{v_t}\,\big(\mathbf{x}-t\,\mathbf{m}_k\big)
+$$
+
+By the law of total probability, $\mathbf{v}=\sum_k\Pr(k\mid\mathbf{x}_t=\mathbf{x})\,\mathbb{E}[\cdots\mid\mathbf{x},k]$, and by Bayes the probability of the component is proportional to $\frac1K\,\mathcal{N}(\mathbf{x};\,t\mathbf{m}_k,v_t\mathbf{I})\propto\exp\big(-\|\mathbf{x}-t\mathbf{m}_k\|^2/(2v_t)\big)$ (common factors cancel). That is the closed form. At $t=0$, $v_0=1$ and the coefficient is $-1$: $\mathbf{v}(\mathbf{x},0)=\sum_k r_k(\mathbf{m}_k-\mathbf{x})$ with $r_k=1/K$, that is $\bar{\mathbf{m}}-\mathbf{x}$. At $t=1$ the coefficient is $\sigma_{\mathrm{d}}^2/\sigma_{\mathrm{d}}^2=1$ and $\mathbf{m}_k+(\mathbf{x}-\mathbf{m}_k)=\mathbf{x}$. The lab compares this formula with a Monte Carlo estimate, weighting samples of $\mathbf{x}_1$ by the density of $\mathbf{x}_t$.
+
+### Step 7: one Euler step from $t=0$
+
+With $N=1$ we have $h=1$ and $\mathbf{x}_1^{\mathrm{Euler}}=\mathbf{x}_0+1\cdot\mathbf{v}(\mathbf{x}_0,0)=\mathbf{x}_0+(\bar{\mathbf{m}}-\mathbf{x}_0)=\bar{\mathbf{m}}$: **every** point goes to the mean of the data, whatever its starting point. It is the extreme limit of non-straight paths: the field at $t=0$ is the average of all possible directions, and a single jump gets everything wrong. With more steps the field updates, and the points split among the modes. An example with a single Gaussian as the target, $\mathcal{N}(2,\ 0.5^2)$, and $x_0=0.5$: the exact flow is $x(t)=2t+\sqrt{v_t}\,x_0$, which at $t=1$ gives $2+0.5\cdot0.5=2.25$. With $N=1$ we get $2$, with $N=2$ we get $2.1$ and with $N=4$ we get $2.17$: the error (0.25, 0.15, 0.08) goes down each time the steps double, but it does not vanish: the field is not constant along the path.
+
+<Callout type="insight">
+
+The stretching factor and the velocity field are the same idea seen in two ways. A discrete flow moves the density with a finite number of deformations and keeps track of how much it stretched ($\sum\ln|\det|$); a continuous flow does it with an ODE and keeps track with the trace $-\operatorname{tr}(\partial\mathbf{v}/\partial\mathbf{x})$. In the lab, *Medium* scenario, turn on the cell color: where the grid widens the color is red and the density drops, where it tightens it is blue and the density rises.
+
+</Callout>
+
+<Callout type="deep-dive" title="Why the marginal field need not be straight, even with straight lines">
+
+Two different pairs, $(\mathbf{x}_0,\mathbf{x}_1)$ and $(\mathbf{x}_0',\mathbf{x}_1')$, can pass through the same point at the same time, with different velocities $\mathbf{x}_1-\mathbf{x}_0\neq\mathbf{x}_1'-\mathbf{x}_0'$. A velocity field has to give **one** velocity at that point: the average of the two. A point that follows the field follows neither of the two lines, and curves. The trajectories of the ODE never cross (a field has a single direction per point), while the conditional lines do: the average "straightens out" the crossings. The rectified flow of Liu et al. uses this fact: the generated points and the noises that produced them form pairs whose lines no longer cross, and the training can be repeated on these pairs (*reflow*) to obtain a straighter field.
+
+</Callout>
+
+## When things go wrong
+
+The lab, *Hard* scenario, uses the ring of 8 Gaussians ($\sigma_{\mathrm{d}}=0.08$) and measures the share of points within $3\sigma_{\mathrm{d}}$ of a mode (a perfect sampler reaches about 99%, as in lesson 8.3). With 300 points always seeded the same way:
+
+**Few steps: the points end up between the modes.** With $N=1$ all points collapse onto the origin (mean radius $0$, share $0\%$); with $N=2$ the share is about 2%; with $N=4$ about 65%; with $N=8$ about 93%; with $N=32$ about 99%; with $N=100$ it stays at about 99%. The problem is the same as in lesson 8.3: the ideal field returns an average over several compatible modes, and a long jump drops the point in the middle. The comparison with diffusion (lesson 8.3: DDIM on the same ring 17%, 67%, 92%, 99% for 5, 10, 20, 50 steps) is only indicative: the samples and the path are different, and the ideal denoiser has different per-step costs. The motivation of the rectified flow of Liu et al. is exactly this: straighter paths allow fewer steps.
+
+**Beyond a few dozen steps you only pay.** From 32 to 100 steps the quality does not change noticeably, and the cost triples.
+
+**A network is not the ideal field.** The lab uses the exact formula; a trained network approximates the field and makes errors, especially where it has seen few examples, and the errors accumulate along the steps. For normalizing flows the limits are different: $f$ must be invertible and have the same number of dimensions as the data, and coupling-layer architectures are less flexible than a generic network; a very deep flow is expensive to train.
+
+<Callout type="mistake">
+
+**Mistaking the conditional path for the path of the model.** The dashed lines of the lab are the conditional paths, used only for training: they join a noise to a data point chosen *at random*. The model does not follow them. A point moving with the ODE follows the marginal field, and arrives wherever the field takes it, which is not necessarily the data point of its line. Another frequent error is forgetting the direction of time: in flow matching $t=0$ is the noise, in the diffusion of lesson 8.3 it is the data.
+
+</Callout>
+
+## Summary
+
+- A **normalizing flow** deforms a simple variable $\mathbf{z}$ with an invertible map $f$; the density of the data is $p_x(\mathbf{x})=p_z(\mathbf{z})\,/\,|\det\mathbf{J}_f(\mathbf{z})|$, that is $\ln p_x=\ln p_z-\ln|\det\mathbf{J}_f|$. Unlike the VAE (lesson 8.1) and the GAN (lesson 8.2), the likelihood is **exact**.
+- The log-determinants of the layers **add up**. A generic determinant costs about $D^3$: in **coupling layers** (NICE, RealNVP) the Jacobian is triangular and $\ln|\det\mathbf{J}|=\sum_j s_j(\mathbf{x}_a)$, with $\mathbf{s}$ and $\mathbf{m}$ arbitrary networks and an inverse that does not invert them. Glow adds invertible $1\times1$ convolutions.
+- A **continuous flow** (neural ODE, Chen et al.) integrates $d\mathbf{x}/dt=\mathbf{v}_{\boldsymbol{\theta}}(\mathbf{x},t)$ and keeps the books with $d\ln p/dt=-\operatorname{tr}(\partial\mathbf{v}/\partial\mathbf{x})$.
+- **Flow matching** (Lipman et al.) and **rectified flow** (Liu et al.) train $\mathbf{v}_{\boldsymbol{\theta}}$ with a regression on the conditional velocity $\mathbf{x}_1-\mathbf{x}_0$ of the linear path $\mathbf{x}_t=(1-t)\mathbf{x}_0+t\mathbf{x}_1$. The minimizer is the marginal field $\mathbb{E}[\mathbf{x}_1-\mathbf{x}_0\mid\mathbf{x}_t=\mathbf{x}]$, which for a mixture of Gaussians has a closed form.
+- Sampling uses $N$ Euler steps: $N=1$ sends every point to the mean of the data, a few dozen steps are enough for the ring of the lab. Here $t=0$ is the noise: the opposite direction of lesson 8.3, of which flow matching is a generalization (Stable Diffusion 3 uses rectified flow).

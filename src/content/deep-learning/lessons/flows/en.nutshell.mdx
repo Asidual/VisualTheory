@@ -1,0 +1,7 @@
+This lesson explains two ways of turning a simple cloud of points (a Gaussian bell) into a complicated one, the cloud of real data. In **normalizing flows** the transformation is a reversible deformation of space, like stretching a rubber sheet without tearing it: since you can always go back, you can also compute exactly how probable a data point is. In **flow matching** you instead learn a field of arrows that tells each point where to go, and you carry the points along the arrows, one step after another.
+
+<Example title="sand on a sheet">
+
+Spread a kilogram of sand evenly on an elastic sheet. If you stretch the sheet until its area doubles, the sand is still a kilogram, but each square centimeter holds half as much; where you squeeze it instead, the sand piles up. Knowing how you deformed the sheet, you can tell how much sand there is at every spot without counting grains. Now imagine a wind pushing the sand: an arrow at every spot, changing with time. Let it blow and the sand moves until it forms the heaps you wanted. The sheet is the flow, the wind is flow matching.
+
+</Example>

@@ -1,0 +1,7 @@
+A language model like the ones behind chat assistants learns in three stages. First it **reads** an enormous amount of text and practices guessing the little piece that comes next (the *token*): this is **pretraining**, and it costs almost all of the compute. Then it sees questions with well-written answers and learns to imitate them. Finally it is shown two answers to the same question, told which one is better, and so it learns to prefer the kind of answer people appreciate. There is also an expensive choice to make in advance: with a fixed compute budget, is it better to have a bigger model and less text, or a smaller model and more text? **Scaling laws** help decide.
+
+<Example title="the apprentice cook">
+
+A cook learns in three stages. First she reads a thousand cookbooks, trying to guess the ingredient that comes next in each recipe. Then an experienced chef shows her fifty successful dishes and she redoes them. Finally some tasters, faced with two versions of the same dish, tell her which they prefer. With a fixed budget she also has to choose how to spend it: a huge kitchen but few books read, or an ordinary kitchen and many books. Both extreme choices waste something, and that is exactly what scaling laws measure.
+
+</Example>

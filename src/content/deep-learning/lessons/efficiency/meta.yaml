@@ -1,0 +1,54 @@
+slug: efficiency
+level: advanced
+readingMinutes: 50
+oneLiner:
+  it: "Per usare un grande modello spendendo meno si ricorda il lavoro già fatto (KV cache), si scrivono i pesi con meno bit (quantizzazione), si adatta il modello con pochi parametri (LoRA) e si attiva solo una parte degli esperti (MoE)."
+  en: "To run a large model for less you remember work already done (KV cache), write the weights with fewer bits (quantization), adapt the model with few parameters (LoRA) and activate only some of the experts (MoE)."
+prerequisites: [transformer-block, multi-head-attention, sampling, vectors-matrices]
+knowledge:
+  it:
+    - "Il blocco Transformer: attenzione mascherata, MLP, conteggio dei parametri 12Ld² (lezione 7.4)"
+    - "Teste di attenzione e proiezioni Q, K, V (lezioni 7.1 e 7.2)"
+    - "Prodotto tra matrici e le sue dimensioni: (m × r)·(r × n) dà una matrice m × n"
+    - "Generazione un token alla volta (lezione 7.5)"
+  en:
+    - "The Transformer block: masked attention, MLP, the parameter count 12Ld² (lesson 7.4)"
+    - "Attention heads and the Q, K, V projections (lessons 7.1 and 7.2)"
+    - "Matrix products and their shapes: (m × r)·(r × n) gives an m × n matrix"
+    - "Generating one token at a time (lesson 7.5)"
+lab: efficiency
+videos:
+  - youtubeId: "PXWYUTMt-AU"
+    title: "LoRA: Low-Rank Adaptation of Large Language Models - Explained visually + PyTorch code from scratch"
+    channel: "Umar Jamil"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega LoRA con immagini: come funziona il fine-tuning, perché la matrice di aggiornamento ha rango basso, la scomposizione in due fattori e il conteggio dei parametri, poi il codice PyTorch da zero."
+      en: "Explains LoRA visually: how fine-tuning works, why the update matrix has low rank, the split into two factors and the parameter count, then the PyTorch code from scratch."
+  - youtubeId: "UiX8K-xBUpE"
+    title: "Mistral / Mixtral Explained: Sliding Window Attention, Sparse Mixture of Experts, Rolling Buffer"
+    channel: "Umar Jamil"
+    lang: en
+    start: 2024
+    why:
+      it: "Parte dal capitolo sulla KV cache con buffer circolare (dal minuto 33) e arriva al Sparse Mixture of Experts di Mixtral (dal minuto 57), il modello usato come esempio in questa lezione."
+      en: "Starts at the chapter on the KV cache with a rolling buffer (from minute 33) and reaches the Sparse Mixture of Experts of Mixtral (from minute 57), the model used as the example in this lesson."
+  - youtubeId: "0VdNflU08yA"
+    title: "Quantization explained with PyTorch - Post-Training Quantization, Quantization-Aware Training"
+    channel: "Umar Jamil"
+    lang: en
+    start: 0
+    why:
+      it: "Quantizzazione simmetrica e asimmetrica, intervallo di quantizzazione, granularità (per tensore, per canale), quantizzazione post-addestramento e consapevole dell'addestramento, con codice Python."
+      en: "Symmetric and asymmetric quantization, the quantization range, granularity (per tensor, per channel), post-training and quantization-aware training, with Python code."
+readings:
+  - title: "Hu et al., LoRA: Low-Rank Adaptation of Large Language Models (2021)"
+    url: "https://arxiv.org/abs/2106.09685"
+    kind: article
+  - title: "Fedus, Zoph, Shazeer, Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity (2021)"
+    url: "https://arxiv.org/abs/2101.03961"
+    kind: article
+  - title: "Dettmers et al., LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale (2022)"
+    url: "https://arxiv.org/abs/2208.07339"
+    kind: article
