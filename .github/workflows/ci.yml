@@ -21,6 +21,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The unit tests run every code exercise in CPython from `.venv` (see tests/helpers/python-driver.ts): it needs NumPy, like Pyodide.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m venv .venv && .venv/bin/pip install --quiet numpy==2.5.4
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run check
