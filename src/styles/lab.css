@@ -791,7 +791,9 @@
   font-size: 11px;
 }
 
-/* Generic legend shapes, combined with a color class: `lk-swatch-line lk-series-loss`, `lk-swatch-band lk-bar-default`. */
+/* Generic legend shapes, combined with a color class: `lk-swatch-line lk-series-loss`, `lk-swatch-bar lk-bar-default`.
+   Match the drawn opacity: `lk-swatch-bar` for solid bars (BarList, bar charts), `lk-swatch-hist` for Histogram bars,
+   `lk-swatch-band` only for translucent bands (Plot2D bands). */
 .lk-swatch-line {
   height: 0.1875rem;
   border-radius: 999px;
@@ -801,6 +803,16 @@
   height: 0;
   background: none;
   border-top: 2px dashed currentColor;
+}
+
+.lk-swatch-bar {
+  height: 0.875rem;
+  border-radius: 2px;
+}
+
+.lk-swatch-hist {
+  height: 0.875rem;
+  opacity: 0.55;
 }
 
 .lk-swatch-band {

@@ -1,0 +1,238 @@
+## Intuizione
+
+Una foto è una griglia di pixel, una frase è una fila di parole: in entrambi i casi esiste un ordine e ogni elemento ha un numero fisso di vicini. Una molecola no. Gli atomi non stanno in fila, un atomo di carbonio ha quattro legami e uno di idrogeno uno solo, e non esiste un «primo» atomo. Lo stesso vale per una rete di amicizie, per le città e le strade, per le pagine web e i link. Questi dati sono **grafi** (*graphs*): un insieme di **nodi** (*nodes*) e un insieme di **archi** (*edges*) che li collegano. Una rete neurale che li legge deve funzionare per qualunque numero di vicini, e non deve cambiare risposta se rinumeriamo i nodi.
+
+La soluzione è la stessa idea della convoluzione (lezione 4.1), tolta dalla griglia. Nella convoluzione ogni pixel combina i pixel del suo vicinato con pesi condivisi. Qui ogni nodo combina i vettori dei **suoi vicini nel grafo**, con la stessa regola per tutti i nodi. Un round di questo scambio è un **passaggio di messaggi** (*message passing*): ogni vicino manda un messaggio, il nodo li raccoglie con un'operazione che non dipende dall'ordine (somma, media, massimo) e aggiorna il proprio vettore. Con $k$ round un nodo ha ricevuto informazione da tutti i nodi entro $k$ archi di distanza: è il suo **campo recettivo** (*receptive field*), lo stesso concetto della lezione 4.2, ma misurato in archi invece che in pixel.
+
+Nell'anteprima in cima alla pagina il valore 1 parte dal nodo 0 del **club di karate di Zachary** (34 persone, 78 amicizie) e a ogni round ogni nodo fa la media di sé e dei vicini: muovi il cursore e guarda il colore diffondersi dai due capi del club verso il resto. Il resto della lezione risponde a quattro domande: quale formula usa una rete a grafo, perché è fatta così, che cosa succede se si impilano troppi strati e che cosa non può distinguere neppure in teoria.
+
+<Callout type="notation">
+
+- Il grafo ha $n$ nodi (come $n$ token in 7.1); i nodi si indicano con $i,j$ e nel laboratorio sono numerati da $0$ a $n-1$ (come in networkx). $\mathcal{N}(i)$ è l'insieme dei **vicini** di $i$ e $d_i=|\mathcal{N}(i)|$ il suo **grado** (*degree*).
+- $\mathbf{A}\in\{0,1\}^{n\times n}$ è la **matrice di adiacenza** (*adjacency matrix*): $A_{ij}=1$ se $i$ e $j$ sono collegati. Per grafi non orientati è simmetrica e ha diagonale nulla. **Attenzione:** in 7.1 $\mathbf{A}$ era la matrice dei pesi di attenzione; qui è l'adiacenza, e i pesi di attenzione tornano a chiamarsi $\alpha_{ij}$. $\mathbf{D}$ è la matrice diagonale dei gradi.
+- Come in 7.1, $\mathbf{X}\in\mathbb{R}^{n\times d}$ ha una **riga per nodo**: la riga $i$ è $\mathbf{x}_i^{\top}$. $\mathbf{H}^{(l)}\in\mathbb{R}^{n\times d_l}$ sono i vettori dei nodi dopo $l$ strati, con $\mathbf{H}^{(0)}=\mathbf{X}$; $\mathbf{h}_i^{(l)}$ è la riga $i$, scritta come vettore colonna. L'apice tra parentesi numera gli **strati**, come $\mathbf{W}^{(l)}$ in 1.3, e $L$ è il numero di strati.
+- $\mathbf{W}^{(l)}\in\mathbb{R}^{d_{l-1}\times d_l}$ porta lo strato $l-1$ nello strato $l$: si moltiplica a destra, $\mathbf{H}\mathbf{W}$, come in 7.1 (è la trasposta della convenzione a colonne di 1.3). $\sigma$ è l'attivazione di 1.2, $\boldsymbol{\theta}$ l'insieme di tutti i parametri, $\eta$ il learning rate, $\mathcal{L}$ la loss.
+- $\tilde{\mathbf{A}}=\mathbf{A}+\mathbf{I}$ è l'adiacenza con un **self-loop** (anello su sé stesso) per nodo, $\tilde d_i=d_i+1$ i suoi gradi, $\tilde{\mathbf{D}}$ la loro matrice diagonale e $\hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$ la matrice di propagazione di Kipf e Welling.
+- $k$ conta i **round** di passaggio di messaggi o la potenza $\hat{\mathbf{A}}^{k}$ (non è la dimensione di un kernel, come in 4.1). Softmax e entropia incrociata sono quelle di 2.1: $\mathbf{p}=\operatorname{softmax}(\mathbf{z})$ e $c$ è l'indice della classe vera.
+
+</Callout>
+
+## Formalizzazione
+
+### Il grafo come dato
+
+Un grafo non orientato è una coppia $G=(V,E)$. Lo descrivono tre oggetti: la matrice di adiacenza $\mathbf{A}$, la matrice dei gradi $\mathbf{D}=\operatorname{diag}(d_1,\dots,d_n)$ con $d_i=\sum_j A_{ij}$, e la matrice delle feature $\mathbf{X}$. Nel club di karate di Zachary (1977) i nodi sono i 34 soci, un arco è un'amicizia ($|E|=78$) e le feature mancano: nel laboratorio ogni nodo ha come feature il proprio indice in formato *one-hot* ($\mathbf{X}=\mathbf{I}$). Il club si divise in due gruppi dopo un conflitto tra l'istruttore («Mr. Hi», nodo 0) e un amministratore («Officer», nodo 33); le due fazioni hanno 17 soci ciascuna.
+
+I numeri dei nodi sono arbitrari. Se li rinumeriamo con una **matrice di permutazione** (*permutation matrix*) $\mathbf{P}$ (una matrice con un solo 1 in ogni riga e colonna, come in 7.1), lo stesso grafo ha adiacenza $\mathbf{P}\mathbf{A}\mathbf{P}^{\top}$ e feature $\mathbf{P}\mathbf{X}$. Una funzione che restituisce un vettore per ogni nodo, $F(\mathbf{A},\mathbf{X})\in\mathbb{R}^{n\times d'}$, deve essere **equivariante** (*equivariant*); una funzione che restituisce un solo vettore per tutto il grafo deve essere **invariante** (*invariant*):
+
+$$
+F(\mathbf{P}\mathbf{A}\mathbf{P}^{\top},\mathbf{P}\mathbf{X})=\mathbf{P}\,F(\mathbf{A},\mathbf{X}),\qquad f(\mathbf{P}\mathbf{A}\mathbf{P}^{\top},\mathbf{P}\mathbf{X})=f(\mathbf{A},\mathbf{X})
+$$
+
+Nel primo caso rinumerare l'ingresso rinumera l'uscita allo stesso modo; nel secondo l'uscita non si muove. È la stessa proprietà che la self-attention ha rispetto ai token (lezione 7.1), e vale la pena di richiederla per costruzione.
+
+### Il passaggio di messaggi
+
+Il quadro generale è quello di Gilmer e colleghi (2017). Uno strato calcola, per ogni nodo $i$, prima un **messaggio** aggregato dai vicini e poi un **aggiornamento**:
+
+$$
+\mathbf{m}_i^{(l)}=\bigoplus_{j\in\mathcal{N}(i)}\psi^{(l)}\!\left(\mathbf{h}_i^{(l-1)},\mathbf{h}_j^{(l-1)}\right),\qquad
+\mathbf{h}_i^{(l)}=\phi^{(l)}\!\left(\mathbf{h}_i^{(l-1)},\mathbf{m}_i^{(l)}\right)
+$$
+
+Qui $\psi$ costruisce il messaggio che $j$ manda a $i$, $\phi$ è l'aggiornamento (di solito una piccola rete con parametri $\boldsymbol{\theta}$ condivisi da tutti i nodi) e $\bigoplus$ è un'**aggregazione** che non dipende dall'ordine in cui arrivano i messaggi: **somma**, **media** o **massimo**. È proprio questa scelta a rendere lo strato equivariante (passo 2 della derivazione). Per includere anche il nodo stesso si aggiunge un self-loop: l'insieme dei messaggi è $\mathcal{N}(i)\cup\{i\}$. Nel laboratorio facile $\psi(\mathbf{h}_i,\mathbf{h}_j)=\mathbf{h}_j$, $\phi$ copia il messaggio e l'aggregazione si sceglie fra somma, media e massimo.
+
+Dopo $L$ strati, $\mathbf{h}_i^{(L)}$ dipende solo dai nodi entro $L$ archi da $i$. Nel club di karate, per il nodo 33 questi campi recettivi hanno $1,\,18,\,24,\,33,\,34$ nodi per $k=0,\dots,4$ round. Il nodo 11, che ha un solo amico (il nodo 0), ne ha $1,\,2,\,17,\,26,\,34$: lo strato 1 lo fa «sentire» solo il nodo 0, lo strato 2 tutti i vicini di 0.
+
+### GCN: la matrice $\hat{\mathbf{A}}$
+
+La **rete convoluzionale su grafi** (*graph convolutional network*, GCN) di Kipf e Welling (2017) è il caso con somma pesata e un'unica matrice di pesi per strato:
+
+$$
+\mathbf{H}^{(l)}=\sigma\!\left(\hat{\mathbf{A}}\,\mathbf{H}^{(l-1)}\,\mathbf{W}^{(l)}\right),\qquad \hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}\,(\mathbf{A}+\mathbf{I})\,\tilde{\mathbf{D}}^{-1/2}
+$$
+
+Elemento per elemento, $\hat A_{ij}=1/\sqrt{\tilde d_i\tilde d_j}$ se $j=i$ oppure $j\in\mathcal{N}(i)$, e $0$ altrove. Per un nodo, con vettori colonna:
+
+$$
+\mathbf{h}_i^{(l)}=\sigma\!\left(\sum_{j\in\mathcal{N}(i)\cup\{i\}}\frac{1}{\sqrt{\tilde d_i\,\tilde d_j}}\;\mathbf{W}^{(l)\top}\mathbf{h}_j^{(l-1)}\right)
+$$
+
+Un esempio con i numeri: un grafo a cammino di 3 nodi, $1-2-3$. I gradi con il self-loop sono $\tilde d=(2,3,2)$ e
+
+$$
+\hat{\mathbf{A}}=\begin{pmatrix}
+\tfrac{1}{2} & \tfrac{1}{\sqrt{6}} & 0\\[2pt]
+\tfrac{1}{\sqrt{6}} & \tfrac{1}{3} & \tfrac{1}{\sqrt{6}}\\[2pt]
+0 & \tfrac{1}{\sqrt{6}} & \tfrac{1}{2}
+\end{pmatrix}\approx\begin{pmatrix}0.500&0.408&0\\0.408&0.333&0.408\\0&0.408&0.500\end{pmatrix}
+$$
+
+Se i tre nodi hanno la feature scalare $\mathbf{x}=(1,2,3)^{\top}$, un passaggio di $\hat{\mathbf{A}}$ dà $\hat{\mathbf{A}}\mathbf{x}\approx(1.316,\ 2.300,\ 2.316)^{\top}$: per esempio il nodo 1 diventa $0.5\cdot 1+0.408\cdot 2\approx 1.316$. Il nodo 2, che sta in mezzo, resta vicino a 2; gli estremi si avvicinano al centro.
+
+<Callout type="mistake">
+
+**$\hat{\mathbf{A}}$ non è una media.** Le sue righe non sommano a 1: nell'esempio la riga centrale somma $0.408+0.333+0.408\approx 1.150$. La matrice che fa una vera media dei vicini (e di sé stesso) è $\tilde{\mathbf{D}}^{-1}\tilde{\mathbf{A}}$, le cui righe sommano a 1: sul cammino di 3 nodi dà $\tfrac12,\tfrac12,0$ nella prima riga e $\tfrac13,\tfrac13,\tfrac13$ nella seconda. Con la normalizzazione simmetrica un vicino di grado alto pesa meno, perché $1/\sqrt{\tilde d_i\tilde d_j}$ cala con $\tilde d_j$. Dimenticare i self-loop, normalizzare per riga o non simmetrizzare gli archi sono errori che l'esercizio di codice mette alla prova (insieme all'ordine dei prodotti).
+
+</Callout>
+
+Il numero di parametri di uno strato è quello di $\mathbf{W}^{(l)}$, cioè $d_{l-1}\cdot d_l$ (più un bias, se c'è): **non dipende da $n$**, né dal numero di archi. Kipf e Welling usano due strati con 16 unità nascoste; sul grafo di citazioni Cora (2 708 nodi, 5 429 archi, 1 433 feature per nodo, 7 classi, Tabella 1 dell'articolo) le matrici sono $1433\times 16$ e $16\times 7$, cioè $22\,928+112=23\,040$ pesi (contando solo le matrici $\mathbf{W}$, senza bias). Lo stesso modello si potrebbe applicare a un grafo con un milione di nodi senza aggiungere un solo parametro.
+
+Per classificare i nodi si impilano due strati e si finisce con una softmax per nodo:
+
+$$
+\mathbf{Z}=\operatorname{softmax}\!\left(\hat{\mathbf{A}}\,\sigma\!\left(\hat{\mathbf{A}}\,\mathbf{X}\,\mathbf{W}^{(1)}\right)\mathbf{W}^{(2)}\right),\qquad
+\mathcal{L}=-\frac{1}{|\mathcal{V}_{\text{lab}}|}\sum_{i\in\mathcal{V}_{\text{lab}}}\ln Z_{i,c_i}
+$$
+
+La softmax agisce per riga, come in 7.1; $\mathcal{V}_{\text{lab}}$ è l'insieme dei nodi **con etichetta** e $c_i$ la loro classe vera. È l'entropia incrociata di 2.1, calcolata **solo sui nodi etichettati**: l'apprendimento è **semi-supervisionato** (*semi-supervised*). I nodi senza etichetta partecipano comunque, perché i messaggi li attraversano. Kipf e Welling sommano invece di fare la media e usano ReLU; il laboratorio usa la media e $\tanh$ (con soli 2 neuroni nascosti la ReLU può spegnersi su tutti i nodi e fermare l'addestramento).
+
+<Callout type="deep-dive" title="Il motivo spettrale, in un paragrafo">
+
+Il **Laplaciano normalizzato** del grafo, $\mathbf{L}_{\text{sym}}=\mathbf{I}-\mathbf{D}^{-1/2}\mathbf{A}\mathbf{D}^{-1/2}$, è una matrice simmetrica con autovalori in $[0,2]$; i suoi autovettori sono le «frequenze» del grafo (autovalore piccolo = segnale che varia poco lungo gli archi). Una convoluzione *spettrale* moltiplica ogni frequenza per un guadagno, ma richiede la decomposizione in autovettori, troppo costosa. Kipf e Welling approssimano il filtro al primo ordine, con un solo parametro, ottenendo l'operatore $\mathbf{I}+\mathbf{D}^{-1/2}\mathbf{A}\mathbf{D}^{-1/2}$ (che ha autovalori in $[0,2]$): applicato più volte, può dare instabilità numerica e gradienti che esplodono o svaniscono. Lo sostituiscono con $\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$, il **trucco della rinormalizzazione** (*renormalization trick*), che ha autovalori in $[-1,1]$. Il risultato è un'operazione puramente locale, che a posteriori si legge come un filtro passa-basso: Li e colleghi (2018) lo chiamano *Laplacian smoothing*, ed è la radice del problema dell'oversmoothing.
+
+</Callout>
+
+### GraphSAGE e GAT
+
+**GraphSAGE** (Hamilton, Ying e Leskovec, 2017) cambia due cose. Primo, per ogni nodo campiona un numero fisso di vicini invece di usarli tutti, così il costo non cresce con i nodi di grado enorme. Secondo, tiene separato il vettore del nodo da quello dei vicini, concatenandoli prima di moltiplicare per i pesi:
+
+$$
+\mathbf{h}_i^{(l)}=\sigma\!\left(\mathbf{W}^{(l)\top}\left[\mathbf{h}_i^{(l-1)}\,\|\,\operatorname{AGG}\!\left(\{\mathbf{h}_j^{(l-1)}:j\in\mathcal{N}_s(i)\}\right)\right]\right)
+$$
+
+dove $\mathcal{N}_s(i)$ è l'insieme dei vicini campionati e $\operatorname{AGG}$ può essere una media, un massimo dopo una trasformazione o una rete più complessa. Poiché il modello impara una **funzione** e non una tabella di vettori per nodo, può calcolare l'embedding di nodi mai visti (è *induttivo*, *inductive*).
+
+**GAT** (Veličković e colleghi, 2018) rimpiazza i pesi fissi $1/\sqrt{\tilde d_i\tilde d_j}$ con pesi di attenzione imparati, ristretti ai vicini. Con $\mathbf{z}_j=\mathbf{W}^{\top}\mathbf{h}_j$ e un vettore di parametri $\mathbf{a}$:
+
+$$
+\begin{aligned}
+e_{ij}&=\operatorname{LeakyReLU}\!\left(\mathbf{a}^{\top}[\mathbf{z}_i\,\|\,\mathbf{z}_j]\right)\\
+\alpha_{ij}&=\frac{\exp e_{ij}}{\sum_{k\in\mathcal{N}(i)\cup\{i\}}\exp e_{ik}}\\
+\mathbf{h}_i'&=\sigma\!\left(\sum_{j\in\mathcal{N}(i)\cup\{i\}}\alpha_{ij}\,\mathbf{z}_j\right)
+\end{aligned}
+$$
+
+È la softmax e la media pesata della self-attention (lezione 7.1), con due differenze: il punteggio è additivo invece di un prodotto scalare tra query e key, e la somma corre solo sugli archi.
+
+### Dal nodo al grafo: la lettura
+
+Per prevedere una proprietà dell'**intero** grafo (per esempio di una molecola) serve un vettore unico, ottenuto da una **lettura** (*readout*) che combina i vettori finali di tutti i nodi con un'operazione simmetrica, e poi una piccola rete:
+
+$$
+\mathbf{r}=\bigoplus_{i=1}^{n}\mathbf{h}_i^{(L)},\qquad \hat{\mathbf{y}}=\text{MLP}(\mathbf{r})
+$$
+
+Con la somma o il massimo la lettura è invariante per permutazione; scrivere i vettori dei nodi uno dopo l'altro non lo è.
+
+### I Transformer come GNN
+
+Un livello di self-attention (lezione 7.1) è un passaggio di messaggi sul **grafo completo**: ogni token è un nodo, c'è un arco tra ogni coppia, e il messaggio da $j$ a $i$ è il value $\mathbf{v}_j$ pesato da $\alpha_{ij}=\operatorname{softmax}_j(\mathbf{q}_i\cdot\mathbf{k}_j/\sqrt{d_k})$. Una maschera causale (lezione 7.4) toglie archi. Poiché un grafo completo non contiene alcuna struttura, la struttura deve entrare come feature: la **codifica posizionale** (lezione 7.3) fa questo per l'ordine di una frase. Per un grafo qualunque si possono usare codifiche ricavate dal grafo stesso: Dwivedi e Bresson (2020) usano gli autovettori del Laplaciano, che generalizzano le onde sinusoidali.
+
+## Derivazione
+
+Quattro domande a cui rispondiamo con i conti: perché $\hat{\mathbf{A}}$ ha proprio questa forma, perché la GCN rispetta la permutazione dei nodi, perché troppi strati rendono tutti i nodi uguali, e perché alcuni grafi diversi non si distinguono mai.
+
+### Passo 1: perché $\hat{\mathbf{A}}$ ha questa forma
+
+Il modo più semplice di aggregare è la somma $\mathbf{A}\mathbf{H}$. Ma con un segnale costante $\mathbf{h}_j=1$ per tutti i nodi, il nodo $i$ riceve $\sum_j A_{ij}=d_i$: nel club di karate il nodo 33 riceverebbe 17 e il nodo 11 riceverebbe 1. La scala dipende dal grado, e impilando strati i valori dei nodi centrali esplodono. La media $\mathbf{D}^{-1}\mathbf{A}$ risolve la scala (ogni riga somma a 1) ma ha due difetti: il nodo ignora il proprio valore, e non è simmetrica.
+
+La soluzione di Kipf e Welling mette insieme tre ingredienti. (i) Il **self-loop** $\tilde{\mathbf{A}}=\mathbf{A}+\mathbf{I}$ fa contare anche il nodo stesso (nel laboratorio facile, senza self-loop il nodo 0 «dimentica» il segnale appena emesso). (ii) La **normalizzazione per i gradi** corregge la scala. (iii) La forma **simmetrica** $\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$ tiene conto del grado di entrambi i nodi di un arco.
+
+Che cosa garantisce? Poniamo $\mathbf{T}=\tilde{\mathbf{D}}^{-1}\tilde{\mathbf{A}}$, la media con self-loop: è una matrice a righe che sommano a 1. Allora
+
+$$
+\hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}=\tilde{\mathbf{D}}^{1/2}\,\mathbf{T}\,\tilde{\mathbf{D}}^{-1/2}
+$$
+
+e quindi $\hat{\mathbf{A}}$ e $\mathbf{T}$ hanno gli stessi autovalori (due matrici legate da $\mathbf{S}\mathbf{T}\mathbf{S}^{-1}$ sono simili). Gli autovalori di una matrice a righe di somma 1 e con elementi non negativi stanno in $[-1,1]$, e $1$ è un autovalore, con autovettore $\mathbf{1}$ per $\mathbf{T}$. Per $\hat{\mathbf{A}}$ l'autovettore corrispondente è $\tilde{\mathbf{D}}^{1/2}\mathbf{1}$: infatti
+
+$$
+\hat{\mathbf{A}}\,\tilde{\mathbf{D}}^{1/2}\mathbf{1}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\,\mathbf{1}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{D}}\,\mathbf{1}=\tilde{\mathbf{D}}^{1/2}\mathbf{1}
+$$
+
+Poiché $\hat{\mathbf{A}}$ è simmetrica, la sua norma spettrale è il massimo degli $|\lambda|$, cioè $1$: $\|\hat{\mathbf{A}}\mathbf{x}\|\le\|\mathbf{x}\|$ per ogni $\mathbf{x}$. Un passaggio non amplifica mai il segnale. Il self-loop serve anche a escludere l'autovalore $-1$ (che compare nei grafi bipartiti, dove il segnale rimbalza tra due insiemi di nodi): con $\mathbf{A}+\mathbf{I}$ tutti gli autovalori diversi da $1$ stanno strettamente in $(-1,1)$ se il grafo è connesso.
+
+### Passo 2: equivarianza e invarianza
+
+Rinumeriamo i nodi con una matrice di permutazione $\mathbf{P}$. I gradi si permutano allo stesso modo, quindi $\tilde{\mathbf{D}}'=\mathbf{P}\tilde{\mathbf{D}}\mathbf{P}^{\top}$ e $\hat{\mathbf{A}}'=\mathbf{P}\hat{\mathbf{A}}\mathbf{P}^{\top}$. Con le feature $\mathbf{H}'=\mathbf{P}\mathbf{H}$, e ricordando che $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$:
+
+$$
+\sigma\!\left(\hat{\mathbf{A}}'\mathbf{H}'\mathbf{W}\right)=\sigma\!\left(\mathbf{P}\hat{\mathbf{A}}\mathbf{P}^{\top}\mathbf{P}\mathbf{H}\mathbf{W}\right)=\sigma\!\left(\mathbf{P}\hat{\mathbf{A}}\mathbf{H}\mathbf{W}\right)=\mathbf{P}\,\sigma\!\left(\hat{\mathbf{A}}\mathbf{H}\mathbf{W}\right)
+$$
+
+L'ultimo passaggio vale perché $\sigma$ agisce elemento per elemento, quindi commuta con lo scambio delle righe. Ogni strato è equivariante, e la composizione di funzioni equivarianti lo è ancora. Per la lettura a somma, $\mathbf{1}^{\top}\mathbf{P}\mathbf{H}=\mathbf{1}^{\top}\mathbf{H}$ perché $\mathbf{P}$ riordina soltanto le righe che si sommano: l'uscita è invariante. Lo stesso vale per la media e il massimo; non vale per la concatenazione, che nel laboratorio difficile cambia di oltre $0.5$ al primo rimescolamento.
+
+### Passo 3: perché troppi strati appiattiscono i nodi
+
+Applicare $k$ strati lineari significa calcolare $\hat{\mathbf{A}}^{k}\mathbf{x}$. Poiché $\hat{\mathbf{A}}$ è simmetrica ha una base ortonormale di autovettori $\mathbf{u}_1,\dots,\mathbf{u}_n$ con autovalori $1=\lambda_1>\lambda_2\ge\dots\ge\lambda_n>-1$ (per il passo 1, se il grafo è connesso). Scrivendo $\mathbf{x}=\sum_m c_m\mathbf{u}_m$ con $c_m=\mathbf{u}_m^{\top}\mathbf{x}$:
+
+$$
+\hat{\mathbf{A}}^{k}\mathbf{x}=\sum_{m=1}^{n}\lambda_m^{k}\,c_m\,\mathbf{u}_m\;\xrightarrow[k\to\infty]{}\;c_1\,\mathbf{u}_1,\qquad \mathbf{u}_1=\frac{\tilde{\mathbf{D}}^{1/2}\mathbf{1}}{\|\tilde{\mathbf{D}}^{1/2}\mathbf{1}\|}
+$$
+
+Tutte le componenti tranne la prima si spengono come $|\lambda_m|^k$, la più lenta con $\max(|\lambda_2|,|\lambda_n|)$. Quindi per $k$ grande il vettore dei nodi è **proporzionale a $\sqrt{\tilde d_i}$, qualunque fosse $\mathbf{x}$**: di $\mathbf{x}$ sopravvive un solo numero, $c_1$. Dividendo ogni entrata per $\sqrt{\tilde d_i}$, ossia ponendo $u_i=h_i/\sqrt{\tilde d_i}$ con $\mathbf{h}=\hat{\mathbf{A}}^{k}\mathbf{x}$, tutti i nodi tendono allo stesso valore. Per misurarlo si usa l'**energia di Dirichlet** normalizzata (*Dirichlet energy*), il quoziente di Rayleigh di $\mathbf{I}-\hat{\mathbf{A}}$:
+
+$$
+E(\mathbf{h})=\frac{\mathbf{h}^{\top}(\mathbf{I}-\hat{\mathbf{A}})\,\mathbf{h}}{\mathbf{h}^{\top}\mathbf{h}}=\frac{\sum_{(i,j)\in E}(u_i-u_j)^2}{\sum_i h_i^2},\qquad u_i=\frac{h_i}{\sqrt{\tilde d_i}}
+$$
+
+Per verificare l'uguaglianza: $h_i=\sqrt{\tilde d_i}\,u_i$, quindi $\hat A_{ij}h_ih_j=\tilde A_{ij}u_iu_j$ e $\mathbf{h}^{\top}\mathbf{h}=\sum_i\tilde d_iu_i^2=\sum_{i,j}\tilde A_{ij}u_i^2$. Allora $\mathbf{h}^{\top}(\mathbf{I}-\hat{\mathbf{A}})\mathbf{h}=\sum_{i,j}\tilde A_{ij}\,(u_i^2-u_iu_j)=\tfrac12\sum_{i,j}\tilde A_{ij}(u_i-u_j)^2$, e i termini con $i=j$ sono nulli: resta la somma sugli archi. L'energia misura quanto i valori cambiano lungo gli archi, e con $\mathbf{h}=\hat{\mathbf{A}}^{k}\mathbf{x}$ vale $\sum_m(1-\lambda_m)\lambda_m^{2k}c_m^2\big/\sum_m\lambda_m^{2k}c_m^2$, che tende a $0$ come $\lambda_2^{2k}$.
+
+Nel club di karate $\lambda_2\approx 0.896$ e $\lambda_n\approx -0.420$ (calcolati numericamente), quindi il termine dominante dopo il primo è $\lambda_2$: l'energia si dimezza circa ogni $\ln 0.5/\ln(0.896^2)\approx 3.2$ strati, e dal passo 32 al passo 64 si moltiplica per $\lambda_2^{64}\approx 9\cdot 10^{-4}$ (cioè si divide per circa 1100). Con le feature casuali del laboratorio l'energia passa da $0.73$ al passo 0 a circa $1.7\cdot 10^{-7}$ al passo 64, e la differenza media tra due nodi (dopo la correzione per il grado) da $0.58$ a circa $10^{-4}$. Questo è l'**oversmoothing** (Li e colleghi, 2018): la loss non sa più separare i nodi, perché non ha più nulla da separare. Per questo le GCN di Kipf e Welling hanno 2 o 3 strati (nelle loro prove i risultati migliori sono con 2 o 3 strati). Esistono GNN molto più profondi, per esempio GraphCast usa 16 strati, ma con architetture e allenamenti diversi dalla GCN semplice.
+
+<Callout type="insight">
+
+L'oversmoothing e il campo recettivo tirano in direzioni opposte. Per far arrivare l'informazione da un nodo lontano servono molti strati; ma con molti strati tutti i nodi diventano uguali. Una seconda trappola, l'**over-squashing** (Alon e Yahav, 2021), è che il numero di nodi dentro il campo recettivo cresce in fretta con $k$, ma l'informazione deve passare in un vettore di dimensione fissa: nel karate il campo del nodo 11 passa da $2$ a $17$ nodi in un solo round. Quindi aumentare gli strati non risolve il problema.
+
+</Callout>
+
+### Passo 4: il limite del test di Weisfeiler-Leman
+
+Il test di **raffinamento dei colori** a una dimensione (*1-dimensional Weisfeiler-Leman*, 1-WL) assegna a ogni nodo un colore che si aggiorna a ogni round:
+
+$$
+c_i^{(r)}=\operatorname{hash}\!\left(c_i^{(r-1)},\ \{\!\{c_j^{(r-1)}:j\in\mathcal{N}(i)\}\!\}\right)
+$$
+
+dove le doppie parentesi indicano un **multiinsieme** (*multiset*): un insieme in cui gli elementi si possono ripetere. All'inizio i colori sono tutti uguali. Due grafi si dicono distinguibili se a un certo round gli istogrammi dei loro colori differiscono.
+
+**Un GNN a passaggio di messaggi con feature iniziali identiche non fa meglio.** Per induzione su $r$: se due nodi hanno lo stesso colore $c^{(r)}$, allora hanno lo stesso colore $c^{(r-1)}$ e lo stesso multiinsieme di colori dei vicini, quindi (ipotesi induttiva) lo stesso $\mathbf{h}^{(r-1)}$ e lo stesso multiinsieme di vettori dei vicini; ma $\mathbf{h}^{(r)}$ è una funzione soltanto di queste due cose, per la forma dello strato. Quindi i vettori dipendono dal nodo solo attraverso il colore, e una lettura simmetrica dipende solo dall'istogramma dei colori. Ne segue (Xu e colleghi, 2019; Morris e colleghi, 2019) che **nessun GNN di questo tipo distingue due grafi che 1-WL non distingue**.
+
+Un esempio che si calcola a mano: due triangoli disgiunti e un esagono. Hanno 6 nodi e 6 archi, e ogni nodo ha esattamente 2 vicini in entrambi. Al round 0 tutti i colori sono uguali; al round 1 ogni nodo vede il multiinsieme $\{\!\{c,c\}\!\}$, quindi ottiene lo stesso nuovo colore in entrambi i grafi, e così a ogni round. Gli istogrammi coincidono per sempre: nessuna rete a passaggio di messaggi li può separare, eppure uno è connesso e l'altro no. Al contrario, un cammino di 4 nodi e una stella a 4 nodi (3 archi ciascuno) si separano già al round 1: nel cammino 2 nodi hanno un vicino e 2 ne hanno due, nella stella 3 nodi hanno un vicino e 1 ne ha tre.
+
+Perché una GNN sia **tanto potente quanto** 1-WL serve che le sue funzioni non perdano informazione sul multiinsieme dei vicini. La media non distingue $\{\!\{1\}\!\}$ da $\{\!\{1,1\}\!\}$ (entrambe danno $1$) e il massimo non distingue $\{\!\{1,2\}\!\}$ da $\{\!\{1,1,2\}\!\}$ (entrambi danno $2$); la somma sì. La **Graph Isomorphism Network** (GIN) di Xu e colleghi usa
+
+$$
+\mathbf{h}_i^{(l)}=\text{MLP}^{(l)}\!\left((1+\varepsilon)\,\mathbf{h}_i^{(l-1)}+\sum_{j\in\mathcal{N}(i)}\mathbf{h}_j^{(l-1)}\right)
+$$
+
+ed è tanto potente quanto 1-WL. Per andare oltre servono feature aggiuntive sui nodi (gradi, conteggio di cicli), codifiche posizionali o varianti di ordine più alto (Morris e colleghi, 2019).
+
+### Passo 5: i gradienti viaggiano sugli archi
+
+Sia $\mathbf{Z}=\hat{\mathbf{A}}\mathbf{H}\mathbf{W}$ e $\mathbf{G}=\partial\mathcal{L}/\partial\mathbf{Z}$. Come per uno strato denso (lezione 2.3) si ottengono
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{W}}=(\hat{\mathbf{A}}\mathbf{H})^{\top}\mathbf{G},\qquad \frac{\partial\mathcal{L}}{\partial\mathbf{H}}=\hat{\mathbf{A}}^{\top}\mathbf{G}\,\mathbf{W}^{\top}=\hat{\mathbf{A}}\,\mathbf{G}\,\mathbf{W}^{\top}
+$$
+
+(l'ultimo passaggio perché $\hat{\mathbf{A}}$ è simmetrica). Il gradiente, tornando indietro, si moltiplica per la stessa $\hat{\mathbf{A}}$: viaggia sugli stessi archi, in senso inverso, come ci si aspetta dalla regola della catena. Nel laboratorio medio la loss è calcolata solo sui nodi 0 e 33, ma il gradiente raggiunge i loro vicini a distanza 1 e 2, quindi aggiorna i pesi di nodi che non hanno etichetta. Con la matrice identità al posto di $\hat{\mathbf{A}}$ (un MLP senza archi, con feature one-hot) le righe di $\mathbf{W}^{(1)}$ dei nodi senza etichetta ricevono gradiente zero: il modello impara a memoria i due nodi etichettati e sul resto non sa nulla.
+
+## Nel laboratorio e nel mondo
+
+Il [laboratorio completo](#lab) ha tre scenari sul club di karate. **Facile**: il passaggio di messaggi, con somma, media o massimo, con o senza self-loop, e il campo recettivo del nodo osservato. **Medio**: una GCN a due strati con soli due nodi etichettati, i capi 0 e 33. Con $\eta=0.5$ e 200 epoche (seme fissato, ricalcolato in Python) la GCN indovina 31 dei 32 nodi senza etichetta (97%), sbagliando soltanto il nodo 8, che è amico di entrambi i capi; la loss sui due nodi etichettati scende a circa $0.005$. Un MLP che ignora gli archi arriva a una loss di circa $0.003$ ma indovina solo la metà dei nodi senza etichetta: tira a caso. Zachary stesso, con un modello di flusso, sbagliò un solo socio: il numero 9 nella sua numerazione, che parte da 1, cioè il nostro nodo 8 (come riporta Zachary, 1977). **Difficile**: oversmoothing con $k$ fino a 64, il test 1-WL su due coppie di grafi e un pulsante che rimescola i nodi.
+
+Fuori dal laboratorio, le molecole sono grafi (atomi = nodi, legami = archi) e Gilmer e colleghi (2017) mostrano che le reti a passaggio di messaggi ottengono risultati allo stato dell'arte nella previsione di proprietà chimiche; l'introduzione di Sanchez-Lengeling e colleghi (2021) usa le molecole come esempio guida. GraphCast (Lam e colleghi, 2023) è un modello basato su GNN con struttura codifica-elabora-decodifica che prevede centinaia di variabili meteorologiche su 10 giorni, a risoluzione di 0.25 gradi sul globo, in meno di un minuto; secondo gli autori supera il miglior sistema deterministico operativo sul 90% di 1 380 obiettivi di verifica.
+
+## Riepilogo
+
+- Un **grafo** è dato da nodi, archi e feature; non ha ordine né numero fisso di vicini. Una rete deve essere **equivariante** per permutazione a livello di nodo e **invariante** a livello di grafo.
+- Il **passaggio di messaggi** ($\mathbf{h}_i\leftarrow\phi(\mathbf{h}_i,\bigoplus_j\psi(\mathbf{h}_i,\mathbf{h}_j))$) con somma, media o massimo soddisfa questa richiesta; dopo $k$ strati un nodo vede entro $k$ archi.
+- La **GCN** usa $\mathbf{H}^{(l)}=\sigma(\hat{\mathbf{A}}\mathbf{H}^{(l-1)}\mathbf{W}^{(l)})$ con $\hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}(\mathbf{A}+\mathbf{I})\tilde{\mathbf{D}}^{-1/2}$: self-loop, normalizzazione simmetrica, norma spettrale $1$. I parametri sono quelli delle $\mathbf{W}^{(l)}$, indipendenti da $n$.
+- Con **due etichette** una GCN generalizza grazie agli archi; un MLP che li ignora memorizza soltanto. GraphSAGE campiona i vicini ed è induttiva; GAT impara pesi di attenzione sugli archi; un Transformer è un GNN sul grafo completo.
+- Troppi strati danno **oversmoothing**: $\hat{\mathbf{A}}^{k}\mathbf{x}\to c_1\mathbf{u}_1$ e l'energia di Dirichlet cala come $\lambda_2^{2k}$. L'**over-squashing** è il limite opposto.
+- Un GNN a passaggio di messaggi non distingue ciò che il test **1-WL** non distingue (due triangoli e un esagono); la **GIN** con aggregazione a somma raggiunge quel limite.
+- La lettura a livello di grafo deve usare un'operazione simmetrica (somma, media, massimo); la lezione 7.1 mostra la stessa proprietà nei token, e la 7.3 come aggiungere la struttura che il grafo completo non ha.
+
+Fonti: Zachary (1977), *An Information Flow Model for Conflict and Fission in Small Groups*, Journal of Anthropological Research 33(4); Kipf e Welling (2017), arXiv:1609.02907; Gilmer et al. (2017), arXiv:1704.01212; Hamilton et al. (2017), arXiv:1706.02216; Veličković et al. (2018), arXiv:1710.10903; Li et al. (2018), arXiv:1801.07606; Xu et al. (2019), arXiv:1810.00826; Morris et al. (2019), arXiv:1810.02244; Dwivedi e Bresson (2020), arXiv:2012.09699; Alon e Yahav (2021), arXiv:2006.05205; Sanchez-Lengeling et al. (2021), distill.pub/2021/gnn-intro; Lam et al. (2023), arXiv:2212.12794.

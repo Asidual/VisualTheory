@@ -1,0 +1,7 @@
+Una rete che riconosce le cifre con il 99% di sicurezza può essere ingannata cambiando ogni pixel di pochissimo, tanto che a noi l'immagine sembra identica. Non serve rumore casuale: serve guardare **come** la risposta della rete reagisce a ogni pixel e spingerli tutti nella direzione peggiore. Un'immagine così si chiama **esempio avversario** (*adversarial example*). In questa lezione ne costruisci uno con un solo passo, lo rendi più forte ripetendolo, scopri perché in tante dimensioni bastano ritocchi minuscoli e provi a difenderti, allenando la rete anche contro questi attacchi.
+
+<Example title="il falsario di firme">
+
+Un impiegato di banca controlla una firma guardando decine di dettagli: inclinazione, pressione, forma delle lettere. Se una macchia casuale sporca il foglio, la firma è riconosciuta lo stesso. Ma un falsario che sa esattamente quali dettagli l'impiegato guarda li ritocca tutti di un soffio, ciascuno nella direzione che somiglia alla firma di un altro: ad occhio non cambia niente, eppure l'impiegato cambia idea. Difendersi vuol dire far allenare l'impiegato anche contro quei ritocchi.
+
+</Example>

@@ -30,6 +30,9 @@ Per ogni lezione nuova, IT ed EN:
 - Rimandi: le lezioni dello **stesso lotto** escono insieme, quindi non sono «in arrivo» (errore visto in 7.6, 7.7 e 7.8);
   un rimando deve puntare a una lezione che tratta davvero quell'argomento. Numeri su modelli reali: devono coincidere
   con la fonte citata, non con un ricalcolo da costanti arrotondate presentato come risultato dell'articolo (7.6).
+- IT ed EN devono dire la stessa cosa anche nelle frasi descrittive di una formula (in 9.2 righe e colonne di CLIP erano
+  invertite solo in italiano). Un esempio guidato che **riaddestra** da capo non dimostra una proprietà che vale a modello
+  fisso (in 9.2 l'invarianza dell'argmax a τ): un nuovo addestramento dà un risultato empirico, da presentare come tale.
 
 ## Revisore B — laboratorio, interfaccia, accessibilità
 Per ogni laboratorio nuovo (leggere codice e test; se serve, fare screenshot con Playwright su una build già fatta, porta ≠ 4321):
@@ -49,9 +52,12 @@ Per ogni laboratorio nuovo (leggere codice e test; se serve, fare screenshot con
   `<tspan dy="-4" fontSize="80%">` con cifre normali e il vero segno meno (errore già visto in 2.8 e 3.5).
 - Readout: etichette brevi, perché a 360 px etichette lunghe spezzano i numeri a metà (errore già visto in 3.3).
 - Tema chiaro e scuro: solo token CSS, contrasto AA, legenda coerente con i colori reali. `lk-swatch-band` (opacità 0,3)
-  è solo per le bande: per barre piene il campione usa la stessa classe di colore della barra (errore visto nei lotti D ed E).
-- `Heatmap` stampa i valori quando la cella è larga almeno 30 px, anche se il numero non ci sta; `BarList` ha colonne di
-  larghezza fissa: controllare valori sovrapposti o tagliati alla larghezza reale (4.6, 5.3, 7.7, 7.8).
+  è solo per le bande: barre piene → `lk-swatch-bar`, barre di `Histogram` → `lk-swatch-hist` (errore visto nei lotti D ed E).
+- `Heatmap` e `BarList` si adattano da sole dal 15/10 (numeri nascosti se non stanno nelle celle, colonna dei valori su
+  misura, etichette lunghe con «…»): controllare comunque che un'etichetta accorciata resti comprensibile a 360 px.
+- Colori di categorie (classi, item, gruppi): una tavolozza per tema, mai campioni fissi di viridis presi agli estremi
+  (in 9.2 il viola scuro spariva sul fondo notte e il giallo sul fondo giorno). Ogni vista ha **un solo**
+  `data-testid="lab-readout"` (il test comune lo cerca; in 9.4 due `Readout` lo facevano fallire).
 - Animazioni: `prefers-reduced-motion` → stato finale senza autoplay; cleanup di timer/rAF/three.js allo smontaggio.
 - Dati precalcolati: seed fisso, ≤ 500 KB per file, schema Zod validato, errore di caricamento mostrato (non attesa infinita).
 - Prestazioni: niente ricalcoli pesanti a ogni render senza `useMemo`; Surface3D sempre lazy.

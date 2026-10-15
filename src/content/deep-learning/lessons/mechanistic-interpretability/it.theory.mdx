@@ -1,0 +1,234 @@
+## Intuizione
+
+La lezione 4.6 ha mostrato come fare una domanda a un modello già addestrato: *quali pixel hanno contato per questa risposta?* È una domanda sull'**attribuzione**. L'**interpretabilità meccanicistica** (*mechanistic interpretability*) ne fa un'altra, più ambiziosa: *com'è fatto dentro, e come calcola?* Gli autori di uno dei lavori fondativi la descrivono come il tentativo di «ricostruire per ingegneria inversa le computazioni dettagliate eseguite dal modello» ([Olsson et al., 2022](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html)): non guardare l'auto da fuori mentre corre, ma aprire il cofano, riconoscere i pezzi e capire come sono collegati.
+
+Il primo passo è decidere quali sono i pezzi. La candidata più ovvia è l'unità del modello, il **neurone**, ma si scopre presto che non funziona: molti neuroni sono **polisemantici** (*polysemantic*), cioè «rispondono a miscugli di input in apparenza slegati» ([Bricken et al., 2023](https://transformer-circuits.pub/2023/monosemantic-features/index.html)). Un neurone non è «il neurone del gatto»: può accendersi per i musi dei gatti, per le facciate delle auto e per una certa sfumatura di blu. Un'ipotesi è che il modello abbia **più concetti da rappresentare che neuroni a disposizione**, e li sovrapponga: è la **superposizione** (*superposition*), studiata in un modello giocattolo da [Elhage et al. (2022)](https://transformer-circuits.pub/2022/toy_model/index.html).
+
+La geometria è semplice. Ogni concetto, che chiamiamo **feature**, è una *direzione* nello spazio delle attivazioni. In un piano ci sono solo due direzioni ortogonali, ma ci stanno cinque frecce: basta disporle come i vertici di un pentagono. Frecce non ortogonali **interferiscono**: se ne accendi una, le vicine ricevono un'eco. Ma se le feature sono **rare** (*sparse*), due di esse sono quasi mai accese insieme, e l'eco si può filtrare con una ReLU e un bias negativo. Nell'anteprima in cima alla pagina è accesa la feature 1: sposta il bias $b$ e guarda il numero vicino a ogni freccia, l'uscita ricostruita.
+
+Restano due problemi. Il primo: in un modello vero nessuno ci consegna le direzioni delle feature, bisogna **ritrovarle**. Lo fa un **autoencoder sparso** (*sparse autoencoder*): una piccola rete addestrata a riscrivere le attivazioni come somma di poche direzioni di un dizionario. Il secondo: una volta trovate le feature, bisogna capire come si **collegano** attraverso i pesi, e questi collegamenti si chiamano **circuiti** (*circuits*). La lezione percorre tutto: il modello giocattolo, l'autoencoder sparso, i circuiti nel Transformer (con le teste di induzione), e due strumenti per verificare che ciò che hai trovato conti davvero.
+
+<Callout type="notation">
+
+- $F$ è il numero di feature e $d$ la dimensione dello spazio che studiamo. Nel laboratorio $F = 5$ e $d = 2$; in un Transformer reale $d$ è proprio $d_{\text{model}}$ (lezione 7.4). Non usiamo $n$ perché in 7.1 conta i token.
+- $x_i \ge 0$ è l'attivazione della feature $i$ e $\mathbf{x} \in \mathbb{R}^F$ il vettore delle feature. $\mathbf{W} \in \mathbb{R}^{d \times F}$ ha per **colonne** le direzioni $\mathbf{w}_i$; $\mathbf{h} = \mathbf{W}\mathbf{x} = \sum_i x_i \mathbf{w}_i$ è lo spazio nascosto. La riga $k$ di $\mathbf{W}$ contiene i pesi del neurone $k$ (come in 1.3: prima la destinazione, poi la sorgente, $W_{ki}$).
+- $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$ è la **matrice di interferenza** (matrice di Gram): $G_{ij} = \mathbf{w}_i \cdot \mathbf{w}_j$ (prodotto scalare, lezione 0.2). L'uscita del modello è $\mathbf{x}' = \mathrm{ReLU}(\mathbf{G}\mathbf{x} + \mathbf{b})$, con $\mathbf{b} \in \mathbb{R}^F$; usiamo $\mathrm{ReLU}$ come in 1.2.
+- $S$ è la **sparsità** (la probabilità che una feature valga 0), $I_i = \alpha^{\,i-1}$ l'**importanza** della feature $i$ e $\alpha$ il suo decadimento. $\mathcal{L}$ è la loss, addestrata con Adam (lezione 2.5) e learning rate $\eta$.
+- Nell'**autoencoder sparso**: $\mathbf{h}$ è l'attivazione da spiegare, $k$ il numero di latenti, $\mathbf{f} \in \mathbb{R}^k$ il codice, $\mathbf{W}_{\text{enc}} \in \mathbb{R}^{k \times d}$ e $\mathbf{W}_{\text{dec}} \in \mathbb{R}^{d \times k}$ i pesi di encoder e decoder, $\mathbf{u}_j$ la colonna $j$ di $\mathbf{W}_{\text{dec}}$ (di norma 1), $\hat{\mathbf{h}}$ la ricostruzione. $\lambda$ è la forza della penalità, come in 3.2. $L_0$ è il numero di componenti non nulle di $\mathbf{f}$ e $\|\mathbf{f}\|_1 = \sum_j |f_j|$.
+
+</Callout>
+
+## Formalizzazione
+
+### Feature, direzioni e rappresentazione lineare
+
+Una **feature** è una proprietà dell'input che il modello usa: «il testo è in arabo», «c'è un ponte famoso», «una curva a sinistra». Il lavoro che ha dato il nome ai circuiti, [Zoom In](https://distill.pub/2020/circuits/zoom-in/) (Olah et al., 2020), la mette al centro di tre affermazioni, che gli autori definiscono «deliberatamente speculative»: le feature sono l'unità fondamentale di una rete; i **circuiti** sono i collegamenti, attraverso i pesi, tra le feature; feature e circuiti simili si formano in modelli e compiti diversi (**universalità**).
+
+Come si scrive una feature? L'**ipotesi della rappresentazione lineare** (*linear representation hypothesis*) dice che ogni feature è una **direzione** nello spazio delle attivazioni. Elhage et al. (2022) la scompongono in due proprietà: la *decomponibilità* (la rappresentazione si descrive con feature indipendenti) e la *linearità* (ogni feature è una direzione). Con la notazione di questa lezione:
+
+$$
+\mathbf{h} \approx \sum_{i=1}^{F} x_i\,\mathbf{w}_i, \qquad \mathbf{h} \in \mathbb{R}^d
+$$
+
+**Leggere** la feature $i$ vuol dire proiettare su $\mathbf{w}_i$. Se le direzioni sono ortogonali e di lunghezza 1, la proiezione dà esattamente il valore: $\mathbf{w}_i \cdot \mathbf{h} = x_i$. Se non lo sono, la lettura contiene anche pezzi delle altre feature: $\mathbf{w}_i \cdot \mathbf{h} = x_i + \sum_{j \ne i} x_j\,(\mathbf{w}_i \cdot \mathbf{w}_j)$, e i termini con $j \ne i$ sono l'**interferenza**.
+
+<Callout type="insight">
+
+È una ipotesi, non un teorema. Elhage et al. (2022) la chiamano un'affermazione forte sulla struttura delle rappresentazioni e la considerano sostenuta sia da risultati empirici sia da argomenti teorici. Per questo i laboratori di questa lezione partono da modelli in cui la rappresentazione lineare vale **per costruzione**, e solo dopo ci si chiede che cosa succede nei modelli veri.
+
+</Callout>
+
+### Neuroni, basi privilegiate e polisemanticità
+
+Un **neurone** è una coordinata dello spazio nascosto: $h_k = \sum_i W_{ki}\,x_i$, la riga $k$ di $\mathbf{W}$. Il neurone è **monosemantico** (*monosemantic*) se la sua riga ha un solo elemento diverso da zero, cioè se legge una sola feature, e **polisemantico** se ne ha più d'uno. Nel pentagono del laboratorio la riga 1 è $(1,\ 0.31,\ -0.81,\ -0.81,\ 0.31)$: il neurone 1 risponde a tutte e cinque le feature, con segni diversi.
+
+Perché guardare i neuroni dovrebbe funzionare? Ha senso solo se lo spazio ha una **base privilegiata** (*privileged basis*): una base che l'architettura distingue dalle altre. Dopo una ReLU, che agisce coordinata per coordinata, le coordinate sono speciali. Il **flusso residuo** (lezione 7.4) invece non ha una base privilegiata. Elhage et al. (2022) lo spiegano così: se applichi una trasformazione lineare invertibile $\mathbf{M}$ al flusso e $\mathbf{M}^{-1}$ ai pesi che lo leggono, ottieni un modello identico con basi completamente diverse. Nel flusso, dunque, non c'è motivo che una feature coincida con un asse.
+
+<Callout type="mistake">
+
+**Un neurone che risponde a un concetto non è «il neurone di quel concetto».** Vedere che un neurone si accende per i gatti è compatibile con tre storie: legge solo il gatto (monosemantico), legge il gatto e altro (polisemantico), oppure è una parte di una direzione che coinvolge molti neuroni. Con $F > d$ la terza e la seconda sono la regola, non l'eccezione. Per distinguerle serve guardare le direzioni, non le coordinate.
+
+</Callout>
+
+### Il modello giocattolo della superposizione
+
+[Elhage et al. (2022)](https://transformer-circuits.pub/2022/toy_model/index.html) studiano un modello piccolo, in cui la superposizione si può osservare. I dati sono sintetici: ogni feature $x_i$ vale $0$ con probabilità $S$, altrimenti è uniforme in $[0, 1]$. Il modello comprime in $d$ dimensioni e poi ricostruisce:
+
+$$
+\mathbf{h} = \mathbf{W}\mathbf{x}, \qquad \mathbf{x}' = \mathrm{ReLU}\big(\mathbf{W}^{\top}\mathbf{h} + \mathbf{b}\big) = \mathrm{ReLU}\big(\mathbf{W}^{\top}\mathbf{W}\mathbf{x} + \mathbf{b}\big)
+$$
+
+e la loss è un errore quadratico in cui la feature $i$ pesa $I_i$, la sua **importanza**:
+
+$$
+\mathcal{L} = \mathbb{E}_{\mathbf{x}}\Big[\sum_{i=1}^{F} I_i\,(x_i - x'_i)^2\Big]
+$$
+
+Nel laboratorio $F = 5$, $d = 2$ e $I_i = \alpha^{\,i-1}$ con $\alpha = 0.9$ di partenza (il lavoro originale usa importanze di questa forma, per esempio $0.7^i$ con 20 feature in 5 dimensioni e $0.9^i$ con 80 feature in 20 dimensioni). La matrice $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$ contiene tutte le interferenze: la ReLU e il bias $\mathbf{b}$ sono il «filtro non lineare» che le ripulisce.
+
+Un esempio svolto con una matrice $2 \times 3$, quindi $F = 3$ e $d = 2$:
+
+$$
+\mathbf{W} = \begin{pmatrix} 1 & 0 & 0.6 \\ 0 & 1 & 0.8 \end{pmatrix}, \qquad
+\mathbf{G} = \mathbf{W}^{\top}\mathbf{W} = \begin{pmatrix} 1 & 0 & 0.6 \\ 0 & 1 & 0.8 \\ 0.6 & 0.8 & 1 \end{pmatrix}
+$$
+
+Le colonne hanno lunghezza 1 (la terza, $(0.6, 0.8)$, perché $0.36 + 0.64 = 1$). Accendiamo solo la feature 3, $\mathbf{x} = (0, 0, 1)$: $\mathbf{G}\mathbf{x}$ è la terza colonna di $\mathbf{G}$, cioè $(0.6, 0.8, 1)$. Con $\mathbf{b} = \mathbf{0}$ l'uscita è $\mathbf{x}' = (0.6,\ 0.8,\ 1)$: la feature 3 è ricostruita bene, ma le feature 1 e 2, che erano spente, «si accendono» a 0.6 e 0.8. Con $\mathbf{b} = (-0.5,\ -0.5,\ 0)$ diventa $\mathbf{x}' = (0.1,\ 0.3,\ 1)$: i fantasmi si riducono, ma non spariscono.
+
+Il risultato centrale del lavoro originale, riprodotto nel laboratorio, riguarda la sparsità. Con feature **dense** ($S$ vicino a 0) il modello impara una base ortogonale delle due feature più importanti, simile a ciò che darebbe una PCA, e le altre non sono rappresentate (il loro bias si porta verso la media, perché il bias permette al modello di fissare le feature che non rappresenta al loro valore atteso). Quando le feature diventano **sparse** ne entrano di più, prima come **coppie opposte** sullo stesso asse, poi in strutture geometriche regolari: gli autori parlano di digoni, triangoli, pentagoni e tetraedri. Con $S = 0.7$ il laboratorio mostra di solito quattro feature su due assi ortogonali, con $S \ge 0.9$ tutte e cinque in un pentagono.
+
+### Autoencoder sparsi e dizionari
+
+Il modello giocattolo ci dà le direzioni; in un modello vero no. Un **autoencoder sparso** (SAE) parte da attivazioni $\mathbf{h}$ raccolte da un modello e cerca un **dizionario** di direzioni $\mathbf{u}_1, \dots, \mathbf{u}_k$ tali che ogni $\mathbf{h}$ sia la somma di **poche** di esse. È un'idea di *dictionary learning*, un metodo classico, applicata alle attivazioni di una rete. Nella forma di [Bricken et al. (2023)](https://transformer-circuits.pub/2023/monosemantic-features/index.html), con la notazione di questa lezione:
+
+$$
+\mathbf{f} = \mathrm{ReLU}\big(\mathbf{W}_{\text{enc}}\,\mathbf{h} + \mathbf{b}_{\text{enc}}\big), \qquad
+\hat{\mathbf{h}} = \mathbf{W}_{\text{dec}}\,\mathbf{f} + \mathbf{b}_{\text{dec}}
+$$
+
+$$
+\mathcal{L}_{\text{SAE}}(\mathbf{h}) = \frac{1}{d}\,\big\|\mathbf{h} - \hat{\mathbf{h}}\big\|_2^2 + \lambda\,\|\mathbf{f}\|_1
+$$
+
+con le colonne $\mathbf{u}_j$ di $\mathbf{W}_{\text{dec}}$ di lunghezza 1. Tre dettagli contano.
+
+- **Convenzione.** L'errore è la *media* sulle $d$ componenti, la penalità è la *somma* sui $k$ latenti: così fanno Bricken et al. (2023), che lo dicono esplicitamente. Cambiare una delle due cambia il significato di $\lambda$.
+- **Perché la norma 1.** Senza vincolo il modello potrebbe barare: moltiplicare per $c$ le colonne del decoder e dividere per $c$ le attivazioni lascia $\hat{\mathbf{h}}$ uguale e rende la penalità piccola quanto vuole.
+- **Perché la $L_1$.** Il vero obiettivo sarebbe contare i latenti accesi, $L_0$, ma il conteggio non è derivabile. La norma $L_1$ (lezione 3.2) ne è un sostituto trattabile, e spinge molte attivazioni a zero.
+
+Una **feature** del SAE è una colonna $\mathbf{u}_j$ del decoder, e la sua attività su un esempio è $f_j$. Alcuni latenti possono non accendersi mai su nessun esempio: sono **latenti morti** (*dead latents*). Nei lavori su modelli veri: Bricken et al. (2023) addestrano SAE su 8 miliardi di attivazioni dello strato MLP di un Transformer a uno strato con 512 neuroni, con dizionari da 512 a 131 072 feature; nel dizionario da 4 096 feature che analizzano in dettaglio, 168 sono morte. [Cunningham et al. (2023)](https://arxiv.org/abs/2309.08600) usano SAE sulle attivazioni interne di modelli di linguaggio e mostrano che le feature trovate sono più interpretabili delle direzioni ottenute con altri metodi, secondo misure automatiche, e che permettono di individuare le feature causalmente responsabili di un comportamento. [Templeton et al. (2024)](https://transformer-circuits.pub/2024/scaling-monosemanticity/index.html) estendono il metodo allo strato centrale di Claude 3 Sonnet, con tre dizionari da circa 1, 4 e 34 milioni di feature, e riportano che i latenti morti sono circa il 2%, il 35% e il 65% rispettivamente.
+
+### Circuiti: il flusso residuo e le teste di induzione
+
+Trovate le feature, il passo successivo è capire come si **trasformano** l'una nell'altra: quali pesi collegano una feature a una feature dello strato dopo. Un **circuito** (Olah et al., 2020) è un sottografo di feature e pesi che calcola qualcosa di comprensibile.
+
+Nel Transformer il luogo naturale dove cercarli è il flusso residuo. [Elhage et al. (2021)](https://transformer-circuits.pub/2021/framework/index.html) osservano che le componenti del modello (embedding, teste di attenzione, MLP, unembedding) *comunicano* leggendo e scrivendo in sottospazi diversi del flusso: il flusso è un canale di comunicazione. Nella lezione 7.4 hai visto che lo stato dopo $L$ blocchi è una somma, $\mathbf{x}^{(L)}_i = \mathbf{x}^{(0)}_i + \sum_l (\mathbf{a}^{(l)}_i + \mathbf{f}^{(l)}_i)$, dove $\mathbf{a}^{(l)}_i$ è il contributo dell'attenzione e $\mathbf{f}^{(l)}_i$ quello dell'MLP: ogni componente aggiunge il suo pezzo e nessun pezzo viene riscritto. Per questo si può studiare una componente alla volta.
+
+Una testa di attenzione $m$ (lezione 7.2) fa due cose separate. Il punteggio fra la posizione $i$ e la posizione $j$ vale
+
+$$
+s_{ij} = \frac{\mathbf{x}_i^{\top}\,\mathbf{W}_{Q,m}\mathbf{W}_{K,m}^{\top}\,\mathbf{x}_j}{\sqrt{d_k}}
+$$
+
+e dice **dove guardare** (il «circuito QK»). Il vettore scritto nel flusso alla posizione $i$ è
+
+$$
+\sum_{j} \alpha_{ij}\,\big(\mathbf{W}_{V,m}\mathbf{W}_{O,m}\big)^{\top}\mathbf{x}_j
+$$
+
+dove $\mathbf{W}_{O,m}$ è il blocco di $\mathbf{W}_O$ che appartiene alla testa $m$: la matrice $\mathbf{W}_{V,m}\mathbf{W}_{O,m}$ dice **che cosa copiare** (il «circuito OV»). Le teste sono indipendenti e additive, come sottolineano Elhage et al. (2021): è questa separazione che rende possibile leggerle una per una.
+
+L'esempio più studiato è la **testa di induzione** (*induction head*), descritta da [Olsson et al. (2022)](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html). Il compito è completare uno schema già visto: se nel testo compare $[A][B] \dots [A]$, la testa spinge verso $[B]$. Il circuito si realizza con due teste che si compongono: una **testa del token precedente** (*previous token head*) copia in ogni posizione informazione sul token che la precede; una seconda testa, l'induzione vera e propria, usa quell'informazione per trovare le posizioni *precedute* dal token corrente, guarda lì e copia il token $[B]$. Per questo le teste di induzione non esistono nei modelli a un solo strato. Gli autori presentano sei linee di evidenza a favore dell'idea che le teste di induzione possano essere la sorgente meccanistica dell'*in-context learning* in generale, e dichiarano che per modelli piccoli di sola attenzione l'evidenza è forte, mentre per i modelli grandi è indiretta.
+
+### Interventi: patching, sonde e limiti
+
+Una feature o un circuito sono ipotesi finché non li si **verifica con un intervento**. Il metodo di base è l'**activation patching**: si esegue il modello su un input «pulito» e su uno «corrotto», poi si sostituisce un'attivazione dell'esecuzione corrotta con quella dell'esecuzione pulita e si guarda se l'uscita cambia. Se la sostituzione ripristina il comportamento, quella componente porta l'informazione che serve. Cunningham et al. (2023) usano un controllo causale di questo genere sul compito dell'*indirect object identification* ([Wang et al., 2022](https://arxiv.org/abs/2211.00593)) e riportano che le feature del SAE individuano con più finezza di altre scomposizioni quelle causalmente responsabili del comportamento.
+
+Va distinta la **sonda** (*probe*) dall'**intervento**. Una sonda lineare allenata a predire una proprietà dalle attivazioni dice che l'informazione è *decodificabile*: non dice che il modello la *usi*. Un intervento che modifica la direzione e cambia l'uscita dice che il modello la usa. Le sonde sono economiche e utili per esplorare; le conclusioni causali richiedono interventi.
+
+### Che differenza c'è con la lezione 4.6
+
+Il gradiente, Grad-CAM e l'occlusione della lezione 4.6 sono metodi di **attribuzione**: trattano il modello come una scatola e chiedono quanto ogni *ingresso* pesa su una *uscita*, per un esempio alla volta. L'interpretabilità meccanicistica guarda le *componenti interne*: cerca le feature, i circuiti e i pesi che le collegano, con l'obiettivo di descrivere il calcolo, non solo la sensibilità. I due approcci si completano: una mappa di attribuzione dice *dove guardare*, un circuito dice *che cosa viene calcolato lì*.
+
+## Derivazione
+
+Qui mostriamo perché la superposizione ha la forma che il laboratorio mostra: quanti elementi si possono ricostruire senza interferenza, che cosa fa il bias, perché la norma $L_1$ ritrova le direzioni e che cosa predice la teoria per i numeri del laboratorio.
+
+### Passo 1: un modello lineare non basta
+
+Togliamo la ReLU: $\mathbf{x}' = \mathbf{G}\mathbf{x}$ con $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$. La matrice $\mathbf{G}$ è $F \times F$ ma ha **rango al più $d$**, perché $\mathbf{W}$ ha $d$ righe. Se accendiamo una feature alla volta con valore 1, cioè $\mathbf{x} = \mathbf{e}_i$ per $i = 1, \dots, F$, e confrontiamo con $\mathbf{x}' = \mathbf{G}\mathbf{e}_i$, l'errore totale con importanze uguali è
+
+$$
+\sum_{i=1}^{F} \big\|\mathbf{e}_i - \mathbf{G}\mathbf{e}_i\big\|^2 = \big\|\mathbf{I} - \mathbf{G}\big\|_F^2 = \sum_{r=1}^{F} (1 - \mu_r)^2
+$$
+
+dove $\mu_r$ sono gli autovalori di $\mathbf{G}$ (simmetrica e semidefinita positiva). Con rango al più $d$, almeno $F - d$ di essi valgono $0$ e ciascuno contribuisce $(1 - 0)^2 = 1$: l'errore è **almeno $F - d$**. Per $F = 5$ e $d = 2$ è almeno $3$, cioè almeno $3/5 = 0.6$ per ogni input.
+
+Con la ReLU, il pentagono con $\mathbf{b} = -0.31$ ricostruisce $\mathbf{e}_1$ come $(0.69, 0, 0, 0, 0)$ (vedi il Passo 3): l'errore è $(1 - 0.69)^2 = 0.0961$ per input. Più di sei volte meno, ed è per questo che il modello con ReLU si può permettere di rappresentare cinque feature in due dimensioni, mentre il modello lineare ne tiene al più due.
+
+### Passo 2: quante feature senza interferenza
+
+Chiediamo il massimo: con $\mathbf{b} = \mathbf{0}$ ogni feature accesa da sola con valore 1 deve essere ricostruita **esattamente**. Per $\mathbf{x} = \mathbf{e}_i$ l'uscita è $\mathrm{ReLU}(\mathbf{G}\mathbf{e}_i)$, la colonna $i$ di $\mathbf{G}$ dopo la ReLU. Serve $G_{ii} = 1$ (colonne di lunghezza 1) e, perché le altre uscite siano zero, $G_{ji} \le 0$ per ogni $j \ne i$: la ReLU azzera i valori negativi, **non** quelli positivi. Quindi gli $F$ vettori $\mathbf{w}_i$ devono avere **prodotti scalari a due a due non positivi**. Un fatto di geometria dice quanti ne esistono.
+
+<Callout type="deep-dive" title="Al più 2d vettori con prodotti scalari non positivi">
+
+**Affermazione.** In $\mathbb{R}^d$ non esistono più di $2d$ vettori non nulli con $\mathbf{v}_i \cdot \mathbf{v}_j \le 0$ per ogni $i \ne j$.
+
+**Dimostrazione per induzione su $d$.** Per $d = 1$ i vettori sono numeri non nulli con prodotti non positivi: al più uno positivo e uno negativo, quindi $2 = 2d$.
+
+Sia $d \ge 2$ e siano $\mathbf{v}_1, \dots, \mathbf{v}_N$ i vettori; fissiamo $\mathbf{v}_N$. Per gli altri distinguiamo due casi.
+
+- Se $\mathbf{v}_i$ è parallelo a $\mathbf{v}_N$, vale $\mathbf{v}_i = c\,\mathbf{v}_N$ con $c\,\|\mathbf{v}_N\|^2 \le 0$, quindi $c < 0$. Due vettori così avrebbero prodotto scalare positivo (due multipli negativi di $\mathbf{v}_N$), quindi ce n'è **al più uno**.
+- Altrimenti proiettiamo su $\mathbf{v}_N^{\perp}$: $\mathbf{w}_i = \mathbf{v}_i - \dfrac{\mathbf{v}_i \cdot \mathbf{v}_N}{\|\mathbf{v}_N\|^2}\,\mathbf{v}_N$, che è non nullo. Per due di questi,
+
+$$
+\mathbf{w}_i \cdot \mathbf{w}_j = \mathbf{v}_i \cdot \mathbf{v}_j - \frac{(\mathbf{v}_i \cdot \mathbf{v}_N)(\mathbf{v}_j \cdot \mathbf{v}_N)}{\|\mathbf{v}_N\|^2} \le \mathbf{v}_i \cdot \mathbf{v}_j \le 0
+$$
+
+perché il prodotto di due numeri non positivi è non negativo e viene sottratto. I $\mathbf{w}_i$ vivono in uno spazio di dimensione $d - 1$ e hanno prodotti non positivi: per ipotesi induttiva sono al più $2(d - 1)$.
+
+In totale $N \le 1 + 1 + 2(d - 1) = 2d$. $\square$
+
+</Callout>
+
+Per $d = 2$ il massimo è $4$, ed è raggiunto da due coppie opposte $\pm\mathbf{e}_1,\ \pm\mathbf{e}_2$ (la disposizione «coppie opposte» del laboratorio): quattro feature in due dimensioni, **ricostruite esattamente**, purché i due membri di una coppia non siano mai accesi insieme. È ciò che si osserva con $S = 0.7$. Per $F = 5 > 2d = 4$ almeno un'interferenza **positiva** è inevitabile, e ci pensano il bias e la sparsità.
+
+### Passo 3: il bias e il pentagono
+
+Nel pentagono regolare i cinque vettori unitari sono a $360°/5 = 72°$ l'uno dall'altro. Il prodotto scalare fra vicini è $\cos 72° = \frac{\sqrt{5} - 1}{4} \approx 0.309$ e fra non vicini $\cos 144° = -\frac{\sqrt{5} + 1}{4} \approx -0.809$. Con $\mathbf{x} = \mathbf{e}_1$ e $\mathbf{b} = \mathbf{0}$:
+
+$$
+\mathbf{G}\mathbf{e}_1 = (1,\ 0.309,\ -0.809,\ -0.809,\ 0.309), \qquad \mathbf{x}' = \mathrm{ReLU}(\mathbf{G}\mathbf{e}_1) = (1,\ 0.309,\ 0,\ 0,\ 0.309)
+$$
+
+Le interferenze negative sono gratuite (la ReLU le cancella), quelle positive sono due «fantasmi» da $0.309$ sulle feature vicine. Con un bias $-\beta$ uguale per tutte le uscite, la feature accesa con valore $x$ esce come $\mathrm{ReLU}(x - \beta) = x - \min(x, \beta)$ e i fantasmi come $\mathrm{ReLU}(c\,x - \beta)$, con $c = \cos 72°$. Per $x = 1$ basta $\beta \ge c$ per cancellarli del tutto, e $\beta = 0.31$ dà $(0.69, 0, 0, 0, 0)$: i fantasmi spariscono, ma la feature accesa perde $0.31$.
+
+Che cosa conviene su tutti gli input? Se la feature accesa è uniforme in $[0, 1]$, il suo errore è $\min(x, \beta)^2$ e quello dei due fantasmi $2\,\mathrm{ReLU}(c\,x - \beta)^2$. Integrando su $x \in [0, 1]$ (con $0 \le \beta \le c$):
+
+$$
+\mathbb{E}\big[\ell(\beta)\big] = \underbrace{\beta^2 - \tfrac{2}{3}\beta^3}_{\text{segnale perso}} + \underbrace{\tfrac{2}{3c}\,(c - \beta)^3}_{\text{fantasmi}}
+$$
+
+Per $\beta = 0$ vale $\frac{2c^2}{3} \approx 0.0637$. Derivando e ponendo a zero si ottiene $\beta(1 - \beta)\,c = (c - \beta)^2$, con soluzione $\beta^{*} \approx 0.125$, dove l'errore atteso è $\approx 0.0278$: **meno della metà**. Cancellare *tutti* i fantasmi ($\beta = c$) dà $\approx 0.0758$, peggio di non avere bias. La lezione è che il bias negativo funziona come soglia: scarta le interferenze piccole (l'eco di un valore basso) e tiene quelle grandi, e conviene una soglia moderata, non la massima. Nel laboratorio i bias imparati sono negativi, dell'ordine di qualche decimo, quando le feature sono sparse; le colonne di $\mathbf{W}$ sono un po' più lunghe di 1 e il compromesso cambia, ma la forma è la stessa.
+
+### Passo 4: perché la $L_1$ ritrova le direzioni
+
+Supponiamo che $\mathbf{h}$ sia ricostruito esattamente, $\mathbf{h} = \sum_j f_j\,\mathbf{u}_j$ con $f_j \ge 0$ e $\|\mathbf{u}_j\| = 1$ (con $\mathbf{b}_{\text{dec}} = \mathbf{0}$). Per la disuguaglianza triangolare
+
+$$
+\|\mathbf{h}\| = \Big\|\sum_j f_j\,\mathbf{u}_j\Big\| \le \sum_j f_j\,\|\mathbf{u}_j\| = \|\mathbf{f}\|_1
+$$
+
+con uguaglianza se e solo se tutti i $\mathbf{u}_j$ con $f_j > 0$ puntano nella direzione di $\mathbf{h}$. Dunque **la penalità minima possibile è $\lambda\,\|\mathbf{h}\|$**, ed è raggiunta soltanto se $\mathbf{h}$ coincide con la direzione di *una* colonna del dizionario. Se l'input è sparso, la maggior parte degli $\mathbf{h}$ non nulli ha **una sola** feature accesa, cioè $\mathbf{h} = x_i\,\mathbf{w}_i$: un dizionario che contiene le vere direzioni $\mathbf{w}_i$ paga la penalità minima su tutti questi esempi, e ogni dizionario che ne manca una paga di più. Per questo la $L_1$ spinge le colonne del decoder verso le direzioni vere (per gli esempi con due feature accese, che sono rari, non vale una garanzia analoga).
+
+### Passo 5: il restringimento e i numeri del laboratorio
+
+La $L_1$ ha un costo: **restringe** le attivazioni. Prendiamo un latente allineato con una feature, $\mathbf{u} = \mathbf{w}_i$, e un esempio con solo quella feature accesa, $\mathbf{h} = x\,\mathbf{u}$, con $\hat{\mathbf{h}} = f\,\mathbf{u}$. La loss vale $\frac{1}{d}(x - f)^2 + \lambda f$; derivando in $f$:
+
+$$
+-\frac{2}{d}(x - f) + \lambda = 0 \quad\Longrightarrow\quad f^{*} = \max\!\Big(x - \frac{\lambda d}{2},\ 0\Big)
+$$
+
+Con $d = 2$ il codice è il valore vero meno $\lambda$, e vale $0$ se $x \le \lambda$. Il laboratorio usa dati con sparsità $0.95$: ogni feature è accesa con probabilità $0.05$, quindi in media $5 \times 0.05 = 0.25$ feature accese per esempio. Con un dizionario ideale, le previsioni sono:
+
+- $\lambda = 0.2$: una feature accesa con $x$ uniforme in $[0, 1]$ attiva il latente se $x > 0.2$, cioè nell'80% dei casi, e $L_0 \approx 0.25 \times 0.8 = 0.2$. L'errore per feature accesa è $\frac{1}{d}\big(s^2 - \tfrac{2}{3}s^3\big)$ con $s = 0.2$, e l'errore medio per esempio è circa $0.25 \times 0.0173 \approx 0.0043$. Il laboratorio, con $k = 5$, ritrova le 5 direzioni con $L_0$ tra $0.15$ e $0.2$ e un errore tra $0.005$ e $0.007$: un po' sopra l'ideale, perché gli esempi con due feature accese non sono ricostruiti altrettanto bene.
+- $\lambda = 1$: il restringimento vale $1$ e nessun $x \le 1$ lo supera, quindi i latenti restano spenti, $L_0 = 0$ e $\hat{\mathbf{h}} = \mathbf{0}$. L'errore è allora $\mathbb{E}\|\mathbf{h}\|^2 / d$. Si calcola $\mathbb{E}\|\mathbf{h}\|^2 = 5 \cdot 0.05 \cdot \tfrac{1}{3} + 0.05^2 \cdot \tfrac14 \sum_{i \ne j} \mathbf{w}_i \cdot \mathbf{w}_j$, e poiché i cinque vettori del pentagono sommano a zero, $\sum_{i \ne j} \mathbf{w}_i \cdot \mathbf{w}_j = \|\sum_i \mathbf{w}_i\|^2 - 5 = -5$. Quindi $\mathbb{E}\|\mathbf{h}\|^2 \approx 0.0833 - 0.0031 = 0.0802$ e l'errore è $\approx 0.040$, circa il valore che il laboratorio mostra con $\lambda = 1$.
+- $\lambda$ piccolo: il restringimento è trascurabile, ma non c'è nessuna spinta verso la sparsità. La ricostruzione è quasi perfetta e i latenti si dividono le feature in modo disordinato, con $L_0$ ben sopra $0.25$.
+
+Il compromesso è quello dell'intera lezione: **$\lambda$ scambia sparsità con fedeltà**. Un $\lambda$ moderato (nel laboratorio, qualche decimo) ritrova le direzioni vere a un costo di ricostruzione piccolo.
+
+## Quando le cose vanno storte
+
+**Latenti morti e troppo pochi latenti.** Con $k$ minore del numero di feature nessun SAE può ritrovarle tutte; con $k$ troppo grande alcuni latenti non trovano nulla da spiegare e restano morti, come nel laboratorio con $k = 10$ o nei dizionari da milioni di feature (Templeton et al., 2024). **Penalità sbagliata.** Troppo debole: latenti ridondanti. Troppo forte: restringimento e latenti spenti. **Ottimi locali.** Anche il modello giocattolo, con un altro seme, può fermarsi a quattro feature invece di cinque: cambia il seme nel laboratorio per vederlo. **Nomi che non sono prove.** Dare a una feature un nome leggibile («il ponte Golden Gate») è un'ipotesi: va controllata con interventi e con esempi che la smentiscano.
+
+Limiti e problemi aperti, con prudenza. Gli stessi autori del lavoro sulla superposizione scrivono che la struttura geometrica che trovano «sembra troppo elegante per essere vera» e probabilmente in parte idiosincratica del modello giocattolo, e che resta molto poco chiaro che cosa si generalizzi alle reti reali. Un SAE è un'approssimazione: ricostruisce le attivazioni con un errore, le feature che trova possono dipendere dalla dimensione del dizionario (Bricken et al., 2023 descrivono la *feature splitting*, una feature di un dizionario piccolo che si divide in più feature più sottili in uno grande), e che le sue feature coincidano con quelle «proprie» del modello non è garantito. Restano aperte la verifica di completezza (quanto del calcolo è spiegato), il passaggio dalle feature ai circuiti su modelli grandi e il confronto con altri metodi.
+
+## Riepilogo
+
+- L'**interpretabilità meccanicistica** cerca di ricostruire per ingegneria inversa il calcolo di una rete: trova le **feature** (direzioni nello spazio delle attivazioni) e i **circuiti** che le collegano. È diversa dall'attribuzione della lezione 4.6, che misura quanto l'ingresso pesa sull'uscita.
+- I neuroni sono spesso **polisemantici**: con più feature che dimensioni ($F > d$) le feature si sovrappongono, ed è la **superposizione**. Funziona se le feature sono **sparse**, perché l'interferenza $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$ è filtrata dalla ReLU e dal bias negativo.
+- Un modello lineare con $d$ dimensioni ricostruisce al più $d$ feature: l'errore sulle feature accese una alla volta è almeno $F - d$. Con ReLU, i prodotti scalari non positivi permettono al più $2d$ feature senza interferenza (quattro in un piano); oltre, serve il bias.
+- Un **autoencoder sparso** ritrova le direzioni con $\mathcal{L}_{\text{SAE}} = \frac1d\|\mathbf{h} - \hat{\mathbf{h}}\|^2 + \lambda\|\mathbf{f}\|_1$ e decoder a colonne unitarie; la $L_1$ minima è $\|\mathbf{h}\|$, raggiunta solo con una colonna del dizionario nella direzione di $\mathbf{h}$. $\lambda$ scambia sparsità con fedeltà e restringe i codici di $\lambda d/2$.
+- Nel Transformer il **flusso residuo** è un canale in cui le componenti leggono e scrivono; le teste di attenzione sono additive, con un circuito QK (dove guardare) e un circuito OV (che cosa copiare). Le **teste di induzione** completano schemi $[A][B] \dots [A] \to [B]$ con due teste in composizione.
+- Le feature e i circuiti vanno **verificati con interventi** (*activation patching*): una sonda mostra che l'informazione c'è, un intervento che il modello la usa. I limiti sono reali: il modello giocattolo può non generalizzare, i SAE sono approssimazioni e i loro nomi sono ipotesi.
+- Il pentagono, il bias, la sparsità e il SAE sono tutti nel [laboratorio completo](#lab): puoi cambiare le disposizioni a mano, addestrare il modello giocattolo dal vivo e poi un autoencoder sparso sulle sue attivazioni.

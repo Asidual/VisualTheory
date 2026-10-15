@@ -1,0 +1,48 @@
+slug: graph-neural-networks
+level: advanced
+readingMinutes: 45
+oneLiner:
+  it: "Ogni nodo di un grafo aggiorna il proprio vettore combinando quelli dei vicini: dopo k round sa cosa c'è entro k archi, qualunque sia la numerazione dei nodi."
+  en: "Every node of a graph updates its vector by combining those of its neighbors: after k rounds it knows what lies within k edges, whatever the numbering of the nodes."
+prerequisites: [vectors-matrices, mlp, convolution, self-attention, gradient-descent]
+knowledge:
+  it:
+    - "Prodotto tra matrici e trasposta: come si leggono le righe di X, la formula Â·H·W e le dimensioni (n × d)·(d × d')"
+    - "Rete multistrato con attivazione: un livello calcola σ(HW) e la rete si ottiene impilando livelli"
+    - "Convoluzione come somma pesata sul vicinato di un pixel, con pesi condivisi"
+    - "Softmax e media pesata, come nella self-attention"
+    - "Autovalori e autovettori di una matrice simmetrica (basta l'idea: direzioni che la matrice solo scala)"
+  en:
+    - "Matrix products and the transpose: how the rows of X are read, the formula Â·H·W and the shapes (n × d)·(d × d')"
+    - "A multilayer network with an activation: a layer computes σ(HW) and the network stacks layers"
+    - "Convolution as a weighted sum over the neighborhood of a pixel, with shared weights"
+    - "Softmax and weighted averages, as in self-attention"
+    - "Eigenvalues and eigenvectors of a symmetric matrix (the idea is enough: directions that the matrix only scales)"
+lab: graph-neural-networks
+videos:
+  - youtubeId: "8owQBFAHw7E"
+    title: "Intro to graph neural networks (ML Tech Talks)"
+    channel: "TensorFlow"
+    lang: en
+    start: 0
+    why:
+      it: "Un'introduzione alle reti neurali per grafi tenuta da Petar Veličković nella serie ML Tech Talks: un punto di partenza a voce, di taglio introduttivo, per le idee di questa lezione."
+      en: "An introduction to graph neural networks given by Petar Veličković in the ML Tech Talks series: an introductory, spoken starting point for the ideas of this lesson."
+  - youtubeId: "uF53xsT7mjc"
+    title: "Theoretical Foundations of Graph Neural Networks"
+    channel: "Petar Veličković"
+    lang: en
+    start: 0
+    why:
+      it: "Un seminario di Cambridge che deriva i GNN da invarianza ed equivarianza per permutazione e li collega al test di isomorfismo di Weisfeiler-Leman: il filo teorico del passo 2 e del passo 4."
+      en: "A Cambridge seminar that derives GNNs from permutation invariance and equivariance and connects them to the Weisfeiler-Leman isomorphism test: the theoretical thread of steps 2 and 4."
+readings:
+  - title: "Kipf & Welling (2017) - Semi-Supervised Classification with Graph Convolutional Networks"
+    url: "https://arxiv.org/abs/1609.02907"
+    kind: article
+  - title: "Gilmer et al. (2017) - Neural Message Passing for Quantum Chemistry"
+    url: "https://arxiv.org/abs/1704.01212"
+    kind: article
+  - title: "Sanchez-Lengeling et al. (2021) - A Gentle Introduction to Graph Neural Networks (Distill)"
+    url: "https://distill.pub/2021/gnn-intro/"
+    kind: interactive

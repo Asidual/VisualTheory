@@ -1,0 +1,54 @@
+slug: contrastive-learning
+level: advanced
+readingMinutes: 35
+oneLiner:
+  it: "Senza etichette: si avvicinano le due viste dello stesso esempio e si allontana tutto il resto."
+  en: "Without labels: pull the two views of the same example together and push everything else away."
+prerequisites: [dot-product, loss-functions, probability-information, word-embeddings, latent-spaces, augmentation-early-stopping]
+knowledge:
+  it:
+    - "Il prodotto scalare tra vettori di lunghezza 1 è il coseno dell'angolo"
+    - "Softmax ed entropia incrociata: la loss è meno il logaritmo della probabilità della classe vera"
+    - "Un embedding è un punto in uno spazio dove vicino vuol dire simile"
+    - "La data augmentation crea versioni modificate dello stesso esempio"
+  en:
+    - "The dot product of vectors of length 1 is the cosine of the angle"
+    - "Softmax and cross-entropy: the loss is minus the logarithm of the probability of the true class"
+    - "An embedding is a point in a space where close means similar"
+    - "Data augmentation creates modified versions of the same example"
+lab: contrastive-learning
+videos:
+  - youtubeId: "T9XSU0pKX2E"
+    title: "OpenAI CLIP: ConnectingText and Images (Paper Explained)"
+    channel: "Yannic Kilcher"
+    lang: en
+    start: 0
+    why:
+      it: "Una lettura guidata dell'articolo di CLIP: le coppie immagine-testo, la matrice delle somiglianze e la classificazione zero-shot con i prompt. Utile dopo lo scenario Difficile del laboratorio."
+      en: "A guided reading of the CLIP paper: image-text pairs, the similarity matrix and zero-shot classification with prompts. Useful after the Hard scenario of the lab."
+  - youtubeId: "MpdbFLXOOIw"
+    title: "Supervised Contrastive Learning"
+    channel: "Yannic Kilcher"
+    lang: en
+    start: 0
+    why:
+      it: "Una lettura guidata dell'articolo sull'apprendimento contrastivo supervisionato, che parte dalla loss contrastiva con positivi e negativi e cambia chi conta come positivo usando le etichette: utile per rivedere la loss di questa lezione da un altro lato."
+      en: "A guided reading of the supervised contrastive learning paper, which starts from the contrastive loss with positives and negatives and changes who counts as a positive by using the labels: useful to see this lesson's loss from another side."
+  - youtubeId: "UqJauYELn6c"
+    title: "Contrastive Learning with SimCLR | Deep Learning Animated"
+    channel: "Deepia"
+    lang: en
+    start: 0
+    why:
+      it: "Una spiegazione animata di SimCLR, il metodo dello scenario Medio: viste aumentate dello stesso esempio come positivi e il resto del batch come negativi."
+      en: "An animated explanation of SimCLR, the method of the Medium scenario: augmented views of the same example as positives and the rest of the batch as negatives."
+readings:
+  - title: "Lilian Weng - Contrastive Representation Learning"
+    url: "https://lilianweng.github.io/posts/2021-05-31-contrastive/"
+    kind: article
+  - title: "Chen et al. (2020) - A Simple Framework for Contrastive Learning of Visual Representations (SimCLR)"
+    url: "https://arxiv.org/abs/2002.05709"
+    kind: article
+  - title: "Radford et al. (2021) - Learning Transferable Visual Models From Natural Language Supervision (CLIP)"
+    url: "https://arxiv.org/abs/2103.00020"
+    kind: article

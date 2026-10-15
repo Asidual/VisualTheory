@@ -1,0 +1,332 @@
+import starter from './code/mi.starter.py?raw';
+import solution from './code/mi.solution.py?raw';
+import tests from './code/mi.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="A neuron of a language model fires for French text, for Python code and for names of rivers. Which conclusion is justified?"
+  options={[
+    {
+      text: "The neuron is polysemantic: it reads more than one feature. By itself it does not say whether the model has a “French” direction spread over several neurons.",
+      correct: true,
+      explanation: "Right: a neuron that responds to unrelated things reads several features (or is part of directions that involve many neurons). To find out which features exist you must look at directions in activation space, not at the coordinate of a single neuron."
+    },
+    {
+      text: "The model confuses French with code and with rivers.",
+      explanation: "No: a neuron that fires for three things does not imply that the model confuses them. Other directions of the space can tell them apart very well; it is the coordinate of the single neuron that mixes them."
+    },
+    {
+      text: "The neuron is faulty and should be removed.",
+      explanation: "No: polysemanticity is common in well-working models. It is explained by superposition: more features than neurons, overlapped in the same coordinates."
+    },
+    {
+      text: "Neurons always correspond to a single concept, so the model has a feature “French or Python or rivers”.",
+      explanation: "No: the idea that every neuron is a feature is exactly what polysemantic neurons contradict. A feature is a direction, not necessarily an axis."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Five features are placed in a two-dimensional space (superposition). Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "More features than dimensions can be represented, provided some interference is tolerated.",
+      correct: true,
+      explanation: "Correct: the directions cannot all be orthogonal, so the dot product between some pairs is not zero and an active feature “disturbs” the others. The model accepts this cost in exchange for representing more features."
+    },
+    {
+      text: "It works because the features are sparse: two features that interfere are rarely on together.",
+      correct: true,
+      explanation: "Correct: if the features are almost always off, interference is a rare event. With dense features (always on) the model prefers to represent only $d$ of them, orthogonally."
+    },
+    {
+      text: "The ReLU and a negative bias help filter small interference.",
+      correct: true,
+      explanation: "Correct: the ReLU zeroes negative interferences and a negative bias acts as a threshold, which also removes small positive ones. Without the ReLU the model is linear and cannot do anything of the kind."
+    },
+    {
+      text: "The reconstruction is always exact, because superposition loses no information.",
+      explanation: "No: interference is an error. The pentagon with bias $-0.31$ rebuilds a feature at $0.69$ instead of $1$. The error is accepted because it is small when features are sparse."
+    },
+    {
+      text: "It happens only when the features are dense, that is, almost always on.",
+      explanation: "No: it is the opposite. With dense features superposition does not pay off and only the $d$ most important ones remain."
+    }
+  ]}
+/>
+
+<Quiz
+  question="How many nonzero vectors of $\mathbb{R}^2$ can have pairwise non-positive dot products (that is, $\mathbf{v}_i \cdot \mathbf{v}_j \le 0$ for $i \ne j$)? Mind the word maximum."
+  options={[
+    {
+      text: "2",
+      explanation: "No: two orthogonal vectors are enough, but more can be added. Try $\\pm\\mathbf{e}_1$ and $\\pm\\mathbf{e}_2$: four vectors with products $0$ or $-1$."
+    },
+    {
+      text: "3",
+      explanation: "No: this is not the maximum. With $\\mathbf{e}_1, -\\mathbf{e}_1, \\mathbf{e}_2$ you have three, but you can add $-\\mathbf{e}_2$ without breaking the condition."
+    },
+    {
+      text: "4",
+      correct: true,
+      explanation: "Right: the maximum is $2d = 4$ and it is reached by two antipodal pairs $\\pm\\mathbf{e}_1, \\pm\\mathbf{e}_2$. That is why four features in two dimensions are rebuilt exactly (if the members of a pair are not on together), and the fifth requires positive interference."
+    },
+    {
+      text: "5, as a pentagon",
+      explanation: "No: in the pentagon neighbors have dot product $\\cos 72° \\approx 0.309 > 0$. Five vectors in a plane always have at least one pair with a positive dot product."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You train a sparse autoencoder and raise $\lambda$ a lot. What do you expect?"
+  options={[
+    {
+      text: "The codes become denser, with more latents on.",
+      explanation: "No: $\\lambda$ multiplies $\\|\\mathbf{f}\\|_1$, so raising it makes it more expensive to turn latents on. The codes become sparser, not denser."
+    },
+    {
+      text: "The latents fire less and less ($L_0$ falls) and the reconstruction error rises: if $\\lambda$ is very high all the latents turn off.",
+      correct: true,
+      explanation: "Right: every activation costs $\\lambda f_j$. A latent aligned with a feature has the optimum $f = x - \\lambda d/2$, which is zero when $x \\le \\lambda d/2$. If the threshold exceeds the possible values, the model always reconstructs $\\mathbf{0}$."
+    },
+    {
+      text: "The decoder columns lose their unit norm.",
+      explanation: "No: unit norm is a constraint on the decoder that does not depend on $\\lambda$. It is what prevents cheating by shrinking the codes and enlarging the columns."
+    },
+    {
+      text: "Dead latents disappear, because every latent is forced to work.",
+      explanation: "No: it is the opposite. A stronger penalty turns more latents off. Dead latents increase, not decrease."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A linear probe trained on the activations of a layer predicts with very high accuracy whether a sentence is in the past tense. What can you conclude?"
+  options={[
+    {
+      text: "The information about the tense is present and linearly decodable in the layer; you have not yet shown that the model uses it.",
+      correct: true,
+      explanation: "Right: the probe shows a correlation between the activations and the property. To conclude that the model uses that direction you need an intervention (for example activation patching) that changes it and checks whether the output changes."
+    },
+    {
+      text: "The model uses that direction to choose the tense of the words it generates.",
+      explanation: "No: a probe may decode a property that the rest of the model ignores. An intervention is needed to show causal use."
+    },
+    {
+      text: "The tense is encoded by a single neuron.",
+      explanation: "No: a linear probe uses a combination of many coordinates; it says nothing about whether it is a single neuron."
+    },
+    {
+      text: "The probe has taken a circuit of the model apart.",
+      explanation: "No: a circuit is a set of features and the weights that connect them. A probe only looks at the activations of one layer."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="An induction head completes the pattern $[A][B] \dots [A] \to [B]$. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The circuit uses two heads: a previous token head, which copies into each position information about the token that precedes it, and the induction head proper.",
+      correct: true,
+      explanation: "Correct: the first head makes the position of $[B]$ “know” that it is preceded by $[A]$; the second uses this information to look exactly there."
+    },
+    {
+      text: "The induction head looks at the position that follows the earlier occurrence of the current token and copies its token.",
+      correct: true,
+      explanation: "Correct: the current token is $[A]$; the head finds the positions preceded by $[A]$ (that is, $[B]$) and pushes toward that token in the prediction."
+    },
+    {
+      text: "It needs at least two layers, so induction heads do not exist in one-layer models.",
+      correct: true,
+      explanation: "Correct: the two heads compose, and the second reads what the first wrote into the residual stream, so they must be in different layers."
+    },
+    {
+      text: "A single head in a one-layer model can already recognize $[A][B] \\dots [A]$ by looking only at the current token.",
+      explanation: "No: without the first head the position of $[B]$ holds no information about the token that precedes it, so there is no way to find it by comparing with $[A]$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Which of the following is a mechanistic interpretability question, rather than an attribution question like those of lesson 4.6?"
+  options={[
+    {
+      text: "Which pixels of the image contributed most to the score of class “3”?",
+      explanation: "It is an attribution question: it measures how much each input weighs on the output, for one example. It is answered with the gradient, occlusion or Grad-CAM."
+    },
+    {
+      text: "If I cover the left half of the digit, does the probability of class “3” drop?",
+      explanation: "It is an occlusion experiment, hence attribution: it treats the model as a box and looks only at input and output."
+    },
+    {
+      text: "Which attention heads and which weights move the information about the subject's name to the output?",
+      correct: true,
+      explanation: "Right: it asks which internal components and which connections between them compute a behavior. It looks for a circuit, not for sensitivity to an input."
+    },
+    {
+      text: "Which word of the input has the largest gradient?",
+      explanation: "It is an attribution question (the gradient with respect to the input): it says where the model is sensitive, not how it computes."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="The interference matrix">
+
+A model has $F = 3$ features in $d = 2$ dimensions, with
+
+$$
+\mathbf{W} = \begin{pmatrix} 0.6 & -0.8 & 0 \\ 0.8 & 0.6 & 1 \end{pmatrix}
+$$
+
+**(a)** Write the three directions $\mathbf{w}_1, \mathbf{w}_2, \mathbf{w}_3$ and compute $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$.
+
+**(b)** Which pairs of features interfere (off-diagonal entry different from $0$)? Which one interferes most?
+
+**(c)** A row of $\mathbf{W}$ is a neuron. How many features does each of the two neurons read (weight at least $0.2$ in absolute value)? Are they monosemantic?
+
+<Hint>
+
+Column $i$ of $\mathbf{W}$ is $\mathbf{w}_i$ and $G_{ij} = \mathbf{w}_i \cdot \mathbf{w}_j$. Row $k$ of $\mathbf{W}$ holds the weights of neuron $k$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The directions are the columns: $\mathbf{w}_1 = (0.6, 0.8)$, $\mathbf{w}_2 = (-0.8, 0.6)$, $\mathbf{w}_3 = (0, 1)$. The squared lengths are $0.36 + 0.64 = 1$, $0.64 + 0.36 = 1$ and $1$: all three have length 1, so the diagonal of $\mathbf{G}$ is $1$. The dot products:
+
+$$
+G_{12} = 0.6\cdot(-0.8) + 0.8\cdot 0.6 = -0.48 + 0.48 = 0, \quad
+G_{13} = 0.6\cdot 0 + 0.8\cdot 1 = 0.8, \quad
+G_{23} = -0.8\cdot 0 + 0.6\cdot 1 = 0.6
+$$
+
+$$
+\mathbf{G} = \begin{pmatrix} 1 & 0 & 0.8 \\ 0 & 1 & 0.6 \\ 0.8 & 0.6 & 1 \end{pmatrix}
+$$
+
+**(b)** The pairs $(1, 3)$ and $(2, 3)$ interfere, with $0.8$ and $0.6$; features 1 and 2 are orthogonal. The strongest interference is $G_{13} = 0.8$: switching on feature 3 puts $0.8$ on the output of feature 1, and vice versa. The cosine between $\mathbf{w}_1$ and $\mathbf{w}_3$ is $0.8$, an angle of about $37°$.
+
+**(c)** Neuron 1 has the row $(0.6, -0.8, 0)$: it reads **2** features (1 and 2) with opposite signs, so it is polysemantic. Neuron 2 has the row $(0.8, 0.6, 1)$ and reads **3** features; it is polysemantic too. Neither is monosemantic: with $F = 3 > d = 2$ it could not be otherwise.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Reconstructing a one-hot vector">
+
+With the same $\mathbf{W}$ as the previous exercise, the output is $\mathbf{x}' = \mathrm{ReLU}(\mathbf{G}\mathbf{x} + \mathbf{b})$.
+
+**(a)** For $\mathbf{x} = (0, 0, 1)$ and $\mathbf{b} = \mathbf{0}$ compute $\mathbf{x}'$. What are the ghosts?
+
+**(b)** With $\mathbf{b} = (-0.8, -0.6, 0)$ compute $\mathbf{x}'$ again for $\mathbf{x} = (0, 0, 1)$.
+
+**(c)** With the same $\mathbf{b}$ compute $\mathbf{x}'$ for $\mathbf{x} = (1, 0, 0)$. What goes wrong?
+
+<Hint>
+
+$\mathbf{G}\mathbf{e}_i$ is column $i$ of $\mathbf{G}$. Add the bias **before** the ReLU.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{G}\mathbf{e}_3$ is the third column of $\mathbf{G}$: $(0.8, 0.6, 1)$. No value is negative, so $\mathbf{x}' = (0.8,\ 0.6,\ 1)$. Feature 3 is rebuilt, but features 1 and 2, which were off, come out at $0.8$ and $0.6$: those are the two ghosts.
+
+**(b)** $\mathbf{G}\mathbf{e}_3 + \mathbf{b} = (0.8 - 0.8,\ 0.6 - 0.6,\ 1 + 0) = (0, 0, 1)$. The ReLU leaves it unchanged: $\mathbf{x}' = (0,\ 0,\ 1)$. The bias has canceled the ghosts exactly.
+
+**(c)** $\mathbf{G}\mathbf{e}_1 = (1,\ 0,\ 0.8)$, so $\mathbf{G}\mathbf{e}_1 + \mathbf{b} = (1 - 0.8,\ 0 - 0.6,\ 0.8 + 0) = (0.2,\ -0.6,\ 0.8)$ and $\mathbf{x}' = (0.2,\ 0,\ 0.8)$. Feature 1, on with value $1$, comes out at $0.2$ (the bias took $0.8$ away) and feature 3, which is off, comes out at $0.8$. The bias that cleans up $\mathbf{e}_3$ ruins $\mathbf{e}_1$: a single bias cannot filter all the interferences when they are large. This is why superposition works well only with small interferences.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The pentagon and the bias">
+
+Five features in two dimensions are the vertices of a regular pentagon: unit vectors $\mathbf{w}_i$ at $72°$ from each other.
+
+**(a)** What are $\mathbf{w}_i \cdot \mathbf{w}_{i+1}$ (neighbors) and $\mathbf{w}_i \cdot \mathbf{w}_{i+2}$ (non-neighbors)?
+
+**(b)** For $\mathbf{x} = (0.8, 0, 0, 0, 0)$ and $\mathbf{b} = \mathbf{0}$ compute $\mathbf{x}'$.
+
+**(c)** What is the smallest bias in absolute value, equal for all outputs, that cancels the ghosts? Compute $\mathbf{x}'$ with $\mathbf{b} = -0.25$ on every output.
+
+**(d)** With that bias, what happens if feature 1 is only $0.2$?
+
+<Hint>
+
+For (a) use $\cos 72° = (\sqrt{5} - 1)/4$ and $\cos 144° = -(\sqrt{5} + 1)/4$. For (c) the ghost on a neighbor is $x \cos 72°$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The angle between neighbors is $360°/5 = 72°$, so $\mathbf{w}_i \cdot \mathbf{w}_{i+1} = \cos 72° = \frac{\sqrt{5} - 1}{4} \approx 0.309$. Non-neighbors are at $144°$: $\cos 144° = -\frac{\sqrt{5} + 1}{4} \approx -0.809$.
+
+**(b)** $\mathbf{G}\mathbf{x} = 0.8\,(1,\ 0.309,\ -0.809,\ -0.809,\ 0.309) = (0.8,\ 0.247,\ -0.647,\ -0.647,\ 0.247)$. The ReLU zeroes the two negatives: $\mathbf{x}' = (0.8,\ 0.247,\ 0,\ 0,\ 0.247)$.
+
+**(c)** The ghosts are $0.8 \times 0.309 = 0.247$, so a bias of at least $0.247$ in absolute value is needed. With $-0.25$: $(0.8 - 0.25,\ 0.247 - 0.25,\ -0.647 - 0.25,\ -0.647 - 0.25,\ 0.247 - 0.25) = (0.55,\ -0.003,\ -0.897,\ -0.897,\ -0.003)$, and after the ReLU $\mathbf{x}' = (0.55,\ 0,\ 0,\ 0,\ 0)$. The ghosts are gone, but feature 1 lost $0.25$: its error is $(0.8 - 0.55)^2 = 0.0625$.
+
+**(d)** If $x = 0.2$ then $\mathrm{ReLU}(0.2 - 0.25) = 0$: feature 1 **disappears** entirely and the error is $0.2^2 = 0.04$. A large bias filters interference, but it also erases small signals. That is why the best bias is not the largest possible one: in the lesson, with $x$ uniform in $[0, 1]$, it is about $-0.125$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The loss of a sparse autoencoder">
+
+A sparse autoencoder has $d = 2$ and a dictionary with columns $\mathbf{u}_1 = (1, 0)$, $\mathbf{u}_2 = (0, 1)$, $\mathbf{u}_3 = (0.6, 0.8)$, with $\mathbf{b}_{\text{dec}} = \mathbf{0}$. The activation to explain is $\mathbf{h} = (1, 0.5)$ and $\lambda = 0.1$. The loss is $\frac{1}{d}\|\mathbf{h} - \hat{\mathbf{h}}\|^2 + \lambda\|\mathbf{f}\|_1$.
+
+**(a)** Code A: $\mathbf{f} = (1,\ 0.5,\ 0)$. Compute $\hat{\mathbf{h}}$, the error, the penalty, the loss and $L_0$.
+
+**(b)** A second dictionary has a column $\mathbf{u} = \mathbf{h}/\|\mathbf{h}\|$. Code B: a single latent, $\mathbf{f} = \|\mathbf{h}\|$ on that column. Compute the loss and $L_0$ and compare with A.
+
+**(c)** With B, a real encoder would not give $\|\mathbf{h}\|$ but the value that minimizes the loss. Which one, and what is the loss?
+
+<Hint>
+
+For (c) write the loss of the single latent: $\frac{1}{d}(\|\mathbf{h}\| - f)^2 + \lambda f$ and differentiate in $f$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\hat{\mathbf{h}} = 1\cdot\mathbf{u}_1 + 0.5\cdot\mathbf{u}_2 + 0\cdot\mathbf{u}_3 = (1, 0.5) = \mathbf{h}$: exact reconstruction, error $0$. The penalty is $\lambda\|\mathbf{f}\|_1 = 0.1\,(1 + 0.5 + 0) = 0.15$. Loss $= 0 + 0.15 = 0.15$. Two latents are on, so $L_0 = 2$.
+
+**(b)** $\|\mathbf{h}\| = \sqrt{1 + 0.25} = \sqrt{1.25} \approx 1.118$ and $\hat{\mathbf{h}} = 1.118\,\mathbf{h}/\|\mathbf{h}\| = \mathbf{h}$: error $0$. The penalty is $0.1 \times 1.118 = 0.1118$, the loss $0.1118$ and $L_0 = 1$. It is lower than A ($0.15$) and uses fewer latents: code A uses the sum $1.5$, while $1.118 = \|\mathbf{h}\|$ is the smallest possible $L_1$ to reconstruct $\mathbf{h}$ (triangle inequality, Step 4): it is reached only with a column along $\mathbf{h}$.
+
+**(c)** The loss in $f$ is $\frac{1}{2}(1.118 - f)^2 + 0.1 f$. Differentiating: $-(1.118 - f) + 0.1 = 0$, so $f^{*} = 1.118 - 0.1 = 1.018$ (in general $\|\mathbf{h}\| - \lambda d/2$). The error is $\frac12 (0.1)^2 = 0.005$, the penalty $0.1 \times 1.018 = 0.1018$ and the loss $\approx 0.1068$. It is lower than $0.1118$ because accepting a little error costs less than the saving on the penalty: the code is **shrunk** by $\lambda d/2 = 0.1$ with respect to the true value.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The toy model and the loss of a sparse autoencoder" starter={starter} solution={solution} tests={tests}>
+
+Write two functions. **`toy_reconstruct(W, b, x)`** returns $\mathbf{x}' = \mathrm{ReLU}(\mathbf{W}^{\top}\mathbf{W}\mathbf{x} + \mathbf{b})$, with `W` of shape $(d, F)$ (one column per feature), `b` and `x` of shape $(F,)$. **`sae_loss(x, W_enc, b_enc, W_dec, b_dec, lam)`** returns the loss of a sparse autoencoder on **one** vector `x` (in the text $\mathbf{h}$), with the convention of the lesson:
+
+$$
+\mathbf{f} = \mathrm{ReLU}(\mathbf{W}_{\text{enc}}\mathbf{x} + \mathbf{b}_{\text{enc}}), \quad
+\hat{\mathbf{x}} = \mathbf{W}_{\text{dec}}\mathbf{f} + \mathbf{b}_{\text{dec}}, \quad
+\text{loss} = \operatorname{mean}\big((\mathbf{x} - \hat{\mathbf{x}})^2\big) + \lambda\sum_j f_j
+$$
+
+that is, the **mean** over the components for the error and the **sum** over the latents for the penalty. The shapes are `W_enc` $(k, d)$ and `W_dec` $(d, k)$.
+
+Press *Run* to try them on the lesson's worked example (they must print `[0.1 0.3 1. ]` and `0.185`) and *Check* to run the tests. Then experiment: change `lam` and see how the penalty changes; put a very negative encoder bias and watch the latents turn off.
+
+</CodeExercise>
+
+</ExerciseGroup>

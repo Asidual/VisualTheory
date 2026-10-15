@@ -26,9 +26,9 @@ Punti aperti emersi dalle integrazioni, dalle revisioni e dalla mia verifica fin
 - [ ] **Avvisi di idratazione in sviluppo**: numeri non arrotondati negli attributi SVG o negli stili differiscono nell'ultima cifra tra Node e browser (corretti il 14/10 in `rnn` e `residual-connections`). La regola è nella checklist dei revisori; un controllo automatico richiederebbe gli end-to-end su `astro dev`.
 - [ ] **`astro dev` esaurisce la memoria** dopo aver aperto tutte le 39 lezioni di fila (heap di Node pieno, 14/10): per sessioni lunghe `NODE_OPTIONS=--max-old-space-size=8192`.
 
-- [ ] **Kit: valori nelle celle di `Heatmap`** (15/10): oggi si stampano quando la cella è larga almeno 30 px, anche se il testo non ci sta (4.6 e 7.8 li hanno spenti a mano). Meglio misurare la stringa più lunga, come fa `cellValuesFit` in `cnn-interpretability`.
-- [ ] **Kit: colonne di `BarList`** (15/10): etichette e valori hanno larghezze fisse (58 px per il valore) e si tagliano (5.3, 7.7). Calcolarle dal testo.
-- [ ] **Kit: campione di legenda per barre piene** (15/10): i laboratori usano `lk-swatch-band` (opacità 0,3) per le barre e la legenda risulta sbiadita (lotti D ed E).
+- [x] **Kit: valori nelle celle di `Heatmap`** (15/10): ora si stampano solo se il numero più lungo ci sta (`heatValuesFit`). `cnn-interpretability` tiene ancora il suo `cellValuesFit`, equivalente.
+- [x] **Kit: colonne di `BarList`** (15/10): la colonna dei valori è larga quanto il valore più lungo; le etichette lasciano alle barre almeno il 35% e, se non stanno, finiscono con «…» (testo intero nel `title`).
+- [x] **Kit: campione di legenda per barre piene** (15/10): `lk-swatch-bar` (piene) e `lk-swatch-hist` (istogrammi, opacità 0,55); `lk-swatch-band` resta per le bande. Corretto il campione dell'istogramma della 8.4; i laboratori più vecchi che usano `lk-swatch-band` per barre piene vanno ripassati.
 
 ## Priorità bassa
 - [ ] I `.lab-subtitle` hanno `text-transform: uppercase`, che trasforma le lettere greche (θ → Θ). Nel Modulo 2 i titoli sono stati riscritti a parole; si potrebbe togliere il maiuscolo CSS e scrivere i titoli già in maiuscolo, oppure aggiungere un controllo nei test.

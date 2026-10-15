@@ -1,0 +1,7 @@
+Molte cose non sono tabelle né immagini ma **reti**: persone legate da amicizie, atomi legati da legami chimici, città legate da strade. Una rete così si chiama **grafo** (*graph*): dei punti, i nodi, uniti da linee. Una rete neurale per grafi (*graph neural network*) dà a ogni nodo un vettore di numeri con una regola semplice: a ogni round **ogni nodo ascolta i suoi vicini** e aggiorna ciò che sa di sé combinando ciò che ha sentito. Questo scambio si chiama **passaggio di messaggi** (*message passing*), e funziona qualunque sia il numero di vicini e comunque si numerino i nodi.
+
+<Example title="il passaparola in condominio">
+
+In un condominio nessuno ha un altoparlante: ognuno parla solo con i vicini di pianerottolo. Un giorno qualcuno scopre che l'ascensore è rotto. La sera lo sanno solo i suoi vicini; il giorno dopo anche i vicini dei vicini; dopo una settimana quasi tutto il palazzo. Chi abita lontano lo viene a sapere più tardi: dopo *k* giorni una persona conosce solo le notizie nate a *k* pianerottoli di distanza. Ogni persona è un nodo, ogni chiacchierata un messaggio, e ogni giorno un round: tanti round, tanti strati della rete.
+
+</Example>

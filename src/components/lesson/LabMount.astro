@@ -50,6 +50,10 @@ import LlmTraining from '../../labs/llm-training/Lab';
 import Efficiency from '../../labs/efficiency/Lab';
 import VisionTransformer from '../../labs/vision-transformer/Lab';
 import Flows from '../../labs/flows/Lab';
+import AdversarialExamples from '../../labs/adversarial-examples/Lab';
+import ContrastiveLearning from '../../labs/contrastive-learning/Lab';
+import GraphNeuralNetworks from '../../labs/graph-neural-networks/Lab';
+import MechanisticInterpretability from '../../labs/mechanistic-interpretability/Lab';
 
 type Props = { id: LabId; mode: LabMode; lang: Lang };
 
@@ -99,6 +103,10 @@ const { id, mode, lang } = Astro.props;
 {id === 'efficiency' && <Efficiency client:visible mode={mode} lang={lang} />}
 {id === 'vision-transformer' && <VisionTransformer client:visible mode={mode} lang={lang} />}
 {id === 'flows' && <Flows client:visible mode={mode} lang={lang} />}
+{id === 'adversarial-examples' && <AdversarialExamples client:visible mode={mode} lang={lang} />}
+{id === 'contrastive-learning' && <ContrastiveLearning client:visible mode={mode} lang={lang} />}
+{id === 'graph-neural-networks' && <GraphNeuralNetworks client:visible mode={mode} lang={lang} />}
+{id === 'mechanistic-interpretability' && <MechanisticInterpretability client:visible mode={mode} lang={lang} />}
 {id === 'overfitting' && <Overfitting client:visible mode={mode} lang={lang} />}
 {id === 'convolution' && <Convolution client:visible mode={mode} lang={lang} />}
 {id === 'word-embeddings' && <WordEmbeddings client:visible mode={mode} lang={lang} />}

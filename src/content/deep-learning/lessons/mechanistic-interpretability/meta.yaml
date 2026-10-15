@@ -1,0 +1,44 @@
+slug: mechanistic-interpretability
+level: advanced
+readingMinutes: 55
+oneLiner:
+  it: "Le feature sono direzioni nello spazio delle attivazioni: i modelli ne sovrappongono più delle dimensioni, un autoencoder sparso le ritrova e i circuiti dicono come si collegano."
+  en: "Features are directions in activation space: models overlap more of them than they have dimensions, a sparse autoencoder finds them and circuits say how they connect."
+prerequisites: [vectors-matrices, mlp, activation-functions, l1-l2-regularization, transformer-block, cnn-interpretability]
+knowledge:
+  it:
+    - "Prodotto scalare, coseno e prodotto fra matrici, in particolare la trasposta di una matrice (lezioni 0.1 e 0.2)"
+    - "La ReLU e un MLP, e la penalità L1 che spinge i valori a zero (lezioni 1.2, 1.3 e 3.2)"
+    - "Il flusso residuo del blocco Transformer e le teste di attenzione (lezioni 7.2 e 7.4)"
+  en:
+    - "Dot product, cosine and the product of matrices, in particular the transpose of a matrix (lessons 0.1 and 0.2)"
+    - "The ReLU and an MLP, and the L1 penalty that pushes values to zero (lessons 1.2, 1.3 and 3.2)"
+    - "The residual stream of the Transformer block and attention heads (lessons 7.2 and 7.4)"
+lab: mechanistic-interpretability
+videos:
+  - youtubeId: "9-Jl0dxWQs8"
+    title: "How might LLMs store facts | Deep Learning Chapter 7"
+    channel: "3Blue1Brown"
+    lang: en
+    start: 1024
+    why:
+      it: "L'ultima parte (dal minuto 17) spiega la superposizione: perché uno spazio con poche dimensioni può contenere molte direzioni quasi ortogonali, ed è l'idea alla base del modello giocattolo del laboratorio."
+      en: "The last part (from minute 17) explains superposition: why a space with few dimensions can hold many nearly orthogonal directions, the idea behind the lab's toy model."
+  - youtubeId: "UGO_Ehywuxc"
+    title: "The Dark Matter of AI [Mechanistic Interpretability]"
+    channel: "Welch Labs"
+    lang: en
+    start: 0
+    why:
+      it: "Un'introduzione all'interpretabilità meccanicistica con gli autoencoder sparsi applicati alle attivazioni di un modello di linguaggio reale: il passaggio dal modello giocattolo della lezione a un modello vero."
+      en: "An introduction to mechanistic interpretability with sparse autoencoders applied to the activations of a real language model: the step from this lesson's toy model to a real one."
+readings:
+  - title: "Elhage et al. (2022) - Toy Models of Superposition"
+    url: "https://transformer-circuits.pub/2022/toy_model/index.html"
+    kind: article
+  - title: "Bricken et al. (2023) - Towards Monosemanticity: Decomposing Language Models With Dictionary Learning"
+    url: "https://transformer-circuits.pub/2023/monosemantic-features/index.html"
+    kind: article
+  - title: "Olah et al. (2020) - Zoom In: An Introduction to Circuits (Distill)"
+    url: "https://distill.pub/2020/circuits/zoom-in/"
+    kind: interactive

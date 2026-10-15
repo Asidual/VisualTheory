@@ -56,7 +56,7 @@ La seconda ondata è chiusa (14/10, Modulo 8). Prima delle 13 lezioni avanzate c
 ## SP4: avanzati (13 lezioni) e nuove aree
 - ✅ **Lotto D** (14/10): 3.6 augmentation ed early stopping · 4.5 storia delle architetture · 4.6 cosa vede una CNN · 5.3 seq2seq e prima attenzione · 6.3 spazi latenti (PCA e t-SNE nel browser).
 - ✅ **Lotto E** (15/10): 7.6 addestramento degli LLM · 7.7 efficienza (KV cache, LoRA, quantizzazione, MoE) · 7.8 Vision Transformer (ViT addestrato su MNIST) · 8.4 normalizing flows e flow matching.
-- Lotto F: 9.1–9.4 (esempi avversari, apprendimento contrastivo, GNN, interpretabilità meccanicistica).
+- ✅ **Lotto F** (15/10): 9.1 esempi avversari · 9.2 apprendimento contrastivo e self-supervised · 9.3 Graph Neural Networks · 9.4 interpretabilità meccanicistica. **Area Deep Learning completa (52/52).**
 - Nuove aree → [[Aree future]]
 
 Le idee di dettaglio (teoria, grafica, esercizio d'esempio, video) di ogni lezione sono in `docs/piano-v1-deep-learning.md`.

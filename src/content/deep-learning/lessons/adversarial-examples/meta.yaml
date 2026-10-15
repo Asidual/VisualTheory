@@ -1,0 +1,44 @@
+slug: adversarial-examples
+level: advanced
+readingMinutes: 55
+oneLiner:
+  it: "Spostando ogni pixel di pochissimo nella direzione che fa salire la loss, una rete sicura al 99% sbaglia: il gradiente serve a ingannarla (FGSM, PGD), e la difesa più solida è addestrarla proprio su quegli attacchi."
+  en: "Moving every pixel a tiny bit in the direction that raises the loss makes a network that is 99% sure get it wrong: the gradient can be used to fool it (FGSM, PGD), and the sturdiest defense is to train it on exactly those attacks."
+prerequisites: [gradient, backpropagation, loss-functions, mnist-live, cnn-interpretability]
+knowledge:
+  it:
+    - "Il gradiente come direzione di massima crescita di una funzione, anche rispetto all'ingresso (lezione 0.4)"
+    - "La backpropagation e il gradiente della loss di classificazione: softmax, entropia incrociata e la regola «predizione meno bersaglio» (lezioni 2.1 e 2.3)"
+    - "La rete convoluzionale di 4.4 e l'idea di gradiente rispetto ai pixel di 4.6"
+  en:
+    - "The gradient as the direction of steepest growth of a function, also with respect to the input (lesson 0.4)"
+    - "Backpropagation and the gradient of the classification loss: softmax, cross-entropy and the “prediction minus target” rule (lessons 2.1 and 2.3)"
+    - "The convolutional network of 4.4 and the idea of a gradient with respect to the pixels from 4.6"
+lab: adversarial-examples
+videos:
+  - youtubeId: "CIfsB_EYsVI"
+    title: "Lecture 16 | Adversarial Examples and Adversarial Training"
+    channel: "Stanford University School of Engineering"
+    lang: en
+    start: 0
+    why:
+      it: "La lezione di CS231n (2017) tenuta da Ian Goodfellow, uno degli autori di FGSM: da dove nascono gli esempi avversari, gli attacchi e l'addestramento avversario. È lunga: guardala dopo il laboratorio, per ritrovare nelle sue slide le stesse idee."
+      en: "The CS231n (2017) lecture given by Ian Goodfellow, one of the authors of FGSM: where adversarial examples come from, the attacks and adversarial training. It is long: watch it after the lab, to find the same ideas in its slides."
+  - youtubeId: "hMO6rbMAPew"
+    title: "Adversarial Examples Are Not Bugs, They Are Features"
+    channel: "Yannic Kilcher"
+    lang: en
+    start: 0
+    why:
+      it: "Yannic Kilcher legge l'articolo di Ilyas e colleghi (2019), che propone di vedere gli esempi avversari come effetto di feature predittive ma non robuste. Utile per sentire una tesi diversa da quella «lineare» del laboratorio, da prendere come ipotesi e non come verdetto."
+      en: "Yannic Kilcher walks through the paper by Ilyas and colleagues (2019), which proposes to see adversarial examples as an effect of features that are predictive but not robust. Useful to hear a thesis different from the “linear” one of the lab, to be taken as a hypothesis, not a verdict."
+readings:
+  - title: "Goodfellow, Shlens, Szegedy - Explaining and Harnessing Adversarial Examples (ICLR 2015)"
+    url: "https://arxiv.org/abs/1412.6572"
+    kind: article
+  - title: "Madry et al. - Towards Deep Learning Models Resistant to Adversarial Attacks (ICLR 2018)"
+    url: "https://arxiv.org/abs/1706.06083"
+    kind: article
+  - title: "Szegedy et al. - Intriguing properties of neural networks (ICLR 2014)"
+    url: "https://arxiv.org/abs/1312.6199"
+    kind: article

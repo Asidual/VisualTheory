@@ -1,8 +1,8 @@
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import BarList, { barDomain } from '../../../src/components/lab-kit/BarList';
-import Heatmap, { darkTextOn, heatColor, heatDomain } from '../../../src/components/lab-kit/Heatmap';
+import BarList, { barDomain, barLayout, fitLabel } from '../../../src/components/lab-kit/BarList';
+import Heatmap, { darkTextOn, heatColor, heatDomain, heatValuesFit } from '../../../src/components/lab-kit/Heatmap';
 import Histogram, { binSamples } from '../../../src/components/lab-kit/Histogram';
 import Plot2D from '../../../src/components/lab-kit/Plot2D';
 import Readout from '../../../src/components/lab-kit/Readout';
@@ -59,9 +59,28 @@ describe('Heatmap', () => {
   it('an empty matrix renders without NaN', () => {
     noBadNumbers(html(h(Heatmap, { values: [], ariaLabel: 'empty' })));
   });
+  it('prints the numbers only when the longest one fits in a cell', () => {
+    expect(heatValuesFit([[0.5, 0.25]], 30)).toBe(true);
+    expect(heatValuesFit([[0.5, -0.0029]], 37)).toBe(false); // "−0.0029" is 7 characters
+    expect(heatValuesFit([[0.5, -0.0029]], 56)).toBe(true);
+    expect(heatValuesFit([[0.5]], 24)).toBe(false); // below 30px never
+    const long = [[-0.00291, 7.3e-4, 0.5, 0.25, 0.1, 0.2, 0.3, 0.4, 0.6, 0.7]];
+    expect(html(h(Heatmap, { values: long, ariaLabel: 'long' }))).not.toContain('lk-heat-value');
+  });
 });
 
 describe('BarList', () => {
+  it('the value column fits the longest value, labels leave the bars at least 35% of the width', () => {
+    const short = barLayout(['a'], ['0.5'], 360);
+    const long = barLayout(['a'], ['1.23 GiB'], 360);
+    expect(long.valueW).toBeGreaterThan(short.valueW);
+    expect(long.valueW).toBeGreaterThanOrEqual(8 * 6.6 + 6);
+    const wide = barLayout(['a very long label for a narrow phone screen'], ['0.5'], 300);
+    expect(wide.plotW).toBeGreaterThanOrEqual(Math.round(300 * 0.35));
+    expect(wide.left + wide.plotW + wide.valueW).toBeLessThanOrEqual(300);
+    expect(fitLabel('a very long label', 8)).toBe('a very…');
+    expect(fitLabel('short', 8)).toBe('short');
+  });
   it('the domain always contains 0', () => {
     expect(barDomain([{ label: 'a', value: 0.3 }, { label: 'b', value: 0.6 }])).toEqual([0, 0.6]);
     expect(barDomain([{ label: 'a', value: -2 }, { label: 'b', value: 1 }])).toEqual([-2, 1]);

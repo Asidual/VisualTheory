@@ -97,5 +97,10 @@ tags: [progetto, cronologia]
 - **Lotto E, Moduli 7 e 8 completi (48/52)**: 7.6 addestramento degli LLM (leggi di scala di Chinchilla, allocazione ottima, DPO contro l'ottimo RLHF), 7.7 efficienza (KV cache, LoRA, quantizzazione, Mixture of Experts), 7.8 Vision Transformer (un piccolo ViT addestrato su MNIST con NumPy, 97,7%), 8.4 normalizing flows e flow matching (esatto su miscele di gaussiane).
   - Workflow: 11 agenti, circa 84 minuti; 24 segnalazioni, tutte corrette dagli agenti.
   - Verifica: tipi 0 errori, 4859 unitari, 103 pagine, 1825/1825 end-to-end al primo giro (4,6 minuti), console pulita in sviluppo, 62/62 esercizi in Pyodide.
+- Commit e push del lotto E (`898ca6a`).
+- **Lab kit**: `Heatmap` stampa i numeri nelle celle solo se il più lungo ci sta (`heatValuesFit`); `BarList` dimensiona la colonna dei valori sul testo e accorcia le etichette troppo lunghe con «…» (`barLayout`, `fitLabel`); nuovi campioni di legenda `lk-swatch-bar` (barre piene) e `lk-swatch-hist` (istogrammi).
+- **Lotto F, area Deep Learning completa (52/52)**: 9.1 esempi avversari (FGSM e PGD sulla vera CNN di MNIST, argomento lineare, addestramento avversario), 9.2 apprendimento contrastivo (InfoNCE, SimCLR dal vivo, CLIP), 9.3 Graph Neural Networks (club di karate di Zachary, GCN con due etichette, oversmoothing e 1-WL), 9.4 interpretabilità meccanicistica (superposition, autoencoder sparso).
+  - Workflow: 11 agenti, circa 102 minuti; 23 segnalazioni, tutte corrette dagli agenti.
+  - Verifica: tipi 0 errori, 5229 unitari, 111 pagine, 1985/1985 end-to-end al primo giro (4,8 minuti), console pulita in sviluppo, 66/66 esercizi in Pyodide.
 
 Collegamenti: [[Stato attuale]] · [[Roadmap]]

@@ -1,0 +1,261 @@
+import starter from './code/contrastive.starter.py?raw';
+import solution from './code/contrastive.solution.py?raw';
+import tests from './code/contrastive.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In una riga InfoNCE le somiglianze restano uguali ma la temperatura scende da $\tau=1$ a $\tau=0.1$. Che cosa succede alla spinta sui negativi?"
+  options={[
+    {
+      text: "Si concentra quasi tutta sui negativi più simili all'àncora; quelli lontani vengono ignorati.",
+      correct: true,
+      explanation: "Giusto: la quota di spinta del negativo $j$ è $q_j=e^{s_j/\\tau}/\\sum_{k}e^{s_k/\\tau}$ calcolata sui soli negativi. Con $\\tau$ piccola è una softmax molto acuta: il negativo con la somiglianza più alta prende quasi tutto."
+    },
+    {
+      text: "Si distribuisce in parti uguali su tutti i negativi.",
+      explanation: "No: le quote diventano uguali quando $\\tau$ è grande, perché la softmax si appiattisce. Con $\\tau$ piccola succede il contrario."
+    },
+    {
+      text: "Si concentra sui negativi più lontani, che sono i più facili da separare.",
+      explanation: "No: un negativo lontano ha somiglianza bassa, quindi $e^{s/\\tau}$ è minuscolo e la sua probabilità è quasi 0. La spinta va a quelli vicini."
+    },
+    {
+      text: "Scompare, perché con $\\tau$ piccola la softmax è piatta.",
+      explanation: "No: è con $\\tau$ grande che la softmax è piatta. E la spinta totale sui negativi, $(1-p^{+})/\\tau$, non scompare: cambia solo come si ripartisce."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In SimCLR un batch ha $N=64$ esempi, quindi $128$ viste. Quanti negativi ha ciascuna vista?"
+  options={[
+    {
+      text: "$126$, cioè $2(N-1)$.",
+      correct: true,
+      explanation: "Giusto: le altre viste sono $127$, ma una è il positivo (l'altra vista dello stesso esempio). Restano $127-1=126=2(64-1)$ negativi."
+    },
+    {
+      text: "$63$, cioè $N-1$.",
+      explanation: "Sarebbe vero se ogni altro esempio desse una sola vista. In SimCLR ne dà due, e tutte e due sono negativi: $2(N-1)$."
+    },
+    {
+      text: "$127$, cioè $2N-1$.",
+      explanation: "Sono i termini del denominatore, ma tra questi c'è anche il positivo. I negativi sono $2N-2=126$."
+    },
+    {
+      text: "$128$, cioè $2N$.",
+      explanation: "No: la vista stessa non conta (la sua auto-somiglianza è esclusa dal denominatore) e il suo positivo non è un negativo."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni sul collasso sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Con la sola perdita di allineamento, un encoder che dà sempre lo stesso embedding ha loss uguale a 0.",
+      correct: true,
+      explanation: "Corretto: se tutti gli embedding coincidono, le due viste di ogni esempio coincidono e $\\|\\mathbf{z}-\\mathbf{z}^{+}\\|^2=0$. Il gradiente porta volentieri lì."
+    },
+    {
+      text: "I negativi servono a evitarlo, perché un encoder costante ha una uniformità pessima (vicina a 0).",
+      correct: true,
+      explanation: "Corretto: con i negativi il termine $\\ln\\mathbb{E}\\,e^{\\mathbf{z}^{\\top}\\mathbf{z}^{-}/\\tau}$ vale il massimo, $1/\\tau$, se tutti i punti coincidono, ed è più basso se si distribuiscono."
+    },
+    {
+      text: "Un embedding collassato può avere una loss molto bassa pur essendo inutile.",
+      correct: true,
+      explanation: "Corretto: è l'errore del callout della lezione. Con i negativi spenti nel laboratorio la loss scende a quasi 0 mentre l'accuratezza dei 5 vicini crolla."
+    },
+    {
+      text: "Normalizzare gli embedding a lunghezza 1 rende il collasso impossibile.",
+      explanation: "No: un encoder che dà sempre lo stesso vettore di lunghezza 1 è perfettamente normalizzato e collassato."
+    },
+    {
+      text: "Il collasso si evita aumentando il learning rate.",
+      explanation: "No: il learning rate cambia la velocità con cui si scende, non la forma della loss. Il minimo banale resta un minimo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un batch usa $N=256$ candidati: 1 positivo e 255 negativi. Quanto può valere al massimo l'informazione mutua certificata dal limite $I(X;C)\ge\ln N-\mathcal{L}_N$?"
+  options={[
+    {
+      text: "Al massimo $\\ln 256\\approx 5.55$ nat, raggiunti quando la loss va a $0$.",
+      correct: true,
+      explanation: "Giusto: $\\mathcal{L}_N\\ge 0$, quindi $\\ln N-\\mathcal{L}_N\\le\\ln N$. Con 256 candidati non si può certificare più di $\\ln 256=5.55$ nat."
+    },
+    {
+      text: "Non c'è limite: più l'encoder è bravo, più alta è l'informazione mutua che si certifica.",
+      explanation: "No: anche con un encoder perfetto la loss non scende sotto 0, e il limite resta $\\ln N$. Serve un batch più grande per certificare di più."
+    },
+    {
+      text: "$256$ nat.",
+      explanation: "Confonde $N$ con $\\ln N$: il limite cresce come il logaritmo del numero di candidati, non come il numero stesso."
+    },
+    {
+      text: "$\\ln 255\\approx 5.54$ nat, perché i negativi sono 255.",
+      explanation: "I candidati sono $N=256$ (il positivo conta), e il limite usa $\\ln N$. La differenza è piccola, ma il valore giusto è $\\ln 256$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Dopo l'addestramento di CLIP si cambia la temperatura da $\tau=0.07$ a $\tau=1$ lasciando invariati gli encoder. Che cosa cambia nella classificazione zero-shot di un'immagine?"
+  options={[
+    {
+      text: "La classe prevista resta la stessa; cambia solo quanto la probabilità è concentrata su di essa.",
+      correct: true,
+      explanation: "Giusto: la classe è l'$\\arg\\max$ delle somiglianze, che non dipende da $\\tau$. La softmax con $\\tau=1$ è molto più piatta di quella con $\\tau=0.07$."
+    },
+    {
+      text: "Cambia la classe prevista, perché cambia l'ordine delle somiglianze.",
+      explanation: "No: dividere tutte le somiglianze per lo stesso $\\tau>0$ non cambia il loro ordine."
+    },
+    {
+      text: "L'accuratezza sale, perché una temperatura più alta rende il modello più flessibile.",
+      explanation: "No: l'accuratezza dipende solo dalla classe prevista, che non cambia. $\\tau$ non è un parametro di flessibilità del modello."
+    },
+    {
+      text: "Le probabilità diventano più acute, perché si divide per un numero più grande.",
+      explanation: "È il contrario: dividere per un $\\tau$ grande riduce le differenze tra i logit e appiattisce la softmax."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Una riga di InfoNCE, a mano">
+
+Un'àncora ha il positivo e tre negativi, con somiglianze coseno $\mathbf{s}=(0.9,\ 0.5,\ 0.1,\ -0.3)$, il positivo per primo.
+
+**(a)** Con $\tau=1$ calcola le probabilità softmax e la loss $\ell=-\ln p_{\text{pos}}$. Confrontala con il livello del caso $\ln 4$.
+
+**(b)** Rifai il calcolo con $\tau=0.1$: probabilità del positivo e loss.
+
+**(c)** Perché la loss è scesa tanto, se le somiglianze sono le stesse?
+
+<Hint>
+
+I logit sono $s_k/\tau$. Calcola gli esponenziali, sommali e dividi. Per (b) i logit diventano $(9,\ 5,\ 1,\ -3)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $\tau=1$ i logit sono le somiglianze stesse. Gli esponenziali sono $e^{0.9}=2.4596$, $e^{0.5}=1.6487$, $e^{0.1}=1.1052$, $e^{-0.3}=0.7408$, con somma $5.9543$. Le probabilità sono
+
+$$
+\mathbf{p}=\Big(\tfrac{2.4596}{5.9543},\ \tfrac{1.6487}{5.9543},\ \tfrac{1.1052}{5.9543},\ \tfrac{0.7408}{5.9543}\Big)=(0.4131,\ 0.2769,\ 0.1856,\ 0.1244)
+$$
+
+e $\ell=-\ln 0.4131=0.884$. Il livello del caso è $\ln 4=1.386$: la loss è sotto, perché il positivo ha la somiglianza più alta, ma di poco: il positivo ha solo il 41% della probabilità.
+
+**(b)** Con $\tau=0.1$ i logit sono $(9,\ 5,\ 1,\ -3)$ e gli esponenziali $e^{9}=8103.08$, $e^{5}=148.41$, $e^{1}=2.718$, $e^{-3}=0.0498$, con somma $8254.27$. La probabilità del positivo è $8103.08/8254.27=0.9817$ e
+
+$$
+\ell=-\ln 0.9817=0.0185
+$$
+
+**(c)** Dividere per $\tau=0.1$ moltiplica per 10 le differenze tra i logit: il positivo, che ha la somiglianza più alta, supera gli altri di $9-5=4$ unità invece di $0.4$. Il fattore tra i loro esponenziali passa da $e^{0.4}=1.5$ a $e^{4}=54.6$, e la softmax quasi non lascia probabilità ai negativi. La loss più bassa non vuol dire un modello migliore: vuol dire che a $\tau$ piccola le stesse somiglianze sono trattate come una differenza più netta.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il gradiente e i negativi">
+
+Stessa riga $\mathbf{s}=(0.9,\ 0.5,\ 0.1,\ -0.3)$, positivo per primo.
+
+**(a)** Con $\tau=0.1$ calcola il gradiente della loss rispetto alle quattro somiglianze, $\partial\ell/\partial s_k=(p_k-\mathbb{1}[k=\text{pos}])/\tau$. Verifica che la somma sia 0.
+
+**(b)** Quale quota $q_j$ della spinta sui negativi prende il negativo più difficile (quello con $s=0.5$)? Calcolala con $\tau=1$ e con $\tau=0.1$.
+
+**(c)** Con $\tau=1$ il gradiente sul positivo è più grande o più piccolo in valore assoluto che con $\tau=0.1$? Come si spiega?
+
+<Hint>
+
+Le probabilità sono nell'esercizio precedente. La quota è la probabilità del negativo diviso la somma delle probabilità dei soli negativi.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $\tau=0.1$ le probabilità sono $(0.98168,\ 0.01798,\ 0.00033,\ 0.00001)$. Il gradiente è
+
+$$
+\Big(\tfrac{0.98168-1}{0.1},\ \tfrac{0.01798}{0.1},\ \tfrac{0.00033}{0.1},\ \tfrac{0.00001}{0.1}\Big)=(-0.1832,\ +0.1798,\ +0.0033,\ +0.0001)
+$$
+
+La somma è $-0.1832+0.1798+0.0033+0.0001=0$: la spinta in su sul positivo è uguale a quella in giù sui negativi.
+
+**(b)** La quota di $j$ è $q_j=p_j/\sum_{k\neq\text{pos}}p_k$. Con $\tau=1$: $q=0.2769/(0.2769+0.1856+0.1244)=0.2769/0.5869=0.472$. Con $\tau=0.1$: $q=0.01798/(0.01798+0.00033+0.00001)\approx 0.98$. Con la temperatura bassa il negativo più difficile prende circa il 98% della spinta, contro il 47%.
+
+**(c)** Con $\tau=1$ il gradiente sul positivo è $p-1=0.4131-1=-0.587$, in valore assoluto *più grande* di $0.183$ che si ha con $\tau=0.1$. La temperatura bassa divide per un numero più piccolo, ma la probabilità del positivo è già $0.98$, quindi il fattore $1-p=0.018$ è quasi nullo: la spinta totale $(1-p)/\tau=0.183$ è piccola perché l'àncora è già «risolta». Abbassare $\tau$ **non** aumenta sempre il gradiente: lo ripartisce in modo diverso, concentrandolo sui negativi vicini; la spinta resta grande soltanto per le righe non ancora risolte.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Negativi e CLIP in numeri">
+
+**(a)** Un batch SimCLR ha $N=128$ esempi. Quante viste ci sono? Quanti negativi ha una vista, e quanti termini ha il denominatore dell'NT-Xent? Quante coppie sbagliate ha invece un batch CLIP di $N=32768$ coppie?
+
+**(b)** Un batch CLIP di $N=2$ coppie ha la matrice delle somiglianze (righe: immagini, colonne: testi)
+
+$$
+\mathbf{S}=\begin{pmatrix}0.9 & 0.3\\ 0.5 & 0.6\end{pmatrix},\qquad \tau=0.5
+$$
+
+Calcola la loss delle righe, quella delle colonne e la loss simmetrica.
+
+**(c)** Quale delle due direzioni è peggiore, e perché?
+
+<Hint>
+
+Per (b) calcola prima i logit $\mathbf{S}/\tau$. Con due candidati la probabilità del positivo è $1/(1+e^{-d})$, dove $d$ è la differenza tra il logit del positivo e quello dell'altro.
+
+</Hint>
+
+<Solution>
+
+**(a)** Ci sono $2N=256$ viste. Per ciascuna, le altre viste sono $255$ e una è il positivo: i negativi sono $2(N-1)=254$, e il denominatore ha $255=2N-1$ termini (l'auto-somiglianza è esclusa). In un batch CLIP di $N=32768$ coppie le coppie sbagliate sono $N^2-N=32768^2-32768=1\,073\,709\,056$.
+
+**(b)** I logit sono $\mathbf{S}/0.5=\begin{pmatrix}1.8 & 0.6\\ 1.0 & 1.2\end{pmatrix}$.
+
+*Righe.* Riga 1: positivo $1.8$ contro $0.6$, $d=1.2$, $p=1/(1+e^{-1.2})=0.7685$, $\ell=-\ln 0.7685=0.2633$. Riga 2: positivo $1.2$ contro $1.0$, $d=0.2$, $p=1/(1+e^{-0.2})=0.5498$, $\ell=0.5981$. Media: $(0.2633+0.5981)/2=0.4307$.
+
+*Colonne.* Colonna 1: positivo $1.8$ contro $1.0$, $d=0.8$, $p=0.6900$, $\ell=0.3711$. Colonna 2: positivo $1.2$ contro $0.6$, $d=0.6$, $p=0.6457$, $\ell=0.4375$. Media: $(0.3711+0.4375)/2=0.4043$.
+
+*Simmetrica.* $\mathcal{L}=(0.4307+0.4043)/2=0.4175$.
+
+**(c)** Le righe sono peggiori ($0.4307>0.4043$). Il motivo è la riga 2: l'immagine 2 distingue il suo testo (somiglianza $0.6$) dall'altro ($0.5$) per soli $0.1$ di somiglianza ($0.2$ nei logit, dopo la divisione per $\tau$), quindi la probabilità è appena il 55%. Nelle colonne ogni testo ha un margine più ampio: $0.4$ e $0.3$ di somiglianza ($0.8$ e $0.6$ nei logit). Le due direzioni misurano problemi diversi, ed è per questo che CLIP le media.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="InfoNCE, CLIP e NT-Xent stabili" starter={starter} solution={solution} tests={tests}>
+
+Scrivi tre funzioni NumPy.
+
+**`info_nce(sims, pos, tau)`** restituisce la loss InfoNCE di una riga di somiglianze `sims`, con il positivo all'indice `pos` e temperatura `tau`: $-\ln\frac{e^{s_{\text{pos}}/\tau}}{\sum_k e^{s_k/\tau}}$. Deve restare finita anche con `tau = 0.001`: calcolala come $\ln\sum_k e^{z_k}-z_{\text{pos}}$ con $z_k=s_k/\tau$, sottraendo il massimo prima di esponenziare (trucco della lezione 2.1).
+
+**`clip_loss(sim_matrix, tau)`** restituisce la loss simmetrica di una matrice $N\times N$ (righe: immagini, colonne: testi, coppie vere sulla diagonale): la media tra la loss delle righe e quella delle colonne, ciascuna media di `info_nce`.
+
+**`nt_xent(z, tau)`** riceve $2N$ vettori (una riga ciascuno), il cui positivo della riga $i$ è la riga $(i+N) \bmod 2N$. Normalizza le righe a lunghezza 1, calcola le somiglianze coseno e, per ogni vista, applica `info_nce` alla sua riga **senza l'elemento della vista stessa**. Restituisce la media sulle $2N$ viste.
+
+Premi *Esegui* per vedere le loss della riga d'esempio della lezione e *Verifica* per lanciare i test. Poi sperimenta: calcola `clip_loss` di una matrice quasi diagonale con `tau = 1` e con `tau = 0.05` e confronta con il livello del caso $\ln N$.
+
+</CodeExercise>
+
+</ExerciseGroup>

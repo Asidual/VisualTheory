@@ -1,0 +1,7 @@
+Inside a neural network there are millions of numbers, and none of them carries a label. **Mechanistic interpretability** tries to do *reverse engineering*: open the model, find out which concepts it represents (the **features**) and how it combines them to reach its answer. The difficulty is that a single neuron usually does not match a single concept: it mixes several, because there are more concepts than neurons.
+
+<Example title="the drawers of a wardrobe">
+
+You have a wardrobe with only two drawers and five kinds of things: socks, gloves, scarves, belts, hats. To fit everything, you put several things together in each drawer. It works as long as you rarely need two things from the same drawer at the same moment. But if you open a drawer and rummage, you can no longer tell what it is for: a neuron is like that, it holds several overlapping concepts. A **sparse autoencoder** takes inventory: it writes a list with a label for every object, so you know what is really inside.
+
+</Example>

@@ -1,0 +1,317 @@
+import starter from './code/gnn.starter.py?raw';
+import solution from './code/gnn.solution.py?raw';
+import tests from './code/gnn.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In a graph, a node $i$ receives from its neighbors the values $\{1\}$ in one case and $\{1, 1\}$ in the other (same feature, but one more neighbor). Which aggregations give the same result in the two cases? Select all that apply."
+  multiple
+  options={[
+    {
+      text: "The mean.",
+      correct: true,
+      explanation: "Correct: $(1)/1 = 1$ and $(1 + 1)/2 = 1$. The mean forgets how many neighbors there are, which is why a GNN with only a mean is less expressive than the Weisfeiler-Leman test."
+    },
+    {
+      text: "The max.",
+      correct: true,
+      explanation: "Correct: $\\max\\{1\\} = 1$ and $\\max\\{1, 1\\} = 1$. The max sees only the distinct values present, not how many times they occur."
+    },
+    {
+      text: "The sum.",
+      explanation: "No: $1$ versus $1 + 1 = 2$. The sum keeps the count of the neighbors, which is why the GIN uses it."
+    },
+    {
+      text: "None: all three give different results because the number of neighbors changes.",
+      explanation: "No: two of the three (mean and max) are not affected by the number of copies. Only the sum records it."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A message-passing network has $L = 3$ layers. Which nodes can the output of node $i$ depend on?"
+  options={[
+    {
+      text: "Only on the 3 neighbors closest to $i$.",
+      explanation: "No: the 3 is the number of layers, not the number of neighbors. A node can have 1 neighbor or 17, and after 3 rounds the information has made 3 steps."
+    },
+    {
+      text: "On all the nodes of the connected component of $i$, whatever the distance.",
+      explanation: "No: at each layer the information makes a single step along the edges. A node at distance 4 cannot influence $i$ in 3 layers."
+    },
+    {
+      text: "On the nodes at distance at most 3 edges from $i$, including $i$ itself: its receptive field.",
+      correct: true,
+      explanation: "Right: after $k$ rounds $\\mathbf{h}_i^{(k)}$ depends on the nodes within $k$ edges. It is the receptive field, the same concept as in lesson 4.2 measured in edges."
+    },
+    {
+      text: "Only on $i$ itself, because the weights are shared.",
+      explanation: "No: sharing the weights means that all nodes use the same rule, not that they ignore their neighbors."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="We renumber the nodes of a graph with a permutation $\mathbf{P}$ (and renumber adjacency and features accordingly). Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "A GCN layer is equivariant: the output vectors are the same, reordered with the same permutation.",
+      correct: true,
+      explanation: "Correct: $\\sigma(\\hat{\\mathbf{A}}'\\mathbf{H}'\\mathbf{W}) = \\mathbf{P}\\,\\sigma(\\hat{\\mathbf{A}}\\mathbf{H}\\mathbf{W})$, because $\\mathbf{P}^{\\top}\\mathbf{P} = \\mathbf{I}$ and $\\sigma$ acts element by element."
+    },
+    {
+      text: "A sum readout of the final node vectors is invariant: the graph output does not change.",
+      correct: true,
+      explanation: "Correct: $\\mathbf{1}^{\\top}\\mathbf{P}\\mathbf{H} = \\mathbf{1}^{\\top}\\mathbf{H}$, a sum does not depend on the order of the terms. The same holds for mean and max."
+    },
+    {
+      text: "Writing the node vectors one after the other (concatenation) gives an invariant output.",
+      explanation: "No: the concatenation puts node 0 in the first positions; after renumbering another node is there and the output changes. In the hard lab it changes by more than 0.5."
+    },
+    {
+      text: "If the node index is used as a feature, the output stays invariant.",
+      explanation: "No: the index changes with the renumbering, so the feature itself is no longer the same. Information that depends on the numbering breaks invariance by construction."
+    }
+  ]}
+/>
+
+<Quiz
+  question="$\hat{\mathbf{A}}^{k}$ is applied to random features on the karate club, for $k$ from 1 to 64. What is observed?"
+  options={[
+    {
+      text: "The node values grow without bound, because $\\hat{\\mathbf{A}}$ adds up more and more neighbors.",
+      explanation: "No: $\\hat{\\mathbf{A}}$ has spectral norm $1$, so $\\|\\hat{\\mathbf{A}}^{k}\\mathbf{x}\\| \\le \\|\\mathbf{x}\\|$ for every $k$. The signal does not explode."
+    },
+    {
+      text: "All values tend to $0$.",
+      explanation: "No: the eigenvalue $1$ with eigenvector $\\tilde{\\mathbf{D}}^{1/2}\\mathbf{1}$ survives, so a non-zero vector remains (in general)."
+    },
+    {
+      text: "After dividing by $\\sqrt{\\tilde d_i}$, all nodes tend to the same value: the Dirichlet energy goes to $0$ and the original features can no longer be recognized.",
+      correct: true,
+      explanation: "Right: $\\hat{\\mathbf{A}}^{k}\\mathbf{x} \\to c_1\\mathbf{u}_1$ with $\\mathbf{u}_1 \\propto \\tilde{\\mathbf{D}}^{1/2}\\mathbf{1}$, so $h_i/\\sqrt{\\tilde d_i}$ is the same for all. This is oversmoothing."
+    },
+    {
+      text: "Each node converges to the value of its most distant neighbors.",
+      explanation: "No: nothing selects a distant neighbor. Repeated averaging mixes all the values, and the final result is the same for all nodes."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why can a message-passing network, with all initial features equal, not tell two disjoint triangles from a hexagon?"
+  options={[
+    {
+      text: "Because the two graphs have a different number of edges and the network counts them wrongly.",
+      explanation: "No: both have 6 nodes and 6 edges. The problem is not counting."
+    },
+    {
+      text: "Because every node has exactly 2 neighbors in both graphs: at every round all nodes see the same messages and get the same vector.",
+      correct: true,
+      explanation: "Right: the induction on the 1-WL test shows that the vector of a node depends only on its color, and here the color stays the same for all nodes of both graphs at every round."
+    },
+    {
+      text: "Because 2 layers are too few: with 100 layers the network would tell them apart.",
+      explanation: "No: the vector does not change from one node to another at any depth. More layers add no information that was not there."
+    },
+    {
+      text: "Because the sum readout loses the information about the connection.",
+      explanation: "No: even with a perfect readout, the problem comes earlier, in the node vectors, which are already identical. The readout cannot recover what the nodes do not have."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="One round of messages by hand">
+
+A graph has 4 nodes, numbered 1 to 4, and the edges $1-2$, $1-3$, $2-3$, $3-4$. The features are scalars: $x_1 = 1$, $x_2 = 2$, $x_3 = 3$, $x_4 = 4$.
+
+**(a)** Write the neighbors of every node. Compute one round with **sum** aggregation and with **mean** aggregation, without self-loop.
+
+**(b)** Redo both computations with the self-loop (each node also includes itself).
+
+**(c)** Compute one round with **max** aggregation, without self-loop.
+
+<Hint>
+
+The new value of node $i$ depends only on the values $x_j$ with $j \in \mathcal{N}(i)$, plus $x_i$ if there is a self-loop. The mean divides by the number of values added, including the node itself when the self-loop is there.
+
+</Hint>
+
+<Solution>
+
+**(a)** The neighbors are $\mathcal{N}(1) = \{2, 3\}$, $\mathcal{N}(2) = \{1, 3\}$, $\mathcal{N}(3) = \{1, 2, 4\}$ and $\mathcal{N}(4) = \{3\}$. With the **sum**:
+
+$$
+x_1' = 2 + 3 = 5,\quad x_2' = 1 + 3 = 4,\quad x_3' = 1 + 2 + 4 = 7,\quad x_4' = 3
+$$
+
+With the **mean** we divide by the degree $d_i = 2, 2, 3, 1$:
+
+$$
+x_1' = \frac{5}{2} = 2.5,\quad x_2' = \frac{4}{2} = 2,\quad x_3' = \frac{7}{3} \approx 2.333,\quad x_4' = 3
+$$
+
+**(b)** With the self-loop each node adds its own value and the degrees become $\tilde d_i = 3, 3, 4, 2$. The **sum** gives
+
+$$
+x_1' = 1 + 2 + 3 = 6,\quad x_2' = 2 + 1 + 3 = 6,\quad x_3' = 3 + 1 + 2 + 4 = 10,\quad x_4' = 4 + 3 = 7
+$$
+
+and the **mean** $6/3 = 2$, $6/3 = 2$, $10/4 = 2.5$, $7/2 = 3.5$.
+
+**(c)** The **max** over the neighbors, without the node itself:
+
+$$
+x_1' = \max(2, 3) = 3,\quad x_2' = \max(1, 3) = 3,\quad x_3' = \max(1, 2, 4) = 4,\quad x_4' = 3
+$$
+
+Remarks: the sum grows with the degree (node 3 gets 7, node 4 gets 3); the mean does not. The max ignores the smaller values. At node 4, without a self-loop, the new value ($3$ in every case) is that of its only neighbor, and its initial value $4$ has disappeared.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The propagation matrix of a path">
+
+Consider the path of 3 nodes $1 - 2 - 3$.
+
+**(a)** Write $\mathbf{A}$, $\tilde{\mathbf{A}} = \mathbf{A} + \mathbf{I}$ and the degrees $\tilde d_i$.
+
+**(b)** Compute all 9 entries of $\hat{\mathbf{A}} = \tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$ using $\hat A_{ij} = \tilde A_{ij}/\sqrt{\tilde d_i \tilde d_j}$.
+
+**(c)** Check that $\hat{\mathbf{A}}$ is symmetric and that its rows do **not** sum to 1. Compute $\hat{\mathbf{A}}\mathbf{x}$ for $\mathbf{x} = (1, 2, 3)^{\top}$.
+
+<Hint>
+
+The degrees with the self-loop are the number of neighbors plus 1: the end nodes have 1 neighbor, the middle one has 2. For $\hat A_{12}$ you need $\tilde d_1$ and $\tilde d_2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The edges are $1-2$ and $2-3$:
+
+$$
+\mathbf{A} = \begin{pmatrix} 0 & 1 & 0 \\ 1 & 0 & 1 \\ 0 & 1 & 0 \end{pmatrix},\qquad
+\tilde{\mathbf{A}} = \begin{pmatrix} 1 & 1 & 0 \\ 1 & 1 & 1 \\ 0 & 1 & 1 \end{pmatrix},\qquad \tilde d = (2, 3, 2)
+$$
+
+**(b)** Every zero entry of $\tilde{\mathbf{A}}$ stays zero. The others are:
+
+$$
+\hat A_{11} = \frac{1}{2},\quad \hat A_{22} = \frac{1}{3},\quad \hat A_{33} = \frac{1}{2},\quad
+\hat A_{12} = \hat A_{21} = \hat A_{23} = \hat A_{32} = \frac{1}{\sqrt{2\cdot 3}} = \frac{1}{\sqrt{6}} \approx 0.408,\quad \hat A_{13} = \hat A_{31} = 0
+$$
+
+**(c)** The matrix is symmetric because $\tilde A_{ij} = \tilde A_{ji}$ and the denominator $\sqrt{\tilde d_i\tilde d_j}$ is symmetric in $i, j$. The row sums are $\tfrac12 + \tfrac1{\sqrt6} \approx 0.908$, $\tfrac13 + \tfrac2{\sqrt6} \approx 1.150$ and $0.908$: they are not 1, so it is not an average (the average would be $\tilde{\mathbf{D}}^{-1}\tilde{\mathbf{A}}$, with rows $(\tfrac12,\tfrac12,0)$, $(\tfrac13,\tfrac13,\tfrac13)$, $(0,\tfrac12,\tfrac12)$). With $\mathbf{x} = (1, 2, 3)^{\top}$:
+
+$$
+\hat{\mathbf{A}}\mathbf{x} = \begin{pmatrix} \tfrac12\cdot 1 + \tfrac{1}{\sqrt6}\cdot 2 \\[2pt] \tfrac{1}{\sqrt6}\cdot 1 + \tfrac13\cdot 2 + \tfrac{1}{\sqrt6}\cdot 3 \\[2pt] \tfrac{1}{\sqrt6}\cdot 2 + \tfrac12\cdot 3 \end{pmatrix}\approx\begin{pmatrix} 1.316 \\ 2.300 \\ 2.316 \end{pmatrix}
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Parameters and receptive field">
+
+**(a)** A 2-layer GCN takes nodes with $1433$ features, has $16$ hidden units and $7$ output classes. How many weights do the matrices $\mathbf{W}^{(1)}$ and $\mathbf{W}^{(2)}$ have (no biases)? Does the number change if the graph has $2{,}708$ nodes or $2{,}708{,}000$?
+
+**(b)** A graph is a path of 10 nodes, numbered $0, 1, \dots, 9$ in a row. How many nodes are in the receptive field of node 4 with a 3-layer network? And of node 0? How many layers are needed for the output of node 0 to depend on node 9 as well?
+
+<Hint>
+
+For (a) each matrix $\mathbf{W}^{(l)}$ has shape $d_{l-1}\times d_l$. For (b) at every layer the information makes a single step along the edges, in both directions.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{W}^{(1)}$ has shape $1433\times 16$, so $1433\cdot 16 = 22{,}928$ weights; $\mathbf{W}^{(2)}$ has shape $16\times 7$, so $112$ weights. In total $22{,}928 + 112 = 23{,}040$. The number **does not change** with the number of nodes: the matrices $\mathbf{W}^{(l)}$ are shared by all nodes and their sizes depend only on the features, the hidden units and the classes. What grows is the computational cost, because $\hat{\mathbf{A}}\mathbf{H}$ has a term for every edge.
+
+**(b)** With 3 layers the receptive field contains the nodes within 3 edges. For node 4 these are nodes $1, 2, 3, 4, 5, 6, 7$, that is $2\cdot 3 + 1 = 7$ nodes. For node 0, which is at one end, they are nodes $0, 1, 2, 3$, that is $4$ nodes (there is nothing on the left). Node 9 is $9$ edges away from node 0: $9$ layers are needed.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The Weisfeiler-Leman test by hand">
+
+**(a)** Apply 1-WL color refinement to two disjoint triangles (nodes $1,2,3$ and $4,5,6$) and to a hexagon (nodes $1,\dots,6$ in a circle). At the start all nodes have the color $c$. What is the multiset of neighbor colors of every node at round 1? And at round 2?
+
+**(b)** Redo round 1 for a path $1-2-3-4$ and a star with center $1$ and leaves $2, 3, 4$. Are the color histograms equal?
+
+**(c)** What follows for a message-passing network with all features equal?
+
+<Hint>
+
+The color at round 1 is determined by the pair (own color, multiset of neighbor colors). If all the nodes of a graph have the same pair, they all stay the same color.
+
+</Hint>
+
+<Solution>
+
+**(a)** In both graphs every node has exactly 2 neighbors. At round 1 every node has the pair $(c, \{\!\{c, c\}\!\})$: it is the same for all 12 nodes, so the new color $c'$ is unique. At round 2 the pair is $(c', \{\!\{c', c'\}\!\})$, again the same for everyone. The colors never change and the histograms of the two graphs are identical ($6$ nodes of color $c$ in each): 1-WL does not tell them apart, although one is connected and the other is not.
+
+**(b)** In the path nodes $1$ and $4$ have one neighbor, nodes $2$ and $3$ have two: two different pairs, $(c, \{\!\{c\}\!\})$ for the ends and $(c, \{\!\{c, c\}\!\})$ for the middle ones, 2 nodes each. In the star the leaves have one neighbor (3 nodes with the pair of the ends) and the center has three, $(c, \{\!\{c, c, c\}\!\})$ (1 node). The histograms are $(2, 2)$ versus $(3, 1)$ over different colors: the graphs are told apart already at round 1.
+
+**(c)** If two nodes have the same 1-WL color, a message-passing network with all initial features equal produces the same vector for them at every layer. So with two triangles and a hexagon all node vectors are equal in both graphs, and even a sum, mean or max readout gives the same value: the network cannot separate them. For the path and the star, instead, the vectors differ already after one layer, and the readouts can be different.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Oversmoothing by hand">
+
+On the path $1 - 2 - 3$ of the second exercise, with $\tilde d = (2, 3, 2)$, start from $\mathbf{x} = (3, 0, 0)^{\top}$ and set $\mathbf{h}_k = \hat{\mathbf{A}}^{k}\mathbf{x}$.
+
+**(a)** Compute $\mathbf{h}_1$ and $\mathbf{h}_2$.
+
+**(b)** Compute $u_i = h_i/\sqrt{\tilde d_i}$ for $k = 0, 1, 2$. Are the values getting closer?
+
+**(c)** The eigenvector of $\hat{\mathbf{A}}$ with eigenvalue $1$ is proportional to $(\sqrt2, \sqrt3, \sqrt2)^{\top}$. Use $\mathbf{h}_\infty = (\mathbf{u}_1^{\top}\mathbf{x})\,\mathbf{u}_1$ with $\mathbf{u}_1$ of norm 1 to find the limit of $u_i$.
+
+<Hint>
+
+For (c) normalize: $\|(\sqrt2, \sqrt3, \sqrt2)\|^2 = 2 + 3 + 2 = 7$.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $\hat A_{11} = \tfrac12$, $\hat A_{12} = \tfrac1{\sqrt6}$ and so on:
+
+$$
+\mathbf{h}_1 = \hat{\mathbf{A}}\mathbf{x} = \begin{pmatrix} \tfrac12\cdot 3 \\[2pt] \tfrac1{\sqrt6}\cdot 3 \\[2pt] 0 \end{pmatrix}\approx\begin{pmatrix} 1.500 \\ 1.225 \\ 0 \end{pmatrix},\qquad
+\mathbf{h}_2 = \hat{\mathbf{A}}\mathbf{h}_1 \approx\begin{pmatrix} 0.5\cdot 1.5 + 0.408\cdot 1.225 \\ 0.408\cdot 1.5 + 0.333\cdot 1.225 \\ 0.408\cdot 1.225 \end{pmatrix}\approx\begin{pmatrix} 1.250 \\ 1.021 \\ 0.500 \end{pmatrix}
+$$
+
+**(b)** Dividing by $\sqrt{\tilde d} = (1.414, 1.732, 1.414)$: for $k=0$, $u = (2.121, 0, 0)$; for $k=1$, $u \approx (1.061, 0.707, 0)$; for $k=2$, $u \approx (0.884, 0.589, 0.354)$. The distance between the largest and the smallest falls from $2.121$ to $1.061$ to $0.530$: the values get closer at every round.
+
+**(c)** $\mathbf{u}_1 = (\sqrt2, \sqrt3, \sqrt2)^{\top}/\sqrt7$ and $\mathbf{u}_1^{\top}\mathbf{x} = 3\sqrt2/\sqrt7$. So $\mathbf{h}_\infty = \tfrac{3\sqrt2}{\sqrt7}\cdot\tfrac{(\sqrt2, \sqrt3, \sqrt2)}{\sqrt7} = \tfrac17(6,\ 3\sqrt6,\ 6) \approx (0.857,\ 1.050,\ 0.857)$. Dividing by $\sqrt{\tilde d}$: $u_1 = \tfrac{6}{7\sqrt2} = 0.606$, $u_2 = \tfrac{3\sqrt6}{7\sqrt3} = \tfrac{3\sqrt2}{7} = 0.606$, $u_3 = 0.606$. The limit is the same for all nodes, $0.606$ (and it depends on $\mathbf{x}$ only through the number $\mathbf{u}_1^{\top}\mathbf{x}$): this is oversmoothing. Already at step 5 the values are $(0.639, 0.606, 0.573)$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="A GCN from scratch with NumPy" starter={starter} solution={solution} tests={tests}>
+
+Write two functions. `normalized_adjacency(edges, n)` receives the list of edges of an **undirected** graph (each edge written once, as a pair `(u, v)`) and the number of nodes `n`, and returns the matrix $\hat{\mathbf{A}} = \tilde{\mathbf{D}}^{-1/2}(\mathbf{A} + \mathbf{I})\tilde{\mathbf{D}}^{-1/2}$. `gcn_layer(H, A_hat, W)` returns $\mathrm{ReLU}(\hat{\mathbf{A}}\mathbf{H}\mathbf{W})$, with `H` of shape $n\times d_{\text{in}}$ and `W` of shape $d_{\text{in}}\times d_{\text{out}}$.
+
+The starter builds an empty matrix: you must (1) put 1 in `A[u, v]` **and** in `A[v, u]`, (2) add the self-loops, (3) compute the degrees $\tilde d_i$ (the sum of each row) and divide entry $(i, j)$ by $\sqrt{\tilde d_i\tilde d_j}$. The tests check the 3-node path you did by hand, and reject versions without self-loops, with row normalization, or that do not symmetrize the edges. Press *Run* to see $\hat{\mathbf{A}}$ of the path and *Check* for the tests.
+
+Then experiment: apply `gcn_layer` twice with `W = [[1.0]]` and compare where the signal of a single node arrives with that of the first layer (node 2 is two edges away from node 0).
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -1,0 +1,234 @@
+## Intuition
+
+Lesson 4.6 showed how to ask a trained model a question: *which pixels mattered for this answer?* That is a question about **attribution**. **Mechanistic interpretability** asks a different, more ambitious one: *what is it made of inside, and how does it compute?* The authors of one of the founding papers describe it as the attempt to "reverse engineer the detailed computations performed by the model" ([Olsson et al., 2022](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html)): not watching the car from outside while it runs, but opening the hood, recognizing the parts and working out how they are connected.
+
+The first step is to decide what the parts are. The most obvious candidate is the unit of the model, the **neuron**, but it soon turns out not to work: many neurons are **polysemantic**, meaning they "respond to mixtures of seemingly unrelated inputs" ([Bricken et al., 2023](https://transformer-circuits.pub/2023/monosemantic-features/index.html)). A neuron is not "the cat neuron": it may fire for cat faces, for car fronts and for a certain shade of blue. One hypothesis is that the model has **more concepts to represent than neurons available**, and overlaps them: this is **superposition**, studied in a toy model by [Elhage et al. (2022)](https://transformer-circuits.pub/2022/toy_model/index.html).
+
+The geometry is simple. Each concept, which we call a **feature**, is a *direction* in activation space. A plane has only two orthogonal directions, but five arrows fit in it: place them like the corners of a pentagon. Non-orthogonal arrows **interfere**: switch one on and its neighbors receive an echo. But if features are **sparse**, two of them are almost never on together, and the echo can be filtered with a ReLU and a negative bias. In the preview at the top of the page feature 1 is on: move the bias $b$ and watch the number next to each arrow, the reconstructed output.
+
+Two problems remain. The first: in a real model nobody hands us the feature directions, we have to **find** them. A **sparse autoencoder** does it: a small network trained to rewrite activations as a sum of a few directions from a dictionary. The second: once the features are found, we must understand how they **connect** through the weights, and these connections are called **circuits**. The lesson covers all of it: the toy model, the sparse autoencoder, circuits in the Transformer (with induction heads), and two tools to check that what you found really matters.
+
+<Callout type="notation">
+
+- $F$ is the number of features and $d$ the dimension of the space we study. In the lab $F = 5$ and $d = 2$; in a real Transformer $d$ is exactly $d_{\text{model}}$ (lesson 7.4). We do not use $n$ because in 7.1 it counts tokens.
+- $x_i \ge 0$ is the activation of feature $i$ and $\mathbf{x} \in \mathbb{R}^F$ the feature vector. $\mathbf{W} \in \mathbb{R}^{d \times F}$ has the directions $\mathbf{w}_i$ as **columns**; $\mathbf{h} = \mathbf{W}\mathbf{x} = \sum_i x_i \mathbf{w}_i$ is the hidden space. Row $k$ of $\mathbf{W}$ holds the weights of neuron $k$ (as in 1.3: destination first, then source, $W_{ki}$).
+- $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$ is the **interference matrix** (Gram matrix): $G_{ij} = \mathbf{w}_i \cdot \mathbf{w}_j$ (dot product, lesson 0.2). The model output is $\mathbf{x}' = \mathrm{ReLU}(\mathbf{G}\mathbf{x} + \mathbf{b})$, with $\mathbf{b} \in \mathbb{R}^F$; we write $\mathrm{ReLU}$ as in 1.2.
+- $S$ is the **sparsity** (the probability that a feature is 0), $I_i = \alpha^{\,i-1}$ the **importance** of feature $i$ and $\alpha$ its decay. $\mathcal{L}$ is the loss, trained with Adam (lesson 2.5) and learning rate $\eta$.
+- In the **sparse autoencoder**: $\mathbf{h}$ is the activation to explain, $k$ the number of latents, $\mathbf{f} \in \mathbb{R}^k$ the code, $\mathbf{W}_{\text{enc}} \in \mathbb{R}^{k \times d}$ and $\mathbf{W}_{\text{dec}} \in \mathbb{R}^{d \times k}$ the encoder and decoder weights, $\mathbf{u}_j$ column $j$ of $\mathbf{W}_{\text{dec}}$ (of norm 1), $\hat{\mathbf{h}}$ the reconstruction. $\lambda$ is the strength of the penalty, as in 3.2. $L_0$ is the number of nonzero components of $\mathbf{f}$ and $\|\mathbf{f}\|_1 = \sum_j |f_j|$.
+
+</Callout>
+
+## Formalization
+
+### Features, directions and the linear representation
+
+A **feature** is a property of the input that the model uses: "the text is in Arabic", "there is a famous bridge", "a left-facing curve". The paper that gave circuits their name, [Zoom In](https://distill.pub/2020/circuits/zoom-in/) (Olah et al., 2020), puts it at the center of three claims, which the authors call "deliberately speculative": features are the fundamental unit of neural networks; **circuits** are the connections between features, through the weights; similar features and circuits form across different models and tasks (**universality**).
+
+How do we write a feature? The **linear representation hypothesis** says that each feature is a **direction** in activation space. Elhage et al. (2022) split it into two properties: *decomposability* (the representation can be described with independent features) and *linearity* (each feature is a direction). With this lesson's notation:
+
+$$
+\mathbf{h} \approx \sum_{i=1}^{F} x_i\,\mathbf{w}_i, \qquad \mathbf{h} \in \mathbb{R}^d
+$$
+
+**Reading** feature $i$ means projecting onto $\mathbf{w}_i$. If the directions are orthogonal and of length 1, the projection gives the value exactly: $\mathbf{w}_i \cdot \mathbf{h} = x_i$. If they are not, the reading also contains pieces of the other features: $\mathbf{w}_i \cdot \mathbf{h} = x_i + \sum_{j \ne i} x_j\,(\mathbf{w}_i \cdot \mathbf{w}_j)$, and the terms with $j \ne i$ are the **interference**.
+
+<Callout type="insight">
+
+It is a hypothesis, not a theorem. Elhage et al. (2022) call it a strong claim about the structure of network representations and consider it supported by both empirical findings and theoretical arguments. That is why the labs of this lesson start from models where the linear representation holds **by construction**, and only afterwards ask what happens in real models.
+
+</Callout>
+
+### Neurons, privileged bases and polysemanticity
+
+A **neuron** is a coordinate of the hidden space: $h_k = \sum_i W_{ki}\,x_i$, row $k$ of $\mathbf{W}$. The neuron is **monosemantic** if its row has a single nonzero entry, that is, it reads one feature, and **polysemantic** if it has more than one. In the lab's pentagon row 1 is $(1,\ 0.31,\ -0.81,\ -0.81,\ 0.31)$: neuron 1 responds to all five features, with different signs.
+
+Why should looking at neurons work at all? It makes sense only if the space has a **privileged basis**: a basis that the architecture distinguishes from the others. After a ReLU, which acts coordinate by coordinate, the coordinates are special. The **residual stream** (lesson 7.4), on the other hand, has no privileged basis. Elhage et al. (2022) explain it like this: apply an invertible linear transformation $\mathbf{M}$ to the stream and $\mathbf{M}^{-1}$ to the weights that read it, and you get an identical model with completely different basis directions. So in the stream there is no reason for a feature to coincide with an axis.
+
+<Callout type="mistake">
+
+**A neuron that responds to a concept is not "the neuron of that concept".** Seeing that a neuron fires for cats is compatible with three stories: it reads only cats (monosemantic), it reads cats and other things (polysemantic), or it is a part of a direction that involves many neurons. With $F > d$ the second and third are the rule, not the exception. To tell them apart you must look at directions, not coordinates.
+
+</Callout>
+
+### The toy model of superposition
+
+[Elhage et al. (2022)](https://transformer-circuits.pub/2022/toy_model/index.html) study a small model in which superposition can be observed. The data are synthetic: each feature $x_i$ is $0$ with probability $S$, otherwise uniform in $[0, 1]$. The model compresses into $d$ dimensions and then reconstructs:
+
+$$
+\mathbf{h} = \mathbf{W}\mathbf{x}, \qquad \mathbf{x}' = \mathrm{ReLU}\big(\mathbf{W}^{\top}\mathbf{h} + \mathbf{b}\big) = \mathrm{ReLU}\big(\mathbf{W}^{\top}\mathbf{W}\mathbf{x} + \mathbf{b}\big)
+$$
+
+and the loss is a squared error in which feature $i$ weighs $I_i$, its **importance**:
+
+$$
+\mathcal{L} = \mathbb{E}_{\mathbf{x}}\Big[\sum_{i=1}^{F} I_i\,(x_i - x'_i)^2\Big]
+$$
+
+In the lab $F = 5$, $d = 2$ and $I_i = \alpha^{\,i-1}$ with $\alpha = 0.9$ to start with (the original work uses importances of this form, for example $0.7^i$ with 20 features in 5 dimensions and $0.9^i$ with 80 features in 20 dimensions). The matrix $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$ holds all the interferences: the ReLU and the bias $\mathbf{b}$ are the "nonlinear filter" that cleans them up.
+
+A worked example with a $2 \times 3$ matrix, so $F = 3$ and $d = 2$:
+
+$$
+\mathbf{W} = \begin{pmatrix} 1 & 0 & 0.6 \\ 0 & 1 & 0.8 \end{pmatrix}, \qquad
+\mathbf{G} = \mathbf{W}^{\top}\mathbf{W} = \begin{pmatrix} 1 & 0 & 0.6 \\ 0 & 1 & 0.8 \\ 0.6 & 0.8 & 1 \end{pmatrix}
+$$
+
+The columns have length 1 (the third, $(0.6, 0.8)$, because $0.36 + 0.64 = 1$). Switch on only feature 3, $\mathbf{x} = (0, 0, 1)$: $\mathbf{G}\mathbf{x}$ is the third column of $\mathbf{G}$, that is $(0.6, 0.8, 1)$. With $\mathbf{b} = \mathbf{0}$ the output is $\mathbf{x}' = (0.6,\ 0.8,\ 1)$: feature 3 is rebuilt well, but features 1 and 2, which were off, "turn on" at 0.6 and 0.8. With $\mathbf{b} = (-0.5,\ -0.5,\ 0)$ it becomes $\mathbf{x}' = (0.1,\ 0.3,\ 1)$: the ghosts shrink, but do not disappear.
+
+The central result of the original work, reproduced in the lab, concerns sparsity. With **dense** features ($S$ near 0) the model learns an orthogonal basis of the two most important features, similar to what a PCA would give, and the others are not represented (their bias moves toward the mean, because the bias lets the model set the features it does not represent to their expected value). When features become **sparse** more of them fit, first as **antipodal pairs** on the same axis, then in regular geometric structures: the authors speak of digons, triangles, pentagons and tetrahedra. With $S = 0.7$ the lab usually shows four features on two orthogonal axes, with $S \ge 0.9$ all five in a pentagon.
+
+### Sparse autoencoders and dictionaries
+
+The toy model hands us the directions; a real model does not. A **sparse autoencoder** (SAE) starts from activations $\mathbf{h}$ collected from a model and looks for a **dictionary** of directions $\mathbf{u}_1, \dots, \mathbf{u}_k$ such that each $\mathbf{h}$ is the sum of **a few** of them. It is an idea from *dictionary learning*, a classical method, applied to the activations of a network. In the form of [Bricken et al. (2023)](https://transformer-circuits.pub/2023/monosemantic-features/index.html), with this lesson's notation:
+
+$$
+\mathbf{f} = \mathrm{ReLU}\big(\mathbf{W}_{\text{enc}}\,\mathbf{h} + \mathbf{b}_{\text{enc}}\big), \qquad
+\hat{\mathbf{h}} = \mathbf{W}_{\text{dec}}\,\mathbf{f} + \mathbf{b}_{\text{dec}}
+$$
+
+$$
+\mathcal{L}_{\text{SAE}}(\mathbf{h}) = \frac{1}{d}\,\big\|\mathbf{h} - \hat{\mathbf{h}}\big\|_2^2 + \lambda\,\|\mathbf{f}\|_1
+$$
+
+with the columns $\mathbf{u}_j$ of $\mathbf{W}_{\text{dec}}$ of length 1. Three details matter.
+
+- **Convention.** The error is the *mean* over the $d$ components, the penalty is the *sum* over the $k$ latents: this is what Bricken et al. (2023) do, and they say so explicitly. Changing either one changes what $\lambda$ means.
+- **Why norm 1.** Without the constraint the model could cheat: multiply the decoder columns by $c$ and divide the activations by $c$, which leaves $\hat{\mathbf{h}}$ unchanged and makes the penalty as small as you like.
+- **Why $L_1$.** The real goal would be to count the active latents, $L_0$, but counting is not differentiable. The $L_1$ norm (lesson 3.2) is a tractable substitute and pushes many activations to zero.
+
+A **feature** of the SAE is a decoder column $\mathbf{u}_j$, and its activity on an example is $f_j$. Some latents may never fire on any example: they are **dead latents**. In work on real models: Bricken et al. (2023) train SAEs on 8 billion activations of the MLP layer of a one-layer Transformer with 512 neurons, with dictionaries from 512 to 131,072 features; in the 4,096-feature dictionary they analyze in detail, 168 are dead. [Cunningham et al. (2023)](https://arxiv.org/abs/2309.08600) use SAEs on the internal activations of language models and show that the features found are more interpretable than the directions obtained with other methods, according to automated measures, and that they help pinpoint the features causally responsible for a behavior. [Templeton et al. (2024)](https://transformer-circuits.pub/2024/scaling-monosemanticity/index.html) extend the method to the middle layer of Claude 3 Sonnet, with three dictionaries of about 1, 4 and 34 million features, and report that dead latents are roughly 2%, 35% and 65% respectively.
+
+### Circuits: the residual stream and induction heads
+
+Once the features are found, the next step is to understand how they **turn into** one another: which weights connect a feature to a feature of the next layer. A **circuit** (Olah et al., 2020) is a subgraph of features and weights that computes something understandable.
+
+In the Transformer the natural place to look for them is the residual stream. [Elhage et al. (2021)](https://transformer-circuits.pub/2021/framework/index.html) observe that the components of the model (embedding, attention heads, MLPs, unembedding) *communicate* by reading and writing different subspaces of the stream: the stream is a communication channel. In lesson 7.4 you saw that the state after $L$ blocks is a sum, $\mathbf{x}^{(L)}_i = \mathbf{x}^{(0)}_i + \sum_l (\mathbf{a}^{(l)}_i + \mathbf{f}^{(l)}_i)$, where $\mathbf{a}^{(l)}_i$ is the attention contribution and $\mathbf{f}^{(l)}_i$ the MLP's: each component adds its own piece and no piece is ever rewritten. That is why one component at a time can be studied.
+
+An attention head $m$ (lesson 7.2) does two separate things. The score between position $i$ and position $j$ is
+
+$$
+s_{ij} = \frac{\mathbf{x}_i^{\top}\,\mathbf{W}_{Q,m}\mathbf{W}_{K,m}^{\top}\,\mathbf{x}_j}{\sqrt{d_k}}
+$$
+
+and says **where to look** (the "QK circuit"). The vector written into the stream at position $i$ is
+
+$$
+\sum_{j} \alpha_{ij}\,\big(\mathbf{W}_{V,m}\mathbf{W}_{O,m}\big)^{\top}\mathbf{x}_j
+$$
+
+where $\mathbf{W}_{O,m}$ is the block of $\mathbf{W}_O$ that belongs to head $m$: the matrix $\mathbf{W}_{V,m}\mathbf{W}_{O,m}$ says **what to copy** (the "OV circuit"). Heads are independent and additive, as Elhage et al. (2021) stress: this separation is what makes it possible to read them one by one.
+
+The most studied example is the **induction head**, described by [Olsson et al. (2022)](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html). The task is to complete a pattern already seen: if the text contains $[A][B] \dots [A]$, the head pushes toward $[B]$. The circuit is built from two heads that compose: a **previous token head** copies into each position information about the token that precedes it; a second head, the induction head proper, uses that information to find the positions *preceded by* the current token, looks there and copies the token $[B]$. This is why induction heads do not exist in one-layer models. The authors present six lines of evidence for the idea that induction heads may be the mechanistic source of in-context learning in general, and state that for small attention-only models the evidence is strong, while for large models it is largely indirect.
+
+### Interventions: patching, probes and limits
+
+A feature or a circuit is a hypothesis until it is **checked with an intervention**. The basic method is **activation patching**: run the model on a "clean" input and on a "corrupted" one, then replace an activation of the corrupted run with the one from the clean run and see whether the output changes. If the replacement restores the behavior, that component carries the information that is needed. Cunningham et al. (2023) use a causal check of this kind on the *indirect object identification* task ([Wang et al., 2022](https://arxiv.org/abs/2211.00593)) and report that the SAE features pinpoint the causally responsible ones more finely than other decompositions.
+
+A **probe** must be told apart from an **intervention**. A linear probe trained to predict a property from the activations says the information is *decodable*: it does not say the model *uses* it. An intervention that changes the direction and changes the output says the model uses it. Probes are cheap and useful for exploring; causal conclusions require interventions.
+
+### How this differs from lesson 4.6
+
+Gradients, Grad-CAM and occlusion from lesson 4.6 are **attribution** methods: they treat the model as a box and ask how much each *input* weighs on an *output*, for one example at a time. Mechanistic interpretability looks at the *internal components*: it looks for features, circuits and the weights that connect them, aiming to describe the computation, not only the sensitivity. The two approaches complement each other: an attribution map says *where to look*, a circuit says *what is computed there*.
+
+## Derivation
+
+Here we show why superposition has the form the lab shows: how many items can be rebuilt without interference, what the bias does, why the $L_1$ norm finds the directions, and what the theory predicts for the lab's numbers.
+
+### Step 1: a linear model is not enough
+
+Remove the ReLU: $\mathbf{x}' = \mathbf{G}\mathbf{x}$ with $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$. The matrix $\mathbf{G}$ is $F \times F$ but has **rank at most $d$**, because $\mathbf{W}$ has $d$ rows. If we switch on one feature at a time with value 1, that is $\mathbf{x} = \mathbf{e}_i$ for $i = 1, \dots, F$, and compare with $\mathbf{x}' = \mathbf{G}\mathbf{e}_i$, the total error with equal importances is
+
+$$
+\sum_{i=1}^{F} \big\|\mathbf{e}_i - \mathbf{G}\mathbf{e}_i\big\|^2 = \big\|\mathbf{I} - \mathbf{G}\big\|_F^2 = \sum_{r=1}^{F} (1 - \mu_r)^2
+$$
+
+where $\mu_r$ are the eigenvalues of $\mathbf{G}$ (symmetric and positive semidefinite). With rank at most $d$, at least $F - d$ of them are $0$ and each contributes $(1 - 0)^2 = 1$: the error is **at least $F - d$**. For $F = 5$ and $d = 2$ it is at least $3$, that is at least $3/5 = 0.6$ per input.
+
+With the ReLU, the pentagon with $\mathbf{b} = -0.31$ rebuilds $\mathbf{e}_1$ as $(0.69, 0, 0, 0, 0)$ (see Step 3): the error is $(1 - 0.69)^2 = 0.0961$ per input. More than six times less, which is why the model with the ReLU can afford to represent five features in two dimensions, while the linear model keeps at most two.
+
+### Step 2: how many features without interference
+
+Let us ask for the maximum: with $\mathbf{b} = \mathbf{0}$ every feature switched on alone with value 1 must be rebuilt **exactly**. For $\mathbf{x} = \mathbf{e}_i$ the output is $\mathrm{ReLU}(\mathbf{G}\mathbf{e}_i)$, column $i$ of $\mathbf{G}$ after the ReLU. We need $G_{ii} = 1$ (columns of length 1) and, for the other outputs to be zero, $G_{ji} \le 0$ for every $j \ne i$: the ReLU zeroes negative values, **not** positive ones. So the $F$ vectors $\mathbf{w}_i$ must have **pairwise non-positive dot products**. A geometric fact says how many such vectors exist.
+
+<Callout type="deep-dive" title="At most 2d vectors with non-positive dot products">
+
+**Claim.** In $\mathbb{R}^d$ there are no more than $2d$ nonzero vectors with $\mathbf{v}_i \cdot \mathbf{v}_j \le 0$ for all $i \ne j$.
+
+**Proof by induction on $d$.** For $d = 1$ the vectors are nonzero numbers with non-positive products: at most one positive and one negative, so $2 = 2d$.
+
+Let $d \ge 2$ and let $\mathbf{v}_1, \dots, \mathbf{v}_N$ be the vectors; fix $\mathbf{v}_N$. For the others there are two cases.
+
+- If $\mathbf{v}_i$ is parallel to $\mathbf{v}_N$, then $\mathbf{v}_i = c\,\mathbf{v}_N$ with $c\,\|\mathbf{v}_N\|^2 \le 0$, so $c < 0$. Two such vectors would have a positive dot product (two negative multiples of $\mathbf{v}_N$), so there is **at most one**.
+- Otherwise project onto $\mathbf{v}_N^{\perp}$: $\mathbf{w}_i = \mathbf{v}_i - \dfrac{\mathbf{v}_i \cdot \mathbf{v}_N}{\|\mathbf{v}_N\|^2}\,\mathbf{v}_N$, which is nonzero. For two of them,
+
+$$
+\mathbf{w}_i \cdot \mathbf{w}_j = \mathbf{v}_i \cdot \mathbf{v}_j - \frac{(\mathbf{v}_i \cdot \mathbf{v}_N)(\mathbf{v}_j \cdot \mathbf{v}_N)}{\|\mathbf{v}_N\|^2} \le \mathbf{v}_i \cdot \mathbf{v}_j \le 0
+$$
+
+because the product of two non-positive numbers is non-negative and is subtracted. The $\mathbf{w}_i$ live in a space of dimension $d - 1$ and have non-positive products: by the inductive hypothesis there are at most $2(d - 1)$ of them.
+
+In total $N \le 1 + 1 + 2(d - 1) = 2d$. $\square$
+
+</Callout>
+
+For $d = 2$ the maximum is $4$, reached by two antipodal pairs $\pm\mathbf{e}_1,\ \pm\mathbf{e}_2$ (the lab's "antipodal pairs" arrangement): four features in two dimensions, **rebuilt exactly**, as long as the two members of a pair are never on together. This is what is observed with $S = 0.7$. For $F = 5 > 2d = 4$ at least one **positive** interference is unavoidable, and the bias and the sparsity take care of it.
+
+### Step 3: the bias and the pentagon
+
+In the regular pentagon the five unit vectors are $360°/5 = 72°$ apart. The dot product between neighbors is $\cos 72° = \frac{\sqrt{5} - 1}{4} \approx 0.309$ and between non-neighbors $\cos 144° = -\frac{\sqrt{5} + 1}{4} \approx -0.809$. With $\mathbf{x} = \mathbf{e}_1$ and $\mathbf{b} = \mathbf{0}$:
+
+$$
+\mathbf{G}\mathbf{e}_1 = (1,\ 0.309,\ -0.809,\ -0.809,\ 0.309), \qquad \mathbf{x}' = \mathrm{ReLU}(\mathbf{G}\mathbf{e}_1) = (1,\ 0.309,\ 0,\ 0,\ 0.309)
+$$
+
+Negative interferences are free (the ReLU erases them), positive ones are two "ghosts" of $0.309$ on the neighbors. With a bias $-\beta$ equal for all outputs, the active feature with value $x$ comes out as $\mathrm{ReLU}(x - \beta) = x - \min(x, \beta)$ and the ghosts as $\mathrm{ReLU}(c\,x - \beta)$, with $c = \cos 72°$. For $x = 1$, $\beta \ge c$ is enough to cancel them entirely, and $\beta = 0.31$ gives $(0.69, 0, 0, 0, 0)$: the ghosts vanish, but the active feature loses $0.31$.
+
+What pays off over all inputs? If the active feature is uniform in $[0, 1]$, its error is $\min(x, \beta)^2$ and that of the two ghosts $2\,\mathrm{ReLU}(c\,x - \beta)^2$. Integrating over $x \in [0, 1]$ (with $0 \le \beta \le c$):
+
+$$
+\mathbb{E}\big[\ell(\beta)\big] = \underbrace{\beta^2 - \tfrac{2}{3}\beta^3}_{\text{signal lost}} + \underbrace{\tfrac{2}{3c}\,(c - \beta)^3}_{\text{ghosts}}
+$$
+
+For $\beta = 0$ it is $\frac{2c^2}{3} \approx 0.0637$. Differentiating and setting to zero gives $\beta(1 - \beta)\,c = (c - \beta)^2$, with solution $\beta^{*} \approx 0.125$, where the expected error is $\approx 0.0278$: **less than half**. Canceling *all* the ghosts ($\beta = c$) gives $\approx 0.0758$, worse than having no bias at all. The lesson is that the negative bias works as a threshold: it discards small interferences (the echo of a low value) and keeps large ones, and a moderate threshold pays off, not the largest. In the lab the learned biases are negative, of the order of a few tenths, when features are sparse; the columns of $\mathbf{W}$ are a little longer than 1 and the trade-off shifts, but the shape is the same.
+
+### Step 4: why $L_1$ finds the directions
+
+Suppose $\mathbf{h}$ is reconstructed exactly, $\mathbf{h} = \sum_j f_j\,\mathbf{u}_j$ with $f_j \ge 0$ and $\|\mathbf{u}_j\| = 1$ (with $\mathbf{b}_{\text{dec}} = \mathbf{0}$). By the triangle inequality
+
+$$
+\|\mathbf{h}\| = \Big\|\sum_j f_j\,\mathbf{u}_j\Big\| \le \sum_j f_j\,\|\mathbf{u}_j\| = \|\mathbf{f}\|_1
+$$
+
+with equality if and only if all the $\mathbf{u}_j$ with $f_j > 0$ point in the direction of $\mathbf{h}$. So **the smallest possible penalty is $\lambda\,\|\mathbf{h}\|$**, and it is reached only if $\mathbf{h}$ lies along *one* column of the dictionary. If the input is sparse, most nonzero $\mathbf{h}$ have **a single** feature on, that is $\mathbf{h} = x_i\,\mathbf{w}_i$: a dictionary that contains the true directions $\mathbf{w}_i$ pays the minimum penalty on all these examples, and every dictionary that misses one pays more. That is why $L_1$ pushes the decoder columns toward the true directions (for examples with two features on, which are rare, no similar guarantee holds).
+
+### Step 5: shrinkage and the lab's numbers
+
+$L_1$ has a cost: it **shrinks** the activations. Take a latent aligned with a feature, $\mathbf{u} = \mathbf{w}_i$, and an example with only that feature on, $\mathbf{h} = x\,\mathbf{u}$, with $\hat{\mathbf{h}} = f\,\mathbf{u}$. The loss is $\frac{1}{d}(x - f)^2 + \lambda f$; differentiating in $f$:
+
+$$
+-\frac{2}{d}(x - f) + \lambda = 0 \quad\Longrightarrow\quad f^{*} = \max\!\Big(x - \frac{\lambda d}{2},\ 0\Big)
+$$
+
+With $d = 2$ the code is the true value minus $\lambda$, and it is $0$ if $x \le \lambda$. The lab uses data with sparsity $0.95$: each feature is on with probability $0.05$, so on average $5 \times 0.05 = 0.25$ features are on per example. With an ideal dictionary the predictions are:
+
+- $\lambda = 0.2$: a feature that is on, with $x$ uniform in $[0, 1]$, activates the latent if $x > 0.2$, that is 80% of the time, and $L_0 \approx 0.25 \times 0.8 = 0.2$. The error per active feature is $\frac{1}{d}\big(s^2 - \tfrac{2}{3}s^3\big)$ with $s = 0.2$, and the average error per example is about $0.25 \times 0.0173 \approx 0.0043$. The lab, with $k = 5$, finds the 5 directions with $L_0$ between $0.15$ and $0.2$ and an error between $0.005$ and $0.007$: a little above the ideal, because examples with two features on are not rebuilt as well.
+- $\lambda = 1$: the shrinkage is $1$ and no $x \le 1$ exceeds it, so the latents stay off, $L_0 = 0$ and $\hat{\mathbf{h}} = \mathbf{0}$. The error is then $\mathbb{E}\|\mathbf{h}\|^2 / d$. One computes $\mathbb{E}\|\mathbf{h}\|^2 = 5 \cdot 0.05 \cdot \tfrac{1}{3} + 0.05^2 \cdot \tfrac14 \sum_{i \ne j} \mathbf{w}_i \cdot \mathbf{w}_j$, and since the five pentagon vectors sum to zero, $\sum_{i \ne j} \mathbf{w}_i \cdot \mathbf{w}_j = \|\sum_i \mathbf{w}_i\|^2 - 5 = -5$. So $\mathbb{E}\|\mathbf{h}\|^2 \approx 0.0833 - 0.0031 = 0.0802$ and the error is $\approx 0.040$, about the value the lab shows with $\lambda = 1$.
+- Small $\lambda$: the shrinkage is negligible, but there is no push toward sparsity. The reconstruction is almost perfect and the latents split the features untidily, with $L_0$ well above $0.25$.
+
+The trade-off is the one of the whole lesson: **$\lambda$ exchanges sparsity for fidelity**. A moderate $\lambda$ (in the lab, a few tenths) finds the true directions at a small reconstruction cost.
+
+## When things go wrong
+
+**Dead latents and too few latents.** With $k$ smaller than the number of features no SAE can find them all; with $k$ too large some latents find nothing to explain and stay dead, as in the lab with $k = 10$ or in dictionaries of millions of features (Templeton et al., 2024). **A wrong penalty.** Too weak: redundant latents. Too strong: shrinkage and latents turned off. **Local optima.** Even the toy model, with another seed, can stop at four features instead of five: change the seed in the lab to see it. **Names are not proofs.** Giving a feature a readable name ("the Golden Gate Bridge") is a hypothesis: it must be checked with interventions and with examples that could refute it.
+
+Limits and open problems, with caution. The authors of the work on superposition write that the geometric structure they find "seems too elegant to be true" and is probably in part idiosyncratic to the toy model, and that it is very unclear what generalizes to real networks. An SAE is an approximation: it reconstructs activations with some error, the features it finds can depend on the size of the dictionary (Bricken et al., 2023 describe *feature splitting*, a feature of a small dictionary that splits into several finer ones in a larger one), and it is not guaranteed that its features coincide with the model's "own". Still open are checking completeness (how much of the computation is explained), going from features to circuits in large models, and comparison with other methods.
+
+## Summary
+
+- **Mechanistic interpretability** tries to reverse engineer the computation of a network: it finds the **features** (directions in activation space) and the **circuits** that connect them. It differs from the attribution of lesson 4.6, which measures how much the input weighs on the output.
+- Neurons are often **polysemantic**: with more features than dimensions ($F > d$) features overlap, which is **superposition**. It works if features are **sparse**, because the interference $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$ is filtered by the ReLU and the negative bias.
+- A linear model with $d$ dimensions rebuilds at most $d$ features: the error on features switched on one at a time is at least $F - d$. With a ReLU, pairwise non-positive dot products allow at most $2d$ features without interference (four in a plane); beyond that, the bias is needed.
+- A **sparse autoencoder** finds the directions with $\mathcal{L}_{\text{SAE}} = \frac1d\|\mathbf{h} - \hat{\mathbf{h}}\|^2 + \lambda\|\mathbf{f}\|_1$ and a decoder with unit columns; the minimum $L_1$ is $\|\mathbf{h}\|$, reached only with a dictionary column along $\mathbf{h}$. $\lambda$ exchanges sparsity for fidelity and shrinks codes by $\lambda d/2$.
+- In the Transformer the **residual stream** is a channel where components read and write; attention heads are additive, with a QK circuit (where to look) and an OV circuit (what to copy). **Induction heads** complete patterns $[A][B] \dots [A] \to [B]$ with two heads in composition.
+- Features and circuits must be **checked with interventions** (*activation patching*): a probe shows the information is there, an intervention that the model uses it. The limits are real: the toy model may not generalize, SAEs are approximations and their names are hypotheses.
+- The pentagon, the bias, the sparsity and the SAE are all in the [full lab](#lab): you can change the arrangements by hand, train the toy model live, and then a sparse autoencoder on its activations.

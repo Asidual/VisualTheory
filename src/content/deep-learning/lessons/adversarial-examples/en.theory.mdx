@@ -1,0 +1,190 @@
+## Intuition
+
+The network of lesson 4.4 looks at a test 9 and answers “9” with 99.6% probability. On the MNIST test set (the digits are by LeCun, Cortes and Burges) it gets 1.23% of the cases wrong, that is 123 out of 10,000. Now we change every pixel by **at most 0.1** on a scale from 0 to 1, and we choose the direction of each change by looking at the gradient. To the eye the digit is almost the same, but the network answers “8” with about 92%. If instead we change every pixel by the same amount with **random** signs, the network keeps saying “9”. An image touched up on purpose to make a model fail is called an **adversarial example**. It was discovered by Szegedy and colleagues in 2014 (*Intriguing properties of neural networks*), and Goodfellow, Shlens and Szegedy gave in 2015 the explanation we build here.
+
+Why does it work? In lesson 2.2 the gradient told us the direction in which the loss grows fastest with respect to the **parameters** $\boldsymbol{\theta}$, and descent walked it backwards. Here the parameters stay put and the **image** moves: the gradient $\nabla_{\mathbf{x}}\ell$ with respect to the pixels says which touch-up of every pixel raises the loss the most, that is, makes the right class lose probability. It is the same gradient with respect to the pixels that lesson 4.6 used to build saliency maps: there to **explain**, here to **fool**. Random noise picks the directions at random and their effects partly cancel; the gradient picks, pixel by pixel, the direction that works the same way for all of them.
+
+The delicate point is that images have **many dimensions**: 784 pixels. Every pixel changes by very little, but the 784 small contributions, all in the right direction, add up. In the hard part of the lab you see it on a toy linear model: the $\varepsilon$ that is enough to flip the answer falls as the dimension grows. The end of the lesson switches to the defensive side: the network is also trained on the touched-up images, and you see what is gained and what is paid.
+
+In the preview at the top of the page move $\varepsilon$: the digit changes very little, the network's answer much more.
+
+<Callout type="notation">
+
+- $\mathbf{x}\in[0,1]^{784}$ is the image (the matrix $\mathbf{X}$ of 4.6 written as a vector of 784 pixels); $c$ is the true class; $\mathbf{z}$ are the network's logits (4.4) and $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ the probabilities, as in 2.1.
+- $\ell(\mathbf{x}, c) = -\ln p_c$ is the **cross-entropy** of one example (lesson 2.1), with the network's parameters $\boldsymbol{\theta}$ **fixed**. $\mathbf{y}$ is the one-hot label.
+- $\boldsymbol{\delta}$ is the **perturbation**, $\varepsilon$ its **budget** (its largest size) and $\mathbf{x}' = \mathbf{x} + \boldsymbol{\delta}$ the adversarial image. $\|\boldsymbol{\delta}\|_\infty = \max_i|\delta_i|$ and $\|\boldsymbol{\delta}\|_2 = \sqrt{\sum_i\delta_i^2}$.
+- $\nabla_{\mathbf{x}}\ell$ is the gradient of the loss with respect to the pixels, not with respect to $\boldsymbol{\theta}$. $\operatorname{sign}$ is the sign ($+1$, $-1$, or $0$ if the argument is zero).
+- $\alpha$ is the **step size** of an iterative attack and $K$ the number of steps; it is not called $\eta$ because $\eta$ is the learning rate of the **parameters** (lesson 2.2), while here the image moves.
+- $B_\infty(\mathbf{x}, \varepsilon)$ is the ball (the cube) of the points with $\|\mathbf{x}'-\mathbf{x}\|_\infty\le\varepsilon$ and $\Pi$ a projection.
+
+</Callout>
+
+## Formalization
+
+### What an adversarial example is
+
+Given an image $\mathbf{x}$ of class $c$, an **untargeted** adversarial example is an image $\mathbf{x}' = \mathbf{x} + \boldsymbol{\delta}$ that the network classifies wrongly, with a small change and a still-legal image:
+
+$$
+\operatorname{arg\,max}_k z_k(\mathbf{x}') \ne c, \qquad \|\boldsymbol{\delta}\|_p \le \varepsilon, \qquad \mathbf{x}'\in[0,1]^{784}
+$$
+
+A **targeted** attack wants instead a chosen class $t\ne c$: $\operatorname{arg\,max}_k z_k(\mathbf{x}') = t$. Two choices define the problem (the **threat model**).
+
+- **How small the change is.** With the $L_\infty$ norm every pixel changes by at most $\varepsilon$ (in the lab $\varepsilon = 0.1$ is about 25 levels out of 255). With the $L_2$ norm the overall length of $\boldsymbol{\delta}$ is limited, and the change can concentrate on a few pixels. An adversarial **patch** (Brown and colleagues, 2017) instead changes a few pixels as much as it likes. The norms are an approximation of “you cannot see it”, not a measure of perception.
+- **What the attacker knows.** In the **white-box** case they know weights and gradients, as in the lab. In the **black-box** case they can only query the model, or train a substitute model and hope the attack **transfers**.
+
+### FGSM: a single step along the gradient
+
+The fast gradient sign method (FGSM) of Goodfellow and colleagues (2015) takes one step, of size $\varepsilon$ on every pixel, in the direction in which the loss rises:
+
+$$
+\boldsymbol{\delta} = \varepsilon\,\operatorname{sign}\big(\nabla_{\mathbf{x}}\ell(\mathbf{x}, c)\big), \qquad \mathbf{x}' = \operatorname{clip}_{[0,1]}(\mathbf{x} + \boldsymbol{\delta})
+$$
+
+It costs one forward pass and one backward pass, the same as backpropagation (lesson 2.3) but all the way to the pixels. The $\operatorname{clip}$ brings back into $[0,1]$ the pixels that would have left it: a pixel that is already black cannot get darker. This is why in the lab the $L_2$ norm of the effective perturbation (about 2.1 for the 9 with $\varepsilon = 0.1$) is below the maximum $\varepsilon\sqrt{784} = 2.8$. Goodfellow and colleagues report that on MNIST, with $\varepsilon = 0.25$, a one-layer softmax classifier gets 99.9% of the adversarial images wrong (with an average confidence of 79.3%) and a *maxout* network gets 89.4% of them wrong (with an average confidence of 97.6%); on CIFAR-10 (data preprocessed as in the paper) with $\varepsilon = 0.1$ the error rises to 87.15%.
+
+### PGD and the min–max problem
+
+A single step trusts one linearization of the loss. **PGD** (*projected gradient descent*, Madry and colleagues, 2018) repeats smaller steps of size $\alpha$ and after each one **projects** the image into the allowed cube, recomputing the gradient at the new point:
+
+$$
+\mathbf{x}_0 = \mathbf{x}, \qquad \mathbf{x}_{t+1} = \Pi_{\mathbf{x},\varepsilon}\Big(\mathbf{x}_t + \alpha\,\operatorname{sign}\big(\nabla_{\mathbf{x}}\ell(\mathbf{x}_t, c)\big)\Big), \qquad t = 0, \dots, K-1
+$$
+
+where $\Pi_{\mathbf{x},\varepsilon}$ brings every pixel inside $[x_i-\varepsilon,\, x_i+\varepsilon]$ and inside $[0,1]$. Madry and colleagues start from a random point of the ball; the lab starts from $\mathbf{x}$, so every run is deterministic. With $K = 1$ and $\alpha = \varepsilon$ PGD is FGSM. For a **targeted** attack towards class $t$ you **descend** the loss of that class: $\mathbf{x}_{t+1} = \Pi(\mathbf{x}_t - \alpha\operatorname{sign}\nabla_{\mathbf{x}}\ell(\mathbf{x}_t, t))$.
+
+Madry and colleagues read the whole thing as a robust-optimization problem: a **min–max**. The adversary maximizes the loss inside the ball, the trainer minimizes, over the parameters, the worst loss:
+
+$$
+\min_{\boldsymbol{\theta}}\ \ \mathbb{E}_{(\mathbf{x},c)}\Big[\max_{\|\boldsymbol{\delta}\|_\infty\le\varepsilon}\ \ell\big(\mathbf{x}+\boldsymbol{\delta}, c;\, \boldsymbol{\theta}\big)\Big]
+$$
+
+The **inner maximum** is approximated with PGD; the **outer minimum** is the usual gradient descent, but computed on the attacked points. This is **adversarial training**.
+
+### Targeted, transferable, physical
+
+Adversarial examples do not stay inside the model they were computed on. Szegedy and colleagues (2014) observed that an example built for one network often fools other networks trained differently: **transferability**. Papernot and colleagues (2017) use it for *black-box* attacks: they train a substitute model on the target's answers, attack the substitute with the gradient and try the example on the target. Kurakin, Goodfellow and Bengio (2017) showed that adversarial images printed on paper and photographed with a phone can still fool a classifier, and Brown and colleagues (2017) built a printable adversarial **patch** that works across different images. Outside vision, Zou and colleagues (2023) automatically find text suffixes that push aligned language models to comply with requests they should refuse.
+
+### Defenses and their limits
+
+- **Adversarial training.** It is among the defenses that held up best under the most severe evaluations (Athalye and colleagues, 2018). It costs $K+1$ passes for each training step and protects against the threat model it is trained on ($L_\infty$ and the chosen $\varepsilon$), not against every one.
+- **Obfuscated gradients.** Athalye, Carlini and Wagner (2018) showed that many defenses looked robust only because they made the gradient useless (shattered, random or vanishing gradients): an adapted attack broke them. Carlini and Wagner (2017) had already broken defensive distillation with stronger attacks. A defense that makes FGSM fail is not robust for that reason.
+- **Certified robustness.** The *randomized smoothing* of Cohen, Rosenfeld and Kolter (2019) classifies by majority vote over many copies of the input with Gaussian noise and **proves** that the answer does not change inside an $L_2$ ball of computable radius (see the box below).
+- **Robustness and accuracy.** Tsipras and colleagues (2019) show, on a distribution built for the purpose, that robustness and accuracy can be in tension, and observe that adversarial training often lowers clean accuracy. It is not a law for every dataset: in the lab toy, with a small $\varepsilon$, the adversarial network loses nothing; with a large $\varepsilon$ it does.
+- **Features, not bugs.** Ilyas and colleagues (2019) propose that adversarial examples exploit features of the data that are **predictive but not robust**: a debated hypothesis, which sits next to the linear argument of Step 4.
+
+<Callout type="mistake">
+
+**“If a bit of random noise does not fool the network, the network is robust.”** The noise and the attack have the same size $\varepsilon$ but different directions. On the 16 digits of the lab with $\varepsilon = 0.10$ the network gets 1 of 16 wrong with no attack (the ambiguous 4/9) and, with **random noise**, 0 of 16 (the noise even fixes that 4/9); with **FGSM** 7 of 16 stay right and with **PGD** 3 of 16. With $\varepsilon = 0.15$ the three counts are 16, 2 and 0. Accuracy under noise is a very loose upper bound on robustness: it says the network is not fragile *on average*, not that it is not fragile *in the worst case*.
+
+</Callout>
+
+## Derivation
+
+Five steps: where the gradient of the loss with respect to the pixels comes from (1); why the best direction in an $L_\infty$ ball is the sign and in an $L_2$ ball the normalized gradient (2); FGSM by hand on a logistic model (3); why the dimension matters (4); the projection of PGD and adversarial training (5).
+
+### Step 1: the gradient of the loss with respect to the pixels
+
+With $\ell = -\ln p_c = -z_c + \ln\sum_j e^{z_j}$ the derivative with respect to the logit $z_k$ is the “prediction minus target” rule of lesson 2.1:
+
+$$
+\frac{\partial\ell}{\partial z_k} = p_k - y_k
+$$
+
+The chain rule (lesson 0.3) and backpropagation (lesson 2.3) carry the gradient to the pixels, through the gradients of the individual scores:
+
+$$
+\nabla_{\mathbf{x}}\ell = \sum_{k=1}^{10}(p_k - y_k)\,\nabla_{\mathbf{x}}z_k = \sum_k p_k\,\nabla_{\mathbf{x}}z_k - \nabla_{\mathbf{x}}z_c
+$$
+
+It is the average of the score gradients weighted by the probabilities, minus the gradient of the true class score: going up the loss means lowering $z_c$ and raising the rivals, in proportion to their probability. With logits $\mathbf{z} = (2, 1, 0)$ and the first class true, as in 2.1, $\mathbf{p}\approx(0.665,\ 0.245,\ 0.090)$ and $\mathbf{p}-\mathbf{y}\approx(-0.335,\ 0.245,\ 0.090)$, which sums to zero. The lab computes this sum with a single backward pass: the pass of lesson 4.6 starts from row $c$ of the weights of the dense layer, and is linear in that row (with ReLU and max pooling fixed), so it is enough to start from the row $\sum_k (p_k-y_k)\mathbf{W}_k$.
+
+There is a subtlety: when the network is very sure, $p_c\to 1$ and $\mathbf{p}-\mathbf{y}\to\mathbf{0}$, so the gradient is tiny. On the clean 3 of the lab the loss is about $4\cdot 10^{-7}$. This is exactly why FGSM uses the **sign**: the size of the gradient does not matter, only the direction of each pixel does.
+
+### Step 2: FGSM from the first order and from the dual norm
+
+For a small $\boldsymbol{\delta}$ the loss is approximated at first order (lesson 0.3):
+
+$$
+\ell(\mathbf{x} + \boldsymbol{\delta}) \approx \ell(\mathbf{x}) + \mathbf{g}^{\top}\boldsymbol{\delta}, \qquad \mathbf{g} = \nabla_{\mathbf{x}}\ell(\mathbf{x})
+$$
+
+The attacker wants the $\boldsymbol{\delta}$ that maximizes $\mathbf{g}^{\top}\boldsymbol{\delta}$ with $\|\boldsymbol{\delta}\|\le\varepsilon$. For the $L_\infty$ norm every term satisfies $g_i\delta_i\le|g_i|\,\varepsilon$, with equality if and only if $\delta_i = \varepsilon\operatorname{sign}(g_i)$:
+
+$$
+\max_{\|\boldsymbol{\delta}\|_\infty\le\varepsilon}\mathbf{g}^{\top}\boldsymbol{\delta} = \varepsilon\sum_i|g_i| = \varepsilon\|\mathbf{g}\|_1, \qquad \boldsymbol{\delta}^{*} = \varepsilon\operatorname{sign}(\mathbf{g})
+$$
+
+For the $L_2$ norm the Cauchy–Schwarz inequality holds: $\mathbf{g}^{\top}\boldsymbol{\delta}\le\|\mathbf{g}\|_2\|\boldsymbol{\delta}\|_2\le\varepsilon\|\mathbf{g}\|_2$, with equality for $\boldsymbol{\delta}^{*} = \varepsilon\,\mathbf{g}/\|\mathbf{g}\|_2$. In general the maximum over an $L_p$ ball is $\varepsilon\|\mathbf{g}\|_q$ with $1/p + 1/q = 1$: this is the **dual norm** (Hölder's inequality). With $\mathbf{g} = (3, -1, 0.5)$ and $\varepsilon = 0.1$: the sign gives $\boldsymbol{\delta} = (0.1, -0.1, 0.1)$ and a predicted loss increase of $0.3 + 0.1 + 0.05 = 0.45 = 0.1\cdot 4.5$; the $L_2$ direction has $\|\mathbf{g}\|_2 = \sqrt{10.25} = 3.2016$, $\boldsymbol{\delta} = (0.0937, -0.0312, 0.0156)$ and an increase of $0.1\cdot 3.2016 = 0.320$. The two balls are different: the sign perturbation has $L_2$ length $\varepsilon\sqrt{3} = 0.173$ in 3 dimensions, and $\varepsilon\sqrt{784} = 28\varepsilon$ in 784.
+
+### Step 3: FGSM by hand on a logistic model
+
+Let $z = \mathbf{w}^{\top}\mathbf{x} + b$, $p = \sigma(z)$ the probability of class 1 and $c = 1$. The loss is $\ell = -\ln\sigma(z)$, with $\partial\ell/\partial z = -(1-p)$, so
+
+$$
+\nabla_{\mathbf{x}}\ell = -(1-p)\,\mathbf{w} \quad\Longrightarrow\quad \boldsymbol{\delta} = -\varepsilon\operatorname{sign}(\mathbf{w}), \qquad z' = z - \varepsilon\|\mathbf{w}\|_1
+$$
+
+The sign does not depend on $p$ (because $1-p>0$): the attack lowers the score by exactly $\varepsilon\|\mathbf{w}\|_1$, and for a linear model this is **exact**, not an approximation. With $\mathbf{w} = (2, -1.5, 1)$, $b = -1$, $\mathbf{x} = (0.7, 0.2, 0.9)$: $z = 1.4 - 0.3 + 0.9 - 1 = 1.0$ and $p = \sigma(1) = 0.731$. With $\varepsilon = 0.3$: $\boldsymbol{\delta} = (-0.3, +0.3, -0.3)$, $\mathbf{x}' = (0.4, 0.5, 0.6)$ (no pixel leaves $[0,1]$), $z' = 0.8 - 0.75 + 0.6 - 1 = -0.35 = 1 - 0.3\cdot 4.5$ and $p' = 0.413$: **the class changes**. The smallest $\varepsilon$ that is enough is $z/\|\mathbf{w}\|_1 = 1/4.5 = 0.222$; with $\varepsilon = 0.1$ you only reach $z' = 0.55$, $p' = 0.634$.
+
+### Step 4: why the dimension matters
+
+For a linear model with $n$ weights of average magnitude $m$ the score drops by
+
+$$
+\varepsilon\|\mathbf{w}\|_1 = \varepsilon\sum_i|w_i| \approx \varepsilon\, m\, n
+$$
+
+(Goodfellow and colleagues, 2015): it **grows with $n$**, even though each single pixel changes only by $\varepsilon$. With $m = 0.1$ and $\varepsilon = 0.1$: for $n = 16$ the drop is $0.16$, for $n = 784$ it is $7.84$. If the score sits at a fixed margin $M$ from the threshold, the $\varepsilon$ that is enough is $M/\|\mathbf{w}\|_1\approx M/(mn)$ and **falls like $1/n$**. With **random** signs $\mathbf{r}\in\{\pm1\}^n$ the drop $\varepsilon\mathbf{w}^{\top}\mathbf{r}$ has mean zero and standard deviation $\varepsilon\|\mathbf{w}\|_2 = \varepsilon m\sqrt{n}$: with the same numbers $0.1\cdot 0.1\cdot 28 = 0.28$ against $7.84$. The adversary gains a factor $\sqrt{n} = 28$ over chance. In the lab toy (weights with $|w_i|\in[0.05, 0.15]$, margin 1) with $n = 784$ we have $\|\mathbf{w}\|_1 = 78.1$ and $\varepsilon = 0.0128$ is enough; with $n = 16$ it would take $\varepsilon = 0.65$, about 51 times as much.
+
+A deep network is not linear, but it is locally: inside the region where the ReLUs and the winners of the max pooling do not change, the network of 4.4 is an affine function of the image (lesson 4.6, Step 1). Goodfellow and colleagues argue that networks designed to be easy to optimize are linear enough to suffer the same effect. It is a hypothesis supported by experiments, not a theorem about the real network, and it is not the only explanation proposed.
+
+### Step 5: the projection of PGD and adversarial training
+
+The allowed set is the intersection of the $L_\infty$ ball with the cube $[0,1]^{784}$, that is a **box** with ends $l_i = \max(x_i-\varepsilon, 0)$ and $h_i = \min(x_i+\varepsilon, 1)$. The Euclidean projection onto a box is clipping pixel by pixel:
+
+$$
+\Pi_{\mathbf{x},\varepsilon}(\mathbf{u})_i = \min\big(\max(u_i,\, l_i),\, h_i\big)
+$$
+
+and it coincides with “first project onto the ball, then clip to $[0,1]$”. With $\mathbf{x} = (0.95, 0.40, 0.02)$, $\varepsilon = 0.1$ the boxes are $[0.85, 1]$, $[0.30, 0.50]$, $[0, 0.12]$ and the point $\mathbf{u} = (1.10, 0.20, -0.15)$ becomes $(1, 0.30, 0)$. The typical mistake is to center the ball on $\mathbf{u}$ instead of on $\mathbf{x}$: then $\mathbf{u}$ is already inside and does not move, and the attack can drift as far as it likes from the original.
+
+One step by hand on the model of Step 3 with $\varepsilon = 0.1$, $\alpha = 0.06$: the first step gives $\mathbf{x}_1 = (0.64, 0.26, 0.84)$, inside the ball, with $z_1 = 0.73$. The second would give $(0.58, 0.32, 0.78)$, with $\|\boldsymbol{\delta}\|_\infty = 0.12 > \varepsilon$: the projection brings it back to $\mathbf{x}_2 = (0.6, 0.3, 0.8)$ and $z_2 = 0.55 = 1 - 0.1\cdot 4.5$. From then on the steps change nothing: PGD has reached the vertex of the box. In the real network the loss is not linear and the steps change direction: at $\varepsilon = 0.15$ FGSM does not fool the clean 3 (it stays a 3 with about 91%), while PGD with $K = 10$ and $\alpha = 0.04$ does (it becomes a 5 from step 5, with about 79% at the end of the run).
+
+Adversarial training solves the min–max like this: for each batch, (i) PGD finds the point $\mathbf{x}_i^{*}$ that maximizes the loss around each example; (ii) one descent step on the parameters is taken with the loss computed at $\mathbf{x}_i^{*}$. Madry and colleagues justify it with Danskin's theorem: under regularity conditions, the gradient of the inner maximum with respect to $\boldsymbol{\theta}$ is the gradient of the loss at the point that attains the maximum. For ReLU networks the conditions hold only approximately, and PGD finds a local maximum, not the global one. The cost is $K+1$ passes for every update: in the lab toy 5 PGD steps per update, 400 updates.
+
+<Callout type="deep-dive" title="What a certificate is worth: randomized smoothing">
+
+Let $f$ be a classifier and $g(\mathbf{x})$ the most frequent class of $f(\mathbf{x}+\boldsymbol{\epsilon})$ with $\boldsymbol{\epsilon}\sim\mathcal{N}(\mathbf{0},\sigma^2\mathbf{I})$. If class $A$ has probability at least $\underline{p_A}$ and every other class at most $\overline{p_B}$, Cohen, Rosenfeld and Kolter (2019) prove that $g(\mathbf{x}+\boldsymbol{\delta}) = A$ for every $\|\boldsymbol{\delta}\|_2 < R$ with
+
+$$
+R = \frac{\sigma}{2}\Big(\Phi^{-1}(\underline{p_A}) - \Phi^{-1}(\overline{p_B})\Big)
+$$
+
+where $\Phi^{-1}$ is the inverse of the standard Gaussian cumulative distribution function. If $\overline{p_B} = 1-\underline{p_A}$ then $R = \sigma\,\Phi^{-1}(\underline{p_A})$. Example: $\sigma = 0.25$ and $\underline{p_A} = 0.99$ give $\Phi^{-1}(0.99) = 2.326$ and $R = 0.25\cdot 2.326 = 0.58$ in $L_2$ norm; with $\underline{p_A} = 0.9$ we get $R = 0.25\cdot 1.282 = 0.32$. The radius is in $L_2$ norm, not $L_\infty$, and it holds for the *smoothed* classifier $g$, not for $f$: to have it you must train $f$ with noise.
+
+</Callout>
+
+## When things go wrong
+
+**A budget $\varepsilon$ is not a synonym for “invisible”.** The $L_p$ norms are a crude approximation of perception. On MNIST, with an exactly black background, $\varepsilon = 0.1$ leaves a gray haze that you can see if you look for it. What $\varepsilon$ guarantees is only the largest change of each pixel.
+
+**Random noise is the wrong yardstick.** A network can tolerate noise and fall to an attack of the same size: the adversary has the direction, the noise does not. Step 4 says by how much.
+
+**Useless gradients are not robustness.** If a gradient-based attack fails, it may be the gradient that does not work (softmax saturation, rounding, non-differentiable steps) and not the model that is robust. Before trusting a defense try adapted attacks, with more steps and random starts, and compare with an attack that does not use the gradient.
+
+**A weak attack gives false security.** In the two-moons toy with $\varepsilon = 0.50$ the network trained with FGSM keeps about 43% under a 20-step PGD attack, the one trained with PGD about 69%. Measuring robustness with the same weak attack used for training would hide the difference. In any case accuracy under attack is an **upper bound** on true robustness: a better attack could only lower it.
+
+**The defense is valid for its threat model.** A network trained against $L_\infty$ attacks with a small $\varepsilon$ is not robust to patches, rotations, $L_2$ attacks or larger $\varepsilon$ for that reason. And nothing is free: in the toy, with $\varepsilon = 0.50$ the squares reach all the way to the other moon and clean accuracy falls from about 98% to about 95%.
+
+**Connections.** The gradient with respect to the pixels is the same tool as the saliency of 4.6: the same information that helps explain also serves to fool. Mechanistic interpretability (lesson 9.4) reads instead the internal circuits of the network, not the inputs: it is another way to understand what a model looks at.
+
+## Summary
+
+- An **adversarial example** is $\mathbf{x}' = \mathbf{x}+\boldsymbol{\delta}$ with $\|\boldsymbol{\delta}\|_p\le\varepsilon$ that makes the network fail. The threat model fixes the norm, $\varepsilon$, and whether the attacker knows the weights (*white-box*) or not (*black-box*).
+- **FGSM**: $\boldsymbol{\delta} = \varepsilon\operatorname{sign}(\nabla_{\mathbf{x}}\ell)$, then $\operatorname{clip}$ to $[0,1]$. It comes from the first order: it maximizes $\mathbf{g}^{\top}\boldsymbol{\delta}$ in an $L_\infty$ ball (dual norm $L_1$, worth $\varepsilon\|\mathbf{g}\|_1$); in an $L_2$ ball the direction is $\mathbf{g}/\|\mathbf{g}\|_2$. The gradient of the loss is $\sum_k(p_k-y_k)\nabla_{\mathbf{x}}z_k$.
+- **PGD**: $\mathbf{x}_{t+1} = \Pi_{\mathbf{x},\varepsilon}(\mathbf{x}_t + \alpha\operatorname{sign}\nabla_{\mathbf{x}}\ell)$, with the projection **around the original** and the clipping to $[0,1]$; with $K = 1$, $\alpha = \varepsilon$ it is FGSM. PGD is stronger: at $\varepsilon = 0.10$ it leaves 3 digits of 16 right against 7 for FGSM and 16 for random noise. A targeted attack descends the loss of the chosen class.
+- **Why**: for a linear model the score drops by $\varepsilon\|\mathbf{w}\|_1\approx\varepsilon mn$, which grows with the dimension $n$, while random signs move the score by about $\varepsilon\|\mathbf{w}\|_2$, which grows like $\sqrt{n}$. This is the linear argument of Goodfellow and colleagues, a hypothesis supported by experiments.
+- **Defenses**: adversarial training solves the min–max $\min_{\boldsymbol{\theta}}\mathbb{E}\max_{\boldsymbol{\delta}}\ell$ with PGD in the inner loop, costs $K+1$ passes and protects only against its threat model; obfuscated gradients are the trap to avoid; certified robustness (randomized smoothing) gives a proven $L_2$ radius; between robustness and accuracy there is often a tension, not a law.
+- Around the topic: transferability and *black-box* attacks, patches and attacks in the physical world, adversarial suffixes for language models, and the “features, not bugs” hypothesis of Ilyas and colleagues.

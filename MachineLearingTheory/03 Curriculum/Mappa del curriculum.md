@@ -6,7 +6,7 @@ aggiornato: 2026-10-15
 # Mappa del curriculum: Deep Learning & Neural Networks
 
 > [!summary] Avanzamento
-> **48 / 52 lezioni pubblicate**: le 12 lezioni MVP e tutte le 27 della seconda ondata. I Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10), i modelli generativi 8.1–8.3 (14/10), il lotto D delle avanzate 3.6, 4.5, 4.6, 5.3 e 6.3 (14/10), il lotto E 7.6–7.8 e 8.4 (15/10). Moduli 0–8 completi; resta il Modulo 9 (9.1–9.4).
+> **52 / 52 lezioni pubblicate: area Deep Learning completa**: le 12 lezioni MVP e tutte le 27 della seconda ondata. I Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10), i modelli generativi 8.1–8.3 (14/10), il lotto D delle avanzate 3.6, 4.5, 4.6, 5.3 e 6.3 (14/10), il lotto E 7.6–7.8 e 8.4 (15/10), il lotto F 9.1–9.4 (15/10). Tutti i moduli 0–9 sono completi.
 > La fonte di verità è `src/content/deep-learning/modules.yaml`; la 9.5 *Deep Reinforcement Learning* è stata spostata nell'area [[Aree future|Reinforcement Learning]].
 
 Legenda: ★ MVP (prima ondata) · ● seconda ondata · ○ avanzato / futuro
@@ -126,10 +126,10 @@ Dal singolo neurone fino a come un LLM genera testo.
 
 | Codice | Lezione | Ondata | Stato |
 |---|---|---|---|
-| 9.1 | Esempi avversari <br/><small>`adversarial-examples` · Adversarial examples</small> | ○ avanzato | ⏳ da fare |
-| 9.2 | Apprendimento contrastivo e self-supervised <br/><small>`contrastive-learning` · Contrastive and self-supervised learning</small> | ○ avanzato | ⏳ da fare |
-| 9.3 | Graph Neural Networks <br/><small>`graph-neural-networks` · Graph Neural Networks</small> | ○ avanzato | ⏳ da fare |
-| 9.4 | Interpretabilità meccanicistica <br/><small>`mechanistic-interpretability` · Mechanistic interpretability</small> | ○ avanzato | ⏳ da fare |
+| 9.1 | Esempi avversari <br/><small>`adversarial-examples` · Adversarial examples</small> | ○ avanzato | ✅ pubblicata |
+| 9.2 | Apprendimento contrastivo e self-supervised <br/><small>`contrastive-learning` · Contrastive and self-supervised learning</small> | ○ avanzato | ✅ pubblicata |
+| 9.3 | Graph Neural Networks <br/><small>`graph-neural-networks` · Graph Neural Networks</small> | ○ avanzato | ✅ pubblicata |
+| 9.4 | Interpretabilità meccanicistica <br/><small>`mechanistic-interpretability` · Mechanistic interpretability</small> | ○ avanzato | ✅ pubblicata |
 
 ## Idee di laboratorio per le lezioni da fare
 Le idee per ogni lezione futura (teoria, grafica interattiva, esercizio d'esempio, video) sono nel piano dei contenuti `docs/piano-v1-deep-learning.md` → [[Roadmap]]

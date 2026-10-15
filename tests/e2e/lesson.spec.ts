@@ -76,7 +76,8 @@ for (const lesson of lessons) {
         const snapshot = async () =>
           [
             await lab.getByTestId('lab-readout').textContent(),
-            await lab.getByTestId('lab-status').first().textContent().catch(() => ''),
+            // The contract asks for a readout OR a status: a view without lab-status must not wait for one.
+            (await lab.getByTestId('lab-status').count()) > 0 ? await lab.getByTestId('lab-status').first().textContent() : '',
           ].join('|');
         const before = await snapshot();
         const current = Number(await slider.inputValue());

@@ -1,0 +1,317 @@
+import starter from './code/gnn.starter.py?raw';
+import solution from './code/gnn.solution.py?raw';
+import tests from './code/gnn.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In un grafo, un nodo $i$ riceve da due vicini i valori $\{1\}$ in un caso e $\{1, 1\}$ nell'altro (stessa feature, ma un vicino in più). Quali aggregazioni danno lo stesso risultato nei due casi? Seleziona tutte quelle corrette."
+  multiple
+  options={[
+    {
+      text: "La media.",
+      correct: true,
+      explanation: "Corretto: $(1)/1 = 1$ e $(1 + 1)/2 = 1$. La media dimentica quanti vicini ci sono, e per questo una GNN con sola media è meno espressiva del test di Weisfeiler-Leman."
+    },
+    {
+      text: "Il massimo.",
+      correct: true,
+      explanation: "Corretto: $\\max\\{1\\} = 1$ e $\\max\\{1, 1\\} = 1$. Il massimo vede solo i valori diversi presenti, non quante volte compaiono."
+    },
+    {
+      text: "La somma.",
+      explanation: "No: $1$ contro $1 + 1 = 2$. La somma conserva il conteggio dei vicini, ed è per questo che la GIN la usa."
+    },
+    {
+      text: "Nessuna: tutte e tre danno risultati diversi perché cambia il numero di vicini.",
+      explanation: "No: due delle tre (media e massimo) non risentono del numero di copie. Solo la somma lo registra."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una rete a passaggio di messaggi ha $L = 3$ strati. Da quali nodi può dipendere l'uscita del nodo $i$?"
+  options={[
+    {
+      text: "Solo dai 3 vicini più vicini a $i$.",
+      explanation: "No: il numero 3 è il numero di strati, non il numero di vicini. Un nodo può avere 1 vicino o 17, e dopo 3 round l'informazione ha fatto 3 passi."
+    },
+    {
+      text: "Da tutti i nodi della componente connessa di $i$, qualunque sia la distanza.",
+      explanation: "No: a ogni strato l'informazione fa un solo passo lungo gli archi. Un nodo a distanza 4 non può influenzare $i$ in 3 strati."
+    },
+    {
+      text: "Dai nodi a distanza al più 3 archi da $i$, compreso $i$ stesso: il suo campo recettivo.",
+      correct: true,
+      explanation: "Giusto: dopo $k$ round $\\mathbf{h}_i^{(k)}$ dipende dai nodi entro $k$ archi. È il campo recettivo, lo stesso concetto della lezione 4.2 misurato in archi."
+    },
+    {
+      text: "Solo da $i$ stesso, perché i pesi sono condivisi.",
+      explanation: "No: condividere i pesi vuol dire che tutti i nodi usano la stessa regola, non che ignorino i vicini."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Rinumeriamo i nodi di un grafo con una permutazione $\mathbf{P}$ (e rinumeriamo di conseguenza adiacenza e feature). Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Uno strato GCN è equivariante: i vettori in uscita sono gli stessi, riordinati con la stessa permutazione.",
+      correct: true,
+      explanation: "Corretto: $\\sigma(\\hat{\\mathbf{A}}'\\mathbf{H}'\\mathbf{W}) = \\mathbf{P}\\,\\sigma(\\hat{\\mathbf{A}}\\mathbf{H}\\mathbf{W})$, perché $\\mathbf{P}^{\\top}\\mathbf{P} = \\mathbf{I}$ e $\\sigma$ agisce elemento per elemento."
+    },
+    {
+      text: "Una lettura a somma dei vettori finali dei nodi è invariante: l'uscita del grafo non cambia.",
+      correct: true,
+      explanation: "Corretto: $\\mathbf{1}^{\\top}\\mathbf{P}\\mathbf{H} = \\mathbf{1}^{\\top}\\mathbf{H}$, la somma non dipende dall'ordine degli addendi. Lo stesso vale per media e massimo."
+    },
+    {
+      text: "Scrivere uno dopo l'altro i vettori dei nodi (concatenazione) dà un'uscita invariante.",
+      explanation: "No: la concatenazione mette il nodo 0 nelle prime posizioni; rinumerando, nelle prime posizioni c'è un altro nodo e l'uscita cambia. Nel laboratorio difficile cambia di più di 0.5."
+    },
+    {
+      text: "Se si usa l'indice del nodo come feature, l'uscita resta invariante.",
+      explanation: "No: l'indice cambia con la rinumerazione, quindi la feature stessa non è più la stessa. Un'informazione che dipende dalla numerazione rompe l'invarianza per costruzione."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Si applica $\hat{\mathbf{A}}^{k}$ a feature casuali sul club di karate, per $k$ da 1 a 64. Che cosa si osserva?"
+  options={[
+    {
+      text: "I valori dei nodi crescono senza limite, perché $\\hat{\\mathbf{A}}$ somma sempre più vicini.",
+      explanation: "No: $\\hat{\\mathbf{A}}$ ha norma spettrale $1$, quindi $\\|\\hat{\\mathbf{A}}^{k}\\mathbf{x}\\| \\le \\|\\mathbf{x}\\|$ per ogni $k$. Il segnale non esplode."
+    },
+    {
+      text: "Tutti i valori tendono a $0$.",
+      explanation: "No: l'autovalore $1$ con autovettore $\\tilde{\\mathbf{D}}^{1/2}\\mathbf{1}$ sopravvive, quindi resta un vettore diverso da zero (in generale)."
+    },
+    {
+      text: "Dopo aver diviso per $\\sqrt{\\tilde d_i}$, tutti i nodi tendono allo stesso valore: l'energia di Dirichlet va a $0$ e le feature originali non si riconoscono più.",
+      correct: true,
+      explanation: "Giusto: $\\hat{\\mathbf{A}}^{k}\\mathbf{x} \\to c_1\\mathbf{u}_1$ con $\\mathbf{u}_1 \\propto \\tilde{\\mathbf{D}}^{1/2}\\mathbf{1}$, quindi $h_i/\\sqrt{\\tilde d_i}$ è lo stesso per tutti. È l'oversmoothing."
+    },
+    {
+      text: "Ogni nodo converge al valore dei suoi vicini più lontani.",
+      explanation: "No: non c'è nulla che selezioni un vicino lontano. La media ripetuta mescola tutti i valori, e il risultato finale è lo stesso per tutti i nodi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché una rete a passaggio di messaggi, con feature iniziali tutte uguali, non può distinguere due triangoli disgiunti da un esagono?"
+  options={[
+    {
+      text: "Perché i due grafi hanno un numero diverso di archi e la rete li conta male.",
+      explanation: "No: hanno entrambi 6 nodi e 6 archi. Il problema non è il conteggio."
+    },
+    {
+      text: "Perché ogni nodo ha esattamente 2 vicini in entrambi i grafi: a ogni round tutti i nodi vedono gli stessi messaggi e ottengono lo stesso vettore.",
+      correct: true,
+      explanation: "Giusto: l'induzione sul test 1-WL mostra che il vettore di un nodo dipende solo dal suo colore, e qui il colore resta lo stesso per tutti i nodi di entrambi i grafi a ogni round."
+    },
+    {
+      text: "Perché 2 strati sono pochi: con 100 strati la rete li distinguerebbe.",
+      explanation: "No: il vettore non cambia da un nodo all'altro a nessuna profondità. Più strati non aggiungono informazione che non c'era."
+    },
+    {
+      text: "Perché la lettura a somma perde l'informazione sulla connessione.",
+      explanation: "No: anche con una lettura perfetta, il problema sta prima, nei vettori dei nodi che sono già identici. La lettura non può recuperare ciò che i nodi non hanno."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Un round di messaggi a mano">
+
+Un grafo ha 4 nodi, numerati da 1 a 4, e gli archi $1-2$, $1-3$, $2-3$, $3-4$. Le feature sono scalari: $x_1 = 1$, $x_2 = 2$, $x_3 = 3$, $x_4 = 4$.
+
+**(a)** Scrivi i vicini di ogni nodo. Calcola un round con aggregazione **somma** e con aggregazione **media**, senza self-loop.
+
+**(b)** Rifai i due calcoli con il self-loop (ogni nodo include anche sé stesso).
+
+**(c)** Calcola un round con aggregazione **massimo** senza self-loop.
+
+<Hint>
+
+Il nuovo valore del nodo $i$ dipende solo dai valori $x_j$ con $j \in \mathcal{N}(i)$, più $x_i$ se c'è il self-loop. La media divide per il numero di valori sommati, compreso il nodo stesso quando il self-loop c'è.
+
+</Hint>
+
+<Solution>
+
+**(a)** I vicini sono $\mathcal{N}(1) = \{2, 3\}$, $\mathcal{N}(2) = \{1, 3\}$, $\mathcal{N}(3) = \{1, 2, 4\}$ e $\mathcal{N}(4) = \{3\}$. Con la **somma**:
+
+$$
+x_1' = 2 + 3 = 5,\quad x_2' = 1 + 3 = 4,\quad x_3' = 1 + 2 + 4 = 7,\quad x_4' = 3
+$$
+
+Con la **media** si divide per il grado $d_i = 2, 2, 3, 1$:
+
+$$
+x_1' = \frac{5}{2} = 2.5,\quad x_2' = \frac{4}{2} = 2,\quad x_3' = \frac{7}{3} \approx 2.333,\quad x_4' = 3
+$$
+
+**(b)** Con il self-loop ogni nodo aggiunge il proprio valore e i gradi diventano $\tilde d_i = 3, 3, 4, 2$. La **somma** dà
+
+$$
+x_1' = 1 + 2 + 3 = 6,\quad x_2' = 2 + 1 + 3 = 6,\quad x_3' = 3 + 1 + 2 + 4 = 10,\quad x_4' = 4 + 3 = 7
+$$
+
+e la **media** $6/3 = 2$, $6/3 = 2$, $10/4 = 2.5$, $7/2 = 3.5$.
+
+**(c)** Il **massimo** dei vicini, senza il nodo stesso:
+
+$$
+x_1' = \max(2, 3) = 3,\quad x_2' = \max(1, 3) = 3,\quad x_3' = \max(1, 2, 4) = 4,\quad x_4' = 3
+$$
+
+Osservazioni: la somma cresce con il grado (il nodo 3 ha 7, il nodo 4 ha 3); la media no. Il massimo è insensibile ai valori più piccoli. Nel nodo 4, senza self-loop, il nuovo valore ($3$ in tutti i casi) è quello del suo unico vicino, e il suo valore iniziale $4$ è sparito.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La matrice di propagazione di un cammino">
+
+Considera il cammino di 3 nodi $1 - 2 - 3$.
+
+**(a)** Scrivi $\mathbf{A}$, $\tilde{\mathbf{A}} = \mathbf{A} + \mathbf{I}$ e i gradi $\tilde d_i$.
+
+**(b)** Calcola tutti i 9 elementi di $\hat{\mathbf{A}} = \tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$ usando $\hat A_{ij} = \tilde A_{ij}/\sqrt{\tilde d_i \tilde d_j}$.
+
+**(c)** Verifica che $\hat{\mathbf{A}}$ è simmetrica e che le sue righe **non** sommano a 1. Calcola $\hat{\mathbf{A}}\mathbf{x}$ per $\mathbf{x} = (1, 2, 3)^{\top}$.
+
+<Hint>
+
+I gradi con il self-loop sono il numero di vicini più 1: gli estremi hanno 1 vicino, il centro ne ha 2. Per $\hat A_{12}$ servono $\tilde d_1$ e $\tilde d_2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Gli archi sono $1-2$ e $2-3$:
+
+$$
+\mathbf{A} = \begin{pmatrix} 0 & 1 & 0 \\ 1 & 0 & 1 \\ 0 & 1 & 0 \end{pmatrix},\qquad
+\tilde{\mathbf{A}} = \begin{pmatrix} 1 & 1 & 0 \\ 1 & 1 & 1 \\ 0 & 1 & 1 \end{pmatrix},\qquad \tilde d = (2, 3, 2)
+$$
+
+**(b)** Ogni elemento nullo di $\tilde{\mathbf{A}}$ resta nullo. Gli altri valgono:
+
+$$
+\hat A_{11} = \frac{1}{2},\quad \hat A_{22} = \frac{1}{3},\quad \hat A_{33} = \frac{1}{2},\quad
+\hat A_{12} = \hat A_{21} = \hat A_{23} = \hat A_{32} = \frac{1}{\sqrt{2\cdot 3}} = \frac{1}{\sqrt{6}} \approx 0.408,\quad \hat A_{13} = \hat A_{31} = 0
+$$
+
+**(c)** La matrice è simmetrica perché $\tilde A_{ij} = \tilde A_{ji}$ e il denominatore $\sqrt{\tilde d_i\tilde d_j}$ è simmetrico in $i, j$. Le somme delle righe sono $\tfrac12 + \tfrac1{\sqrt6} \approx 0.908$, $\tfrac13 + \tfrac2{\sqrt6} \approx 1.150$ e $0.908$: non sono 1, quindi non è una media (la media sarebbe $\tilde{\mathbf{D}}^{-1}\tilde{\mathbf{A}}$, con righe $(\tfrac12,\tfrac12,0)$, $(\tfrac13,\tfrac13,\tfrac13)$, $(0,\tfrac12,\tfrac12)$). Con $\mathbf{x} = (1, 2, 3)^{\top}$:
+
+$$
+\hat{\mathbf{A}}\mathbf{x} = \begin{pmatrix} \tfrac12\cdot 1 + \tfrac{1}{\sqrt6}\cdot 2 \\[2pt] \tfrac{1}{\sqrt6}\cdot 1 + \tfrac13\cdot 2 + \tfrac{1}{\sqrt6}\cdot 3 \\[2pt] \tfrac{1}{\sqrt6}\cdot 2 + \tfrac12\cdot 3 \end{pmatrix}\approx\begin{pmatrix} 1.316 \\ 2.300 \\ 2.316 \end{pmatrix}
+$$
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Parametri e campo recettivo">
+
+**(a)** Una GCN a due strati prende in ingresso nodi con $1433$ feature, ha $16$ unità nascoste e $7$ classi in uscita. Quanti pesi hanno le matrici $\mathbf{W}^{(1)}$ e $\mathbf{W}^{(2)}$ (senza bias)? Cambia il numero se il grafo ha $2\,708$ nodi o $2\,708\,000$?
+
+**(b)** Un grafo è un cammino di 10 nodi, numerati $0, 1, \dots, 9$ in fila. Quanti nodi ci sono nel campo recettivo del nodo 4 con una rete a 3 strati? E del nodo 0? Quanti strati servono perché l'uscita del nodo 0 dipenda anche dal nodo 9?
+
+<Hint>
+
+Per (a) ogni matrice $\mathbf{W}^{(l)}$ ha forma $d_{l-1}\times d_l$. Per (b) a ogni strato l'informazione fa un solo passo lungo gli archi, in tutte e due le direzioni.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{W}^{(1)}$ ha forma $1433\times 16$, quindi $1433\cdot 16 = 22\,928$ pesi; $\mathbf{W}^{(2)}$ ha forma $16\times 7$, quindi $112$ pesi. In totale $22\,928 + 112 = 23\,040$. Il numero **non cambia** con il numero di nodi: le matrici $\mathbf{W}^{(l)}$ sono condivise da tutti i nodi e le loro dimensioni dipendono solo dalle feature, dalle unità nascoste e dalle classi. Cresce, invece, il costo di calcolo, perché $\hat{\mathbf{A}}\mathbf{H}$ ha un termine per ogni arco.
+
+**(b)** Con 3 strati il campo recettivo comprende i nodi entro 3 archi. Per il nodo 4 sono i nodi $1, 2, 3, 4, 5, 6, 7$, cioè $2\cdot 3 + 1 = 7$ nodi. Per il nodo 0, che sta a un estremo, sono i nodi $0, 1, 2, 3$, cioè $4$ nodi (a sinistra non c'è nulla). Il nodo 9 dista $9$ archi dal nodo 0: servono $9$ strati.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il test di Weisfeiler-Leman a mano">
+
+**(a)** Applica il raffinamento dei colori 1-WL a due triangoli disgiunti (nodi $1,2,3$ e $4,5,6$) e a un esagono (nodi $1,\dots,6$ in cerchio). All'inizio tutti i nodi hanno il colore $c$. Qual è il multiinsieme dei colori dei vicini di ogni nodo, al round 1? E al round 2?
+
+**(b)** Rifai il round 1 per un cammino $1-2-3-4$ e una stella con centro $1$ e foglie $2, 3, 4$. Gli istogrammi dei colori sono uguali?
+
+**(c)** Che cosa ne segue per una rete a passaggio di messaggi con feature tutte uguali?
+
+<Hint>
+
+Il colore al round 1 è determinato dalla coppia (colore proprio, multiinsieme dei colori dei vicini). Se tutti i nodi di un grafo hanno la stessa coppia, restano tutti dello stesso colore.
+
+</Hint>
+
+<Solution>
+
+**(a)** In entrambi i grafi ogni nodo ha esattamente 2 vicini. Al round 1 ogni nodo ha la coppia $(c, \{\!\{c, c\}\!\})$: è la stessa per tutti i 12 nodi, quindi il nuovo colore $c'$ è unico. Al round 2 la coppia è $(c', \{\!\{c', c'\}\!\})$, ancora la stessa per tutti. I colori non cambiano mai e gli istogrammi dei due grafi sono identici ($6$ nodi di colore $c$ in ciascuno): 1-WL non li distingue, benché uno sia connesso e l'altro no.
+
+**(b)** Nel cammino i nodi $1$ e $4$ hanno un vicino, i nodi $2$ e $3$ ne hanno due: due coppie diverse, $(c, \{\!\{c\}\!\})$ per gli estremi e $(c, \{\!\{c, c\}\!\})$ per i centrali, 2 nodi ciascuna. Nella stella le foglie hanno un vicino (3 nodi con la coppia degli estremi) e il centro ne ha tre, $(c, \{\!\{c, c, c\}\!\})$ (1 nodo). Gli istogrammi sono $(2, 2)$ contro $(3, 1)$ su colori diversi: i grafi sono distinti già al round 1.
+
+**(c)** Se due nodi hanno lo stesso colore 1-WL, una rete a passaggio di messaggi con feature iniziali tutte uguali produce per loro lo stesso vettore a ogni strato. Quindi con due triangoli e un esagono tutti i vettori dei nodi sono uguali in entrambi i grafi, e anche una lettura a somma, media o massimo dà lo stesso valore: la rete non li può separare. Per il cammino e la stella invece i vettori differiscono già dopo uno strato, e le letture possono essere diverse.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Oversmoothing a mano">
+
+Sul cammino $1 - 2 - 3$ del secondo esercizio, con $\tilde d = (2, 3, 2)$, parti da $\mathbf{x} = (3, 0, 0)^{\top}$ e poni $\mathbf{h}_k = \hat{\mathbf{A}}^{k}\mathbf{x}$.
+
+**(a)** Calcola $\mathbf{h}_1$ e $\mathbf{h}_2$.
+
+**(b)** Calcola $u_i = h_i/\sqrt{\tilde d_i}$ per $k = 0, 1, 2$. I valori si stanno avvicinando?
+
+**(c)** L'autovettore di $\hat{\mathbf{A}}$ con autovalore $1$ è proporzionale a $(\sqrt2, \sqrt3, \sqrt2)^{\top}$. Usa $\mathbf{h}_\infty = (\mathbf{u}_1^{\top}\mathbf{x})\,\mathbf{u}_1$ con $\mathbf{u}_1$ di norma 1 per trovare il limite di $u_i$.
+
+<Hint>
+
+Per (c) normalizza: $\|(\sqrt2, \sqrt3, \sqrt2)\|^2 = 2 + 3 + 2 = 7$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $\hat A_{11} = \tfrac12$, $\hat A_{12} = \tfrac1{\sqrt6}$ e così via:
+
+$$
+\mathbf{h}_1 = \hat{\mathbf{A}}\mathbf{x} = \begin{pmatrix} \tfrac12\cdot 3 \\[2pt] \tfrac1{\sqrt6}\cdot 3 \\[2pt] 0 \end{pmatrix}\approx\begin{pmatrix} 1.500 \\ 1.225 \\ 0 \end{pmatrix},\qquad
+\mathbf{h}_2 = \hat{\mathbf{A}}\mathbf{h}_1 \approx\begin{pmatrix} 0.5\cdot 1.5 + 0.408\cdot 1.225 \\ 0.408\cdot 1.5 + 0.333\cdot 1.225 \\ 0.408\cdot 1.225 \end{pmatrix}\approx\begin{pmatrix} 1.250 \\ 1.021 \\ 0.500 \end{pmatrix}
+$$
+
+**(b)** Dividendo per $\sqrt{\tilde d} = (1.414, 1.732, 1.414)$: per $k=0$, $u = (2.121, 0, 0)$; per $k=1$, $u \approx (1.061, 0.707, 0)$; per $k=2$, $u \approx (0.884, 0.589, 0.354)$. La distanza tra il massimo e il minimo scende da $2.121$ a $1.061$ a $0.530$: i valori si avvicinano a ogni round.
+
+**(c)** $\mathbf{u}_1 = (\sqrt2, \sqrt3, \sqrt2)^{\top}/\sqrt7$ e $\mathbf{u}_1^{\top}\mathbf{x} = 3\sqrt2/\sqrt7$. Quindi $\mathbf{h}_\infty = \tfrac{3\sqrt2}{\sqrt7}\cdot\tfrac{(\sqrt2, \sqrt3, \sqrt2)}{\sqrt7} = \tfrac17(6,\ 3\sqrt6,\ 6) \approx (0.857,\ 1.050,\ 0.857)$. Dividendo per $\sqrt{\tilde d}$: $u_1 = \tfrac{6}{7\sqrt2} = 0.606$, $u_2 = \tfrac{3\sqrt6}{7\sqrt3} = \tfrac{3\sqrt2}{7} = 0.606$, $u_3 = 0.606$. Il limite è lo stesso per tutti i nodi, $0.606$ (e dipende da $\mathbf{x}$ solo attraverso il numero $\mathbf{u}_1^{\top}\mathbf{x}$): è l'oversmoothing. Già al passo 5 i valori sono $(0.639, 0.606, 0.573)$.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Una GCN da zero con NumPy" starter={starter} solution={solution} tests={tests}>
+
+Scrivi due funzioni. `normalized_adjacency(edges, n)` riceve la lista degli archi di un grafo **non orientato** (ogni arco scritto una sola volta, come coppia `(u, v)`) e il numero di nodi `n`, e restituisce la matrice $\hat{\mathbf{A}} = \tilde{\mathbf{D}}^{-1/2}(\mathbf{A} + \mathbf{I})\tilde{\mathbf{D}}^{-1/2}$. `gcn_layer(H, A_hat, W)` restituisce $\mathrm{ReLU}(\hat{\mathbf{A}}\mathbf{H}\mathbf{W})$, con `H` di forma $n\times d_{\text{in}}$ e `W` di forma $d_{\text{in}}\times d_{\text{out}}$.
+
+Il programma di partenza costruisce una matrice vuota: devi (1) mettere 1 in `A[u, v]` **e** in `A[v, u]`, (2) aggiungere i self-loop, (3) calcolare i gradi $\tilde d_i$ (la somma di ogni riga) e dividere l'elemento $(i, j)$ per $\sqrt{\tilde d_i\tilde d_j}$. I test controllano il caso del cammino di 3 nodi che hai fatto a mano, e respingono le versioni senza self-loop, con la normalizzazione per riga o che non simmetrizzano gli archi. Premi *Esegui* per vedere $\hat{\mathbf{A}}$ del cammino e *Verifica* per i test.
+
+Poi sperimenta: applica `gcn_layer` due volte con `W = [[1.0]]` e confronta dove arriva il segnale di un solo nodo con quello del primo strato (il nodo 2 dista due archi dal nodo 0).
+
+</CodeExercise>
+
+</ExerciseGroup>

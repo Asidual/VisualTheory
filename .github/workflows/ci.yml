@@ -42,9 +42,9 @@ jobs:
   exercises:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      VT_PYODIDE_DIR: ${{ runner.temp }}/vt-pyodide
     steps:
+      # The `runner` context is not available in job-level `env`: set the variable from a step instead.
+      - run: echo "VT_PYODIDE_DIR=$RUNNER_TEMP/vt-pyodide" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

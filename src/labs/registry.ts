@@ -47,6 +47,10 @@ export const labIds = [
   'efficiency',
   'vision-transformer',
   'flows',
+  'adversarial-examples',
+  'contrastive-learning',
+  'graph-neural-networks',
+  'mechanistic-interpretability',
 ] as const;
 
 export type LabId = (typeof labIds)[number];

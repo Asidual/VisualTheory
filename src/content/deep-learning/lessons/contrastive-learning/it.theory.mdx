@@ -1,0 +1,236 @@
+## Intuizione
+
+Quasi tutto ciò che hai visto finora imparava da esempi con un'**etichetta**: la cifra è un 7, la frase è positiva, la parola successiva è «gatto». Le etichette però costano: qualcuno deve scriverle. I dati *senza* etichetta, invece, sono ovunque: miliardi di immagini, pagine di testo, ore di audio. L'**apprendimento auto-supervisionato** (*self-supervised learning*) toglie di mezzo la persona e **ricava l'etichetta dal dato stesso**: si nasconde una parte dell'esempio e si chiede al modello di ricostruirla, oppure gli si mostrano due versioni dello stesso esempio e gli si chiede di riconoscere che sono la stessa cosa.
+
+Il compito inventato si chiama **compito pretesto** (*pretext task*) e non interessa di per sé. Qualche esempio: indovinare di quanti gradi è stata ruotata un'immagine (Gidaris et al., 2018), rimettere in ordine i pezzi di un puzzle (Noroozi e Favaro, 2016), colorare una foto in bianco e nero (Zhang et al., 2016), prevedere la parola successiva (lezione 7.6). Interessa invece la **rappresentazione** (*representation*), cioè l'embedding, che il modello costruisce per risolverlo: la si riusa poi per compiti veri con poche etichette.
+
+Questa lezione studia la strada più battuta: l'**apprendimento contrastivo** (*contrastive learning*). Il compito pretesto è «chi è la coppia giusta?». Per ogni esempio, l'**àncora** (*anchor*), si costruisce un **positivo** (*positive*): un'altra versione dello stesso esempio, per esempio la stessa foto ritagliata e ricolorata (lezione 3.6 sulla data augmentation). Tutti gli altri esempi del gruppo fanno da **negativi** (*negatives*). La loss spinge gli embedding dei positivi a **avvicinarsi** e quelli dei negativi ad **allontanarsi**: è la stessa idea di lezione 6.1 (parole in contesti simili finiscono vicine), ma qui nessuno ha detto quali esempi sono simili: lo decide la scelta delle trasformazioni.
+
+Per vederlo, mettiamo gli embedding su una circonferenza: ogni esempio è un angolo, e due punti sono simili se i loro angoli sono vicini. Nell'anteprima in cima alla pagina c'è un'àncora (il punto 1), il suo positivo (a 8°) e cinque negativi. Le linee che partono dall'àncora sono spesse dove la softmax assegna più probabilità. Abbassa la temperatura $\tau$: quasi tutta la probabilità, e la spinta, si concentra su pochi candidati. Il resto della lezione serve a capire perché, e che cosa ne esce quando l'addestramento è vero.
+
+<Callout type="notation">
+
+- $\mathbf{x}$ è un ingresso e $f(\cdot\,;\boldsymbol{\theta})$ l'**encoder**, la rete che lo trasforma in un vettore. $\mathbf{z}=f(\mathbf{x};\boldsymbol{\theta})/\|f(\mathbf{x};\boldsymbol{\theta})\|$ è l'**embedding normalizzato**, di lunghezza 1 (lezione 0.2): sta su una circonferenza se ha 2 componenti, su una sfera se ne ha di più. Qui $\mathbf{z}$ è un embedding, come nelle lezioni 6.3 e 8.1, non il logit della lezione 2.1.
+- $s_{ij}=\mathbf{z}_i^{\top}\mathbf{z}_j\in[-1,1]$ è la **somiglianza coseno** di due embedding. Nelle formule di softmax i logit sono $s_{ij}/\tau$, con $\tau>0$ la **temperatura** (*temperature*), un numero scelto da noi; $p_{ij}$ è la probabilità softmax come in 2.1 e $\ln$ il logaritmo naturale.
+- $i^{+}$ è l'indice del positivo dell'àncora $i$. La loss di un'àncora è $\ell_i$, la loss del batch è la media $\mathcal{L}$. $N$ è il numero di **esempi** del batch, e in SimCLR le viste sono $2N$ (in 3.6 $N$ contava gli esempi di addestramento, in 6.3 i punti).
+- $\mathcal{L}_{\mathrm{align}}$ e $\mathcal{L}_{\mathrm{unif}}$ sono **allineamento** e **uniformità**. $I(X;C)$ è l'**informazione mutua** (*mutual information*), in nat. Parametri $\boldsymbol{\theta}$, learning rate $\eta$, passo $t$ in basso come in 2.2.
+- In CLIP $\mathbf{z}^{\mathrm{img}}_i$ e $\mathbf{z}^{\mathrm{txt}}_j$ sono gli embedding di un'immagine e di un testo, e $s_{ij}=\mathbf{z}^{\mathrm{img}\top}_i\mathbf{z}^{\mathrm{txt}}_j$.
+
+</Callout>
+
+## Formalizzazione
+
+### Embedding normalizzati e somiglianza
+
+L'encoder trasforma un esempio in un vettore, che normalizziamo a lunghezza 1. Per due vettori di lunghezza 1 il prodotto scalare *è* il coseno dell'angolo (lezione 0.2):
+
+$$
+s_{ij}=\mathbf{z}_i^{\top}\mathbf{z}_j=\cos\varphi_{ij}\in[-1,1]
+$$
+
+Vale 1 se i due puntano nella stessa direzione, 0 se sono ortogonali, $-1$ se opposti. Normalizzare toglie all'encoder la possibilità di far crescere la somiglianza semplicemente allungando i vettori: resta solo la direzione.
+
+### La loss InfoNCE
+
+Fissiamo un'àncora $i$ e un insieme di candidati $\mathcal{K}_i$ che contiene il suo positivo $i^{+}$ e alcuni negativi. La **InfoNCE** (van den Oord et al., 2018, dal nome della *noise-contrastive estimation* di Gutmann e Hyvärinen, 2010) è l'entropia incrociata di un problema di classificazione in cui bisogna indicare il positivo tra i candidati, con logit $s_{ik}/\tau$:
+
+$$
+\ell_i=-\ln\frac{e^{s_{i i^{+}}/\tau}}{\sum_{k\in\mathcal{K}_i}e^{s_{ik}/\tau}}=-\ln p_{i i^{+}}
+$$
+
+È esattamente la formula $-\ln p_c$ della lezione 2.1, dove la «classe vera» è il positivo. Se tutti i candidati fossero ugualmente somiglianti, la probabilità del positivo sarebbe $1/|\mathcal{K}_i|$ e la loss varrebbe $\ln|\mathcal{K}_i|$: è il **livello del caso**. Per una loss sotto quel livello il positivo deve essere più vicino all'àncora degli altri.
+
+Un esempio con i numeri: un positivo con $s=0.8$ e due negativi con $s=0.6$ e $s=-0.2$.
+
+- Con $\tau=1$ gli esponenziali sono $e^{0.8}=2.226$, $e^{0.6}=1.822$, $e^{-0.2}=0.819$, con somma $4.866$: le probabilità sono $(0.457,\ 0.374,\ 0.168)$ e $\ell=-\ln 0.457=0.782$.
+- Con $\tau=0.1$ i logit sono $(8,\ 6,\ -2)$: $e^{8}=2981.0$, $e^{6}=403.4$, $e^{-2}=0.135$. Le probabilità sono $(0.881,\ 0.119,\ 0.00004)$ e $\ell=0.127$.
+
+Dividere per una temperatura piccola ingrandisce le differenze tra i logit: la softmax diventa più acuta e il positivo, che ha la somiglianza più alta, guadagna probabilità. Con $\tau$ grande succede il contrario, e la distribuzione si appiattisce verso quella uniforme. Nel laboratorio, scenario *Facile*, puoi muovere $\tau$ e guardare le barre.
+
+### SimCLR: il batch fa da serbatoio di negativi
+
+**SimCLR** (Chen et al., 2020) è la versione più semplice dell'idea. Per ogni esempio di un batch di $N$ esempi si estraggono *due* trasformazioni casuali (ritaglio, colore, sfocatura…), ottenendo $2N$ **viste**. L'encoder produce una rappresentazione e una piccola rete a più strati, la **testa di proiezione** (*projection head*), la trasforma nell'embedding $\mathbf{z}$ su cui si calcola la loss; dopo l'addestramento la testa si butta e si usa la rappresentazione precedente. Per la vista $i$ il positivo $i^{+}$ è l'altra vista dello stesso esempio, e tutte le altre viste del batch sono negativi:
+
+$$
+\ell_i=-\ln\frac{e^{s_{i i^{+}}/\tau}}{\sum_{k\neq i}e^{s_{ik}/\tau}},\qquad \mathcal{L}=\frac{1}{2N}\sum_{i=1}^{2N}\ell_i
+$$
+
+Si chiama **NT-Xent** (*normalized temperature-scaled cross entropy*). Il denominatore somma su $k\neq i$: la somiglianza di una vista con sé stessa vale sempre 1 e non dice nulla, quindi si esclude. Restano $2N-1$ termini: 1 positivo e $2(N-1)$ negativi. Con $N=128$ esempi ogni vista ha $2\cdot127=254$ negativi.
+
+Chen et al. riportano tre risultati sperimentali. La *composizione* delle trasformazioni conta moltissimo. Una trasformazione non lineare (la testa di proiezione) prima della loss migliora la qualità della rappresentazione. L'apprendimento contrastivo trae più beneficio da batch grandi e da addestramenti lunghi di quanto ne tragga quello supervisionato. Un classificatore lineare sopra le rappresentazioni di SimCLR, senza etichette per l'encoder, raggiunge il 76.5% di accuratezza top-1 su ImageNet (dall'abstract dell'articolo). La lezione 3.6 insegnava che le trasformazioni *aumentano i dati*; qui fanno di più, perché **definiscono che cosa significa «stessa cosa»**: se il colore cambia tra le due viste, l'encoder impara a ignorare il colore.
+
+**MoCo** (*momentum contrast*, He et al., 2020) attacca il limite dei batch grandi: tiene in una **coda** gli embedding dei batch recenti e li usa come negativi, così i negativi sono molti senza un batch enorme. Per mantenerli coerenti nel tempo li calcola con un secondo encoder, il *momentum encoder*, la cui media mobile segue lentamente l'encoder principale.
+
+### Allineamento e uniformità
+
+Wang e Isola (2020) hanno separato due proprietà che la loss contrastiva ottiene insieme. L'**allineamento** misura quanto sono vicine le due viste di uno stesso esempio; l'**uniformità** misura quanto gli embedding riempiono in modo regolare la sfera:
+
+$$
+\mathcal{L}_{\mathrm{align}}=\mathbb{E}\,\|\mathbf{z}-\mathbf{z}^{+}\|^{2},\qquad
+\mathcal{L}_{\mathrm{unif}}=\ln\,\mathbb{E}\,e^{-2\|\mathbf{z}_x-\mathbf{z}_y\|^{2}}
+$$
+
+La prima media è sulle coppie positive, la seconda su coppie di esempi indipendenti. Valgono $\mathcal{L}_{\mathrm{align}}=0$ quando le due viste coincidono, e $\mathcal{L}_{\mathrm{unif}}=0$ quando tutti i punti sono nello stesso posto (ogni esponente è 0). Più i punti si distribuiscono, più $\mathcal{L}_{\mathrm{unif}}$ scende. Sulla circonferenza, con punti perfettamente uniformi, vale $-4+\ln I_0(4)=-1.575$, dove $I_0$ è la funzione di Bessel modificata (qui $I_0(4)=11.302$); lo ricavi nel passo 4 della derivazione. Il laboratorio, scenario *Medio*, mostra queste due quantità e l'accuratezza di un classificatore a 5 vicini che usa le etichette nascoste: un buon embedding ha allineamento basso, uniformità vicina al suo minimo e classi separate.
+
+### Collasso e metodi senza negativi
+
+Se la loss fosse **solo** l'allineamento, il modo più semplice di renderla 0 sarebbe un encoder che restituisce sempre lo stesso vettore. È il **collasso** (*collapse*): le viste coincidono perché *tutti* i punti coincidono, e la rappresentazione non contiene più nulla. I negativi sono ciò che lo impedisce: finché ci sono, un encoder costante paga un prezzo (vedi il passo 5).
+
+<Callout type="mistake">
+
+**Una loss bassa non vuol dire un buon embedding.** Nel laboratorio, scenario *Medio*, spegni i negativi: la loss scende a quasi 0 e l'allineamento pure, eppure l'accuratezza dei 5 vicini cade verso il livello del caso e l'uniformità sale a 0. Una loss contrastiva bassa può nascondere un collasso (totale o parziale). Per giudicare un embedding guarda allineamento *e* uniformità e, soprattutto, un compito a valle con etichette.
+
+</Callout>
+
+Esistono metodi che funzionano **senza negativi**: **BYOL** (Grill et al., 2020), **SimSiam** (Chen e He, 2021) e **DINO** (Caron et al., 2021). Evitano il collasso con un'asimmetria tra i due rami: un predittore aggiunto a un ramo (BYOL, SimSiam), uno *stop-gradient* che non lascia passare il gradiente nell'altro (SimSiam), un *teacher* che è una media mobile dello *student* (BYOL, DINO), in DINO anche una centratura e un affinamento delle sue uscite. Funzionano bene nella pratica; una spiegazione teorica completa del perché evitino il collasso è ancora oggetto di discussione.
+
+### CLIP: immagini e testo nello stesso spazio
+
+**CLIP** (Radford et al., 2021) applica la stessa idea a due *modalità*. Ci sono due encoder, uno per le immagini (una CNN o un Vision Transformer, lezione 7.8) e uno per il testo (un Transformer, lezione 7.4), che portano immagine e didascalia nello stesso spazio normalizzato. Si prende un batch di $N$ coppie (immagine, testo) trovate in rete; gli autori ne hanno raccolte circa 400 milioni. La matrice $N\times N$ delle somiglianze $s_{ij}$ ha sulla diagonale le $N$ coppie vere e fuori diagonale le $N^2-N$ coppie sbagliate, e la loss è l'entropia incrociata simmetrica:
+
+$$
+\mathcal{L}=\frac{1}{2}\left(\underbrace{\frac{1}{N}\sum_{i=1}^{N}-\ln\frac{e^{s_{ii}/\tau}}{\sum_{j}e^{s_{ij}/\tau}}}_{\text{righe: immagine}\to\text{testo}}+\underbrace{\frac{1}{N}\sum_{j=1}^{N}-\ln\frac{e^{s_{jj}/\tau}}{\sum_{i}e^{s_{ij}/\tau}}}_{\text{colonne: testo}\to\text{immagine}}\right)
+$$
+
+Le righe rispondono a «data questa immagine, quale testo?», le colonne a «dato questo testo, quale immagine?». In CLIP la temperatura non è scelta a mano: è un parametro che si addestra, inizializzato a 0.07 e limitato in modo che i logit non siano moltiplicati per più di 100; il batch è di 32 768 coppie (Radford et al., 2021). Con quel batch le coppie sbagliate sono $32768^2-32768=1\,073\,709\,056$.
+
+Il frutto è la classificazione **zero-shot**: nessuna immagine di addestramento etichettata con la classe. Per classificare un'immagine in $K$ classi si scrive un testo per ciascuna, per esempio `a photo of a {classe}`, lo si passa nell'encoder del testo e si sceglie il testo più vicino all'immagine:
+
+$$
+\hat c=\arg\max_{c}\ \mathbf{z}^{\top}\mathbf{w}_c,\qquad \mathbf{w}_c=\text{embedding del testo della classe }c
+$$
+
+Con le probabilità $\operatorname{softmax}(\mathbf{z}^{\top}\mathbf{w}_c/\tau)$ è un classificatore lineare a $K$ classi i cui pesi $\mathbf{w}_c$ non si addestrano ma **vengono scritti a parole**: gli autori lo descrivono così. Il testo del prompt conta: Radford et al. riportano che il testo-modello (*template*) `A photo of a {label}.` è un buon punto di partenza e che scrivere prompt migliori e combinarne diversi aumenta l'accuratezza.
+
+### L'altra famiglia: predire ciò che è nascosto
+
+Non tutto il self-supervised è contrastivo. La famiglia dei **modelli mascherati** (*masked modelling*) nasconde una parte dell'ingresso e chiede di ricostruirla, senza negativi. **BERT** (Devlin et al., 2018) maschera una frazione dei token di una frase (il 15%) e li prevede; **MAE**, il *masked autoencoder* (He et al., 2022), maschera il 75% delle patch di un'immagine (lezione 7.8), codifica solo quelle visibili e usa un decoder leggero per ricostruire i pixel mancanti. I modelli di linguaggio che prevedono la parola successiva (lezione 7.6) appartengono alla stessa famiglia: il «nascosto» è il futuro. La differenza di fondo è il tipo di segnale: i metodi contrastivi dicono «queste due viste sono la stessa cosa e le altre no»; quelli predittivi dicono «ricostruisci il pezzo mancante».
+
+## Derivazione
+
+Rispondiamo a quattro domande: (1) che cosa fa il gradiente di InfoNCE agli embedding? (2) perché la temperatura decide *quali* negativi contano? (3) in che senso InfoNCE misura l'informazione mutua, e dove ha un limite? (4) perché ottenere allineamento e uniformità, e perché senza negativi si collassa?
+
+### Passo 1: il gradiente di InfoNCE
+
+Riscriviamo la loss di un'àncora separando il logit del positivo dal logaritmo della somma:
+
+$$
+\ell_i=-\frac{s_{i i^{+}}}{\tau}+\ln\sum_{k}e^{s_{ik}/\tau}
+$$
+
+È la forma $\ell=-z_c+\ln\sum_j e^{z_j}$ della lezione 2.1, con logit $s_{ik}/\tau$. La derivata rispetto alla somiglianza $s_{ik}$ si calcola come in 2.1, con in più la derivata interna $1/\tau$ della divisione:
+
+$$
+\frac{\partial\ell_i}{\partial s_{ik}}=\frac{1}{\tau}\Big(p_{ik}-\mathbb{1}[k=i^{+}]\Big)
+$$
+
+dove $\mathbb{1}[\cdot]$ vale 1 se la condizione è vera e 0 altrimenti. Quindi, per il positivo, $(p_{i i^{+}}-1)/\tau$ è negativo; per ogni negativo $j$, $p_{ij}/\tau$ è positivo. E la somma di tutte le componenti è nulla: $(p_{i i^{+}}-1)+\sum_{j}p_{ij}=0$. È un trasferimento di massa: la spinta verso l'alto sul positivo è uguale alla spinta verso il basso distribuita sui negativi. Con la riga dell'esempio $(0.8,\ 0.6,\ -0.2)$ e $\tau=0.1$ le componenti sono $(-1.192,\ +1.192,\ +0.0004)$.
+
+Poiché $s_{ik}=\mathbf{z}_i^{\top}\mathbf{z}_k$, la derivata rispetto all'embedding dell'àncora è la combinazione dei vettori degli altri con questi pesi:
+
+$$
+\nabla_{\mathbf{z}_i}\ell_i=\frac{1}{\tau}\Big(\sum_{k}p_{ik}\,\mathbf{z}_k-\mathbf{z}_{i^{+}}\Big)=\frac{1}{\tau}\big(\bar{\mathbf{z}}_i-\mathbf{z}_{i^{+}}\big)
+$$
+
+con $\bar{\mathbf{z}}_i=\sum_k p_{ik}\mathbf{z}_k$ la media degli embedding dei candidati, pesata dalla probabilità che il modello gli assegna. Un passo di discesa sposta $\mathbf{z}_i$ di $\tfrac{\eta}{\tau}(\mathbf{z}_{i^{+}}-\bar{\mathbf{z}}_i)$: **verso il positivo e lontano da ciò che il modello confonde con lui**. È lo stesso schema del passo 3 della lezione 6.1 (avvicinarsi al contesto vero e allontanarsi dalla media prevista). Poiché $\mathbf{z}$ è l'uscita normalizzata, il gradiente passa per la normalizzazione, che scarta la componente lungo $\mathbf{z}_i$: nella pratica il punto si muove lungo la circonferenza. L'embedding del positivo riceve la spinta simmetrica, perché $s_{ik}$ dipende da entrambi.
+
+### Passo 2: la temperatura sceglie i negativi
+
+Chiamiamo $p^{+}=p_{i i^{+}}$. Le probabilità dei negativi sommano a $1-p^{+}$, e ciascuna si scrive come quella parte per la sua quota tra i soli negativi:
+
+$$
+p_{ij}=(1-p^{+})\,q_j,\qquad q_j=\frac{e^{s_{ij}/\tau}}{\sum_{k\neq i^{+}}e^{s_{ik}/\tau}}
+$$
+
+Perciò il gradiente sul negativo $j$ vale $\frac{1-p^{+}}{\tau}\,q_j$: la spinta totale $\frac{1-p^{+}}{\tau}$ è la stessa per tutti, e la **quota $q_j$ è una softmax con la stessa temperatura calcolata solo sui negativi**. Per $\tau\to\infty$ le quote tendono a essere uguali; per $\tau\to 0$ tutta la spinta va al negativo con la somiglianza più alta, il più difficile (*hard negative*). Nel laboratorio, scenario *Facile*, riga 1: con $\tau=1$ il negativo più difficile (item 2, a 25°) ha la quota 0.447, con $\tau=0.1$ la quota 0.997; i quattro negativi più lontani sono quasi ignorati. Con $\tau=0.1$ il gradiente sul positivo è $-3.02$ e quello sul negativo più difficile $+3.01$.
+
+Due conseguenze. Un $\tau$ piccolo rende la loss attenta ai negativi *vicini*, che sono quelli utili per imparare i dettagli, ma anche i più pericolosi se sono **falsi negativi**, cioè esempi che nella realtà sono della stessa classe dell'àncora: verrebbero spinti via con la massima forza. Un $\tau$ grande è più tollerante ma trascura la struttura fine. Nel laboratorio, scenario *Medio*, circa un quarto dei negativi di ogni vista è della stessa classe: con $\tau=0.05$ l'addestramento finisce peggio che con $\tau=0.5$; una spiegazione plausibile è questa, ma l'esperimento non la dimostra. Seconda conseguenza: il gradiente sul positivo, $(p^{+}-1)/\tau$, è al massimo $1/\tau$ in modulo (quando $p^{+}\approx0$): un positivo molto lontano riceve una spinta limitata e proporzionale a $1/\tau$. Nel laboratorio, con $\tau=0.1$ e il positivo spostato a 150°, vale circa $-10$.
+
+### Passo 3: InfoNCE e informazione mutua
+
+L'**informazione mutua** (*mutual information*) tra due variabili è la divergenza KL (lezione 0.5) tra la loro distribuzione congiunta e il prodotto delle marginali:
+
+$$
+I(X;C)=D_{\mathrm{KL}}\big(P_{XC}\,\|\,P_XP_C\big)=\mathbb{E}\ln\frac{p(x\mid c)}{p(x)}
+$$
+
+Vale 0 se $X$ e $C$ sono indipendenti. Qui $C$ è l'àncora e $X$ il candidato. Per vedere il legame con InfoNCE, immaginiamo il problema di classificazione che essa risolve: dato un contesto $c$, un campione positivo $x_{+}\sim p(x\mid c)$ e $N-1$ negativi $x_j\sim p(x)$ indipendenti, mescolati in $N$ candidati, indicare qual è il positivo. La probabilità che il candidato $i$ sia il positivo, per la regola di Bayes, è
+
+$$
+P(\text{positivo}=i\mid x_{1:N},c)=\frac{p(x_i\mid c)\prod_{j\neq i}p(x_j)}{\sum_{m}p(x_m\mid c)\prod_{j\neq m}p(x_j)}=\frac{p(x_i\mid c)/p(x_i)}{\sum_{m}p(x_m\mid c)/p(x_m)}
+$$
+
+(si divide numeratore e denominatore per $\prod_{j}p(x_j)$). Questa è una softmax in cui il «punteggio» di un candidato è il **rapporto di densità** $p(x\mid c)/p(x)$. La InfoNCE minimizza proprio l'entropia incrociata di questo problema con un punteggio $e^{s/\tau}$ appreso: al suo ottimo il punteggio è proporzionale al rapporto di densità.
+
+Da qui, van den Oord et al. (2018) ricavano il limite inferiore
+
+$$
+I(X;C)\ \ge\ \ln N-\mathcal{L}_N
+$$
+
+dove $\mathcal{L}_N$ è la InfoNCE con $N$ candidati (1 positivo e $N-1$ negativi). La loss è non negativa, quindi **il limite non può superare $\ln N$**: con $N=256$ candidati, $\ln 256=5.55$ nat, e un'informazione mutua più grande non può essere certificata da quel batch. Un controllo di coerenza: se $X$ e $C$ sono indipendenti il rapporto è 1, la probabilità del positivo è $1/N$, $\mathcal{L}_N=\ln N$ e il limite vale 0, che è proprio $I(X;C)$. Un'avvertenza sulla derivazione: nell'articolo un passaggio sostituisce la somma sui negativi con il suo valore atteso; un argomento rigoroso, valido per qualunque punteggio, è in Poole et al. (2019). Resta aperto se la bontà delle rappresentazioni dipenda davvero dalla massimizzazione dell'informazione mutua: Tschannen et al. (2020) hanno sostenuto di no, mostrando che altri fattori, come la scelta dell'encoder e della stima, contano molto.
+
+### Passo 4: dal batch infinito ad allineamento e uniformità
+
+Torniamo alla loss di un'àncora con $M$ negativi $j=1,\dots,M$ estratti dalla distribuzione dei dati. Mettiamo in evidenza $\ln M$:
+
+$$
+\ell=-\frac{s^{+}}{\tau}+\ln\Big(e^{s^{+}/\tau}+\sum_{j=1}^{M}e^{s_j/\tau}\Big)=-\frac{s^{+}}{\tau}+\ln M+\ln\Big(\frac{e^{s^{+}/\tau}}{M}+\frac{1}{M}\sum_{j=1}^{M}e^{s_j/\tau}\Big)
+$$
+
+Per $M\to\infty$ il primo termine nella parentesi tende a 0 e la media dei negativi tende al valore atteso (legge dei grandi numeri). Quindi
+
+$$
+\ell-\ln M\ \longrightarrow\ -\frac{\mathbf{z}^{\top}\mathbf{z}^{+}}{\tau}+\ln\mathbb{E}_{\mathbf{z}^{-}}\,e^{\mathbf{z}^{\top}\mathbf{z}^{-}/\tau}
+$$
+
+Per vettori di lunghezza 1 si ha $\|\mathbf{z}-\mathbf{z}'\|^{2}=2-2\mathbf{z}^{\top}\mathbf{z}'$, cioè $\mathbf{z}^{\top}\mathbf{z}'=1-\tfrac12\|\mathbf{z}-\mathbf{z}'\|^{2}$. Sostituendo nel primo termine, $-\mathbf{z}^{\top}\mathbf{z}^{+}/\tau=\frac{1}{2\tau}\|\mathbf{z}-\mathbf{z}^{+}\|^{2}-\frac{1}{\tau}$: è l'**allineamento**, a meno di una costante. Nel secondo, $e^{\mathbf{z}^{\top}\mathbf{z}'/\tau}=e^{1/\tau}\,e^{-\|\mathbf{z}-\mathbf{z}'\|^{2}/(2\tau)}$ è una gaussiana nella distanza: il termine è il logaritmo della «densità» media di punti intorno a $\mathbf{z}$, ed è piccolo quando i punti sono ben distribuiti. È la forma della **uniformità** (con $t=1/(2\tau)$; Wang e Isola fissano $t=2$ per la misura). Wang e Isola dimostrano che, sulla sfera, la distribuzione uniforme è il minimo di questo termine. Per la circonferenza lo vedi nel numero: per punti uniformi, $\mathbb{E}\,e^{4\cos\Delta}=I_0(4)$ e $\ln\mathbb{E}\,e^{-2\|\mathbf{z}-\mathbf{z}'\|^{2}}=-4+\ln I_0(4)=-1.575$, perché $\|\mathbf{z}-\mathbf{z}'\|^{2}=2-2\cos\Delta$.
+
+### Passo 5: senza negativi la soluzione banale vince
+
+Con la sola parte di allineamento, $\mathcal{L}=\mathbb{E}\|f(\mathbf{x})-f(\mathbf{x}^{+})\|^{2}$ (normalizzato), una funzione costante dà $\mathcal{L}=0$: è un minimo globale, e la discesa del gradiente ci arriva volentieri. Vediamo che cosa cambia con i negativi. Nel limite del passo 4 il secondo termine, a collasso, vale $\ln e^{1/\tau}=1/\tau$: tutti i punti hanno somiglianza 1 con tutti. Se i punti sono invece uniformi sulla circonferenza vale $\ln I_0(1/\tau)$, che è strettamente minore di $1/\tau$. Per $\tau=0.5$: $1/\tau=2$ contro $\ln I_0(2)=0.824$. La differenza, $1.176$, è il prezzo del collasso: sparpagliare i punti abbassa la loss, mentre mantenere le due viste vicine (allineamento) non costa nulla se l'encoder le riconosce come lo stesso esempio. I negativi, in altre parole, sono **la forza che impedisce all'encoder di buttare via l'informazione**. Questo è anche ciò che il laboratorio mostra con l'interruttore «senza negativi».
+
+### Passo 6: CLIP, la loss simmetrica e lo zero-shot
+
+La loss simmetrica di CLIP è la media di due InfoNCE sulla stessa matrice: una per ogni riga (candidati: i testi) e una per ogni colonna (candidati: le immagini). Il gradiente rispetto a $s_{ij}$ somma i due contributi del passo 1:
+
+$$
+\frac{\partial\mathcal{L}}{\partial s_{ij}}=\frac{1}{2N\tau}\Big[\big(p^{\mathrm{riga}}_{ij}-\delta_{ij}\big)+\big(p^{\mathrm{col}}_{ij}-\delta_{ij}\big)\Big],\quad p^{\mathrm{riga}}_{ij}=\frac{e^{s_{ij}/\tau}}{\sum_{m}e^{s_{im}/\tau}},\quad p^{\mathrm{col}}_{ij}=\frac{e^{s_{ij}/\tau}}{\sum_{m}e^{s_{mj}/\tau}}
+$$
+
+dove $\delta_{ij}$ vale 1 sulla diagonale e 0 altrove. La somma di tutte le componenti è 0: un'immagine sale verso il suo testo mentre scende verso tutti gli altri, e viceversa. La simmetria non è un dettaglio: righe e colonne hanno candidati diversi e perdite diverse (un'immagine può riconoscere il suo testo mentre quel testo confonde molte immagini), e la media tiene conto di entrambe. Lo vedrai nell'esercizio 3 con una matrice $2\times2$.
+
+Lo zero-shot è la lettura della stessa matrice con colonne scelte da noi: invece delle didascalie del batch, i $K$ testi dei prompt. Le righe diventano le probabilità $\operatorname{softmax}(s_{c}/\tau)$ sulle classi. La classe prevista dipende solo da quale somiglianza è la più alta, quindi **non dipende da $\tau$**; $\tau$ decide soltanto quanto la distribuzione è sicura di sé. Nel laboratorio, scenario *Difficile*, puoi vederlo: a fine addestramento muovi lo slider di $\tau$ e la classe prevista e l'accuratezza zero-shot restano fermi, mentre la softmax dell'immagine mostrata si appiattisce con $\tau=1$ e si stringe quasi tutta sulla classe prevista con $\tau=0.02$. (Se invece riaddestri da capo con un altro $\tau$ gli encoder cambiano: in questo esempio l'accuratezza resta simile, ma è un risultato empirico, non una conseguenza dell'argmax.)
+
+## Quando le cose vanno storte
+
+**Falsi negativi.** Se nel batch ci sono altri esempi della stessa classe dell'àncora, la loss li spinge lontano. Con didascalie quasi tutte diverse è raro; con poche classi (come nel laboratorio) è frequente.
+
+**Scorciatoie.** Il compito pretesto deve essere difficile nel modo giusto. Se due ritagli della stessa foto hanno lo stesso istogramma di colori, l'encoder può riconoscerli dal colore senza imparare altro: per questo SimCLR combina al ritaglio una forte alterazione del colore (Chen et al., 2020).
+
+**Trasformazioni sbagliate.** Le trasformazioni *sono* l'invarianza che chiedi. Un'alterazione di colore aggressiva insegna a ignorare il colore, e questo è un danno se il compito a valle distingue fiori dal colore.
+
+**Collasso parziale.** Anche con i negativi gli embedding possono occupare solo una parte dello spazio: nel laboratorio, con $\tau$ molto piccola, i punti si ammassano in un arco ristretto della circonferenza, con le classi sovrapposte, e l'uniformità resta lontana dal minimo. Allineamento e uniformità servono a notarlo.
+
+**Prompt fragili (CLIP).** Lo zero-shot dipende da come si scrive il testo: Radford et al. mostrano che il testo-modello `A photo of a {label}.` e la combinazione di più prompt cambiano l'accuratezza. E il modello eredita i difetti dei 400 milioni di coppie raccolte dalla rete.
+
+## Riepilogo
+
+- L'apprendimento **auto-supervisionato** ricava l'etichetta dal dato: si risolve un compito pretesto per costruire una rappresentazione (embedding) utile a compiti veri.
+- L'apprendimento **contrastivo** avvicina le viste dello stesso esempio (positivi) e allontana gli altri (negativi). La **InfoNCE** è l'entropia incrociata «qual è il positivo?» con logit $s_{ik}/\tau$ sulla somiglianza coseno; il suo gradiente è $(p-\mathbb{1}[\text{positivo}])/\tau$ e somma a zero.
+- La **temperatura** $\tau$ ripartisce la spinta sui negativi con una softmax: per $\tau$ piccola quasi tutta va ai più difficili. Troppo piccola, e i falsi negativi fanno danni.
+- **SimCLR**: due trasformazioni casuali per esempio, testa di proiezione, NT-Xent con $2(N-1)$ negativi per vista (self-similarity esclusa); le trasformazioni definiscono l'invarianza. **MoCo** usa una coda e un encoder a media mobile.
+- InfoNCE è un limite inferiore dell'informazione mutua, $I\ge\ln N-\mathcal{L}_N$, mai maggiore di $\ln N$. Per batch grandi la loss diventa **allineamento + uniformità** (Wang e Isola).
+- Senza negativi la soluzione costante **collassa**; BYOL, SimSiam e DINO la evitano con asimmetrie. I **modelli mascherati** (BERT, MAE) sono l'altra famiglia.
+- **CLIP**: due encoder, matrice $N\times N$, entropia incrociata simmetrica su righe e colonne; lo zero-shot sceglie il prompt più somigliante. La classe prevista non dipende da $\tau$, la sicurezza sì.
+
+**Fonti.**
+
+- Chen, Kornblith, Norouzi, Hinton, *A Simple Framework for Contrastive Learning of Visual Representations* (SimCLR), ICML 2020, arXiv:2002.05709.
+- Radford et al., *Learning Transferable Visual Models From Natural Language Supervision* (CLIP), ICML 2021, arXiv:2103.00020.
+- van den Oord, Li, Vinyals, *Representation Learning with Contrastive Predictive Coding*, 2018, arXiv:1807.03748.
+- Wang, Isola, *Understanding Contrastive Representation Learning through Alignment and Uniformity on the Hypersphere*, ICML 2020, arXiv:2005.10242.
+- He et al., *Momentum Contrast for Unsupervised Visual Representation Learning* (MoCo), CVPR 2020. Grill et al., *Bootstrap Your Own Latent* (BYOL), NeurIPS 2020. Chen, He, *Exploring Simple Siamese Representation Learning* (SimSiam), CVPR 2021. Caron et al., *Emerging Properties in Self-Supervised Vision Transformers* (DINO), ICCV 2021.
+- Devlin et al., *BERT*, 2018. He et al., *Masked Autoencoders Are Scalable Vision Learners* (MAE), CVPR 2022.
+- Poole et al., *On Variational Bounds of Mutual Information*, ICML 2019. Tschannen et al., *On Mutual Information Maximization for Representation Learning*, ICLR 2020. Gutmann, Hyvärinen, *Noise-contrastive estimation*, AISTATS 2010.
+- Gidaris et al., *Unsupervised Representation Learning by Predicting Image Rotations*, ICLR 2018. Noroozi, Favaro, *Unsupervised Learning of Visual Representations by Solving Jigsaw Puzzles*, ECCV 2016. Zhang, Isola, Efros, *Colorful Image Colorization*, ECCV 2016.

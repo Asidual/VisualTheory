@@ -1,0 +1,281 @@
+import starter from './code/adv.starter.py?raw';
+import solution from './code/adv.solution.py?raw';
+import tests from './code/adv.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="On the 16 digits of the lab with $\varepsilon = 0.10$ random noise leaves every digit right, while FGSM leaves only 7 right. Why, at the same $\varepsilon$?"
+  options={[
+    {
+      text: "The noise picks the direction of every pixel at random and the contributions partly cancel; the sign of the gradient aligns them all in the direction that raises the loss.",
+      correct: true,
+      explanation: "Right: for a linear model the noise moves the score by about $\\varepsilon\\|\\mathbf{w}\\|_2$ and the attack by $\\varepsilon\\|\\mathbf{w}\\|_1$, which in 784 dimensions is about 28 times more. The two perturbations have almost the same size ($L_2$ norm about 2.04 against 2.07 on the 9): the direction is what differs."
+    },
+    {
+      text: "Random noise has a smaller norm than the attack, so it disturbs less.",
+      explanation: "No: both have $L_\\infty$ norm equal to $\\varepsilon$, and the $L_2$ norm is almost the same too (about 2.04 against 2.07 on the clean 9). What tells them apart is the direction of every pixel."
+    },
+    {
+      text: "FGSM uses a larger $\\varepsilon$, because the gradient amplifies it.",
+      explanation: "No: FGSM moves every pixel by exactly $\\varepsilon$, not more. The size of the gradient does not enter the step, only its sign does."
+    },
+    {
+      text: "The network was trained with random noise, so it ignores it.",
+      explanation: "No: the network of 4.4 was trained on clean digits. Its tolerance to noise comes from random directions cancelling, not from specific training."
+    }
+  ]}
+/>
+
+<Quiz
+  question="FGSM moves every pixel by $\varepsilon\operatorname{sign}(g_i)$ and not by an amount proportional to $g_i$. Why?"
+  options={[
+    {
+      text: "For a perturbation with $\\|\\boldsymbol{\\delta}\\|_\\infty\\le\\varepsilon$ the maximum of $\\mathbf{g}^{\\top}\\boldsymbol{\\delta}$ is reached with $\\delta_i = \\varepsilon\\operatorname{sign}(g_i)$: every pixel uses the whole budget.",
+      correct: true,
+      explanation: "Right: $g_i\\delta_i\\le|g_i|\\,\\varepsilon$ for every pixel, with equality only if $\\delta_i = \\varepsilon\\operatorname{sign}(g_i)$. The maximum is $\\varepsilon\\|\\mathbf{g}\\|_1$."
+    },
+    {
+      text: "Because the gradient of the loss is almost always exactly zero.",
+      explanation: "No: on a clean 3 it is tiny (the loss is about $4\\cdot 10^{-7}$) but not zero, and its sign is well defined. Indeed, precisely because it is tiny, using only the sign is convenient."
+    },
+    {
+      text: "Because the sign is faster to compute than the gradient.",
+      explanation: "No: the sign is computed from the gradient, which has to be computed anyway with the backward pass."
+    },
+    {
+      text: "Because that way the perturbation is invisible to the eye.",
+      explanation: "No: the sign does not guarantee invisibility. It only guarantees that no pixel changes by more than $\\varepsilon$; at $\\varepsilon = 0.1$ on a black background the haze can be seen."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In PGD, after every step, the image is projected onto the ball $\|\mathbf{x}'-\mathbf{x}\|_\infty\le\varepsilon$ (and into the cube $[0,1]$). Where is the ball centered?"
+  options={[
+    {
+      text: "On the original image $\\mathbf{x}$, the same at every step.",
+      correct: true,
+      explanation: "Right: the constraint says the final image gets no farther than $\\varepsilon$ from the original. This is why $\\|\\boldsymbol{\\delta}\\|_\\infty$ grows by $\\alpha$ at each step and then stops at $\\varepsilon$ (in the lab, at 0.15 from step 4)."
+    },
+    {
+      text: "On the last point obtained $\\mathbf{x}_t$, which changes at every step.",
+      explanation: "No: a ball centered on $\\mathbf{x}_t$ always contains the point just found, so the projection would do nothing and the attack could drift as far as it likes from the original."
+    },
+    {
+      text: "On the black image, that is, on the origin.",
+      explanation: "No: the origin has nothing to do with the constraint. What is limited is the distance from the image being attacked."
+    },
+    {
+      text: "There is no ball: clipping the pixels to $[0,1]$ is enough.",
+      explanation: "No: clipping to $[0,1]$ keeps the image legal, but it does not limit the size of the perturbation. Without the ball the attack could replace the image with a different one."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about defenses and evaluations are correct? Select all the correct ones."
+  options={[
+    {
+      text: "If FGSM fails against a defense, one cannot conclude the defense is robust: the gradients may be obfuscated.",
+      correct: true,
+      explanation: "Correct: Athalye and colleagues (2018) showed that many defenses looked robust only because the gradient was useless, and adapted attacks broke them."
+    },
+    {
+      text: "The accuracy measured under a PGD attack is an upper bound on the true robust accuracy.",
+      correct: true,
+      explanation: "Correct: a better attack could only find more errors. This is why one tries different, strong attacks."
+    },
+    {
+      text: "A network trained against $L_\\infty$ attacks with $\\varepsilon = 0.1$ is for that reason also robust against a printable adversarial patch.",
+      explanation: "No: the defense holds for the threat model it was trained on. A patch changes a few pixels as much as it likes and is not inside a small $L_\\infty$ ball."
+    },
+    {
+      text: "Between robustness and clean accuracy there is always a proven conflict, for every dataset.",
+      explanation: "No: Tsipras and colleagues (2019) show it on a distribution built for the purpose and often observe a drop in clean accuracy, but it is not a general law. In the lab toy with a small $\\varepsilon$ adversarial training costs nothing."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A linear model has $n$ weights, all of magnitude $0.1$. With $\varepsilon$ fixed, how does the score drop $\varepsilon\|\mathbf{w}\|_1$ of the attack $-\varepsilon\operatorname{sign}(\mathbf{w})$ grow with $n$?"
+  options={[
+    {
+      text: "Proportionally to $n$: $\\varepsilon\\|\\mathbf{w}\\|_1 = 0.1\\,\\varepsilon\\, n$.",
+      correct: true,
+      explanation: "Right: the sum of $n$ terms equal to $0.1\\,\\varepsilon$. With $\\varepsilon = 0.1$: $0.16$ for $n = 16$ and $7.84$ for $n = 784$."
+    },
+    {
+      text: "Proportionally to $\\sqrt{n}$.",
+      explanation: "No: growth like $\\sqrt{n}$ is that of noise with random signs (standard deviation $\\varepsilon\\|\\mathbf{w}\\|_2 = 0.1\\,\\varepsilon\\sqrt{n}$), not of the attack."
+    },
+    {
+      text: "It stays constant, because every pixel always changes by $\\varepsilon$.",
+      explanation: "No: every pixel changes by $\\varepsilon$, but the contributions add up over $n$ pixels, all in the direction that lowers the score."
+    },
+    {
+      text: "It decreases, because with more pixels each one counts less.",
+      explanation: "No: every weight keeps magnitude $0.1$, so every pixel counts the same; the total drop is the sum of the contributions."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In a targeted attack towards class $t$ (different from the true one), in which direction does the image move at each PGD step?"
+  options={[
+    {
+      text: "Along $-\\operatorname{sign}\\big(\\nabla_{\\mathbf{x}}\\ell(\\mathbf{x}_t, t)\\big)$: the loss of class $t$ goes down.",
+      correct: true,
+      explanation: "Right: we want the probability of $t$ to go up, that is, $\\ell(\\mathbf{x}, t) = -\\ln p_t$ to go down. The untargeted attack, instead, goes up the loss of the true class."
+    },
+    {
+      text: "Along $+\\operatorname{sign}\\big(\\nabla_{\\mathbf{x}}\\ell(\\mathbf{x}_t, c)\\big)$, as in the untargeted attack.",
+      explanation: "No: this moves the image away from the true class, but does not choose where it ends up. It is the untargeted attack."
+    },
+    {
+      text: "Along $+\\operatorname{sign}\\big(\\nabla_{\\mathbf{x}}\\ell(\\mathbf{x}_t, t)\\big)$: the loss of class $t$ goes up.",
+      explanation: "No: going up the loss of class $t$ would make it less probable, the opposite of what we want."
+    },
+    {
+      text: "Along the gradient with respect to the parameters $\\boldsymbol{\\theta}$.",
+      explanation: "No: the parameters stay fixed in the attack; the image moves."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="FGSM by hand on a logistic model, with clipping">
+
+A logistic model has $z = \mathbf{w}^{\top}\mathbf{x} + b$ with $\mathbf{w} = (1.5, -2, 1, 0.5)$, $b = -1$, and $p = \sigma(z)$ is the probability of class 1. The image $\mathbf{x} = (0.8, 0.3, 0.6, 0.1)$ is of class 1.
+
+**(a)** Compute $z$ and $p$.
+
+**(b)** Compute the FGSM perturbation with $\varepsilon = 0.2$ and the adversarial image $\mathbf{x}'$, clipped to $[0,1]$.
+
+**(c)** Compute $z'$ and $p'$. Does the class change? Compare with the prediction $z - \varepsilon\|\mathbf{w}\|_1$ and explain the difference.
+
+**(d)** What is the smallest $\varepsilon$ that brings $z'$ to zero?
+
+<Hint>
+
+The loss of class 1 goes up when $z$ goes down. So every pixel moves in the direction of $-\operatorname{sign}(w_i)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = 1.5\cdot 0.8 - 2\cdot 0.3 + 1\cdot 0.6 + 0.5\cdot 0.1 - 1 = 1.2 - 0.6 + 0.6 + 0.05 - 1 = 0.25$ and $p = \sigma(0.25) = 0.562$.
+
+**(b)** $\operatorname{sign}(\mathbf{w}) = (+,-,+,+)$, so $\boldsymbol{\delta} = -0.2\cdot(+1,-1,+1,+1) = (-0.2, +0.2, -0.2, -0.2)$ and $\mathbf{x} + \boldsymbol{\delta} = (0.6, 0.5, 0.4, -0.1)$. The last pixel leaves $[0,1]$ and clipping takes it to $0$: $\mathbf{x}' = (0.6, 0.5, 0.4, 0)$.
+
+**(c)** $z' = 1.5\cdot 0.6 - 2\cdot 0.5 + 1\cdot 0.4 + 0.5\cdot 0 - 1 = 0.9 - 1 + 0.4 + 0 - 1 = -0.7$ and $p' = \sigma(-0.7) = 0.332$: below $0.5$, **the class changes**. Without clipping the prediction would be $z - \varepsilon\|\mathbf{w}\|_1 = 0.25 - 0.2\cdot 5 = -0.75$. Clipping reduced the effect by $0.05$: the last pixel could only drop by $0.1$ instead of $0.2$, and its weight $0.5$ times the missing $0.1$ gives $0.05$.
+
+**(d)** With no clipping in play, $z' = z - \varepsilon\|\mathbf{w}\|_1 = 0.25 - 5\varepsilon = 0$ for $\varepsilon = 0.05$ (at $0.05$ the last pixel is $0.05$, still in $[0,1]$, so the formula holds). For $\varepsilon$ just above $0.05$ the class changes.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="How ε‖w‖₁ grows with the dimension">
+
+A linear model has $n$ weights, each of magnitude $0.1$ (with any signs), and a clean score that sits at a margin $M = 2$ above the threshold. The attack is $-\varepsilon\operatorname{sign}(\mathbf{w})$ with $\varepsilon = 0.1$.
+
+**(a)** For $n = 784$ compute $\|\mathbf{w}\|_1$ and the score drop $\varepsilon\|\mathbf{w}\|_1$. Does the score flip?
+
+**(b)** The same for $n = 16$.
+
+**(c)** What is the smallest $\varepsilon$ that flips the score in each of the two cases?
+
+**(d)** With $n = 784$ and **random** signs instead of $\operatorname{sign}(\mathbf{w})$, what is the standard deviation of the drop, $\varepsilon\|\mathbf{w}\|_2$? How many times smaller is it than the attack?
+
+<Hint>
+
+With $n$ weights all of magnitude $m$: $\|\mathbf{w}\|_1 = mn$ and $\|\mathbf{w}\|_2 = m\sqrt{n}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\|\mathbf{w}\|_1 = 784\cdot 0.1 = 78.4$ and the drop is $0.1\cdot 78.4 = 7.84$. The margin is $2$, so the score goes from $2$ to $2 - 7.84 = -5.84$: it **flips**, with a change of only $0.1$ per pixel.
+
+**(b)** $\|\mathbf{w}\|_1 = 16\cdot 0.1 = 1.6$ and the drop is $0.16$: the score goes from $2$ to $1.84$, it **does not flip**.
+
+**(c)** $\varepsilon_{\min} = M/\|\mathbf{w}\|_1$. For $n = 784$: $2/78.4 = 0.0255$. For $n = 16$: $2/1.6 = 1.25$, more than the whole pixel scale. The ratio is $1.25/0.0255 = 49 = 784/16$: the $\varepsilon$ needed falls like $1/n$.
+
+**(d)** $\|\mathbf{w}\|_2 = 0.1\sqrt{784} = 0.1\cdot 28 = 2.8$, so the standard deviation of the drop is $0.1\cdot 2.8 = 0.28$. The ratio with the attack is $7.84/0.28 = 28 = \sqrt{784}$: the attack is $\sqrt{n}$ times more effective than the noise.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Projection onto the L∞ ball and clipping to [0, 1]">
+
+A 3-pixel image is $\mathbf{x} = (0.05, 0.60, 0.98)$. After one step of an attack we arrived at $\mathbf{u} = (-0.10, 0.75, 1.20)$. The budget is $\varepsilon = 0.08$.
+
+**(a)** For each pixel write the allowed interval, accounting for both the ball around $\mathbf{x}$ and $[0,1]$.
+
+**(b)** Compute $\Pi_{\mathbf{x},\varepsilon}(\mathbf{u})$ and the effective perturbation $\boldsymbol{\delta} = \Pi(\mathbf{u}) - \mathbf{x}$, with its $L_\infty$ and $L_2$ norms.
+
+**(c)** What would you get by mistake, that is, by centering the ball on $\mathbf{u}$ (so only clipping to $[0,1]$)? What is $\|\boldsymbol{\delta}\|_\infty$ then?
+
+<Hint>
+
+The interval of pixel $i$ is $[\max(x_i-\varepsilon, 0),\ \min(x_i+\varepsilon, 1)]$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Pixel 1: $[\max(-0.03, 0),\ 0.13] = [0,\ 0.13]$. Pixel 2: $[0.52,\ 0.68]$. Pixel 3: $[0.90,\ \min(1.06, 1)] = [0.90,\ 1]$.
+
+**(b)** Clipping into the interval gives $\Pi(\mathbf{u}) = (0,\ 0.68,\ 1)$: the first pixel ($-0.10$) goes to $0$, the second ($0.75$) to $0.68$, the third ($1.20$) to $1$. The effective perturbation is $\boldsymbol{\delta} = (-0.05,\ +0.08,\ +0.02)$, with $\|\boldsymbol{\delta}\|_\infty = 0.08 = \varepsilon$ and $\|\boldsymbol{\delta}\|_2 = \sqrt{0.0025 + 0.0064 + 0.0004} = \sqrt{0.0093} = 0.096$.
+
+**(c)** Clipping only to $[0,1]$ gives $(0,\ 0.75,\ 1)$, with $\boldsymbol{\delta} = (-0.05,\ +0.15,\ +0.02)$ and $\|\boldsymbol{\delta}\|_\infty = 0.15$, almost twice $\varepsilon$: the constraint is violated.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Two PGD steps">
+
+The model is the one from the lesson: $\mathbf{w} = (2, -1.5, 1)$, $b = -1$, $\mathbf{x} = (0.7, 0.2, 0.9)$, class 1, with $z = 1$. We attack with PGD (starting from $\mathbf{x}$) with $\varepsilon = 0.15$ and $\alpha = 0.1$.
+
+**(a)** Compute $\mathbf{x}_1$ and $z_1$.
+
+**(b)** Compute $\mathbf{x}_2$: the step before the projection, and after.
+
+**(c)** Compute $z_2$ and compare it with the smallest possible value $z - \varepsilon\|\mathbf{w}\|_1$. Would a third step change anything?
+
+<Hint>
+
+At every step pixel $i$ moves by $-\alpha\operatorname{sign}(w_i)$. Then clip to $[x_i - \varepsilon,\ x_i + \varepsilon]$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\operatorname{sign}(\mathbf{w}) = (+,-,+)$, so the step is $(-0.1, +0.1, -0.1)$ and $\mathbf{x}_1 = (0.6, 0.3, 0.8)$. The perturbation is $0.1\le 0.15$, no projection. $z_1 = 1.2 - 0.45 + 0.8 - 1 = 0.55$.
+
+**(b)** Before the projection $(0.5, 0.4, 0.7)$, which has $\|\boldsymbol{\delta}\|_\infty = 0.2 > 0.15$. The intervals are $[0.55, 0.85]$, $[0.05, 0.35]$, $[0.75, 1]$ (the last clipped to $[0,1]$): the projection gives $\mathbf{x}_2 = (0.55, 0.35, 0.75)$.
+
+**(c)** $z_2 = 1.1 - 0.525 + 0.75 - 1 = 0.325$. The smallest possible value is $z - \varepsilon\|\mathbf{w}\|_1 = 1 - 0.15\cdot 4.5 = 0.325$: they coincide, because the model is linear and $\mathbf{x}_2$ is the vertex of the ball. A third step would again push every pixel past the border and the projection would bring it back to $\mathbf{x}_2$: nothing changes.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="FGSM and projection onto the L∞ ball" starter={starter} solution={solution} tests={tests}>
+
+Write two NumPy functions. `fgsm(x, grad, eps)` returns a **new image** $\operatorname{clip}_{[0,1]}\big(\mathbf{x} + \varepsilon\operatorname{sign}(\mathbf{g})\big)$: a step that goes **up** the loss, that uses the **sign** of the gradient and not the gradient, and that clips the pixels to $[0,1]$. `project_linf(x_adv, x, eps)` brings every pixel of `x_adv` inside $[x_i-\varepsilon,\ x_i+\varepsilon]$ around the **original** `x` and then inside $[0,1]$. The tests reject four typical mistakes: using the gradient instead of the sign, forgetting the clipping, projecting around `x_adv` instead of around `x`, and the wrong sign (going down the loss). Press *Run* to see the example of the pen-and-paper section and *Check* for the tests.
+
+</CodeExercise>
+
+</ExerciseGroup>

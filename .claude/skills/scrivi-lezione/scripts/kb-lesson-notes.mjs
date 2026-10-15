@@ -38,7 +38,11 @@ for (const slug of readdirSync(base)) {
     quiz: count('Quiz'), pen: count('PenPaper'), code: count('CodeExercise'),
     labFiles: readdirSync(join(root, 'src/labs', slug)).filter((f) => !f.startsWith('.')),
     scenarioTitles: mod.scenarios.map((s) => s.title.it),
-    prompts: mod.scenarios.flatMap((s) => s.prompts.map((p) => p.text.it)),
+    // Some labs export `scenarios` without the prompts (e.g. graph-neural-networks): fall back to the full scenario objects.
+    prompts: (mod.scenarios.every((s) => Array.isArray(s.prompts))
+      ? mod.scenarios
+      : Object.values(mod).filter((v) => v && typeof v === 'object' && Array.isArray(v.prompts) && v.title)
+    ).flatMap((s) => s.prompts.map((p) => p.text.it)),
   };
 }
 const kb = { modules, lessons };

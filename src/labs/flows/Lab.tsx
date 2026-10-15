@@ -250,7 +250,7 @@ export default function Lab({ mode, lang, initialScenario }: LabProps) {
       { label: String.raw`p(x^{*})`, value: num(density.px), testId: 'readout-px' },
     ];
     legendItems = [
-      { swatchClass: 'lk-swatch-band lk-bar-default', label: fill(strings.changeLegend.bars, lang) },
+      { swatchClass: 'lk-swatch-hist lk-bar-default', label: fill(strings.changeLegend.bars, lang) },
       { swatchClass: 'lk-swatch-line lk-path', label: fill(strings.changeLegend.curve, lang) },
       { swatchClass: 'lk-swatch-line lk-series-loss', label: fill(strings.changeLegend.stretch, lang) },
       { swatchClass: 'fl-swatch-cursor', label: fill(strings.changeLegend.cursor, lang) },

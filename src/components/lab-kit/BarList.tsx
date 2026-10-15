@@ -32,8 +32,26 @@ interface Props {
 const ROW = 24;
 const BAR_H = 14;
 const TOP = 4;
-const CHAR_W = 6.6;
-const VALUE_W = 58;
+const CHAR_W = 6.6; // average width of a 12px label character
+const VALUE_CHAR = 6.7; // advance of an 11px monospace value character
+
+/**
+ * Column widths at a given total width: the value column fits the longest formatted value; the label column fits the
+ * longest label but leaves the bars at least 35% of the width (longer labels are shortened with an ellipsis).
+ */
+export function barLayout(labels: readonly string[], values: readonly string[], width: number) {
+  const valueW = Math.ceil(Math.max(2, ...values.map((v) => v.length)) * VALUE_CHAR) + 10;
+  const need = Math.ceil(Math.max(1, ...labels.map((l) => l.length)) * CHAR_W) + 10;
+  const left = Math.max(24, Math.min(need, width - valueW - Math.max(40, Math.round(width * 0.35))));
+  const plotW = Math.max(40, width - left - valueW);
+  const maxChars = Math.max(1, Math.floor((left - 10) / CHAR_W));
+  return { left, plotW, valueW, maxChars };
+}
+
+/** `label` shortened to `maxChars` characters with an ellipsis. */
+export function fitLabel(label: string, maxChars: number): string {
+  return label.length <= maxChars ? label : `${label.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
+}
 
 /**
  * Horizontal bars with a label on the left and the value on the right (probabilities, softmax outputs, the entries
@@ -42,9 +60,12 @@ const VALUE_W = 58;
 export default function BarList({ items, domain, format = (v) => formatNumber(v, 3), highlight, ariaLabel, testId }: Props) {
   const { ref, width } = useMeasuredWidth(360, 240, 560);
   const [lo, hi] = domain ?? barDomain(items);
-  const longest = Math.max(1, ...items.map((item) => item.label.length));
-  const left = Math.min(Math.ceil(longest * CHAR_W) + 10, Math.round(width * 0.4));
-  const plotW = Math.max(40, width - left - VALUE_W);
+  const shown = items.map((item) => (Number.isFinite(item.value) ? format(item.value) : '—'));
+  const { left, plotW, maxChars } = barLayout(
+    items.map((item) => item.label),
+    shown,
+    width,
+  );
   const x = (v: number) => left + ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo || 1)) * plotW;
   const zero = x(0);
   const height = TOP * 2 + items.length * ROW;
@@ -63,7 +84,8 @@ export default function BarList({ items, domain, format = (v) => formatNumber(v,
             return (
               <g key={i} className={item.className ?? 'lk-bar-default'}>
                 <text className={strong ? 'lk-bar-label lk-bar-label-strong' : 'lk-bar-label'} x={left - 6} y={y + ROW / 2 + 4} textAnchor="end">
-                  {item.label}
+                  {fitLabel(item.label, maxChars)}
+                  {item.label.length > maxChars && <title>{item.label}</title>}
                 </text>
                 <rect className={strong ? 'lk-bar lk-bar-strong' : 'lk-bar'} x={Math.min(zero, end)} y={barY} width={Math.abs(end - zero)} height={BAR_H} rx={2} />
                 {item.reference !== undefined && Number.isFinite(item.reference) && (
@@ -77,7 +99,7 @@ export default function BarList({ items, domain, format = (v) => formatNumber(v,
                   />
                 )}
                 <text className="lk-bar-value" x={left + plotW + 6} y={y + ROW / 2 + 4}>
-                  {finite ? format(item.value) : '—'}
+                  {shown[i]}
                 </text>
               </g>
             );

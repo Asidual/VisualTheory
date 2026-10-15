@@ -1,0 +1,281 @@
+import starter from './code/adv.starter.py?raw';
+import solution from './code/adv.solution.py?raw';
+import tests from './code/adv.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Sulle 16 cifre del laboratorio con $\varepsilon = 0.10$ il rumore casuale lascia giuste tutte le cifre, mentre l'FGSM ne lascia giuste 7. Perché, a parità di $\varepsilon$?"
+  options={[
+    {
+      text: "Il rumore sceglie a caso il verso di ogni pixel e i contributi si compensano in parte; il segno del gradiente li allinea tutti nella direzione che fa salire la loss.",
+      correct: true,
+      explanation: "Giusto: per un modello lineare il rumore sposta il punteggio di circa $\\varepsilon\\|\\mathbf{w}\\|_2$ e l'attacco di $\\varepsilon\\|\\mathbf{w}\\|_1$, che in 784 dimensioni è circa 28 volte di più. Le due perturbazioni hanno quasi la stessa grandezza (norma $L_2$ circa 2.04 contro 2.07 sul 9): cambia la direzione."
+    },
+    {
+      text: "Il rumore casuale ha una norma più piccola dell'attacco, quindi disturba meno.",
+      explanation: "No: entrambi hanno norma $L_\\infty$ pari a $\\varepsilon$, e anche la norma $L_2$ è quasi uguale (circa 2.04 contro 2.07 sul 9 pulito). Quello che li distingue è il verso di ogni pixel."
+    },
+    {
+      text: "L'FGSM usa un $\\varepsilon$ più grande, perché il gradiente lo amplifica.",
+      explanation: "No: l'FGSM sposta ogni pixel esattamente di $\\varepsilon$, non di più. La grandezza del gradiente non entra nel passo, conta solo il suo segno."
+    },
+    {
+      text: "La rete è stata addestrata con rumore casuale, quindi lo ignora.",
+      explanation: "No: la rete di 4.4 è stata addestrata su cifre pulite. La tolleranza al rumore viene dal fatto che versi casuali si compensano, non da un addestramento specifico."
+    }
+  ]}
+/>
+
+<Quiz
+  question="L'FGSM sposta ogni pixel di $\varepsilon\operatorname{sign}(g_i)$ e non di una quantità proporzionale a $g_i$. Perché?"
+  options={[
+    {
+      text: "Per una perturbazione con $\\|\\boldsymbol{\\delta}\\|_\\infty\\le\\varepsilon$ il massimo di $\\mathbf{g}^{\\top}\\boldsymbol{\\delta}$ si ottiene con $\\delta_i = \\varepsilon\\operatorname{sign}(g_i)$: ogni pixel usa tutto il budget.",
+      correct: true,
+      explanation: "Giusto: $g_i\\delta_i\\le|g_i|\\,\\varepsilon$ per ogni pixel, con uguaglianza solo se $\\delta_i = \\varepsilon\\operatorname{sign}(g_i)$. Il massimo è $\\varepsilon\\|\\mathbf{g}\\|_1$."
+    },
+    {
+      text: "Perché il gradiente della loss è quasi sempre esattamente zero.",
+      explanation: "No: in un 3 pulito è minuscolo (la loss vale circa $4\\cdot 10^{-7}$) ma non nullo, e il suo segno è ben definito. Anzi, proprio perché è minuscolo conviene usare solo il segno."
+    },
+    {
+      text: "Perché il segno è più veloce da calcolare del gradiente.",
+      explanation: "No: il segno si calcola dal gradiente, che bisogna calcolare comunque con la passata all'indietro."
+    },
+    {
+      text: "Perché così la perturbazione è invisibile a occhio.",
+      explanation: "No: il segno non garantisce l'invisibilità. Garantisce solo che nessun pixel cambi più di $\\varepsilon$; a $\\varepsilon = 0.1$ su uno sfondo nero la nebbiolina si vede."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nel PGD, dopo ogni passo, si proietta l'immagine nella palla $\|\mathbf{x}'-\mathbf{x}\|_\infty\le\varepsilon$ (e nel cubo $[0,1]$). Dove è centrata la palla?"
+  options={[
+    {
+      text: "Sull'immagine originale $\\mathbf{x}$, la stessa a ogni passo.",
+      correct: true,
+      explanation: "Giusto: il vincolo dice che l'immagine finale non si allontana più di $\\varepsilon$ dall'originale. Per questo $\\|\\boldsymbol{\\delta}\\|_\\infty$ cresce di $\\alpha$ a ogni passo e poi si ferma a $\\varepsilon$ (nel laboratorio, a 0.15 dal passo 4)."
+    },
+    {
+      text: "Sull'ultimo punto ottenuto $\\mathbf{x}_t$, che cambia a ogni passo.",
+      explanation: "No: una palla centrata su $\\mathbf{x}_t$ contiene sempre il punto appena trovato, quindi la proiezione non farebbe nulla e l'attacco potrebbe allontanarsi quanto vuole dall'originale."
+    },
+    {
+      text: "Sull'immagine nera, cioè sull'origine.",
+      explanation: "No: l'origine non c'entra con il vincolo. Quello che si limita è la distanza dall'immagine da attaccare."
+    },
+    {
+      text: "Non c'è una palla: basta tagliare i pixel in $[0,1]$.",
+      explanation: "No: il taglio in $[0,1]$ tiene l'immagine legale, ma non limita la grandezza della perturbazione. Senza la palla l'attacco potrebbe sostituire l'immagine con un'altra."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni su difese e valutazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Se l'FGSM fallisce contro una difesa, non si può concludere che la difesa sia robusta: i gradienti potrebbero essere offuscati.",
+      correct: true,
+      explanation: "Corretto: Athalye e colleghi (2018) mostrarono che molte difese sembravano robuste solo perché il gradiente era inutile, e attacchi adattati le rompevano."
+    },
+    {
+      text: "L'accuratezza misurata sotto un attacco PGD è un limite superiore dell'accuratezza robusta vera.",
+      correct: true,
+      explanation: "Corretto: un attacco più bravo potrebbe solo trovare più errori. Per questo si prova con attacchi diversi e forti."
+    },
+    {
+      text: "Una rete addestrata contro attacchi $L_\\infty$ con $\\varepsilon = 0.1$ è per questo robusta anche contro una patch avversaria stampabile.",
+      explanation: "No: la difesa vale per il modello di minaccia con cui si è addestrata. Una patch cambia pochi pixel quanto vuole e non è dentro una palla $L_\\infty$ piccola."
+    },
+    {
+      text: "Tra robustezza e accuratezza pulita c'è sempre un conflitto dimostrato, per qualunque dataset.",
+      explanation: "No: Tsipras e colleghi (2019) lo mostrano su una distribuzione costruita ad arte e osservano spesso un calo di accuratezza pulita, ma non è una legge generale. Nel giocattolo del laboratorio con $\\varepsilon$ piccolo l'addestramento avversario non costa nulla."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un modello lineare ha $n$ pesi, tutti di modulo $0.1$. Con $\varepsilon$ fissato, come cresce il calo di punteggio $\varepsilon\|\mathbf{w}\|_1$ dell'attacco $-\varepsilon\operatorname{sign}(\mathbf{w})$ al crescere di $n$?"
+  options={[
+    {
+      text: "In modo proporzionale a $n$: $\\varepsilon\\|\\mathbf{w}\\|_1 = 0.1\\,\\varepsilon\\, n$.",
+      correct: true,
+      explanation: "Giusto: la somma di $n$ termini uguali a $0.1\\,\\varepsilon$. Con $\\varepsilon = 0.1$: $0.16$ per $n = 16$ e $7.84$ per $n = 784$."
+    },
+    {
+      text: "In modo proporzionale a $\\sqrt{n}$.",
+      explanation: "No: la crescita come $\\sqrt{n}$ è quella del rumore con segni casuali (deviazione standard $\\varepsilon\\|\\mathbf{w}\\|_2 = 0.1\\,\\varepsilon\\sqrt{n}$), non dell'attacco."
+    },
+    {
+      text: "Resta costante, perché ogni pixel cambia sempre di $\\varepsilon$.",
+      explanation: "No: ogni pixel cambia di $\\varepsilon$, ma i contributi si sommano su $n$ pixel, tutti nella direzione che abbassa il punteggio."
+    },
+    {
+      text: "Diminuisce, perché con più pixel ognuno conta meno.",
+      explanation: "No: ogni peso resta di modulo $0.1$, quindi ogni pixel conta uguale; il calo totale è la somma dei contributi."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In un attacco mirato verso la classe $t$ (diversa dalla vera), in che direzione si muove l'immagine a ogni passo di PGD?"
+  options={[
+    {
+      text: "Lungo $-\\operatorname{sign}\\big(\\nabla_{\\mathbf{x}}\\ell(\\mathbf{x}_t, t)\\big)$: scende la loss della classe $t$.",
+      correct: true,
+      explanation: "Giusto: si vuole far salire la probabilità di $t$, cioè far scendere $\\ell(\\mathbf{x}, t) = -\\ln p_t$. L'attacco non mirato, invece, sale lungo la loss della classe vera."
+    },
+    {
+      text: "Lungo $+\\operatorname{sign}\\big(\\nabla_{\\mathbf{x}}\\ell(\\mathbf{x}_t, c)\\big)$, come nell'attacco non mirato.",
+      explanation: "No: così si allontana l'immagine dalla classe vera, ma non si sceglie dove va a finire. È l'attacco non mirato."
+    },
+    {
+      text: "Lungo $+\\operatorname{sign}\\big(\\nabla_{\\mathbf{x}}\\ell(\\mathbf{x}_t, t)\\big)$: sale la loss della classe $t$.",
+      explanation: "No: salire lungo la loss della classe $t$ la renderebbe meno probabile, l'opposto di quel che si vuole."
+    },
+    {
+      text: "Lungo il gradiente rispetto ai parametri $\\boldsymbol{\\theta}$.",
+      explanation: "No: i parametri restano fermi nell'attacco; si muove l'immagine."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="FGSM a mano su un modello logistico, con il taglio">
+
+Un modello logistico ha $z = \mathbf{w}^{\top}\mathbf{x} + b$ con $\mathbf{w} = (1.5, -2, 1, 0.5)$, $b = -1$, e $p = \sigma(z)$ è la probabilità della classe 1. L'immagine $\mathbf{x} = (0.8, 0.3, 0.6, 0.1)$ è di classe 1.
+
+**(a)** Calcola $z$ e $p$.
+
+**(b)** Calcola la perturbazione dell'FGSM con $\varepsilon = 0.2$ e l'immagine avversaria $\mathbf{x}'$, tagliata in $[0,1]$.
+
+**(c)** Calcola $z'$ e $p'$. La classe cambia? Confronta con la previsione $z - \varepsilon\|\mathbf{w}\|_1$ e spiega la differenza.
+
+**(d)** Qual è l'$\varepsilon$ minimo che porta $z'$ a zero?
+
+<Hint>
+
+La loss della classe 1 sale quando $z$ scende. Quindi ogni pixel si muove nel verso di $-\operatorname{sign}(w_i)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = 1.5\cdot 0.8 - 2\cdot 0.3 + 1\cdot 0.6 + 0.5\cdot 0.1 - 1 = 1.2 - 0.6 + 0.6 + 0.05 - 1 = 0.25$ e $p = \sigma(0.25) = 0.562$.
+
+**(b)** $\operatorname{sign}(\mathbf{w}) = (+,-,+,+)$, quindi $\boldsymbol{\delta} = -0.2\cdot(+1,-1,+1,+1) = (-0.2, +0.2, -0.2, -0.2)$ e $\mathbf{x} + \boldsymbol{\delta} = (0.6, 0.5, 0.4, -0.1)$. L'ultimo pixel esce da $[0,1]$ e il taglio lo porta a $0$: $\mathbf{x}' = (0.6, 0.5, 0.4, 0)$.
+
+**(c)** $z' = 1.5\cdot 0.6 - 2\cdot 0.5 + 1\cdot 0.4 + 0.5\cdot 0 - 1 = 0.9 - 1 + 0.4 + 0 - 1 = -0.7$ e $p' = \sigma(-0.7) = 0.332$: sotto $0.5$, **la classe cambia**. Senza taglio la previsione sarebbe $z - \varepsilon\|\mathbf{w}\|_1 = 0.25 - 0.2\cdot 5 = -0.75$. Il taglio ha ridotto di $0.05$ l'effetto: l'ultimo pixel poteva calare solo di $0.1$ invece di $0.2$, e il suo peso $0.5$ per i $0.1$ mancanti dà $0.05$.
+
+**(d)** Senza che il taglio intervenga, $z' = z - \varepsilon\|\mathbf{w}\|_1 = 0.25 - 5\varepsilon = 0$ per $\varepsilon = 0.05$ (a $0.05$ l'ultimo pixel vale $0.05$, ancora in $[0,1]$, quindi la formula vale). Per $\varepsilon$ appena sopra $0.05$ la classe cambia.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quanto cresce ε‖w‖₁ con la dimensione">
+
+Un modello lineare ha $n$ pesi, ciascuno di modulo $0.1$ (con segni qualunque), e un punteggio pulito che sta a margine $M = 2$ sopra la soglia. L'attacco è $-\varepsilon\operatorname{sign}(\mathbf{w})$ con $\varepsilon = 0.1$.
+
+**(a)** Per $n = 784$ calcola $\|\mathbf{w}\|_1$ e il calo di punteggio $\varepsilon\|\mathbf{w}\|_1$. Il punteggio si ribalta?
+
+**(b)** Lo stesso per $n = 16$.
+
+**(c)** Qual è l'$\varepsilon$ minimo che ribalta il punteggio in ciascuno dei due casi?
+
+**(d)** Con $n = 784$ e segni **casuali** al posto di $\operatorname{sign}(\mathbf{w})$, quanto vale la deviazione standard del calo, $\varepsilon\|\mathbf{w}\|_2$? Quante volte è più piccola dell'attacco?
+
+<Hint>
+
+Con $n$ pesi tutti di modulo $m$: $\|\mathbf{w}\|_1 = mn$ e $\|\mathbf{w}\|_2 = m\sqrt{n}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\|\mathbf{w}\|_1 = 784\cdot 0.1 = 78.4$ e il calo è $0.1\cdot 78.4 = 7.84$. Il margine è $2$, quindi il punteggio passa da $2$ a $2 - 7.84 = -5.84$: **si ribalta**, con un cambiamento di soli $0.1$ per pixel.
+
+**(b)** $\|\mathbf{w}\|_1 = 16\cdot 0.1 = 1.6$ e il calo è $0.16$: il punteggio passa da $2$ a $1.84$, **non si ribalta**.
+
+**(c)** $\varepsilon_{\min} = M/\|\mathbf{w}\|_1$. Per $n = 784$: $2/78.4 = 0.0255$. Per $n = 16$: $2/1.6 = 1.25$, cioè più di tutta la scala dei pixel. Il rapporto è $1.25/0.0255 = 49 = 784/16$: l'$\varepsilon$ necessario scende come $1/n$.
+
+**(d)** $\|\mathbf{w}\|_2 = 0.1\sqrt{784} = 0.1\cdot 28 = 2.8$, quindi la deviazione standard del calo è $0.1\cdot 2.8 = 0.28$. Il rapporto con l'attacco è $7.84/0.28 = 28 = \sqrt{784}$: l'attacco è $\sqrt{n}$ volte più efficace del rumore.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La proiezione sulla palla L∞ e il taglio in [0, 1]">
+
+Un'immagine di 3 pixel è $\mathbf{x} = (0.05, 0.60, 0.98)$. Dopo un passo di un attacco si è arrivati a $\mathbf{u} = (-0.10, 0.75, 1.20)$. Il budget è $\varepsilon = 0.08$.
+
+**(a)** Per ogni pixel scrivi l'intervallo ammesso, tenendo conto sia della palla attorno a $\mathbf{x}$ sia di $[0,1]$.
+
+**(b)** Calcola $\Pi_{\mathbf{x},\varepsilon}(\mathbf{u})$ e la perturbazione effettiva $\boldsymbol{\delta} = \Pi(\mathbf{u}) - \mathbf{x}$, con le sue norme $L_\infty$ e $L_2$.
+
+**(c)** Che cosa si otterrebbe sbagliando, cioè centrando la palla su $\mathbf{u}$ (quindi tagliando soltanto in $[0,1]$)? Quanto vale allora $\|\boldsymbol{\delta}\|_\infty$?
+
+<Hint>
+
+L'intervallo del pixel $i$ è $[\max(x_i-\varepsilon, 0),\ \min(x_i+\varepsilon, 1)]$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Pixel 1: $[\max(-0.03, 0),\ 0.13] = [0,\ 0.13]$. Pixel 2: $[0.52,\ 0.68]$. Pixel 3: $[0.90,\ \min(1.06, 1)] = [0.90,\ 1]$.
+
+**(b)** Il taglio dentro l'intervallo dà $\Pi(\mathbf{u}) = (0,\ 0.68,\ 1)$: il primo pixel ($-0.10$) va a $0$, il secondo ($0.75$) a $0.68$, il terzo ($1.20$) a $1$. La perturbazione effettiva è $\boldsymbol{\delta} = (-0.05,\ +0.08,\ +0.02)$, con $\|\boldsymbol{\delta}\|_\infty = 0.08 = \varepsilon$ e $\|\boldsymbol{\delta}\|_2 = \sqrt{0.0025 + 0.0064 + 0.0004} = \sqrt{0.0093} = 0.096$.
+
+**(c)** Tagliando solo in $[0,1]$ si ottiene $(0,\ 0.75,\ 1)$, con $\boldsymbol{\delta} = (-0.05,\ +0.15,\ +0.02)$ e $\|\boldsymbol{\delta}\|_\infty = 0.15$, quasi il doppio di $\varepsilon$: il vincolo è violato.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Due passi di PGD">
+
+Il modello è quello della lezione: $\mathbf{w} = (2, -1.5, 1)$, $b = -1$, $\mathbf{x} = (0.7, 0.2, 0.9)$, classe 1, con $z = 1$. Si attacca con il PGD (partenza da $\mathbf{x}$) con $\varepsilon = 0.15$ e $\alpha = 0.1$.
+
+**(a)** Calcola $\mathbf{x}_1$ e $z_1$.
+
+**(b)** Calcola $\mathbf{x}_2$: il passo prima della proiezione, e dopo.
+
+**(c)** Calcola $z_2$ e confrontalo con il valore minimo possibile $z - \varepsilon\|\mathbf{w}\|_1$. Un terzo passo cambierebbe qualcosa?
+
+<Hint>
+
+A ogni passo il pixel $i$ si muove di $-\alpha\operatorname{sign}(w_i)$. Poi si taglia in $[x_i - \varepsilon,\ x_i + \varepsilon]$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\operatorname{sign}(\mathbf{w}) = (+,-,+)$, quindi il passo è $(-0.1, +0.1, -0.1)$ e $\mathbf{x}_1 = (0.6, 0.3, 0.8)$. La perturbazione è $0.1\le 0.15$, nessuna proiezione. $z_1 = 1.2 - 0.45 + 0.8 - 1 = 0.55$.
+
+**(b)** Prima della proiezione $(0.5, 0.4, 0.7)$, che ha $\|\boldsymbol{\delta}\|_\infty = 0.2 > 0.15$. Gli intervalli sono $[0.55, 0.85]$, $[0.05, 0.35]$, $[0.75, 1]$ (l'ultimo tagliato in $[0,1]$): la proiezione dà $\mathbf{x}_2 = (0.55, 0.35, 0.75)$.
+
+**(c)** $z_2 = 1.1 - 0.525 + 0.75 - 1 = 0.325$. Il minimo possibile è $z - \varepsilon\|\mathbf{w}\|_1 = 1 - 0.15\cdot 4.5 = 0.325$: coincide, perché il modello è lineare e $\mathbf{x}_2$ è il vertice della palla. Un terzo passo porterebbe ancora ogni pixel oltre il bordo e la proiezione lo riporterebbe in $\mathbf{x}_2$: non cambia nulla.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="FGSM e proiezione sulla palla L∞" starter={starter} solution={solution} tests={tests}>
+
+Scrivi due funzioni NumPy. `fgsm(x, grad, eps)` restituisce un'**immagine nuova** $\operatorname{clip}_{[0,1]}\big(\mathbf{x} + \varepsilon\operatorname{sign}(\mathbf{g})\big)$: un passo che **sale** lungo la loss, che usa il **segno** del gradiente e non il gradiente, e che taglia i pixel in $[0,1]$. `project_linf(x_adv, x, eps)` porta ogni pixel di `x_adv` dentro $[x_i-\varepsilon,\ x_i+\varepsilon]$ attorno all'**originale** `x` e poi dentro $[0,1]$. I test rifiutano quattro errori tipici: usare il gradiente al posto del segno, dimenticare il taglio, proiettare attorno a `x_adv` invece che attorno a `x`, e il segno sbagliato (scendere lungo la loss). Premi *Esegui* per vedere l'esempio della sezione carta e penna e *Verifica* per i test.
+
+</CodeExercise>
+
+</ExerciseGroup>

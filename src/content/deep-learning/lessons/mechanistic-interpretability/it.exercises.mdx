@@ -1,0 +1,332 @@
+import starter from './code/mi.starter.py?raw';
+import solution from './code/mi.solution.py?raw';
+import tests from './code/mi.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un neurone di un modello di linguaggio si accende per testi in francese, per codice Python e per nomi di fiumi. Quale conclusione è giustificata?"
+  options={[
+    {
+      text: "Il neurone è polisemantico: legge più di una feature. Da solo non dice se il modello ha una direzione «francese» distribuita su più neuroni.",
+      correct: true,
+      explanation: "Giusto: un neurone che risponde a cose slegate legge più feature (o parte di direzioni che coinvolgono molti neuroni). Per capire quali feature esistano bisogna guardare le direzioni nello spazio delle attivazioni, non la coordinata di un solo neurone."
+    },
+    {
+      text: "Il modello confonde il francese con il codice e con i fiumi.",
+      explanation: "No: un neurone che si accende per tre cose non implica che il modello le confonda. Le altre direzioni dello spazio possono distinguerle benissimo; è la coordinata del singolo neurone che le mescola."
+    },
+    {
+      text: "Il neurone è difettoso e va rimosso.",
+      explanation: "No: la polisemanticità è comune nei modelli ben funzionanti. Si spiega con la superposizione: più feature che neuroni, sovrapposte nelle stesse coordinate."
+    },
+    {
+      text: "I neuroni corrispondono sempre a un solo concetto, quindi il modello ha una feature «francese o Python o fiumi».",
+      explanation: "No: l'ipotesi che ogni neurone sia una feature è proprio quella che i neuroni polisemantici smentiscono. Una feature è una direzione, non per forza un asse."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Cinque feature sono messe in uno spazio a due dimensioni (superposizione). Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Si possono rappresentare più feature che dimensioni, a patto di tollerare un po' di interferenza.",
+      correct: true,
+      explanation: "Corretto: le direzioni non possono essere tutte ortogonali, quindi il prodotto scalare fra alcune coppie non è zero e una feature accesa «disturba» le altre. Il modello accetta questo costo in cambio di rappresentare più feature."
+    },
+    {
+      text: "Funziona perché le feature sono sparse: due feature che interferiscono sono raramente accese insieme.",
+      correct: true,
+      explanation: "Corretto: se le feature sono quasi sempre spente, l'interferenza è un evento raro. Con feature dense (sempre accese) il modello preferisce rappresentarne solo $d$ in modo ortogonale."
+    },
+    {
+      text: "La ReLU e un bias negativo servono a filtrare l'interferenza piccola.",
+      correct: true,
+      explanation: "Corretto: la ReLU azzera le interferenze negative e un bias negativo funziona da soglia, che toglie anche quelle positive piccole. Senza la ReLU il modello è lineare e non può fare nulla del genere."
+    },
+    {
+      text: "La ricostruzione è sempre esatta, perché la superposizione non perde informazione.",
+      explanation: "No: l'interferenza è un errore. Il pentagono con bias $-0.31$ ricostruisce una feature a $0.69$ invece di $1$. Si accetta l'errore perché è piccolo quando le feature sono sparse."
+    },
+    {
+      text: "Succede solo se le feature sono dense, cioè quasi sempre accese.",
+      explanation: "No: è il contrario. Con feature dense la superposizione non conviene e restano solo le $d$ più importanti."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quanti vettori non nulli di $\mathbb{R}^2$ possono avere prodotti scalari a due a due non positivi (cioè $\mathbf{v}_i \cdot \mathbf{v}_j \le 0$ per $i \ne j$)? Fai attenzione: è il numero massimo."
+  options={[
+    {
+      text: "2",
+      explanation: "No: due vettori ortogonali bastano, ma se ne possono aggiungere altri. Prova con $\\pm\\mathbf{e}_1$ e $\\pm\\mathbf{e}_2$: quattro vettori con prodotti $0$ oppure $-1$."
+    },
+    {
+      text: "3",
+      explanation: "No: non è il massimo. Con $\\mathbf{e}_1, -\\mathbf{e}_1, \\mathbf{e}_2$ ne hai tre, ma puoi aggiungere $-\\mathbf{e}_2$ senza violare la condizione."
+    },
+    {
+      text: "4",
+      correct: true,
+      explanation: "Giusto: il massimo è $2d = 4$ ed è raggiunto da due coppie opposte $\\pm\\mathbf{e}_1, \\pm\\mathbf{e}_2$. Per questo quattro feature in due dimensioni si ricostruiscono esattamente (se i membri di una coppia non sono accesi insieme), e la quinta richiede interferenza positiva."
+    },
+    {
+      text: "5, a pentagono",
+      explanation: "No: nel pentagono i vicini hanno prodotto scalare $\\cos 72° \\approx 0.309 > 0$. Cinque vettori in un piano hanno sempre almeno una coppia con prodotto scalare positivo."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Addestri un autoencoder sparso e alzi molto $\lambda$. Che cosa ti aspetti?"
+  options={[
+    {
+      text: "I codici diventano più densi, con più latenti accesi.",
+      explanation: "No: $\\lambda$ moltiplica $\\|\\mathbf{f}\\|_1$, quindi alzarlo rende più costoso accendere i latenti. I codici diventano più sparsi, non più densi."
+    },
+    {
+      text: "I latenti si accendono sempre meno ($L_0$ scende) e l'errore di ricostruzione sale: se $\\lambda$ è molto alto tutti i latenti si spengono.",
+      correct: true,
+      explanation: "Giusto: ogni attivazione costa $\\lambda f_j$. Un latente allineato a una feature ha come ottimo $f = x - \\lambda d/2$, che è zero quando $x \\le \\lambda d/2$. Se la soglia supera i valori possibili, il modello ricostruisce sempre $\\mathbf{0}$."
+    },
+    {
+      text: "Le colonne del decoder perdono la norma 1.",
+      explanation: "No: la norma 1 è un vincolo del decoder che non dipende da $\\lambda$. È ciò che impedisce di barare riducendo i codici e ingrandendo le colonne."
+    },
+    {
+      text: "I latenti morti spariscono, perché ogni latente è costretto a lavorare.",
+      explanation: "No: è il contrario. Una penalità più forte spegne più latenti. I latenti morti aumentano, non diminuiscono."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una sonda lineare allenata sulle attivazioni di uno strato prevede con accuratezza molto alta se una frase è scritta al passato. Che cosa puoi concludere?"
+  options={[
+    {
+      text: "L'informazione sul tempo verbale è presente e decodificabile linearmente nello strato; non hai ancora mostrato che il modello la usi.",
+      correct: true,
+      explanation: "Giusto: la sonda mostra una correlazione fra le attivazioni e la proprietà. Per concludere che il modello usa quella direzione serve un intervento (per esempio l'activation patching), che la cambi e osservi se l'uscita cambia."
+    },
+    {
+      text: "Il modello usa quella direzione per scegliere il tempo verbale delle parole che genera.",
+      explanation: "No: una sonda potrebbe decodificare una proprietà che il resto del modello ignora. Serve un intervento per mostrare l'uso causale."
+    },
+    {
+      text: "Il tempo verbale è codificato da un singolo neurone.",
+      explanation: "No: una sonda lineare usa una combinazione di molte coordinate; non dice nulla sul fatto che sia un singolo neurone."
+    },
+    {
+      text: "La sonda ha smontato un circuito del modello.",
+      explanation: "No: un circuito è un insieme di feature e di pesi che le collegano. Una sonda guarda solo le attivazioni di uno strato."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Una testa di induzione completa lo schema $[A][B] \dots [A] \to [B]$. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Il circuito usa due teste: una testa del token precedente, che copia in ogni posizione informazione sul token che la precede, e la testa di induzione vera e propria.",
+      correct: true,
+      explanation: "Corretto: la prima testa fa sì che la posizione di $[B]$ «sappia» che è preceduta da $[A]$; la seconda usa questa informazione per guardare proprio lì."
+    },
+    {
+      text: "La testa di induzione guarda la posizione che segue la precedente occorrenza del token corrente e ne copia il token.",
+      correct: true,
+      explanation: "Corretto: il token corrente è $[A]$; la testa trova le posizioni precedute da $[A]$ (cioè $[B]$) e spinge verso quel token nella previsione."
+    },
+    {
+      text: "Servono almeno due strati, quindi non esistono nei modelli a un solo strato.",
+      correct: true,
+      explanation: "Corretto: le due teste si compongono, e la seconda legge ciò che la prima ha scritto nel flusso residuo, quindi devono stare in strati diversi."
+    },
+    {
+      text: "Una sola testa in un modello a un solo strato può già riconoscere $[A][B] \\dots [A]$ guardando solo il token corrente.",
+      explanation: "No: senza la prima testa la posizione di $[B]$ non contiene informazione sul token che la precede, quindi non c'è modo di trovarla confrontandola con $[A]$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Quale delle seguenti è una domanda di interpretabilità meccanicistica, e non di attribuzione come quelle della lezione 4.6?"
+  options={[
+    {
+      text: "Quali pixel dell'immagine hanno contribuito di più al punteggio della classe «3»?",
+      explanation: "È una domanda di attribuzione: misura quanto ogni ingresso pesa sull'uscita, per un esempio. Si risponde con il gradiente, l'occlusione o Grad-CAM."
+    },
+    {
+      text: "Se copro la metà sinistra della cifra, la probabilità della classe «3» scende?",
+      explanation: "È un esperimento di occlusione, quindi attribuzione: tratta il modello come una scatola e guarda solo ingresso e uscita."
+    },
+    {
+      text: "Quali teste di attenzione e quali pesi spostano l'informazione sul nome del soggetto fino all'uscita?",
+      correct: true,
+      explanation: "Giusto: chiede quali componenti interne e quali collegamenti tra di esse calcolano un comportamento. Cerca un circuito, non la sensibilità a un ingresso."
+    },
+    {
+      text: "Quale parola dell'ingresso ha il gradiente più grande?",
+      explanation: "È una domanda di attribuzione (il gradiente rispetto all'ingresso): dice dove il modello è sensibile, non come calcola."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="La matrice di interferenza">
+
+Un modello ha $F = 3$ feature in $d = 2$ dimensioni, con
+
+$$
+\mathbf{W} = \begin{pmatrix} 0.6 & -0.8 & 0 \\ 0.8 & 0.6 & 1 \end{pmatrix}
+$$
+
+**(a)** Scrivi le tre direzioni $\mathbf{w}_1, \mathbf{w}_2, \mathbf{w}_3$ e calcola $\mathbf{G} = \mathbf{W}^{\top}\mathbf{W}$.
+
+**(b)** Quali coppie di feature interferiscono (elemento fuori diagonale diverso da $0$)? Quale ha l'interferenza più forte?
+
+**(c)** Una riga di $\mathbf{W}$ è un neurone. Quante feature legge ciascuno dei due neuroni (peso in valore assoluto almeno $0.2$)? Sono monosemantici?
+
+<Hint>
+
+La colonna $i$ di $\mathbf{W}$ è $\mathbf{w}_i$ e $G_{ij} = \mathbf{w}_i \cdot \mathbf{w}_j$. La riga $k$ di $\mathbf{W}$ contiene i pesi del neurone $k$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le direzioni sono le colonne: $\mathbf{w}_1 = (0.6, 0.8)$, $\mathbf{w}_2 = (-0.8, 0.6)$, $\mathbf{w}_3 = (0, 1)$. Le lunghezze quadrate sono $0.36 + 0.64 = 1$, $0.64 + 0.36 = 1$ e $1$: tutte e tre di lunghezza 1, quindi la diagonale di $\mathbf{G}$ vale $1$. I prodotti scalari:
+
+$$
+G_{12} = 0.6\cdot(-0.8) + 0.8\cdot 0.6 = -0.48 + 0.48 = 0, \quad
+G_{13} = 0.6\cdot 0 + 0.8\cdot 1 = 0.8, \quad
+G_{23} = -0.8\cdot 0 + 0.6\cdot 1 = 0.6
+$$
+
+$$
+\mathbf{G} = \begin{pmatrix} 1 & 0 & 0.8 \\ 0 & 1 & 0.6 \\ 0.8 & 0.6 & 1 \end{pmatrix}
+$$
+
+**(b)** Interferiscono le coppie $(1, 3)$ e $(2, 3)$, con $0.8$ e $0.6$; le feature 1 e 2 sono ortogonali. L'interferenza più forte è $G_{13} = 0.8$: accendere la feature 3 mette $0.8$ sull'uscita della feature 1, e viceversa. Il coseno fra $\mathbf{w}_1$ e $\mathbf{w}_3$ è $0.8$, un angolo di circa $37°$.
+
+**(c)** Il neurone 1 ha la riga $(0.6, -0.8, 0)$: legge **2** feature (la 1 e la 2) con segni opposti, quindi è polisemantico. Il neurone 2 ha la riga $(0.8, 0.6, 1)$ e legge **3** feature, anche lui polisemantico. Nessuno dei due è monosemantico: con $F = 3 > d = 2$ non poteva essere altrimenti.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Ricostruire un vettore one-hot">
+
+Con la stessa $\mathbf{W}$ dell'esercizio precedente, l'uscita è $\mathbf{x}' = \mathrm{ReLU}(\mathbf{G}\mathbf{x} + \mathbf{b})$.
+
+**(a)** Per $\mathbf{x} = (0, 0, 1)$ e $\mathbf{b} = \mathbf{0}$ calcola $\mathbf{x}'$. Quali sono i fantasmi?
+
+**(b)** Con $\mathbf{b} = (-0.8, -0.6, 0)$ calcola di nuovo $\mathbf{x}'$ per $\mathbf{x} = (0, 0, 1)$.
+
+**(c)** Con lo stesso $\mathbf{b}$ calcola $\mathbf{x}'$ per $\mathbf{x} = (1, 0, 0)$. Che cosa va storto?
+
+<Hint>
+
+$\mathbf{G}\mathbf{e}_i$ è la colonna $i$ di $\mathbf{G}$. Somma il bias **prima** della ReLU.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\mathbf{G}\mathbf{e}_3$ è la terza colonna di $\mathbf{G}$: $(0.8, 0.6, 1)$. Nessun valore è negativo, quindi $\mathbf{x}' = (0.8,\ 0.6,\ 1)$. La feature 3 è ricostruita, ma le feature 1 e 2, che erano spente, escono a $0.8$ e $0.6$: sono i due fantasmi.
+
+**(b)** $\mathbf{G}\mathbf{e}_3 + \mathbf{b} = (0.8 - 0.8,\ 0.6 - 0.6,\ 1 + 0) = (0, 0, 1)$. La ReLU lascia invariato: $\mathbf{x}' = (0,\ 0,\ 1)$. Il bias ha cancellato i fantasmi esattamente.
+
+**(c)** $\mathbf{G}\mathbf{e}_1 = (1,\ 0,\ 0.8)$, quindi $\mathbf{G}\mathbf{e}_1 + \mathbf{b} = (1 - 0.8,\ 0 - 0.6,\ 0.8 + 0) = (0.2,\ -0.6,\ 0.8)$ e $\mathbf{x}' = (0.2,\ 0,\ 0.8)$. La feature 1, accesa con valore $1$, esce a $0.2$ (il bias le ha tolto $0.8$) e la feature 3, spenta, esce a $0.8$. Il bias che ripulisce $\mathbf{e}_3$ rovina $\mathbf{e}_1$: un solo bias non può filtrare tutte le interferenze quando sono grandi. È per questo che la superposizione funziona bene solo con interferenze piccole.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il pentagono e il bias">
+
+Cinque feature in due dimensioni sono i vertici di un pentagono regolare: vettori unitari $\mathbf{w}_i$ a $72°$ l'uno dall'altro.
+
+**(a)** Quanto valgono $\mathbf{w}_i \cdot \mathbf{w}_{i+1}$ (vicini) e $\mathbf{w}_i \cdot \mathbf{w}_{i+2}$ (non vicini)?
+
+**(b)** Per $\mathbf{x} = (0.8, 0, 0, 0, 0)$ e $\mathbf{b} = \mathbf{0}$ calcola $\mathbf{x}'$.
+
+**(c)** Qual è il bias più piccolo in valore assoluto, uguale per tutte le uscite, che cancella i fantasmi? Calcola $\mathbf{x}'$ con $\mathbf{b} = -0.25$ su ogni uscita.
+
+**(d)** Con quel bias, che cosa succede se la feature 1 vale solo $0.2$?
+
+<Hint>
+
+Per (a) usa $\cos 72° = (\sqrt{5} - 1)/4$ e $\cos 144° = -(\sqrt{5} + 1)/4$. Per (c) il fantasma sul vicino vale $x \cos 72°$.
+
+</Hint>
+
+<Solution>
+
+**(a)** L'angolo fra vicini è $360°/5 = 72°$, quindi $\mathbf{w}_i \cdot \mathbf{w}_{i+1} = \cos 72° = \frac{\sqrt{5} - 1}{4} \approx 0.309$. I non vicini sono a $144°$: $\cos 144° = -\frac{\sqrt{5} + 1}{4} \approx -0.809$.
+
+**(b)** $\mathbf{G}\mathbf{x} = 0.8\,(1,\ 0.309,\ -0.809,\ -0.809,\ 0.309) = (0.8,\ 0.247,\ -0.647,\ -0.647,\ 0.247)$. La ReLU azzera i due negativi: $\mathbf{x}' = (0.8,\ 0.247,\ 0,\ 0,\ 0.247)$.
+
+**(c)** I fantasmi valgono $0.8 \times 0.309 = 0.247$, quindi serve un bias di almeno $0.247$ in valore assoluto. Con $-0.25$: $(0.8 - 0.25,\ 0.247 - 0.25,\ -0.647 - 0.25,\ -0.647 - 0.25,\ 0.247 - 0.25) = (0.55,\ -0.003,\ -0.897,\ -0.897,\ -0.003)$, e dopo la ReLU $\mathbf{x}' = (0.55,\ 0,\ 0,\ 0,\ 0)$. I fantasmi sono spariti, ma la feature 1 ha perso $0.25$: l'errore su di essa è $(0.8 - 0.55)^2 = 0.0625$.
+
+**(d)** Se $x = 0.2$ allora $\mathrm{ReLU}(0.2 - 0.25) = 0$: la feature 1 **scompare** del tutto e l'errore è $0.2^2 = 0.04$. Un bias grande filtra l'interferenza, ma cancella anche i segnali piccoli. Per questo il bias ottimo non è il più grande possibile: nella lezione, con $x$ uniforme in $[0, 1]$, è circa $-0.125$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La loss di un autoencoder sparso">
+
+Un autoencoder sparso ha $d = 2$ e un dizionario con le colonne $\mathbf{u}_1 = (1, 0)$, $\mathbf{u}_2 = (0, 1)$, $\mathbf{u}_3 = (0.6, 0.8)$, con $\mathbf{b}_{\text{dec}} = \mathbf{0}$. L'attivazione da spiegare è $\mathbf{h} = (1, 0.5)$ e $\lambda = 0.1$. La loss è $\frac{1}{d}\|\mathbf{h} - \hat{\mathbf{h}}\|^2 + \lambda\|\mathbf{f}\|_1$.
+
+**(a)** Codice A: $\mathbf{f} = (1,\ 0.5,\ 0)$. Calcola $\hat{\mathbf{h}}$, l'errore, la penalità, la loss e $L_0$.
+
+**(b)** Un secondo dizionario ha una colonna $\mathbf{u} = \mathbf{h}/\|\mathbf{h}\|$. Codice B: un solo latente, $\mathbf{f} = \|\mathbf{h}\|$ su quella colonna. Calcola la loss e $L_0$ e confronta con A.
+
+**(c)** Con B, l'encoder reale non darebbe $\|\mathbf{h}\|$ ma il valore che minimizza la loss. Quale, e quanto vale la loss?
+
+<Hint>
+
+Per (c) scrivi la loss del solo latente: $\frac{1}{d}(\|\mathbf{h}\| - f)^2 + \lambda f$ e deriva in $f$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\hat{\mathbf{h}} = 1\cdot\mathbf{u}_1 + 0.5\cdot\mathbf{u}_2 + 0\cdot\mathbf{u}_3 = (1, 0.5) = \mathbf{h}$: ricostruzione esatta, errore $0$. La penalità è $\lambda\|\mathbf{f}\|_1 = 0.1\,(1 + 0.5 + 0) = 0.15$. Loss $= 0 + 0.15 = 0.15$. I latenti accesi sono 2, quindi $L_0 = 2$.
+
+**(b)** $\|\mathbf{h}\| = \sqrt{1 + 0.25} = \sqrt{1.25} \approx 1.118$ e $\hat{\mathbf{h}} = 1.118\,\mathbf{h}/\|\mathbf{h}\| = \mathbf{h}$: errore $0$. La penalità è $0.1 \times 1.118 = 0.1118$, la loss $0.1118$ e $L_0 = 1$. È più bassa di A ($0.15$) e con meno latenti: il codice A usa la somma $1.5$, mentre $1.118 = \|\mathbf{h}\|$ è la $L_1$ minima possibile per ricostruire $\mathbf{h}$ (disuguaglianza triangolare, Passo 4): si raggiunge solo con una colonna lungo $\mathbf{h}$.
+
+**(c)** La loss in $f$ è $\frac{1}{2}(1.118 - f)^2 + 0.1 f$. Derivando: $-(1.118 - f) + 0.1 = 0$, quindi $f^{*} = 1.118 - 0.1 = 1.018$ (in generale $\|\mathbf{h}\| - \lambda d/2$). L'errore vale $\frac12 (0.1)^2 = 0.005$, la penalità $0.1 \times 1.018 = 0.1018$ e la loss $\approx 0.1068$. È più bassa di $0.1118$ perché accettare un po' di errore costa meno del risparmio sulla penalità: il codice è **ristretto** (*shrunk*) di $\lambda d/2 = 0.1$ rispetto al valore vero.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Il modello giocattolo e la loss di un autoencoder sparso" starter={starter} solution={solution} tests={tests}>
+
+Scrivi due funzioni. **`toy_reconstruct(W, b, x)`** restituisce $\mathbf{x}' = \mathrm{ReLU}(\mathbf{W}^{\top}\mathbf{W}\mathbf{x} + \mathbf{b})$, con `W` di forma $(d, F)$ (una colonna per feature), `b` e `x` di forma $(F,)$. **`sae_loss(x, W_enc, b_enc, W_dec, b_dec, lam)`** restituisce la loss di un autoencoder sparso su **un** vettore `x` (nel testo $\mathbf{h}$), con la convenzione della lezione:
+
+$$
+\mathbf{f} = \mathrm{ReLU}(\mathbf{W}_{\text{enc}}\mathbf{x} + \mathbf{b}_{\text{enc}}), \quad
+\hat{\mathbf{x}} = \mathbf{W}_{\text{dec}}\mathbf{f} + \mathbf{b}_{\text{dec}}, \quad
+\text{loss} = \operatorname{mean}\big((\mathbf{x} - \hat{\mathbf{x}})^2\big) + \lambda\sum_j f_j
+$$
+
+cioè **media** sulle componenti per l'errore e **somma** sui latenti per la penalità. Le forme sono `W_enc` $(k, d)$ e `W_dec` $(d, k)$.
+
+Premi *Esegui* per provarle sull'esempio svolto della lezione (devono stampare `[0.1 0.3 1. ]` e `0.185`) e *Verifica* per lanciare i test. Poi sperimenta: cambia `lam` e guarda come cambia la penalità; metti un bias di encoder molto negativo e guarda i latenti spegnersi.
+
+</CodeExercise>
+
+</ExerciseGroup>

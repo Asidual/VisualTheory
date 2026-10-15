@@ -63,9 +63,12 @@ for (const lang of langs) {
       const published = page.locator('.module-lesson[data-published="true"]');
       const pending = page.locator('.module-lesson[data-published="false"]');
       await expect(published.locator('a')).toHaveCount(await published.count());
-      expect(await pending.count()).toBeGreaterThan(0);
-      await expect(pending.first().locator('a')).toHaveCount(0);
-      await expect(pending.first()).toContainText(ui['lesson.comingSoon']);
+      expect(await published.count()).toBeGreaterThan(0);
+      // Once the whole curriculum is published there is no pending lesson left to check.
+      if ((await pending.count()) > 0) {
+        await expect(pending.first().locator('a')).toHaveCount(0);
+        await expect(pending.first()).toContainText(ui['lesson.comingSoon']);
+      }
     });
 
     test('links the pilot lesson', async ({ page }) => {

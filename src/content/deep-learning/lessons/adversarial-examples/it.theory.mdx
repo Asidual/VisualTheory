@@ -1,0 +1,190 @@
+## Intuizione
+
+La rete della lezione 4.4 guarda un 9 del test e risponde «9» con il 99.6% di probabilità: sull'insieme di test di MNIST (le cifre sono di LeCun, Cortes e Burges) sbaglia il 1.23% dei casi, cioè 123 su 10 000. Ora cambiamo ogni pixel di **al più 0.1** su una scala da 0 a 1, e scegliamo il verso di ogni cambiamento guardando il gradiente. A occhio la cifra è quasi la stessa, ma la rete risponde «8» con circa il 92%. Se invece cambiamo ogni pixel della stessa quantità con segni **casuali**, la rete continua a dire «9». Un'immagine ritoccata apposta per far sbagliare un modello si chiama **esempio avversario** (*adversarial example*). Lo scoprirono Szegedy e colleghi nel 2014 (*Intriguing properties of neural networks*) e Goodfellow, Shlens e Szegedy nel 2015 ne diedero la spiegazione che costruiamo qui.
+
+Perché funziona? Nella lezione 2.2 il gradiente indicava la direzione in cui la loss cresce più in fretta rispetto ai **parametri** $\boldsymbol{\theta}$, e la discesa lo percorreva al contrario. Qui i parametri restano fermi e si muove l'**immagine**: il gradiente $\nabla_{\mathbf{x}}\ell$ rispetto ai pixel dice quale ritocco di ogni pixel fa salire di più la loss, cioè fa perdere probabilità alla classe giusta. È lo stesso gradiente rispetto ai pixel che la lezione 4.6 usava per costruire le mappe di saliency: lì per **spiegare**, qui per **ingannare**. Il rumore casuale sceglie i versi a caso e i loro effetti si compensano in parte; il gradiente sceglie, pixel per pixel, il verso che lavora nella stessa direzione per tutti.
+
+Il punto delicato è che le immagini hanno **tante dimensioni**: 784 pixel. Ogni pixel cambia pochissimo, ma i 784 piccoli contributi, tutti nella direzione giusta, si sommano. Nella parte difficile del laboratorio lo vedi su un modello lineare giocattolo: la quantità $\varepsilon$ che basta per ribaltare la risposta scende quando cresce la dimensione. Alla fine della lezione si passa al lato difensivo: si addestra la rete anche sulle immagini ritoccate, e si vede che cosa si guadagna e che cosa si paga.
+
+Nell'anteprima in cima alla pagina sposta $\varepsilon$: la cifra cambia pochissimo, la risposta della rete molto di più.
+
+<Callout type="notation">
+
+- $\mathbf{x}\in[0,1]^{784}$ è l'immagine (la matrice $\mathbf{X}$ di 4.6 scritta come vettore di 784 pixel); $c$ è la classe vera; $\mathbf{z}$ sono i logit della rete (4.4) e $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ le probabilità, come in 2.1.
+- $\ell(\mathbf{x}, c) = -\ln p_c$ è l'**entropia incrociata** (*cross-entropy*) di un esempio (lezione 2.1), con i parametri $\boldsymbol{\theta}$ della rete **fissi**. $\mathbf{y}$ è l'etichetta one-hot.
+- $\boldsymbol{\delta}$ è la **perturbazione**, $\varepsilon$ il suo **budget** (la sua grandezza massima) e $\mathbf{x}' = \mathbf{x} + \boldsymbol{\delta}$ l'immagine avversaria. $\|\boldsymbol{\delta}\|_\infty = \max_i|\delta_i|$ e $\|\boldsymbol{\delta}\|_2 = \sqrt{\sum_i\delta_i^2}$.
+- $\nabla_{\mathbf{x}}\ell$ è il gradiente della loss rispetto ai pixel, non rispetto a $\boldsymbol{\theta}$. $\operatorname{sign}$ è il segno ($+1$, $-1$, oppure $0$ se l'argomento è zero).
+- $\alpha$ è il **passo** di un attacco iterativo e $K$ il numero di passi; non si chiama $\eta$ perché $\eta$ è il learning rate dei **parametri** (lezione 2.2), mentre qui si muove l'immagine.
+- $B_\infty(\mathbf{x}, \varepsilon)$ è la palla (il cubo) dei punti con $\|\mathbf{x}'-\mathbf{x}\|_\infty\le\varepsilon$ e $\Pi$ una proiezione.
+
+</Callout>
+
+## Formalizzazione
+
+### Che cos'è un esempio avversario
+
+Data un'immagine $\mathbf{x}$ di classe $c$, un esempio avversario **non mirato** (*untargeted*) è un'immagine $\mathbf{x}' = \mathbf{x} + \boldsymbol{\delta}$ che la rete classifica in modo sbagliato, con una modifica piccola e un'immagine ancora legale:
+
+$$
+\operatorname{arg\,max}_k z_k(\mathbf{x}') \ne c, \qquad \|\boldsymbol{\delta}\|_p \le \varepsilon, \qquad \mathbf{x}'\in[0,1]^{784}
+$$
+
+Un attacco **mirato** (*targeted*) vuole invece una classe scelta $t\ne c$: $\operatorname{arg\,max}_k z_k(\mathbf{x}') = t$. Le scelte che definiscono il problema (il **modello di minaccia**, *threat model*) sono due.
+
+- **Quanto è piccola la modifica.** Con la norma $L_\infty$ ogni pixel cambia al più di $\varepsilon$ (nel laboratorio $\varepsilon = 0.1$ sono circa 25 livelli su 255). Con la norma $L_2$ si limita la lunghezza complessiva di $\boldsymbol{\delta}$, e la modifica può concentrarsi su pochi pixel. Una **patch** avversaria (Brown e colleghi, 2017) cambia invece pochi pixel quanto vuole. Le norme sono un'approssimazione di «non si vede» e non una misura della percezione.
+- **Che cosa sa l'attaccante.** Nel caso **white-box** conosce pesi e gradienti, come nel laboratorio. Nel caso **black-box** può solo interrogare il modello, o addestrare un modello sostituto e sperare che l'attacco si **trasferisca**.
+
+### FGSM: un solo passo lungo il gradiente
+
+Il metodo del segno del gradiente (*fast gradient sign method*, FGSM) di Goodfellow e colleghi (2015) fa un passo solo, di ampiezza $\varepsilon$ su ogni pixel, nella direzione in cui la loss sale:
+
+$$
+\boldsymbol{\delta} = \varepsilon\,\operatorname{sign}\big(\nabla_{\mathbf{x}}\ell(\mathbf{x}, c)\big), \qquad \mathbf{x}' = \operatorname{clip}_{[0,1]}(\mathbf{x} + \boldsymbol{\delta})
+$$
+
+Costa una passata in avanti e una all'indietro, la stessa della backpropagation (lezione 2.3) ma fino ai pixel. Il $\operatorname{clip}$ riporta nell'intervallo $[0,1]$ i pixel che sarebbero usciti: un pixel già nero non può scurirsi. Per questo nel laboratorio la norma $L_2$ della perturbazione effettiva (circa 2.1 per il 9 con $\varepsilon = 0.1$) è sotto il massimo $\varepsilon\sqrt{784} = 2.8$. Goodfellow e colleghi riportano che su MNIST, con $\varepsilon = 0.25$, un classificatore softmax a un solo strato sbaglia il 99.9% delle immagini avversarie (con una fiducia media del 79.3%) e una rete *maxout* ne sbaglia l'89.4% (con fiducia media del 97.6%); su CIFAR-10 (dati pre-elaborati come nell'articolo) con $\varepsilon = 0.1$ l'errore sale all'87.15%.
+
+### PGD e il problema min–max
+
+Un solo passo si fida di una linearizzazione della loss. Il **PGD** (*projected gradient descent*, Madry e colleghi, 2018) ripete passi più piccoli di ampiezza $\alpha$ e dopo ciascuno **proietta** l'immagine nel cubo ammesso, ricalcolando il gradiente nel nuovo punto:
+
+$$
+\mathbf{x}_0 = \mathbf{x}, \qquad \mathbf{x}_{t+1} = \Pi_{\mathbf{x},\varepsilon}\Big(\mathbf{x}_t + \alpha\,\operatorname{sign}\big(\nabla_{\mathbf{x}}\ell(\mathbf{x}_t, c)\big)\Big), \qquad t = 0, \dots, K-1
+$$
+
+dove $\Pi_{\mathbf{x},\varepsilon}$ porta ogni pixel dentro $[x_i-\varepsilon,\, x_i+\varepsilon]$ e dentro $[0,1]$. Madry e colleghi partono da un punto casuale della palla; il laboratorio parte da $\mathbf{x}$, così ogni corsa è deterministica. Con $K = 1$ e $\alpha = \varepsilon$ il PGD è l'FGSM. Per un attacco **mirato** verso la classe $t$ si **scende** lungo la loss di quella classe: $\mathbf{x}_{t+1} = \Pi(\mathbf{x}_t - \alpha\operatorname{sign}\nabla_{\mathbf{x}}\ell(\mathbf{x}_t, t))$.
+
+Madry e colleghi leggono il tutto come un problema di ottimizzazione robusta: una **min–max**. L'avversario massimizza la loss dentro la palla, chi addestra minimizza, sui parametri, la loss peggiore:
+
+$$
+\min_{\boldsymbol{\theta}}\ \ \mathbb{E}_{(\mathbf{x},c)}\Big[\max_{\|\boldsymbol{\delta}\|_\infty\le\varepsilon}\ \ell\big(\mathbf{x}+\boldsymbol{\delta}, c;\, \boldsymbol{\theta}\big)\Big]
+$$
+
+Il **massimo interno** si approssima con il PGD; il **minimo esterno** è la discesa del gradiente di sempre, ma calcolata sui punti attaccati. Questo è l'**addestramento avversario** (*adversarial training*).
+
+### Mirati, trasferibili, fisici
+
+Gli esempi avversari non restano chiusi nel modello su cui sono stati calcolati. Szegedy e colleghi (2014) osservarono che un esempio costruito per una rete inganna spesso anche altre reti addestrate in modo diverso: la **trasferibilità** (*transferability*). Papernot e colleghi (2017) la sfruttano per attacchi *black-box*: addestrano un modello sostituto con le risposte del bersaglio, attaccano il sostituto con il gradiente e provano l'esempio sul bersaglio. Kurakin, Goodfellow e Bengio (2017) mostrarono che immagini avversarie stampate e fotografate con un telefono possono ancora ingannare un classificatore, e Brown e colleghi (2017) costruirono una **patch avversaria** stampabile, efficace su immagini diverse. Fuori dalla visione, Zou e colleghi (2023) trovano in modo automatico suffissi di testo che spingono modelli linguistici allineati a obbedire a richieste che dovrebbero rifiutare.
+
+### Difese e loro limiti
+
+- **Addestramento avversario.** È tra le difese che hanno retto meglio alle valutazioni più severe (Athalye e colleghi, 2018). Costa $K+1$ passate per ogni passo di addestramento e protegge dal modello di minaccia con cui si addestra ($L_\infty$ e $\varepsilon$ scelti), non da tutti.
+- **Gradienti offuscati.** Athalye, Carlini e Wagner (2018) mostrarono che molte difese sembravano robuste solo perché rendevano il gradiente inutile (gradienti spezzati, casuali o che svaniscono): un attacco adattato le rompeva. Già Carlini e Wagner (2017) avevano rotto la *distillation* difensiva con attacchi più forti. Una difesa che fa fallire l'FGSM non è per questo robusta.
+- **Robustezza certificata.** Il *randomized smoothing* di Cohen, Rosenfeld e Kolter (2019) classifica per voto di maggioranza su molte copie dell'ingresso con rumore gaussiano e **dimostra** che la risposta non cambia dentro una palla $L_2$ di raggio calcolabile (vedi il riquadro più sotto).
+- **Robustezza e accuratezza.** Tsipras e colleghi (2019) mostrano, su una distribuzione costruita ad arte, che robustezza e accuratezza possono essere in tensione, e osservano che spesso l'addestramento avversario riduce l'accuratezza pulita. Non è una legge per ogni dataset: nel giocattolo del laboratorio, con $\varepsilon$ piccolo, la rete avversaria non perde nulla; con $\varepsilon$ grande sì.
+- **Feature, non difetti.** Ilyas e colleghi (2019) propongono che gli esempi avversari sfruttino feature **predittive ma non robuste** dei dati: un'ipotesi, discussa, che si affianca all'argomento lineare del Passo 4.
+
+<Callout type="mistake">
+
+**«Se un po' di rumore casuale non inganna la rete, allora la rete è robusta.»** Il rumore e l'attacco hanno la stessa grandezza $\varepsilon$ ma direzioni diverse. Sulle 16 cifre del laboratorio con $\varepsilon = 0.10$ la rete ne sbaglia 1 su 16 senza attacco (il 4/9 ambiguo) e, con il **rumore casuale**, 0 su 16 (il rumore sistema perfino quel 4/9); con **FGSM** ne restano giuste 7 su 16 e con **PGD** 3 su 16. Con $\varepsilon = 0.15$ i tre conteggi sono 16, 2 e 0. L'accuratezza sotto rumore è un limite superiore molto largo della robustezza: dice che la rete non è fragile *in media*, non che lo sia *nel caso peggiore*.
+
+</Callout>
+
+## Derivazione
+
+Cinque passi: da dove viene il gradiente della loss rispetto ai pixel (1); perché la direzione migliore in una palla $L_\infty$ è il segno e in una palla $L_2$ è il gradiente normalizzato (2); l'FGSM a mano su un modello logistico (3); perché la dimensione conta (4); la proiezione del PGD e l'addestramento avversario (5).
+
+### Passo 1: il gradiente della loss rispetto ai pixel
+
+Con $\ell = -\ln p_c = -z_c + \ln\sum_j e^{z_j}$ la derivata rispetto al logit $z_k$ è la regola «predizione meno bersaglio» della lezione 2.1:
+
+$$
+\frac{\partial\ell}{\partial z_k} = p_k - y_k
+$$
+
+La regola della catena (lezione 0.3) e la backpropagation (lezione 2.3) portano il gradiente fino ai pixel, passando per i gradienti dei singoli punteggi:
+
+$$
+\nabla_{\mathbf{x}}\ell = \sum_{k=1}^{10}(p_k - y_k)\,\nabla_{\mathbf{x}}z_k = \sum_k p_k\,\nabla_{\mathbf{x}}z_k - \nabla_{\mathbf{x}}z_c
+$$
+
+È la media dei gradienti dei punteggi pesata con le probabilità, meno il gradiente del punteggio della classe vera: salire lungo la loss vuol dire abbassare $z_c$ e alzare i rivali, in proporzione alla loro probabilità. Con i logit $\mathbf{z} = (2, 1, 0)$ e classe vera la prima, come in 2.1, si ha $\mathbf{p}\approx(0.665,\ 0.245,\ 0.090)$ e $\mathbf{p}-\mathbf{y}\approx(-0.335,\ 0.245,\ 0.090)$, che somma a zero. Il laboratorio calcola questa somma con una sola passata all'indietro: la passata della lezione 4.6 parte dalla riga $c$ dei pesi del layer denso, ed è lineare in quella riga (a ReLU e max pooling fissati), quindi basta partire dalla riga $\sum_k (p_k-y_k)\mathbf{W}_k$.
+
+C'è una sottigliezza: quando la rete è molto sicura, $p_c\to 1$ e $\mathbf{p}-\mathbf{y}\to\mathbf{0}$, quindi il gradiente è minuscolo. Sul 3 pulito del laboratorio la loss vale circa $4\cdot 10^{-7}$. È proprio per questo che l'FGSM usa il **segno**: la grandezza del gradiente non conta, conta solo il verso di ogni pixel.
+
+### Passo 2: FGSM dal primo ordine e dalla norma duale
+
+Per $\boldsymbol{\delta}$ piccolo la loss è approssimata dal primo ordine (lezione 0.3):
+
+$$
+\ell(\mathbf{x} + \boldsymbol{\delta}) \approx \ell(\mathbf{x}) + \mathbf{g}^{\top}\boldsymbol{\delta}, \qquad \mathbf{g} = \nabla_{\mathbf{x}}\ell(\mathbf{x})
+$$
+
+L'attaccante vuole il $\boldsymbol{\delta}$ che massimizza $\mathbf{g}^{\top}\boldsymbol{\delta}$ con $\|\boldsymbol{\delta}\|\le\varepsilon$. Per la norma $L_\infty$ ogni termine soddisfa $g_i\delta_i\le|g_i|\,\varepsilon$, con uguaglianza se e solo se $\delta_i = \varepsilon\operatorname{sign}(g_i)$:
+
+$$
+\max_{\|\boldsymbol{\delta}\|_\infty\le\varepsilon}\mathbf{g}^{\top}\boldsymbol{\delta} = \varepsilon\sum_i|g_i| = \varepsilon\|\mathbf{g}\|_1, \qquad \boldsymbol{\delta}^{*} = \varepsilon\operatorname{sign}(\mathbf{g})
+$$
+
+Per la norma $L_2$ vale la disuguaglianza di Cauchy–Schwarz: $\mathbf{g}^{\top}\boldsymbol{\delta}\le\|\mathbf{g}\|_2\|\boldsymbol{\delta}\|_2\le\varepsilon\|\mathbf{g}\|_2$, con uguaglianza per $\boldsymbol{\delta}^{*} = \varepsilon\,\mathbf{g}/\|\mathbf{g}\|_2$. In generale, il massimo su una palla $L_p$ vale $\varepsilon\|\mathbf{g}\|_q$ con $1/p + 1/q = 1$: è la **norma duale** (disuguaglianza di Hölder). Con $\mathbf{g} = (3, -1, 0.5)$ e $\varepsilon = 0.1$: il segno dà $\boldsymbol{\delta} = (0.1, -0.1, 0.1)$ e un aumento di loss previsto $0.3 + 0.1 + 0.05 = 0.45 = 0.1\cdot 4.5$; la direzione $L_2$ ha $\|\mathbf{g}\|_2 = \sqrt{10.25} = 3.2016$, $\boldsymbol{\delta} = (0.0937, -0.0312, 0.0156)$ e un aumento di $0.1\cdot 3.2016 = 0.320$. Le due palle sono diverse: la perturbazione del segno ha lunghezza $L_2$ pari a $\varepsilon\sqrt{3} = 0.173$ in 3 dimensioni, e $\varepsilon\sqrt{784} = 28\varepsilon$ in 784.
+
+### Passo 3: FGSM a mano su un modello logistico
+
+Sia $z = \mathbf{w}^{\top}\mathbf{x} + b$, $p = \sigma(z)$ la probabilità della classe 1 e $c = 1$. La loss è $\ell = -\ln\sigma(z)$, con $\partial\ell/\partial z = -(1-p)$, quindi
+
+$$
+\nabla_{\mathbf{x}}\ell = -(1-p)\,\mathbf{w} \quad\Longrightarrow\quad \boldsymbol{\delta} = -\varepsilon\operatorname{sign}(\mathbf{w}), \qquad z' = z - \varepsilon\|\mathbf{w}\|_1
+$$
+
+Il segno non dipende da $p$ (perché $1-p>0$): l'attacco abbassa il punteggio di esattamente $\varepsilon\|\mathbf{w}\|_1$, e per un modello lineare questo è **esatto**, non un'approssimazione. Con $\mathbf{w} = (2, -1.5, 1)$, $b = -1$, $\mathbf{x} = (0.7, 0.2, 0.9)$: $z = 1.4 - 0.3 + 0.9 - 1 = 1.0$ e $p = \sigma(1) = 0.731$. Con $\varepsilon = 0.3$: $\boldsymbol{\delta} = (-0.3, +0.3, -0.3)$, $\mathbf{x}' = (0.4, 0.5, 0.6)$ (nessun pixel esce da $[0,1]$), $z' = 0.8 - 0.75 + 0.6 - 1 = -0.35 = 1 - 0.3\cdot 4.5$ e $p' = 0.413$: **la classe cambia**. L'$\varepsilon$ minimo che basta è $z/\|\mathbf{w}\|_1 = 1/4.5 = 0.222$; con $\varepsilon = 0.1$ si arriva solo a $z' = 0.55$, $p' = 0.634$.
+
+### Passo 4: perché la dimensione conta
+
+Per un modello lineare con $n$ pesi di grandezza media $m$ il punteggio cala di
+
+$$
+\varepsilon\|\mathbf{w}\|_1 = \varepsilon\sum_i|w_i| \approx \varepsilon\, m\, n
+$$
+
+(Goodfellow e colleghi, 2015): **cresce con $n$**, anche se ogni singolo pixel cambia solo di $\varepsilon$. Con $m = 0.1$ e $\varepsilon = 0.1$: per $n = 16$ il calo è $0.16$, per $n = 784$ è $7.84$. Se il punteggio sta a un margine fisso $M$ dalla soglia, l'$\varepsilon$ che basta è $M/\|\mathbf{w}\|_1\approx M/(mn)$ e **scende come $1/n$**. Con segni **casuali** $\mathbf{r}\in\{\pm1\}^n$ il calo $\varepsilon\mathbf{w}^{\top}\mathbf{r}$ ha media zero e deviazione standard $\varepsilon\|\mathbf{w}\|_2 = \varepsilon m\sqrt{n}$: con gli stessi numeri $0.1\cdot 0.1\cdot 28 = 0.28$ contro $7.84$. L'avversario guadagna un fattore $\sqrt{n} = 28$ sul caso. Nel giocattolo del laboratorio (pesi con $|w_i|\in[0.05, 0.15]$, margine 1) con $n = 784$ si ha $\|\mathbf{w}\|_1 = 78.1$ e basta $\varepsilon = 0.0128$; con $n = 16$ servirebbe $\varepsilon = 0.65$, circa 51 volte tanto.
+
+Una rete profonda non è lineare, ma lo è localmente: dentro la regione in cui le ReLU e i vincitori del max pooling non cambiano, la rete di 4.4 è una funzione affine dell'immagine (lezione 4.6, Passo 1). Goodfellow e colleghi sostengono che reti pensate per essere facili da ottimizzare siano abbastanza lineari da subire lo stesso effetto. È un'ipotesi sostenuta da esperimenti, non un teorema sulla rete vera, e non è l'unica spiegazione proposta.
+
+### Passo 5: la proiezione del PGD e l'addestramento avversario
+
+L'insieme ammesso è l'intersezione della palla $L_\infty$ con il cubo $[0,1]^{784}$, cioè una **scatola** con estremi $l_i = \max(x_i-\varepsilon, 0)$ e $h_i = \min(x_i+\varepsilon, 1)$. La proiezione euclidea su una scatola è il taglio pixel per pixel:
+
+$$
+\Pi_{\mathbf{x},\varepsilon}(\mathbf{u})_i = \min\big(\max(u_i,\, l_i),\, h_i\big)
+$$
+
+e coincide con «prima proietta sulla palla, poi taglia a $[0,1]$». Con $\mathbf{x} = (0.95, 0.40, 0.02)$, $\varepsilon = 0.1$ le scatole sono $[0.85, 1]$, $[0.30, 0.50]$, $[0, 0.12]$ e il punto $\mathbf{u} = (1.10, 0.20, -0.15)$ diventa $(1, 0.30, 0)$. L'errore tipico è centrare la palla su $\mathbf{u}$ invece che su $\mathbf{x}$: allora $\mathbf{u}$ è già dentro e non si muove, e l'attacco può allontanarsi quanto vuole dall'originale.
+
+Un passo a mano sul modello del Passo 3 con $\varepsilon = 0.1$, $\alpha = 0.06$: il primo passo porta a $\mathbf{x}_1 = (0.64, 0.26, 0.84)$, dentro la palla, con $z_1 = 0.73$. Il secondo darebbe $(0.58, 0.32, 0.78)$, con $\|\boldsymbol{\delta}\|_\infty = 0.12 > \varepsilon$: la proiezione lo riporta a $\mathbf{x}_2 = (0.6, 0.3, 0.8)$ e $z_2 = 0.55 = 1 - 0.1\cdot 4.5$. Da lì in poi i passi non cambiano più nulla: il PGD ha raggiunto il vertice della scatola. Nella rete vera la loss non è lineare e i passi cambiano direzione: a $\varepsilon = 0.15$ l'FGSM non inganna il 3 pulito (resta un 3 con circa il 91%), mentre il PGD con $K = 10$ e $\alpha = 0.04$ sì (diventa un 5 dal passo 5, con circa il 79% a fine corsa).
+
+L'addestramento avversario risolve la min–max così: per ogni batch, (i) si trova con il PGD il punto $\mathbf{x}_i^{*}$ che massimizza la loss attorno a ogni esempio; (ii) si fa un passo di discesa sui parametri con la loss calcolata in $\mathbf{x}_i^{*}$. Madry e colleghi lo giustificano con il teorema di Danskin: sotto condizioni di regolarità, il gradiente del massimo interno rispetto a $\boldsymbol{\theta}$ è il gradiente della loss nel punto che realizza il massimo. Per le reti ReLU le condizioni valgono solo in senso approssimato, e il PGD trova un massimo locale, non il massimo globale. Il costo è $K+1$ passate per ogni aggiornamento: nel giocattolo del laboratorio 5 passi di PGD per aggiornamento, 400 aggiornamenti.
+
+<Callout type="deep-dive" title="Quanto vale una certificazione: randomized smoothing">
+
+Sia $f$ un classificatore e $g(\mathbf{x})$ la classe più frequente di $f(\mathbf{x}+\boldsymbol{\epsilon})$ con $\boldsymbol{\epsilon}\sim\mathcal{N}(\mathbf{0},\sigma^2\mathbf{I})$. Se la classe $A$ ha probabilità almeno $\underline{p_A}$ e ogni altra classe al più $\overline{p_B}$, Cohen, Rosenfeld e Kolter (2019) dimostrano che $g(\mathbf{x}+\boldsymbol{\delta}) = A$ per ogni $\|\boldsymbol{\delta}\|_2 < R$ con
+
+$$
+R = \frac{\sigma}{2}\Big(\Phi^{-1}(\underline{p_A}) - \Phi^{-1}(\overline{p_B})\Big)
+$$
+
+dove $\Phi^{-1}$ è l'inversa della funzione di ripartizione della gaussiana standard. Se $\overline{p_B} = 1-\underline{p_A}$ si ha $R = \sigma\,\Phi^{-1}(\underline{p_A})$. Esempio: $\sigma = 0.25$ e $\underline{p_A} = 0.99$ danno $\Phi^{-1}(0.99) = 2.326$ e $R = 0.25\cdot 2.326 = 0.58$ in norma $L_2$; con $\underline{p_A} = 0.9$ si ha $R = 0.25\cdot 1.282 = 0.32$. Il raggio è in norma $L_2$ e non $L_\infty$, e vale per il classificatore *smussato* $g$, non per $f$: per averlo bisogna addestrare $f$ con rumore.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+**Un budget $\varepsilon$ non è sinonimo di «invisibile».** Le norme $L_p$ sono un'approssimazione grossolana della percezione. Su MNIST, con sfondo esattamente nero, un $\varepsilon = 0.1$ lascia una nebbiolina grigia che si vede se la cerchi. Ciò che garantisce $\varepsilon$ è solo il massimo cambiamento di ogni pixel.
+
+**Il rumore casuale è il termine di paragone sbagliato.** Una rete può tollerare il rumore e cadere con un attacco della stessa grandezza: l'avversario ha la direzione, il rumore no. Il Passo 4 dice di quanto.
+
+**I gradienti inutili non sono robustezza.** Se un attacco basato sul gradiente fallisce, può darsi che sia il gradiente a non funzionare (saturazione della softmax, arrotondamenti, passaggi non derivabili) e non il modello a essere robusto. Prima di fidarti di una difesa prova attacchi adattati, con più passi e partenze casuali, e confronta con un attacco che non usa il gradiente.
+
+**Un attacco debole dà una falsa sicurezza.** Nel giocattolo a due lune con $\varepsilon = 0.50$ la rete addestrata con FGSM sotto un attacco PGD a 20 passi tiene circa il 43%, quella addestrata con PGD circa il 69%. Misurare la robustezza con lo stesso attacco debole usato per addestrare nasconderebbe la differenza. In ogni caso l'accuratezza sotto attacco è un **limite superiore** della robustezza vera: un attacco migliore potrebbe solo abbassarla.
+
+**La difesa vale per il suo modello di minaccia.** Una rete addestrata contro attacchi $L_\infty$ con $\varepsilon$ piccolo non è per questo robusta a patch, a rotazioni, ad attacchi $L_2$ o a $\varepsilon$ più grandi. E nulla è gratis: nel giocattolo, con $\varepsilon = 0.50$ i quadrati arrivano fino all'altra luna e l'accuratezza pulita scende da circa il 98% a circa il 95%.
+
+**Collegamenti.** Il gradiente rispetto ai pixel è lo stesso strumento della saliency di 4.6: la stessa informazione che aiuta a spiegare serve anche a ingannare. L'interpretabilità meccanicistica (lezione 9.4) legge invece i circuiti interni della rete, non gli ingressi: è un'altra strada per capire che cosa guarda un modello.
+
+## Riepilogo
+
+- Un **esempio avversario** è $\mathbf{x}' = \mathbf{x}+\boldsymbol{\delta}$ con $\|\boldsymbol{\delta}\|_p\le\varepsilon$ che fa sbagliare la rete. Il modello di minaccia fissa la norma, $\varepsilon$, e se l'attaccante conosce i pesi (*white-box*) o no (*black-box*).
+- **FGSM**: $\boldsymbol{\delta} = \varepsilon\operatorname{sign}(\nabla_{\mathbf{x}}\ell)$, poi $\operatorname{clip}$ in $[0,1]$. Viene dal primo ordine: massimizza $\mathbf{g}^{\top}\boldsymbol{\delta}$ in una palla $L_\infty$ (norma duale $L_1$, vale $\varepsilon\|\mathbf{g}\|_1$); in una palla $L_2$ la direzione è $\mathbf{g}/\|\mathbf{g}\|_2$. Il gradiente della loss è $\sum_k(p_k-y_k)\nabla_{\mathbf{x}}z_k$.
+- **PGD**: $\mathbf{x}_{t+1} = \Pi_{\mathbf{x},\varepsilon}(\mathbf{x}_t + \alpha\operatorname{sign}\nabla_{\mathbf{x}}\ell)$, con la proiezione **attorno all'originale** e il taglio a $[0,1]$; con $K = 1$, $\alpha = \varepsilon$ è l'FGSM. Il PGD è più forte: a $\varepsilon = 0.10$ lascia giuste 3 cifre su 16 contro 7 dell'FGSM e 16 del rumore casuale. Un attacco mirato scende lungo la loss della classe scelta.
+- **Perché**: per un modello lineare il punteggio cala di $\varepsilon\|\mathbf{w}\|_1\approx\varepsilon mn$, che cresce con la dimensione $n$, mentre i segni casuali muovono il punteggio di circa $\varepsilon\|\mathbf{w}\|_2$, che cresce come $\sqrt{n}$. È l'argomento lineare di Goodfellow e colleghi, un'ipotesi sostenuta da esperimenti.
+- **Difese**: l'addestramento avversario risolve la min–max $\min_{\boldsymbol{\theta}}\mathbb{E}\max_{\boldsymbol{\delta}}\ell$ con PGD nel ciclo interno, costa $K+1$ passate e protegge solo dal suo modello di minaccia; i gradienti offuscati sono la trappola da evitare; la robustezza certificata (randomized smoothing) dà un raggio $L_2$ dimostrato; fra robustezza e accuratezza c'è spesso una tensione, non una legge.
+- Attorno al tema: trasferibilità e attacchi *black-box*, patch e attacchi nel mondo fisico, suffissi avversari per modelli linguistici, e l'ipotesi «feature, non difetti» di Ilyas e colleghi.

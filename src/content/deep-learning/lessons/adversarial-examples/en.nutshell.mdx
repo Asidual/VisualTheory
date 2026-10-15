@@ -1,0 +1,7 @@
+A network that recognizes digits with 99% confidence can be fooled by changing every pixel by a tiny amount, so little that to us the image looks identical. Random noise is not what does it: you have to look at **how** the network's answer reacts to each pixel and push all of them in the worst direction. Such an image is called an **adversarial example**. In this lesson you build one with a single step, make it stronger by repeating it, find out why in many dimensions tiny touch-ups are enough, and try to defend, by training the network against these attacks as well.
+
+<Example title="the signature forger">
+
+A bank clerk checks a signature by looking at dozens of details: slant, pressure, the shape of the letters. If a random smudge dirties the page, the signature is still recognized. But a forger who knows exactly which details the clerk looks at nudges all of them a hair, each in the direction that resembles somebody else's signature: to the eye nothing changes, yet the clerk changes his mind. Defending means making the clerk practice on those touch-ups too.
+
+</Example>

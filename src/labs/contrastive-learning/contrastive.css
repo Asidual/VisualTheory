@@ -1,0 +1,236 @@
+/* Styles of the contrastive-learning lab (prefix cl-). Colors come from the global tokens, except the six class colors:
+   one list per theme, as the custom properties --cl-c0 … --cl-c5 (the same hex values as palette.ts: a unit test
+   compares them). Every value has a contrast of at least 3:1 against the backgrounds of its theme. */
+
+.cl-lab {
+  min-width: 0;
+  --cl-c0: #482475;
+  --cl-c1: #3a548c;
+  --cl-c2: #287d8e;
+  --cl-c3: #1b7f5c;
+  --cl-c4: #4f8a1e;
+  --cl-c5: #8a7400;
+}
+
+:root[data-theme='dark'] .cl-lab {
+  --cl-c0: #b08cf0;
+  --cl-c1: #7aa7ff;
+  --cl-c2: #4fd1d9;
+  --cl-c3: #4fdc9a;
+  --cl-c4: #b4e04f;
+  --cl-c5: #ffe14d;
+}
+
+.cl-circle-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.cl-circle {
+  display: block;
+  margin-inline: auto;
+}
+
+.cl-ring-guide {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.cl-axis {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.cl-dot {
+  stroke: var(--text);
+  stroke-opacity: 0.55;
+  stroke-width: 0.75;
+}
+
+.cl-dot-selected {
+  stroke: var(--text);
+  stroke-opacity: 1;
+  stroke-width: 2.25;
+}
+
+.cl-ring {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.cl-prompt {
+  stroke: var(--text);
+  stroke-width: 1.75;
+}
+
+.cl-label {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+
+.cl-link {
+  stroke-linecap: round;
+  fill: none;
+}
+
+.cl-link-pos {
+  stroke: var(--good);
+}
+
+.cl-link-neg {
+  stroke: var(--bad);
+}
+
+/* bars and legend swatches */
+.cl-bar-pos {
+  color: var(--good);
+}
+
+.cl-bar-neg {
+  color: var(--bad);
+}
+
+.cl-series-acc {
+  color: var(--good);
+}
+
+.cl-series-unif {
+  color: var(--start);
+}
+
+.cl-series-unif .lk-line {
+  stroke-dasharray: 7 3;
+}
+
+.cl-series-align {
+  color: var(--path);
+}
+
+.cl-series-align .lk-line {
+  stroke-dasharray: 2 3;
+}
+
+.cl-swatch-c0,
+.cl-bar-c0 {
+  color: var(--cl-c0);
+}
+
+.cl-swatch-c1,
+.cl-bar-c1 {
+  color: var(--cl-c1);
+}
+
+.cl-swatch-c2,
+.cl-bar-c2 {
+  color: var(--cl-c2);
+}
+
+.cl-swatch-c3,
+.cl-bar-c3 {
+  color: var(--cl-c3);
+}
+
+.cl-swatch-c4,
+.cl-bar-c4 {
+  color: var(--cl-c4);
+}
+
+.cl-swatch-c5,
+.cl-bar-c5 {
+  color: var(--cl-c5);
+}
+
+.cl-swatch-c0,
+.cl-swatch-c1,
+.cl-swatch-c2,
+.cl-swatch-c3,
+.cl-swatch-c4,
+.cl-swatch-c5 {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline: 0.1875rem;
+  border-radius: 50%;
+  border: 1px solid var(--text);
+}
+
+/* shapes of the SimCLR classes (the legend swatches repeat the markers of the chart) */
+.lk-swatch.cl-swatch-square {
+  border-radius: 0;
+}
+
+.lk-swatch.cl-swatch-triangle {
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.lk-swatch.cl-swatch-diamond {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline: 0.25rem;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+/* the alignment curve is dotted: its swatch must be too */
+.lk-swatch.cl-swatch-dotted {
+  border-top: 3px dotted currentColor;
+}
+
+.cl-swatch-ring {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline: 0.1875rem;
+  border-radius: 50%;
+  background: none;
+  border: 3px solid var(--text);
+}
+
+.cl-swatch-prompt {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline: 0.25rem;
+  transform: rotate(45deg);
+  background: var(--surface-2);
+  border: 2px solid var(--text);
+}
+
+.cl-swatch-pos {
+  height: 0.25rem;
+  border-radius: 999px;
+  color: var(--good);
+}
+
+.cl-swatch-neg {
+  height: 0.25rem;
+  border-radius: 999px;
+  color: var(--bad);
+}
+
+.cl-toggle {
+  justify-self: start;
+}
+
+.cl-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.cl-prompt-line {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.cl-preview-chart {
+  min-width: 0;
+}

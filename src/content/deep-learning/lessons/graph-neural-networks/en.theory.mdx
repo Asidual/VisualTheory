@@ -1,0 +1,238 @@
+## Intuition
+
+A photo is a grid of pixels, a sentence is a row of words: in both cases there is an order, and every element has a fixed number of neighbors. A molecule is different. Atoms are not in a row, a carbon atom has four bonds and a hydrogen atom has one, and there is no “first” atom. The same goes for a network of friendships, for cities and roads, for web pages and links. This kind of data is a **graph**: a set of **nodes** and a set of **edges** that connect them. A neural network that reads them must work for any number of neighbors, and it must not change its answer if we renumber the nodes.
+
+The solution is the same idea as convolution (lesson 4.1), taken off the grid. In a convolution every pixel combines the pixels of its neighborhood with shared weights. Here every node combines the vectors of **its neighbors in the graph**, with the same rule for all nodes. One round of this exchange is a **message passing** step: each neighbor sends a message, the node collects them with an operation that does not depend on the order (sum, mean, max) and updates its own vector. After $k$ rounds a node has received information from all the nodes within $k$ edges: this is its **receptive field**, the same concept as in lesson 4.2, but measured in edges instead of pixels.
+
+In the preview at the top of the page the value 1 starts at node 0 of **Zachary's karate club** (34 people, 78 friendships) and at every round each node averages itself and its neighbors: move the slider and watch the color spread from the two leaders of the club to the rest. The rest of the lesson answers four questions: which formula does a graph network use, why is it built that way, what happens when too many layers are stacked, and what can it not tell apart even in theory.
+
+<Callout type="notation">
+
+- The graph has $n$ nodes (like $n$ tokens in 7.1); nodes are indexed by $i,j$ and in the lab they are numbered from $0$ to $n-1$ (as in networkx). $\mathcal{N}(i)$ is the set of **neighbors** of $i$ and $d_i=|\mathcal{N}(i)|$ its **degree**.
+- $\mathbf{A}\in\{0,1\}^{n\times n}$ is the **adjacency matrix**: $A_{ij}=1$ if $i$ and $j$ are connected. For undirected graphs it is symmetric with zero diagonal. **Careful:** in 7.1 $\mathbf{A}$ was the matrix of attention weights; here it is the adjacency, and the attention weights go back to being called $\alpha_{ij}$. $\mathbf{D}$ is the diagonal matrix of the degrees.
+- As in 7.1, $\mathbf{X}\in\mathbb{R}^{n\times d}$ has **one row per node**: row $i$ is $\mathbf{x}_i^{\top}$. $\mathbf{H}^{(l)}\in\mathbb{R}^{n\times d_l}$ are the node vectors after $l$ layers, with $\mathbf{H}^{(0)}=\mathbf{X}$; $\mathbf{h}_i^{(l)}$ is row $i$, written as a column vector. The superscript in parentheses numbers the **layers**, like $\mathbf{W}^{(l)}$ in 1.3, and $L$ is the number of layers.
+- $\mathbf{W}^{(l)}\in\mathbb{R}^{d_{l-1}\times d_l}$ takes layer $l-1$ to layer $l$: it multiplies on the right, $\mathbf{H}\mathbf{W}$, as in 7.1 (it is the transpose of the column convention of 1.3). $\sigma$ is the activation of 1.2, $\boldsymbol{\theta}$ the set of all parameters, $\eta$ the learning rate, $\mathcal{L}$ the loss.
+- $\tilde{\mathbf{A}}=\mathbf{A}+\mathbf{I}$ is the adjacency with one **self-loop** (an edge from a node to itself) per node, $\tilde d_i=d_i+1$ its degrees, $\tilde{\mathbf{D}}$ their diagonal matrix, and $\hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$ the propagation matrix of Kipf and Welling.
+- $k$ counts the **rounds** of message passing or the power $\hat{\mathbf{A}}^{k}$ (it is not the size of a kernel, as in 4.1). Softmax and cross-entropy are those of 2.1: $\mathbf{p}=\operatorname{softmax}(\mathbf{z})$ and $c$ is the index of the true class.
+
+</Callout>
+
+## Formalization
+
+### The graph as data
+
+An undirected graph is a pair $G=(V,E)$. It is described by three objects: the adjacency matrix $\mathbf{A}$, the degree matrix $\mathbf{D}=\operatorname{diag}(d_1,\dots,d_n)$ with $d_i=\sum_j A_{ij}$, and the feature matrix $\mathbf{X}$. In Zachary's karate club (1977) the nodes are the 34 members, an edge is a friendship ($|E|=78$) and there are no features: in the lab every node gets its own index as a *one-hot* feature ($\mathbf{X}=\mathbf{I}$). The club split into two groups after a conflict between the instructor (“Mr. Hi”, node 0) and an administrator (“Officer”, node 33); the two factions have 17 members each.
+
+The node numbers are arbitrary. If we renumber them with a **permutation matrix** $\mathbf{P}$ (a matrix with a single 1 in every row and column, as in 7.1), the same graph has adjacency $\mathbf{P}\mathbf{A}\mathbf{P}^{\top}$ and features $\mathbf{P}\mathbf{X}$. A function that returns one vector per node, $F(\mathbf{A},\mathbf{X})\in\mathbb{R}^{n\times d'}$, must be **equivariant**; a function that returns a single vector for the whole graph must be **invariant**:
+
+$$
+F(\mathbf{P}\mathbf{A}\mathbf{P}^{\top},\mathbf{P}\mathbf{X})=\mathbf{P}\,F(\mathbf{A},\mathbf{X}),\qquad f(\mathbf{P}\mathbf{A}\mathbf{P}^{\top},\mathbf{P}\mathbf{X})=f(\mathbf{A},\mathbf{X})
+$$
+
+In the first case renumbering the input renumbers the output in the same way; in the second the output does not move. It is the same property that self-attention has with respect to tokens (lesson 7.1), and it is worth requiring it by construction.
+
+### Message passing
+
+The general frame is the one of Gilmer and colleagues (2017). A layer computes, for each node $i$, first a **message** aggregated from the neighbors and then an **update**:
+
+$$
+\mathbf{m}_i^{(l)}=\bigoplus_{j\in\mathcal{N}(i)}\psi^{(l)}\!\left(\mathbf{h}_i^{(l-1)},\mathbf{h}_j^{(l-1)}\right),\qquad
+\mathbf{h}_i^{(l)}=\phi^{(l)}\!\left(\mathbf{h}_i^{(l-1)},\mathbf{m}_i^{(l)}\right)
+$$
+
+Here $\psi$ builds the message that $j$ sends to $i$, $\phi$ is the update (usually a small network with parameters $\boldsymbol{\theta}$ shared by all nodes) and $\bigoplus$ is an **aggregation** that does not depend on the order in which the messages arrive: **sum**, **mean** or **max**. This very choice makes the layer equivariant (step 2 of the derivation). To include the node itself we add a self-loop: the set of messages is $\mathcal{N}(i)\cup\{i\}$. In the easy lab $\psi(\mathbf{h}_i,\mathbf{h}_j)=\mathbf{h}_j$, $\phi$ copies the message, and the aggregation is chosen among sum, mean and max.
+
+After $L$ layers, $\mathbf{h}_i^{(L)}$ depends only on the nodes within $L$ edges of $i$. In the karate club, for node 33 these receptive fields have $1,\,18,\,24,\,33,\,34$ nodes for $k=0,\dots,4$ rounds. Node 11, which has a single friend (node 0), has $1,\,2,\,17,\,26,\,34$: layer 1 lets it “hear” only node 0, layer 2 all the neighbors of 0.
+
+### GCN: the matrix $\hat{\mathbf{A}}$
+
+The **graph convolutional network** (GCN) of Kipf and Welling (2017) is the case with a weighted sum and a single weight matrix per layer:
+
+$$
+\mathbf{H}^{(l)}=\sigma\!\left(\hat{\mathbf{A}}\,\mathbf{H}^{(l-1)}\,\mathbf{W}^{(l)}\right),\qquad \hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}\,(\mathbf{A}+\mathbf{I})\,\tilde{\mathbf{D}}^{-1/2}
+$$
+
+Entry by entry, $\hat A_{ij}=1/\sqrt{\tilde d_i\tilde d_j}$ if $j=i$ or $j\in\mathcal{N}(i)$, and $0$ elsewhere. For one node, with column vectors:
+
+$$
+\mathbf{h}_i^{(l)}=\sigma\!\left(\sum_{j\in\mathcal{N}(i)\cup\{i\}}\frac{1}{\sqrt{\tilde d_i\,\tilde d_j}}\;\mathbf{W}^{(l)\top}\mathbf{h}_j^{(l-1)}\right)
+$$
+
+An example with numbers: a path graph of 3 nodes, $1-2-3$. The degrees with the self-loop are $\tilde d=(2,3,2)$ and
+
+$$
+\hat{\mathbf{A}}=\begin{pmatrix}
+\tfrac{1}{2} & \tfrac{1}{\sqrt{6}} & 0\\[2pt]
+\tfrac{1}{\sqrt{6}} & \tfrac{1}{3} & \tfrac{1}{\sqrt{6}}\\[2pt]
+0 & \tfrac{1}{\sqrt{6}} & \tfrac{1}{2}
+\end{pmatrix}\approx\begin{pmatrix}0.500&0.408&0\\0.408&0.333&0.408\\0&0.408&0.500\end{pmatrix}
+$$
+
+If the three nodes have the scalar feature $\mathbf{x}=(1,2,3)^{\top}$, one pass of $\hat{\mathbf{A}}$ gives $\hat{\mathbf{A}}\mathbf{x}\approx(1.316,\ 2.300,\ 2.316)^{\top}$: for example node 1 becomes $0.5\cdot 1+0.408\cdot 2\approx 1.316$. Node 2, in the middle, stays close to 2; the end nodes move toward the center.
+
+<Callout type="mistake">
+
+**$\hat{\mathbf{A}}$ is not an average.** Its rows do not sum to 1: in the example the middle row sums to $0.408+0.333+0.408\approx 1.150$. The matrix that takes a true average over the neighbors (and the node itself) is $\tilde{\mathbf{D}}^{-1}\tilde{\mathbf{A}}$, whose rows sum to 1: on the 3-node path it gives $\tfrac12,\tfrac12,0$ in the first row and $\tfrac13,\tfrac13,\tfrac13$ in the second. With the symmetric normalization a neighbor of high degree weighs less, because $1/\sqrt{\tilde d_i\tilde d_j}$ decreases with $\tilde d_j$. Forgetting the self-loops, normalizing by rows or not symmetrizing the edges are mistakes that the code exercise tests (together with the order of the products).
+
+</Callout>
+
+The number of parameters of a layer is that of $\mathbf{W}^{(l)}$, that is $d_{l-1}\cdot d_l$ (plus a bias, if there is one): it **does not depend on $n$**, nor on the number of edges. Kipf and Welling use two layers with 16 hidden units; on the Cora citation graph (2,708 nodes, 5,429 edges, 1,433 features per node, 7 classes, Table 1 of the paper) the matrices are $1433\times 16$ and $16\times 7$, that is $22{,}928+112=23{,}040$ weights (counting only the $\mathbf{W}$ matrices, no biases). The same model could be applied to a graph with a million nodes without adding a single parameter.
+
+To classify nodes we stack two layers and end with a softmax per node:
+
+$$
+\mathbf{Z}=\operatorname{softmax}\!\left(\hat{\mathbf{A}}\,\sigma\!\left(\hat{\mathbf{A}}\,\mathbf{X}\,\mathbf{W}^{(1)}\right)\mathbf{W}^{(2)}\right),\qquad
+\mathcal{L}=-\frac{1}{|\mathcal{V}_{\text{lab}}|}\sum_{i\in\mathcal{V}_{\text{lab}}}\ln Z_{i,c_i}
+$$
+
+The softmax acts row by row, as in 7.1; $\mathcal{V}_{\text{lab}}$ is the set of nodes **with a label** and $c_i$ their true class. It is the cross-entropy of 2.1, computed **only on the labelled nodes**: the learning is **semi-supervised**. The unlabelled nodes take part all the same, because the messages go through them. Kipf and Welling sum instead of averaging and use ReLU; the lab uses the mean and $\tanh$ (with only 2 hidden units, a ReLU can switch off on all nodes and stop the training).
+
+<Callout type="deep-dive" title="The spectral motivation, in one paragraph">
+
+The **normalized Laplacian** of the graph, $\mathbf{L}_{\text{sym}}=\mathbf{I}-\mathbf{D}^{-1/2}\mathbf{A}\mathbf{D}^{-1/2}$, is a symmetric matrix with eigenvalues in $[0,2]$; its eigenvectors are the “frequencies” of the graph (small eigenvalue = signal that varies little along the edges). A *spectral* convolution multiplies each frequency by a gain, but it needs the eigendecomposition, which is too expensive. Kipf and Welling approximate the filter to first order, with a single parameter, obtaining the operator $\mathbf{I}+\mathbf{D}^{-1/2}\mathbf{A}\mathbf{D}^{-1/2}$ (which has eigenvalues in $[0,2]$): applied several times, it can cause numerical instability and exploding or vanishing gradients. They replace it with $\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$, the **renormalization trick**, which has eigenvalues in $[-1,1]$. The result is a purely local operation, which in hindsight reads as a low-pass filter: Li and colleagues (2018) call it *Laplacian smoothing*, and it is the root of the oversmoothing problem.
+
+</Callout>
+
+### GraphSAGE and GAT
+
+**GraphSAGE** (Hamilton, Ying and Leskovec, 2017) changes two things. First, for each node it samples a fixed number of neighbors instead of using all of them, so the cost does not grow with nodes of huge degree. Second, it keeps the vector of the node separate from that of the neighbors, concatenating them before multiplying by the weights:
+
+$$
+\mathbf{h}_i^{(l)}=\sigma\!\left(\mathbf{W}^{(l)\top}\left[\mathbf{h}_i^{(l-1)}\,\|\,\operatorname{AGG}\!\left(\{\mathbf{h}_j^{(l-1)}:j\in\mathcal{N}_s(i)\}\right)\right]\right)
+$$
+
+where $\mathcal{N}_s(i)$ is the set of sampled neighbors and $\operatorname{AGG}$ can be a mean, a max after a transformation, or a more complex network. Because the model learns a **function** and not a table of vectors per node, it can compute the embedding of nodes it has never seen (it is *inductive*).
+
+**GAT** (Veličković and colleagues, 2018) replaces the fixed weights $1/\sqrt{\tilde d_i\tilde d_j}$ with learned attention weights, restricted to the neighbors. With $\mathbf{z}_j=\mathbf{W}^{\top}\mathbf{h}_j$ and a parameter vector $\mathbf{a}$:
+
+$$
+\begin{aligned}
+e_{ij}&=\operatorname{LeakyReLU}\!\left(\mathbf{a}^{\top}[\mathbf{z}_i\,\|\,\mathbf{z}_j]\right)\\
+\alpha_{ij}&=\frac{\exp e_{ij}}{\sum_{k\in\mathcal{N}(i)\cup\{i\}}\exp e_{ik}}\\
+\mathbf{h}_i'&=\sigma\!\left(\sum_{j\in\mathcal{N}(i)\cup\{i\}}\alpha_{ij}\,\mathbf{z}_j\right)
+\end{aligned}
+$$
+
+It is the softmax and the weighted average of self-attention (lesson 7.1), with two differences: the score is additive instead of a dot product between query and key, and the sum runs only over the edges.
+
+### From the node to the graph: the readout
+
+To predict a property of the **whole** graph (for example of a molecule) we need a single vector, obtained by a **readout** that combines the final vectors of all nodes with a symmetric operation, followed by a small network:
+
+$$
+\mathbf{r}=\bigoplus_{i=1}^{n}\mathbf{h}_i^{(L)},\qquad \hat{\mathbf{y}}=\text{MLP}(\mathbf{r})
+$$
+
+With the sum or the max the readout is permutation invariant; writing the node vectors one after the other is not.
+
+### Transformers as GNNs
+
+A self-attention layer (lesson 7.1) is message passing on the **complete graph**: every token is a node, there is an edge between every pair, and the message from $j$ to $i$ is the value $\mathbf{v}_j$ weighted by $\alpha_{ij}=\operatorname{softmax}_j(\mathbf{q}_i\cdot\mathbf{k}_j/\sqrt{d_k})$. A causal mask (lesson 7.4) removes edges. Since a complete graph contains no structure at all, the structure must enter as a feature: the **positional encoding** (lesson 7.3) does that for the order of a sentence. For a generic graph one can use encodings derived from the graph itself: Dwivedi and Bresson (2020) use the eigenvectors of the Laplacian, which generalize the sinusoidal waves.
+
+## Derivation
+
+Four questions that we answer with computations: why $\hat{\mathbf{A}}$ has exactly this form, why the GCN respects the permutation of the nodes, why too many layers make all nodes equal, and why some different graphs can never be told apart.
+
+### Step 1: why $\hat{\mathbf{A}}$ has this form
+
+The simplest way to aggregate is the sum $\mathbf{A}\mathbf{H}$. But with a constant signal $\mathbf{h}_j=1$ for all nodes, node $i$ receives $\sum_j A_{ij}=d_i$: in the karate club node 33 would receive 17 and node 11 would receive 1. The scale depends on the degree, and by stacking layers the values of the central nodes explode. The mean $\mathbf{D}^{-1}\mathbf{A}$ fixes the scale (every row sums to 1) but has two defects: the node ignores its own value, and it is not symmetric.
+
+The solution of Kipf and Welling puts together three ingredients. (i) The **self-loop** $\tilde{\mathbf{A}}=\mathbf{A}+\mathbf{I}$ makes the node itself count (in the easy lab, without the self-loop node 0 “forgets” the signal it has just emitted). (ii) The **normalization by degrees** fixes the scale. (iii) The **symmetric** form $\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}$ takes into account the degree of both nodes of an edge.
+
+What does it guarantee? Let $\mathbf{T}=\tilde{\mathbf{D}}^{-1}\tilde{\mathbf{A}}$, the mean with self-loop: it is a matrix whose rows sum to 1. Then
+
+$$
+\hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\tilde{\mathbf{D}}^{-1/2}=\tilde{\mathbf{D}}^{1/2}\,\mathbf{T}\,\tilde{\mathbf{D}}^{-1/2}
+$$
+
+and so $\hat{\mathbf{A}}$ and $\mathbf{T}$ have the same eigenvalues (two matrices related by $\mathbf{S}\mathbf{T}\mathbf{S}^{-1}$ are similar). The eigenvalues of a matrix with rows summing to 1 and non-negative entries lie in $[-1,1]$, and $1$ is an eigenvalue, with eigenvector $\mathbf{1}$ for $\mathbf{T}$. For $\hat{\mathbf{A}}$ the corresponding eigenvector is $\tilde{\mathbf{D}}^{1/2}\mathbf{1}$: indeed
+
+$$
+\hat{\mathbf{A}}\,\tilde{\mathbf{D}}^{1/2}\mathbf{1}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{A}}\,\mathbf{1}=\tilde{\mathbf{D}}^{-1/2}\tilde{\mathbf{D}}\,\mathbf{1}=\tilde{\mathbf{D}}^{1/2}\mathbf{1}
+$$
+
+Since $\hat{\mathbf{A}}$ is symmetric, its spectral norm is the largest $|\lambda|$, that is $1$: $\|\hat{\mathbf{A}}\mathbf{x}\|\le\|\mathbf{x}\|$ for every $\mathbf{x}$. One pass never amplifies the signal. The self-loop also serves to rule out the eigenvalue $-1$ (which appears in bipartite graphs, where the signal bounces between two sets of nodes): with $\mathbf{A}+\mathbf{I}$ all the eigenvalues other than $1$ lie strictly in $(-1,1)$ if the graph is connected.
+
+### Step 2: equivariance and invariance
+
+Renumber the nodes with a permutation matrix $\mathbf{P}$. The degrees are permuted in the same way, so $\tilde{\mathbf{D}}'=\mathbf{P}\tilde{\mathbf{D}}\mathbf{P}^{\top}$ and $\hat{\mathbf{A}}'=\mathbf{P}\hat{\mathbf{A}}\mathbf{P}^{\top}$. With features $\mathbf{H}'=\mathbf{P}\mathbf{H}$, and remembering that $\mathbf{P}^{\top}\mathbf{P}=\mathbf{I}$:
+
+$$
+\sigma\!\left(\hat{\mathbf{A}}'\mathbf{H}'\mathbf{W}\right)=\sigma\!\left(\mathbf{P}\hat{\mathbf{A}}\mathbf{P}^{\top}\mathbf{P}\mathbf{H}\mathbf{W}\right)=\sigma\!\left(\mathbf{P}\hat{\mathbf{A}}\mathbf{H}\mathbf{W}\right)=\mathbf{P}\,\sigma\!\left(\hat{\mathbf{A}}\mathbf{H}\mathbf{W}\right)
+$$
+
+The last step holds because $\sigma$ acts element by element, so it commutes with swapping rows. Every layer is equivariant, and the composition of equivariant functions is still equivariant. For the sum readout, $\mathbf{1}^{\top}\mathbf{P}\mathbf{H}=\mathbf{1}^{\top}\mathbf{H}$ because $\mathbf{P}$ only reorders the rows that are being added: the output is invariant. The same holds for the mean and the max; it does not hold for concatenation, which in the hard lab changes by more than $0.5$ at the first shuffle.
+
+### Step 3: why too many layers flatten the nodes
+
+Applying $k$ linear layers means computing $\hat{\mathbf{A}}^{k}\mathbf{x}$. Since $\hat{\mathbf{A}}$ is symmetric it has an orthonormal basis of eigenvectors $\mathbf{u}_1,\dots,\mathbf{u}_n$ with eigenvalues $1=\lambda_1>\lambda_2\ge\dots\ge\lambda_n>-1$ (by step 1, if the graph is connected). Writing $\mathbf{x}=\sum_m c_m\mathbf{u}_m$ with $c_m=\mathbf{u}_m^{\top}\mathbf{x}$:
+
+$$
+\hat{\mathbf{A}}^{k}\mathbf{x}=\sum_{m=1}^{n}\lambda_m^{k}\,c_m\,\mathbf{u}_m\;\xrightarrow[k\to\infty]{}\;c_1\,\mathbf{u}_1,\qquad \mathbf{u}_1=\frac{\tilde{\mathbf{D}}^{1/2}\mathbf{1}}{\|\tilde{\mathbf{D}}^{1/2}\mathbf{1}\|}
+$$
+
+All components except the first die out like $|\lambda_m|^k$, the slowest with $\max(|\lambda_2|,|\lambda_n|)$. So for large $k$ the vector of the nodes is **proportional to $\sqrt{\tilde d_i}$, whatever $\mathbf{x}$ was**: of $\mathbf{x}$ only one number survives, $c_1$. Dividing each entry by $\sqrt{\tilde d_i}$, that is setting $u_i=h_i/\sqrt{\tilde d_i}$ with $\mathbf{h}=\hat{\mathbf{A}}^{k}\mathbf{x}$, all nodes tend to the same value. To measure it we use the normalized **Dirichlet energy**, the Rayleigh quotient of $\mathbf{I}-\hat{\mathbf{A}}$:
+
+$$
+E(\mathbf{h})=\frac{\mathbf{h}^{\top}(\mathbf{I}-\hat{\mathbf{A}})\,\mathbf{h}}{\mathbf{h}^{\top}\mathbf{h}}=\frac{\sum_{(i,j)\in E}(u_i-u_j)^2}{\sum_i h_i^2},\qquad u_i=\frac{h_i}{\sqrt{\tilde d_i}}
+$$
+
+To check the equality: $h_i=\sqrt{\tilde d_i}\,u_i$, so $\hat A_{ij}h_ih_j=\tilde A_{ij}u_iu_j$ and $\mathbf{h}^{\top}\mathbf{h}=\sum_i\tilde d_iu_i^2=\sum_{i,j}\tilde A_{ij}u_i^2$. Then $\mathbf{h}^{\top}(\mathbf{I}-\hat{\mathbf{A}})\mathbf{h}=\sum_{i,j}\tilde A_{ij}\,(u_i^2-u_iu_j)=\tfrac12\sum_{i,j}\tilde A_{ij}(u_i-u_j)^2$, and the terms with $i=j$ vanish: the sum over the edges remains. The energy measures how much the values change along the edges, and with $\mathbf{h}=\hat{\mathbf{A}}^{k}\mathbf{x}$ it equals $\sum_m(1-\lambda_m)\lambda_m^{2k}c_m^2\big/\sum_m\lambda_m^{2k}c_m^2$, which goes to $0$ like $\lambda_2^{2k}$.
+
+In the karate club $\lambda_2\approx 0.896$ and $\lambda_n\approx -0.420$ (computed numerically), so the dominant term after the first is $\lambda_2$: the energy halves about every $\ln 0.5/\ln(0.896^2)\approx 3.2$ layers, and from step 32 to step 64 it is multiplied by $\lambda_2^{64}\approx 9\cdot 10^{-4}$ (that is, divided by about 1100). With the random features of the lab the energy goes from $0.73$ at step 0 to about $1.7\cdot 10^{-7}$ at step 64, and the mean difference between two nodes (after the degree correction) from $0.58$ to about $10^{-4}$. This is **oversmoothing** (Li and colleagues, 2018): the loss can no longer separate the nodes, because there is nothing left to separate. This is why the GCNs of Kipf and Welling have 2 or 3 layers (in their experiments the best results are with 2 or 3 layers). Much deeper GNNs exist, for example GraphCast uses 16 layers, but with architectures and training that differ from the plain GCN.
+
+<Callout type="insight">
+
+Oversmoothing and the receptive field pull in opposite directions. To bring in information from a distant node we need many layers; but with many layers all nodes become equal. A second trap, **over-squashing** (Alon and Yahav, 2021), is that the number of nodes inside the receptive field grows quickly with $k$, but the information has to pass through a vector of fixed size: in the karate club the field of node 11 goes from $2$ to $17$ nodes in a single round. So adding layers does not solve the problem.
+
+</Callout>
+
+### Step 4: the limit of the Weisfeiler-Leman test
+
+The **1-dimensional Weisfeiler-Leman** color refinement test (1-WL) gives each node a color that is updated at every round:
+
+$$
+c_i^{(r)}=\operatorname{hash}\!\left(c_i^{(r-1)},\ \{\!\{c_j^{(r-1)}:j\in\mathcal{N}(i)\}\!\}\right)
+$$
+
+where the double braces denote a **multiset**: a set in which elements can repeat. At the start all colors are equal. Two graphs are called distinguishable if at some round the histograms of their colors differ.
+
+**A message-passing GNN with identical initial features does no better.** By induction on $r$: if two nodes have the same color $c^{(r)}$, then they have the same color $c^{(r-1)}$ and the same multiset of neighbor colors, hence (induction hypothesis) the same $\mathbf{h}^{(r-1)}$ and the same multiset of neighbor vectors; but $\mathbf{h}^{(r)}$ is a function only of these two things, by the form of the layer. So the vectors depend on the node only through the color, and a symmetric readout depends only on the histogram of the colors. It follows (Xu and colleagues, 2019; Morris and colleagues, 2019) that **no GNN of this kind tells apart two graphs that 1-WL cannot tell apart**.
+
+An example that can be computed by hand: two disjoint triangles and a hexagon. They have 6 nodes and 6 edges, and every node has exactly 2 neighbors in both. At round 0 all colors are equal; at round 1 every node sees the multiset $\{\!\{c,c\}\!\}$, so it gets the same new color in both graphs, and so on at every round. The histograms coincide forever: no message-passing network can separate them, yet one is connected and the other is not. By contrast, a path of 4 nodes and a star of 4 nodes (3 edges each) are separated already at round 1: in the path 2 nodes have one neighbor and 2 have two, in the star 3 nodes have one neighbor and 1 has three.
+
+For a GNN to be **as powerful as** 1-WL its functions must not lose information about the multiset of neighbors. The mean cannot tell $\{\!\{1\}\!\}$ from $\{\!\{1,1\}\!\}$ (both give $1$) and the max cannot tell $\{\!\{1,2\}\!\}$ from $\{\!\{1,1,2\}\!\}$ (both give $2$); the sum can. The **Graph Isomorphism Network** (GIN) of Xu and colleagues uses
+
+$$
+\mathbf{h}_i^{(l)}=\text{MLP}^{(l)}\!\left((1+\varepsilon)\,\mathbf{h}_i^{(l-1)}+\sum_{j\in\mathcal{N}(i)}\mathbf{h}_j^{(l-1)}\right)
+$$
+
+and is as powerful as 1-WL. To go beyond that we need extra node features (degrees, cycle counts), positional encodings or higher-order variants (Morris and colleagues, 2019).
+
+### Step 5: gradients travel along the edges
+
+Let $\mathbf{Z}=\hat{\mathbf{A}}\mathbf{H}\mathbf{W}$ and $\mathbf{G}=\partial\mathcal{L}/\partial\mathbf{Z}$. As for a dense layer (lesson 2.3) we get
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{W}}=(\hat{\mathbf{A}}\mathbf{H})^{\top}\mathbf{G},\qquad \frac{\partial\mathcal{L}}{\partial\mathbf{H}}=\hat{\mathbf{A}}^{\top}\mathbf{G}\,\mathbf{W}^{\top}=\hat{\mathbf{A}}\,\mathbf{G}\,\mathbf{W}^{\top}
+$$
+
+(the last step because $\hat{\mathbf{A}}$ is symmetric). Going backwards, the gradient is multiplied by the same $\hat{\mathbf{A}}$: it travels along the same edges, in the opposite direction, as the chain rule suggests. In the medium lab the loss is computed only on nodes 0 and 33, but the gradient reaches their neighbors at distance 1 and 2, so it updates the weights of nodes that have no label. With the identity matrix in place of $\hat{\mathbf{A}}$ (an MLP with no edges, with one-hot features) the rows of $\mathbf{W}^{(1)}$ of the unlabelled nodes receive zero gradient: the model memorizes the two labelled nodes and knows nothing about the rest.
+
+## In the lab and in the world
+
+The [full lab](#lab) has three scenarios on the karate club. **Easy**: message passing, with sum, mean or max, with or without self-loop, and the receptive field of the observed node. **Medium**: a 2-layer GCN with only two labelled nodes, the leaders 0 and 33. With $\eta=0.5$ and 200 epochs (fixed seed, recomputed in Python) the GCN gets 31 of the 32 unlabelled nodes right (97%), mistaking only node 8, which is a friend of both leaders; the loss on the two labelled nodes falls to about $0.005$. An MLP that ignores the edges reaches a loss of about $0.003$ but gets only half of the unlabelled nodes right: it guesses. Zachary himself, with a flow model, got only one member wrong: number 9 in his numbering, which starts at 1, that is our node 8 (as reported by Zachary, 1977). **Hard**: oversmoothing with $k$ up to 64, the 1-WL test on two pairs of graphs, and a button that shuffles the nodes.
+
+Outside the lab, molecules are graphs (atoms = nodes, bonds = edges) and Gilmer and colleagues (2017) show that message-passing networks reach state-of-the-art results on predicting chemical properties; the introduction by Sanchez-Lengeling and colleagues (2021) uses molecules as its running example. GraphCast (Lam and colleagues, 2023) is a GNN-based model with an encode-process-decode structure that predicts hundreds of weather variables over 10 days, at a resolution of 0.25 degrees across the globe, in under a minute; according to the authors it outperforms the most accurate operational deterministic system on 90% of 1,380 verification targets.
+
+## Summary
+
+- A **graph** is given by nodes, edges and features; it has no order and no fixed number of neighbors. A network must be **equivariant** to permutations at the node level and **invariant** at the graph level.
+- **Message passing** ($\mathbf{h}_i\leftarrow\phi(\mathbf{h}_i,\bigoplus_j\psi(\mathbf{h}_i,\mathbf{h}_j))$) with sum, mean or max satisfies this requirement; after $k$ layers a node sees within $k$ edges.
+- The **GCN** uses $\mathbf{H}^{(l)}=\sigma(\hat{\mathbf{A}}\mathbf{H}^{(l-1)}\mathbf{W}^{(l)})$ with $\hat{\mathbf{A}}=\tilde{\mathbf{D}}^{-1/2}(\mathbf{A}+\mathbf{I})\tilde{\mathbf{D}}^{-1/2}$: self-loop, symmetric normalization, spectral norm $1$. The parameters are those of the $\mathbf{W}^{(l)}$, independent of $n$.
+- With **two labels** a GCN generalizes thanks to the edges; an MLP that ignores them only memorizes. GraphSAGE samples the neighbors and is inductive; GAT learns attention weights on the edges; a Transformer is a GNN on the complete graph.
+- Too many layers cause **oversmoothing**: $\hat{\mathbf{A}}^{k}\mathbf{x}\to c_1\mathbf{u}_1$ and the Dirichlet energy decays like $\lambda_2^{2k}$. **Over-squashing** is the opposite limit.
+- A message-passing GNN cannot tell apart what the **1-WL** test cannot tell apart (two triangles and a hexagon); the **GIN** with sum aggregation reaches that limit.
+- The graph-level readout must use a symmetric operation (sum, mean, max); lesson 7.1 shows the same property for tokens, and 7.3 shows how to add the structure that the complete graph lacks.
+
+Sources: Zachary (1977), *An Information Flow Model for Conflict and Fission in Small Groups*, Journal of Anthropological Research 33(4); Kipf and Welling (2017), arXiv:1609.02907; Gilmer et al. (2017), arXiv:1704.01212; Hamilton et al. (2017), arXiv:1706.02216; Veličković et al. (2018), arXiv:1710.10903; Li et al. (2018), arXiv:1801.07606; Xu et al. (2019), arXiv:1810.00826; Morris et al. (2019), arXiv:1810.02244; Dwivedi and Bresson (2020), arXiv:2012.09699; Alon and Yahav (2021), arXiv:2006.05205; Sanchez-Lengeling et al. (2021), distill.pub/2021/gnn-intro; Lam et al. (2023), arXiv:2212.12794.

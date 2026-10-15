@@ -1,0 +1,159 @@
+/* Styles of the mechanistic-interpretability lab. Colours come only from the global tokens.
+   In the dark theme --warn and --accent are the same yellow, so they never tell two things apart here: arrows are told
+   apart by weight and dash pattern as well as by colour. */
+
+/* ---- Arrow plot ---- */
+
+.mi-arrowbox {
+  width: 100%;
+  max-width: 25rem;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.mi-arrowplot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mi-unit-circle {
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.55;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
+}
+
+.mi-origin {
+  fill: var(--text);
+}
+
+.mi-vec-arrow {
+  color: var(--accent);
+}
+
+.mi-vec-active {
+  color: var(--path);
+}
+
+.mi-vec-dim {
+  color: var(--muted);
+}
+
+.mi-vec-ray {
+  color: var(--muted);
+}
+
+.mi-vec-line {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.mi-vec-active .mi-vec-line {
+  stroke-width: 4;
+}
+
+.mi-vec-dim .mi-vec-line {
+  stroke-width: 1.75;
+  stroke-dasharray: 2 3;
+}
+
+.mi-vec-ray .mi-vec-line {
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.mi-vec-head {
+  fill: currentColor;
+}
+
+.mi-vec-label {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+
+.mi-note {
+  fill: var(--muted);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+/* ---- Controls ---- */
+
+.mi-control {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.mi-control-label {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.mi-group {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.mi-group .lk-btn-small {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+}
+
+.mi-feature-toggles .lk-btn-small {
+  flex: 1 1 0;
+  padding-inline: 4px;
+}
+
+.mi-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.mi-badge-small {
+  border-inline-start-color: var(--warn);
+}
+
+/* ---- Legend swatches ---- */
+
+.mi-c-accent {
+  color: var(--accent);
+}
+
+.mi-c-path {
+  color: var(--path);
+}
+
+.mi-c-muted {
+  color: var(--muted);
+}
+
+.lk-swatch.mi-sw-thick {
+  height: 0.3125rem;
+}
+
+.lk-swatch.mi-sw-dotted {
+  height: 0;
+  background: none;
+  border-top: 2px dotted currentColor;
+}
+
+.lk-swatch.mi-sw-outline {
+  height: 0.875rem;
+  background: none;
+  border: 1.5px dashed var(--muted);
+  border-radius: 3px;
+}
+
+.mi-bar-dim {
+  color: var(--muted);
+}

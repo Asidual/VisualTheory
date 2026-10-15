@@ -1,0 +1,261 @@
+import starter from './code/contrastive.starter.py?raw';
+import solution from './code/contrastive.solution.py?raw';
+import tests from './code/contrastive.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="In an InfoNCE row the similarities stay the same but the temperature drops from $\tau=1$ to $\tau=0.1$. What happens to the push on the negatives?"
+  options={[
+    {
+      text: "Almost all of it concentrates on the negatives most similar to the anchor; the distant ones are ignored.",
+      correct: true,
+      explanation: "Right: the share of push of negative $j$ is $q_j=e^{s_j/\\tau}/\\sum_{k}e^{s_k/\\tau}$ computed over the negatives only. With a small $\\tau$ it is a very sharp softmax: the negative with the highest similarity takes almost everything."
+    },
+    {
+      text: "It is spread equally over all the negatives.",
+      explanation: "No: the shares become equal when $\\tau$ is large, because the softmax flattens. With a small $\\tau$ the opposite happens."
+    },
+    {
+      text: "It concentrates on the farthest negatives, which are the easiest to separate.",
+      explanation: "No: a distant negative has a low similarity, so $e^{s/\\tau}$ is tiny and its probability is almost 0. The push goes to the close ones."
+    },
+    {
+      text: "It disappears, because with a small $\\tau$ the softmax is flat.",
+      explanation: "No: it is with a large $\\tau$ that the softmax is flat. And the total push on the negatives, $(1-p^{+})/\\tau$, does not disappear: only how it is shared changes."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In SimCLR a batch has $N=64$ examples, so $128$ views. How many negatives does each view have?"
+  options={[
+    {
+      text: "$126$, that is $2(N-1)$.",
+      correct: true,
+      explanation: "Right: the other views are $127$, but one is the positive (the other view of the same example). That leaves $127-1=126=2(64-1)$ negatives."
+    },
+    {
+      text: "$63$, that is $N-1$.",
+      explanation: "It would be true if every other example gave a single view. In SimCLR it gives two, and both are negatives: $2(N-1)$."
+    },
+    {
+      text: "$127$, that is $2N-1$.",
+      explanation: "These are the terms of the denominator, but among them there is also the positive. The negatives are $2N-2=126$."
+    },
+    {
+      text: "$128$, that is $2N$.",
+      explanation: "No: the view itself does not count (its self-similarity is excluded from the denominator) and its positive is not a negative."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about collapse are correct? Select all that apply."
+  options={[
+    {
+      text: "With the alignment loss alone, an encoder that always gives the same embedding has loss equal to 0.",
+      correct: true,
+      explanation: "Correct: if all embeddings coincide, the two views of every example coincide and $\\|\\mathbf{z}-\\mathbf{z}^{+}\\|^2=0$. Gradient descent gets there willingly."
+    },
+    {
+      text: "Negatives are there to prevent it, because a constant encoder has terrible uniformity (close to 0).",
+      correct: true,
+      explanation: "Correct: with negatives the term $\\ln\\mathbb{E}\\,e^{\\mathbf{z}^{\\top}\\mathbf{z}^{-}/\\tau}$ takes its maximum, $1/\\tau$, if all points coincide, and is lower if they spread out."
+    },
+    {
+      text: "A collapsed embedding can have a very low loss and still be useless.",
+      correct: true,
+      explanation: "Correct: it is the mistake of the lesson's callout. With the negatives switched off in the lab the loss drops to almost 0 while the accuracy of the 5 neighbors collapses."
+    },
+    {
+      text: "Normalizing the embeddings to length 1 makes collapse impossible.",
+      explanation: "No: an encoder that always gives the same vector of length 1 is perfectly normalized and collapsed."
+    },
+    {
+      text: "Collapse is avoided by raising the learning rate.",
+      explanation: "No: the learning rate changes how fast we descend, not the shape of the loss. The trivial minimum remains a minimum."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A batch uses $N=256$ candidates: 1 positive and 255 negatives. What is the most mutual information that the bound $I(X;C)\ge\ln N-\mathcal{L}_N$ can certify?"
+  options={[
+    {
+      text: "At most $\\ln 256\\approx 5.55$ nats, reached when the loss goes to $0$.",
+      correct: true,
+      explanation: "Right: $\\mathcal{L}_N\\ge 0$, so $\\ln N-\\mathcal{L}_N\\le\\ln N$. With 256 candidates one cannot certify more than $\\ln 256=5.55$ nats."
+    },
+    {
+      text: "There is no limit: the better the encoder, the higher the mutual information that is certified.",
+      explanation: "No: even with a perfect encoder the loss does not go below 0, and the bound stays $\\ln N$. A larger batch is needed to certify more."
+    },
+    {
+      text: "$256$ nats.",
+      explanation: "It confuses $N$ with $\\ln N$: the bound grows like the logarithm of the number of candidates, not like the number itself."
+    },
+    {
+      text: "$\\ln 255\\approx 5.54$ nats, because there are 255 negatives.",
+      explanation: "The candidates are $N=256$ (the positive counts), and the bound uses $\\ln N$. The difference is small, but the right value is $\\ln 256$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="After CLIP is trained the temperature is changed from $\tau=0.07$ to $\tau=1$ with the encoders left unchanged. What changes in the zero-shot classification of an image?"
+  options={[
+    {
+      text: "The predicted class stays the same; only how concentrated the probability is on it changes.",
+      correct: true,
+      explanation: "Right: the class is the $\\arg\\max$ of the similarities, which does not depend on $\\tau$. The softmax with $\\tau=1$ is much flatter than the one with $\\tau=0.07$."
+    },
+    {
+      text: "The predicted class changes, because the order of the similarities changes.",
+      explanation: "No: dividing all the similarities by the same $\\tau>0$ does not change their order."
+    },
+    {
+      text: "The accuracy rises, because a higher temperature makes the model more flexible.",
+      explanation: "No: the accuracy depends only on the predicted class, which does not change. $\\tau$ is not a flexibility parameter of the model."
+    },
+    {
+      text: "The probabilities become sharper, because we divide by a larger number.",
+      explanation: "It is the opposite: dividing by a large $\\tau$ reduces the differences between logits and flattens the softmax."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="One InfoNCE row, by hand">
+
+An anchor has its positive and three negatives, with cosine similarities $\mathbf{s}=(0.9,\ 0.5,\ 0.1,\ -0.3)$, the positive first.
+
+**(a)** With $\tau=1$ compute the softmax probabilities and the loss $\ell=-\ln p_{\text{pos}}$. Compare it with the chance level $\ln 4$.
+
+**(b)** Repeat with $\tau=0.1$: probability of the positive and loss.
+
+**(c)** Why did the loss drop so much if the similarities are the same?
+
+<Hint>
+
+The logits are $s_k/\tau$. Compute the exponentials, add them up and divide. For (b) the logits become $(9,\ 5,\ 1,\ -3)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $\tau=1$ the logits are the similarities themselves. The exponentials are $e^{0.9}=2.4596$, $e^{0.5}=1.6487$, $e^{0.1}=1.1052$, $e^{-0.3}=0.7408$, with sum $5.9543$. The probabilities are
+
+$$
+\mathbf{p}=\Big(\tfrac{2.4596}{5.9543},\ \tfrac{1.6487}{5.9543},\ \tfrac{1.1052}{5.9543},\ \tfrac{0.7408}{5.9543}\Big)=(0.4131,\ 0.2769,\ 0.1856,\ 0.1244)
+$$
+
+and $\ell=-\ln 0.4131=0.884$. The chance level is $\ln 4=1.386$: the loss is below it, because the positive has the highest similarity, but not by much: the positive has only 41% of the probability.
+
+**(b)** With $\tau=0.1$ the logits are $(9,\ 5,\ 1,\ -3)$ and the exponentials $e^{9}=8103.08$, $e^{5}=148.41$, $e^{1}=2.718$, $e^{-3}=0.0498$, with sum $8254.27$. The probability of the positive is $8103.08/8254.27=0.9817$ and
+
+$$
+\ell=-\ln 0.9817=0.0185
+$$
+
+**(c)** Dividing by $\tau=0.1$ multiplies the differences between logits by 10: the positive, which has the highest similarity, leads the others by $9-5=4$ units instead of $0.4$. The ratio between their exponentials goes from $e^{0.4}=1.5$ to $e^{4}=54.6$, and the softmax leaves almost no probability to the negatives. The lower loss does not mean a better model: it means that at a small $\tau$ the same similarities are treated as a sharper difference.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The gradient and the negatives">
+
+Same row $\mathbf{s}=(0.9,\ 0.5,\ 0.1,\ -0.3)$, positive first.
+
+**(a)** With $\tau=0.1$ compute the gradient of the loss with respect to the four similarities, $\partial\ell/\partial s_k=(p_k-\mathbb{1}[k=\text{pos}])/\tau$. Check that the sum is 0.
+
+**(b)** What share $q_j$ of the push on the negatives does the hardest negative (the one with $s=0.5$) take? Compute it with $\tau=1$ and with $\tau=0.1$.
+
+**(c)** With $\tau=1$, is the gradient on the positive larger or smaller in absolute value than with $\tau=0.1$? How do you explain it?
+
+<Hint>
+
+The probabilities are in the previous exercise. The share is the probability of the negative divided by the sum of the probabilities of the negatives only.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $\tau=0.1$ the probabilities are $(0.98168,\ 0.01798,\ 0.00033,\ 0.00001)$. The gradient is
+
+$$
+\Big(\tfrac{0.98168-1}{0.1},\ \tfrac{0.01798}{0.1},\ \tfrac{0.00033}{0.1},\ \tfrac{0.00001}{0.1}\Big)=(-0.1832,\ +0.1798,\ +0.0033,\ +0.0001)
+$$
+
+The sum is $-0.1832+0.1798+0.0033+0.0001=0$: the upward push on the positive equals the downward one on the negatives.
+
+**(b)** The share of $j$ is $q_j=p_j/\sum_{k\neq\text{pos}}p_k$. With $\tau=1$: $q=0.2769/(0.2769+0.1856+0.1244)=0.2769/0.5869=0.472$. With $\tau=0.1$: $q=0.01798/(0.01798+0.00033+0.00001)\approx 0.98$. With the low temperature the hardest negative takes about 98% of the push, against 47%.
+
+**(c)** With $\tau=1$ the gradient on the positive is $p-1=0.4131-1=-0.587$, in absolute value *larger* than the $0.183$ obtained with $\tau=0.1$. The low temperature divides by a smaller number, but the probability of the positive is already $0.98$, so the factor $1-p=0.018$ is almost zero: the total push $(1-p)/\tau=0.183$ is small because the anchor is already "solved". Lowering $\tau$ does **not** always increase the gradient: it distributes it differently, concentrating it on the near negatives; the push stays large only for the rows not yet solved.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Negatives and CLIP in numbers">
+
+**(a)** A SimCLR batch has $N=128$ examples. How many views are there? How many negatives does a view have, and how many terms does the NT-Xent denominator have? How many wrong pairs does a CLIP batch of $N=32768$ pairs have instead?
+
+**(b)** A CLIP batch of $N=2$ pairs has the similarity matrix (rows: images, columns: texts)
+
+$$
+\mathbf{S}=\begin{pmatrix}0.9 & 0.3\\ 0.5 & 0.6\end{pmatrix},\qquad \tau=0.5
+$$
+
+Compute the loss of the rows, that of the columns and the symmetric loss.
+
+**(c)** Which of the two directions is worse, and why?
+
+<Hint>
+
+For (b) compute the logits $\mathbf{S}/\tau$ first. With two candidates the probability of the positive is $1/(1+e^{-d})$, where $d$ is the difference between the logit of the positive and the other one.
+
+</Hint>
+
+<Solution>
+
+**(a)** There are $2N=256$ views. For each one, the other views are $255$ and one is the positive: the negatives are $2(N-1)=254$, and the denominator has $255=2N-1$ terms (the self-similarity is excluded). In a CLIP batch of $N=32768$ pairs the wrong pairs are $N^2-N=32768^2-32768=1{,}073{,}709{,}056$.
+
+**(b)** The logits are $\mathbf{S}/0.5=\begin{pmatrix}1.8 & 0.6\\ 1.0 & 1.2\end{pmatrix}$.
+
+*Rows.* Row 1: positive $1.8$ against $0.6$, $d=1.2$, $p=1/(1+e^{-1.2})=0.7685$, $\ell=-\ln 0.7685=0.2633$. Row 2: positive $1.2$ against $1.0$, $d=0.2$, $p=1/(1+e^{-0.2})=0.5498$, $\ell=0.5981$. Mean: $(0.2633+0.5981)/2=0.4307$.
+
+*Columns.* Column 1: positive $1.8$ against $1.0$, $d=0.8$, $p=0.6900$, $\ell=0.3711$. Column 2: positive $1.2$ against $0.6$, $d=0.6$, $p=0.6457$, $\ell=0.4375$. Mean: $(0.3711+0.4375)/2=0.4043$.
+
+*Symmetric.* $\mathcal{L}=(0.4307+0.4043)/2=0.4175$.
+
+**(c)** The rows are worse ($0.4307>0.4043$). The reason is row 2: image 2 tells its text (similarity $0.6$) from the other one ($0.5$) by only $0.1$ of similarity ($0.2$ in the logits, after dividing by $\tau$), so the probability is just 55%. In the columns every text has a wider margin: $0.4$ and $0.3$ of similarity ($0.8$ and $0.6$ in the logits). The two directions measure different problems, which is why CLIP averages them.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Stable InfoNCE, CLIP and NT-Xent" starter={starter} solution={solution} tests={tests}>
+
+Write three NumPy functions.
+
+**`info_nce(sims, pos, tau)`** returns the InfoNCE loss of a row of similarities `sims`, with the positive at index `pos` and temperature `tau`: $-\ln\frac{e^{s_{\text{pos}}/\tau}}{\sum_k e^{s_k/\tau}}$. It must stay finite even with `tau = 0.001`: compute it as $\ln\sum_k e^{z_k}-z_{\text{pos}}$ with $z_k=s_k/\tau$, subtracting the maximum before exponentiating (the trick of lesson 2.1).
+
+**`clip_loss(sim_matrix, tau)`** returns the symmetric loss of an $N\times N$ matrix (rows: images, columns: texts, true pairs on the diagonal): the mean of the loss of the rows and that of the columns, each a mean of `info_nce`.
+
+**`nt_xent(z, tau)`** receives $2N$ vectors (one per row), where the positive of row $i$ is row $(i+N) \bmod 2N$. Normalize the rows to length 1, compute the cosine similarities and, for every view, apply `info_nce` to its row **without the entry of the view itself**. Return the mean over the $2N$ views.
+
+Press *Run* to see the losses of the lesson's example row and *Check* to run the tests. Then experiment: compute `clip_loss` of a nearly diagonal matrix with `tau = 1` and with `tau = 0.05` and compare with the chance level $\ln N$.
+
+</CodeExercise>
+
+</ExerciseGroup>

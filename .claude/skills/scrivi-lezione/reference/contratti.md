@@ -109,11 +109,13 @@ Firme complete: piano `docs/superpowers/plans/2026-10-12-fondazione-mvp.md` §3.
 Grafici comuni (dal 14/10, tutti disegnati alla larghezza misurata della colonna: niente riquadri scorrevoli su telefono).
 **Usali invece di riscriverli nel laboratorio**:
 - `Heatmap` — matrice di celle colorate: `scheme` `'sequential'` (viridis) o `'diverging'` (blu < 0 < rosso), `domain`
-  fisso consigliato se la matrice cambia nel tempo, etichette di righe e colonne, valori nelle celle quando ci stanno,
+  fisso consigliato se la matrice cambia nel tempo, etichette di righe e colonne, valori nelle celle solo se il più lungo ci sta (`heatValuesFit`, dal 15/10; altrimenti nessuna cella li mostra),
   `selected` (riga/colonna evidenziata), `onSelect` (clic; dare la stessa scelta da tastiera con cursori o pulsanti),
   `scaleLabel` per la barra dei colori. Funzioni pure `heatColor`, `heatDomain`, `darkTextOn`.
 - `BarList` — barre orizzontali con etichetta e valore (probabilità, softmax, componenti di un vettore); valori negativi a
-  sinistra di una linea dello zero; `reference` (contorno tratteggiato), `highlight`, `domain` (per probabilità `[0, 1]`).
+  sinistra di una linea dello zero; `reference` (contorno tratteggiato), `highlight`, `domain` (per probabilità `[0, 1]`). Dal 15/10 la colonna dei valori è
+  larga quanto il valore più lungo e le etichette troppo lunghe finiscono con «…» (`barLayout`, `fitLabel`): restano
+  comunque da preferire etichette brevi.
 - `Histogram` — istogramma di campioni (`yMode` `'density'` confrontabile con una curva in `curves`), `yMax` fisso per
   non far saltare l'asse mentre arrivano campioni; funzione pura `binSamples`.
   Barre e `BarList` sono `--accent` come `lk-series-loss`: per una curva sopra le barre usare un altro colore (`lk-path`).
@@ -124,7 +126,8 @@ Grafici comuni (dal 14/10, tutti disegnati alla larghezza misurata della colonna
   (con `as`, `display`, `output`), oppure `renderTex(tex)` nelle funzioni di disegno più `useTex()` in cima al
   componente `Lab` e `suppressHydrationWarning` sull'elemento che riceve l'HTML (React in sviluppo confronta l'innerHTML). KaTeX (~250 KB) si carica così solo quando serve; il server lo usa sempre, quindi l'HTML statico ha
   già le formule. Niente formule calcolate a livello di modulo (`const F = renderTex(…)`): nel browser sarebbero vuote.
-- `Legend`: forme generiche `lk-swatch-line`, `lk-swatch-dashed`, `lk-swatch-band` da combinare con una classe di colore
+- `Legend`: forme generiche `lk-swatch-line`, `lk-swatch-dashed`, `lk-swatch-bar` (barre piene: `BarList`, grafici a barre),
+  `lk-swatch-hist` (barre di `Histogram`, opacità 0,55), `lk-swatch-band` (solo bande traslucide, opacità 0,3) da combinare con una classe di colore
   (`lk-series-loss`, `lk-bar-default` o una del laboratorio che imposta `color`).
 Manca ancora la retta tangente come componente: disegnarla come serie di `Plot2D`.
 

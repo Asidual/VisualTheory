@@ -28,6 +28,19 @@ export function heatColor(value: number, domain: readonly [number, number], sche
   return scheme === 'diverging' ? interpolateRdBu(1 - t) : interpolateViridis(t);
 }
 
+/** Advance (px) of one character of the cell numbers (10.5px monospace, `.lk-heat-value`). */
+export const HEAT_CHAR = 6.4;
+
+/**
+ * Whether the numbers of `values` (formatted with `digits`) fit in cells of side `cell` px: the longest one plus a
+ * small margin must fit inside the drawn square, otherwise neighbouring numbers overlap (`−0.0029` in a 37px cell).
+ */
+export function heatValuesFit(values: readonly (readonly number[])[], cell: number, digits = 2): boolean {
+  let longest = 0;
+  for (const row of values) for (const v of row) if (Number.isFinite(v)) longest = Math.max(longest, formatNumber(v, digits).length);
+  return cell >= 30 && longest * HEAT_CHAR + 2 <= cell - GAP;
+}
+
 /** True when dark text reads better than light text on this fill (colors are parsed with d3, never by regex). */
 export function darkTextOn(fill: string): boolean {
   return labColor(fill).l > 58;
@@ -45,7 +58,7 @@ interface Props {
   scheme?: HeatScheme;
   /** Fixed color domain (recommended when the map changes over time, so colors stay comparable). */
   domain?: readonly [number, number];
-  /** Print the number in each cell when it fits (default true). */
+  /** Print the number in each cell when the longest number fits in a cell (default true); otherwise no cell shows it. */
   showValues?: boolean;
   digits?: number;
   /** Outlines a row and/or a column. */
@@ -96,7 +109,7 @@ export default function Heatmap({
   const bottomBar = scaleLabel ? 40 : 0;
   const height = top + rows * cell + 4 + bottomBar;
   const svgW = Math.max(width, left + gridW + 4);
-  const printValues = showValues && cell >= 30;
+  const printValues = showValues && heatValuesFit(values, cell, digits);
 
   return (
     <div ref={ref} className="lk-heatmap-box">

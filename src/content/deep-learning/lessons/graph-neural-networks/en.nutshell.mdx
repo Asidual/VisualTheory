@@ -1,0 +1,7 @@
+Many things are neither tables nor images but **networks**: people linked by friendships, atoms linked by chemical bonds, cities linked by roads. Such a network is called a **graph**: points, the nodes, joined by lines. A graph neural network gives every node a vector of numbers with a simple rule: at every round **each node listens to its neighbors** and updates what it knows about itself by combining what it heard. This exchange is called **message passing**, and it works whatever the number of neighbors and however the nodes are numbered.
+
+<Example title="gossip in an apartment block">
+
+In an apartment block nobody has a loudspeaker: everyone talks only to the neighbors on the same landing. One day someone finds out that the elevator is broken. By evening only their neighbors know; the next day the neighbors of the neighbors know too; after a week almost the whole building does. Someone who lives far away hears about it later: after *k* days a person only knows the news born *k* landings away. Each person is a node, each chat a message, and each day a round: as many rounds, as many layers of the network.
+
+</Example>

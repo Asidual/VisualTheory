@@ -213,5 +213,19 @@ L'integrazione ha corretto una sola cosa: nella 7.7 un vettore scritto come un'u
 **Ricorrenze da sistemare nel kit** → [[Backlog tecnico]]
 - Campioni della legenda con `lk-swatch-band` (opacità 0,3) usati per barre piene: visti nei lotti D ed E.
 - `Heatmap` che stampa valori più larghi delle celle (4.6 e 7.8) e `BarList` con colonne di larghezza fissa che tagliano etichette e valori (5.3 e 7.7).
+## Lotto F, lezioni 9.1, 9.2, 9.3, 9.4 (15 ottobre, 23 segnalazioni)
+L'integrazione ha corretto: un errore di tipo in un test della 9.4; un import inutilizzato nella 9.1; il timeout dei test di addestramento della 9.2; due `Readout` nella stessa vista della 9.4 (il test comune ne vuole uno); il test comune «il laboratorio reagisce al primo cursore», che aspettava 30 s un `lab-status` assente; il test della mappa dell'area, che pretendeva almeno una lezione «in arrivo» (con 52/52 non ce ne sono più).
+
+**Matematica e contenuti** (tutte corrette dagli agenti)
+- 9.2: nel testo italiano righe e colonne di CLIP erano invertite rispetto alla formula, agli esercizi e all'inglese.
+- 9.2: un esempio guidato spiegava con la proprietà dell'argmax (vera cambiando τ a encoder fissi) l'accuratezza simile di un **nuovo addestramento** con τ = 1: ora è presentata come risultato empirico.
+- 9.2: margini confrontati in unità diverse (somiglianze e logit) in una soluzione; una frase poco chiara su τ.
+- 9.3: «si divide per λ₂⁶⁴ ≈ 9·10⁻⁴» invece di «si moltiplica» (l'energia di Dirichlet decresce); il socio 9 mal classificato attribuito a Wikipedia invece che a Zachary (1977).
+
+**Laboratori e interfaccia** (corrette dagli agenti)
+- 9.1: le tre immagini non allineate a 390 px (titoli su un numero diverso di righe → subgrid); l'anteprima senza riprova dopo un errore di rete; «w_i» con il trattino basso; PGD troppo veloce per seguirlo passo per passo.
+- 9.2: colori viridis fissi quasi invisibili nel tema notte (ora una tavolozza per tema); la «linea verde» al positivo coperta dai marcatori; i prompt di CLIP non rimettevano l'immagine di prova; legenda senza le forme dei marcatori; sottotitolo con le lettere a e p in maiuscolo.
+- 9.3: il badge contraddiceva il terzo esempio guidato (sorgente = nodo osservato senza self-loop); testi che citavano un pulsante «Passo» che si chiama «Un passo»; «nel piano a destra» per un grafico che sta sotto; prompt che citavano valori a k = 0 con il cursore che partiva da 1.
+- 9.4: con `prefers-reduced-motion` «Avvia» animava comunque l'addestramento; un esempio guidato prometteva circa 5 latenti morti (nel browser 2); «α^(i−1)» con l'accento circonflesso nel testo semplice; «pentagono tratteggiato» per raggi tratteggiati.
 
 Collegamenti: [[Metodo di sviluppo con agenti]] · [[Test e qualità]] · [[Lezioni apprese]]

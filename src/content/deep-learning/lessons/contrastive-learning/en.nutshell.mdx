@@ -1,0 +1,7 @@
+This lesson explains how a model can **learn without anyone handing it the answers**. Instead of labels written by a person it uses a trick: it takes the same example in two slightly different versions and learns that those two belong together, while everything else is something different. It is called **contrastive learning**: things that belong together move closer in the space of numbers, the others move apart. It is also how models like CLIP learn to connect a photo with the words that describe it.
+
+<Example title="photos printed twice">
+
+You have twenty photos, each printed twice: one in color and one in black and white. You shuffle the forty prints and have to put the pairs back together. To manage, you work out by yourself what stays the same (the subject, the shape) and what does not matter (the color). Nobody told you what is in the photos: the pair itself is the label. The model does the same, only the photos are millions and the "prints" are cropped, rotated or recolored versions of the same example.
+
+</Example>
