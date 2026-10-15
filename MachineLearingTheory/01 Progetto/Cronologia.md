@@ -87,5 +87,9 @@ tags: [progetto, cronologia]
   - corretti due avvisi di idratazione in sviluppo (`rnn`, `residual-connections`: numeri non arrotondati);
   - `PrecomputedFile` con `meta` tipizzato, dipendenze CodeMirror dichiarate, soglia dei chunk motivata.
   - Verifica: tipi 0 errori, 3906 unitari, 85 pagine, tutti superati al primo giro (3,7 minuti build inclusa; prima 14,7), 51/51 esercizi in Pyodide.
+- **Lotto D, prime 5 lezioni avanzate (44/52)**: 3.6 data augmentation ed early stopping, 4.5 storia delle architetture (numeri di torchvision), 4.6 cosa «vede» una CNN (salienza, occlusione, Grad-CAM sulla CNN della 4.4), 5.3 seq2seq e prima attenzione, 6.3 spazi latenti (PCA e t-SNE esatto nel browser).
+  - Workflow: 13 agenti, circa 102 minuti; 27 segnalazioni, tutte corrette dagli agenti (l'`enum` degli slug nello schema ha evitato segnalazioni perse).
+  - Lezione nuova: gli esempi guidati con t-SNE non possono promettere cifre esatte calcolate in Node, perché in Chromium cambiano → [[Revisioni e correzioni]].
+  - Verifica: tipi 0 errori, 4392 unitari, 95 pagine, 1668 end-to-end (uno spec corretto), 56/56 esercizi in Pyodide, console pulita in sviluppo.
 
 Collegamenti: [[Stato attuale]] · [[Roadmap]]

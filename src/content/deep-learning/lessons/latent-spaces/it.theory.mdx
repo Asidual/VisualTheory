@@ -1,0 +1,244 @@
+## Intuizione
+
+Che cosa c'è «dentro» una rete? Uno strato nascosto (lezione 1.3) prende i 784 pixel di una cifra e li trasforma in 256 numeri; un embedding (lezione 6.1) descrive una parola con 300 numeri; l'encoder di un VAE (lezione 8.1, più avanti nel corso) riassume un'immagine in 2 numeri. In ogni caso la rete ha inventato una nuova descrizione dell'oggetto, e l'insieme di tutte le descrizioni possibili è uno **spazio latente** (*latent space*): «latente» perché nessuno lo osserva, sono le coordinate che la rete impara. Se ha imparato bene, la posizione ha un senso: punti vicini sono oggetti simili.
+
+Il guaio è che nessuno riesce a guardare uno spazio a 256 dimensioni. Per capire che cosa ha imparato una rete, o per esplorare un insieme di dati, bisogna **ridurre le dimensioni** (*dimensionality reduction*): disegnare ogni punto con 2 o 3 coordinate perdendo il meno possibile. Qualcosa si perde sempre, come quando si appiattisce un globo su un foglio, e ogni metodo sceglie che cosa tenere. La **PCA** (*principal component analysis*, analisi delle componenti principali) tiene la varianza: proietta i dati sul piano in cui sono più sparpagliati. **t-SNE** (*t-distributed stochastic neighbor embedding*) tiene i vicinati: disegna una mappa in cui i punti che erano vicini restano vicini, e si cura poco di quello che è lontano. **UMAP** è un cugino più recente di t-SNE: lo descriviamo, ma il laboratorio non lo calcola.
+
+Perché ridurre le dimensioni è possibile? Secondo l'**ipotesi della varietà** (*manifold hypothesis*) i dati reali occupano una parte minuscola dello spazio in cui vivono. Un'immagine di 784 pixel scelti a caso è rumore; le cifre scritte a mano sono una famiglia di immagini che si descrive con poche «manopole» (inclinazione, spessore, forma). I punti stanno vicino a una superficie con poche dimensioni, la **varietà** (*manifold*), piegata nello spazio grande. L'esempio classico è il **foglio arrotolato** (*swiss roll*): punti in 3 dimensioni che sono in realtà un foglio a 2 dimensioni arrotolato su sé stesso. È un'ipotesi, non un teorema: funziona bene per immagini e testo, e in questa lezione vediamo anche dove va in crisi.
+
+Nell'anteprima in cima alla pagina il foglio arrotolato diventa una mappa 2D. All'iterazione 0 la mappa è quella della PCA, con i colori mescolati; muovi il cursore e guarda t-SNE srotolare il foglio. Il resto della lezione spiega che cosa fa ciascun metodo, che cosa garantisce e che cosa no.
+
+<Callout type="notation">
+
+- $N$ è il numero di punti, $d$ la dimensione dello spazio originale, $\mathbf{x}_i\in\mathbb{R}^d$ l'$i$-esimo punto. $\mathbf{X}\in\mathbb{R}^{N\times d}$ è la matrice con un punto per riga. In questa lezione i punti stanno sulle righe (nella lezione 1.3 gli esempi di un batch stavano sulle colonne).
+- $\bar{\mathbf{x}}$ è il punto medio e $\tilde{\mathbf{x}}_i=\mathbf{x}_i-\bar{\mathbf{x}}$ il punto **centrato** (*centered*); $\tilde{\mathbf{X}}$ è la matrice dei punti centrati. $\boldsymbol{\Sigma}$ è la **matrice di covarianza**.
+- $\lambda_k$ è il $k$-esimo autovalore di $\boldsymbol{\Sigma}$ e $\mathbf{v}_k$ il suo autovettore di lunghezza 1, come nella lezione 5.1: $\boldsymbol{\Sigma}\mathbf{v}_k=\lambda_k\mathbf{v}_k$. Gli autovalori sono ordinati, $\lambda_1\ge\lambda_2\ge\dots\ge\lambda_d$. $\mathbf{v}_k$ è la $k$-esima **componente principale** (*principal component*, PC$_k$).
+- $\mathbf{z}_i$ è la rappresentazione a poche dimensioni di $\mathbf{x}_i$, come nella lezione 8.1. In t-SNE i punti della mappa 2D sono $\mathbf{y}_i\in\mathbb{R}^2$.
+- $p_{j|i}$ e $p_{ij}$ sono le **affinità** (*affinities*) tra i punti nello spazio originale, $q_{ij}$ quelle nella mappa. $\sigma_i$ è la deviazione standard della gaussiana centrata su $\mathbf{x}_i$ e $\mathrm{Perp}$ la **perplessità** (*perplexity*).
+- $D_{\mathrm{KL}}(P\,\|\,Q)$ e $\ln$ sono quelli della lezione 0.5, in nat; $\mathcal{L}$ è la loss, $\eta$ il learning rate, $t$ l'indice dell'iterazione, in basso, come nella lezione 2.2.
+
+</Callout>
+
+## Formalizzazione
+
+### Che cos'è uno spazio latente
+
+Una rete trasforma un ingresso $\mathbf{x}\in\mathbb{R}^d$ in una rappresentazione interna: l'attivazione $\mathbf{a}^{(l)}$ di uno strato nascosto, l'embedding di una parola, il vettore $\mathbf{z}$ di un encoder. Scriviamo $\mathbf{z}=f(\mathbf{x})$, con $f$ appresa insieme al resto della rete. Lo **spazio latente** è lo spazio dei vettori $\mathbf{z}$.
+
+L'ipotesi della varietà si scrive così: esiste una funzione liscia $g$ che da pochi parametri $\mathbf{s}\in\mathbb{R}^m$ costruisce un punto dei dati, e i dati osservati sono $\mathbf{x}\approx g(\mathbf{s})$ con $m\ll d$. Il decoder del VAE (lezione 8.1) è proprio un $g$ appreso. Il foglio arrotolato del laboratorio ha $m=2$ e $d=3$:
+
+$$
+g(s, h) = \tfrac{1}{5}\,\big(s\cos s,\ h,\ s\sin s\big), \qquad s\in[1.5\pi,\ 3.5\pi],\quad h\in[0,\ 21]
+$$
+
+Il parametro $s$ è la posizione lungo il foglio (nel laboratorio è il colore, dal viola al giallo), $h$ è l'altezza. Ridurre le dimensioni per visualizzare vuol dire costruire, per ogni $\mathbf{x}_i$ con $i=1,\dots,N$, un punto $\mathbf{y}_i\in\mathbb{R}^2$. Servono due decisioni: che cosa preservare e come calcolarlo. La PCA e t-SNE rispondono in modo diverso.
+
+### PCA: la direzione di massima varianza
+
+La PCA cerca una proiezione **lineare** che mantenga la maggior varianza possibile. Si parte centrando i dati, perché la media non è informazione sulla forma della nuvola:
+
+$$
+\bar{\mathbf{x}}=\frac1N\sum_{i=1}^{N}\mathbf{x}_i, \qquad \tilde{\mathbf{x}}_i=\mathbf{x}_i-\bar{\mathbf{x}}, \qquad
+\boldsymbol{\Sigma}=\frac1N\sum_{i=1}^{N}\tilde{\mathbf{x}}_i\tilde{\mathbf{x}}_i^{\top}=\frac1N\,\tilde{\mathbf{X}}^{\top}\tilde{\mathbf{X}}
+$$
+
+La matrice $\boldsymbol{\Sigma}$ ($d\times d$, simmetrica) contiene le varianze delle coordinate sulla diagonale e le covarianze fuori diagonale. Usiamo la convenzione $1/N$; con $1/(N-1)$, che si trova in molte librerie, tutti gli autovalori si moltiplicano per $N/(N-1)$ e restano uguali le direzioni e la quota di varianza spiegata (l'esempio svolto lo verifica).
+
+Proiettare i dati su una direzione di lunghezza 1, $\mathbf{v}$ con $\|\mathbf{v}\|=1$, dà un numero per punto, $\tilde{\mathbf{x}}_i^{\top}\mathbf{v}$, e la varianza di questi numeri è
+
+$$
+\frac1N\sum_{i=1}^{N}\big(\tilde{\mathbf{x}}_i^{\top}\mathbf{v}\big)^2=\mathbf{v}^{\top}\boldsymbol{\Sigma}\,\mathbf{v}
+$$
+
+La prima componente principale è la direzione che rende massima questa quantità; la seconda è la direzione, perpendicolare alla prima, che rende massima la varianza rimasta, e così via. Il risultato (dimostrato nella derivazione) è che le componenti principali sono gli **autovettori** di $\boldsymbol{\Sigma}$ ordinati per autovalore decrescente, e che la varianza lungo $\mathbf{v}_k$ è proprio $\lambda_k$. Gli autovettori di una matrice simmetrica si possono scegliere perpendicolari tra loro, e gli autovalori di una matrice di covarianza sono reali e non negativi. Vale la scomposizione $\boldsymbol{\Sigma}=\sum_k\lambda_k\mathbf{v}_k\mathbf{v}_k^{\top}$. La varianza totale è la **traccia** (*trace*) di $\boldsymbol{\Sigma}$, cioè la somma degli autovalori: la quota di varianza spiegata (*explained variance ratio*) dalla componente $k$ è
+
+$$
+\frac{\lambda_k}{\lambda_1+\lambda_2+\dots+\lambda_d}=\frac{\lambda_k}{\operatorname{tr}\boldsymbol{\Sigma}}
+$$
+
+La mappa 2D della PCA mette ogni punto in $\mathbf{z}_i=\big(\mathbf{v}_1^{\top}\tilde{\mathbf{x}}_i,\ \mathbf{v}_2^{\top}\tilde{\mathbf{x}}_i\big)$: le sue due **coordinate** sono i punteggi (*scores*) sulle prime due componenti.
+
+### Un esempio svolto
+
+Quattro punti del piano: $(0,1)$, $(1,0)$, $(3,4)$, $(4,3)$. La media è $\bar{\mathbf{x}}=(2,2)$ e i punti centrati sono $(-2,-1)$, $(-1,-2)$, $(1,2)$, $(2,1)$. Le somme valgono $\sum\tilde{x}^2=4+1+1+4=10$, $\sum\tilde{y}^2=1+4+4+1=10$ e $\sum\tilde{x}\tilde{y}=2+2+2+2=8$, quindi con la convenzione $1/N$ ($N=4$)
+
+$$
+\boldsymbol{\Sigma}=\frac14\begin{pmatrix}10&8\\8&10\end{pmatrix}=\begin{pmatrix}2.5&2\\2&2.5\end{pmatrix}
+$$
+
+Gli autovalori sono le radici di $\det(\boldsymbol{\Sigma}-\lambda\mathbf{I})=(2.5-\lambda)^2-4=0$, cioè $\lambda_1=4.5$ e $\lambda_2=0.5$, con autovettori $\mathbf{v}_1=(1,1)/\sqrt2$ e $\mathbf{v}_2=(1,-1)/\sqrt2$: infatti $\boldsymbol{\Sigma}(1,1)^{\top}=(4.5,\,4.5)^{\top}=4.5\,(1,1)^{\top}$. La varianza totale è $\operatorname{tr}\boldsymbol{\Sigma}=5=4.5+0.5$ e la prima componente ne spiega $4.5/5=90\%$. I punteggi sulla PC1 sono $-3/\sqrt2,\ -3/\sqrt2,\ 3/\sqrt2,\ 3/\sqrt2$ (circa $\mp2.121$), con varianza $9/2=4.5=\lambda_1$; quelli sulla PC2 sono $\mp1/\sqrt2$, con varianza $1/2=\lambda_2$. Con la convenzione $1/(N-1)=1/3$ la matrice diventa $\tfrac13\begin{pmatrix}10&8\\8&10\end{pmatrix}$, gli autovalori $6$ e $\tfrac23$ (cioè $\tfrac43$ volte quelli di prima) e la quota di varianza spiegata resta $6/(6+\tfrac23)=90\%$.
+
+Nel laboratorio, scenario *Facile*, la nuvola 3D ha varianze esatte $9$, $2.25$ e $\sigma_3^2$ lungo i suoi assi: con $\sigma_3=0.3$ la varianza totale è $9+2.25+0.09=11.34$ e le prime due componenti spiegano $79.4\%$ e $19.8\%$, insieme il $99.2\%$.
+
+### PCA, ricostruzione e SVD
+
+La PCA si può leggere anche come una compressione. Con le prime $m$ componenti, ogni punto si ricostruisce come
+
+$$
+\hat{\mathbf{x}}_i=\bar{\mathbf{x}}+\sum_{k=1}^{m}\big(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i\big)\,\mathbf{v}_k
+$$
+
+e l'errore quadratico medio di ricostruzione è la somma degli autovalori scartati, $\sum_{k>m}\lambda_k$ (derivazione, passo 2). Tenere molta varianza e ricostruire bene sono la stessa cosa. Nell'esempio con $m=1$ l'errore è $\lambda_2=0.5$. È un encoder e un decoder, entrambi lineari: l'encoder $\mathbf{z}=\mathbf{V}_m^{\top}\tilde{\mathbf{x}}$ e il decoder $\hat{\mathbf{x}}=\bar{\mathbf{x}}+\mathbf{V}_m\mathbf{z}$, con $\mathbf{V}_m$ la matrice che ha per colonne $\mathbf{v}_1,\dots,\mathbf{v}_m$. Un autoencoder (lezione 8.1) con attivazioni lineari impara lo stesso sottospazio (le sue coordinate latenti sono quelle della PCA a meno di una trasformazione lineare invertibile); quelli con attivazioni non lineari possono seguire varietà curve, che la PCA non vede.
+
+Come si calcolano le componenti? Scomponendo $\tilde{\mathbf{X}}$ con la **SVD** (*singular value decomposition*) $\tilde{\mathbf{X}}=\mathbf{U}\mathbf{S}\mathbf{V}^{\top}$, dove $\mathbf{V}$ contiene i vettori $\mathbf{v}_k$ e $\mathbf{S}$ è diagonale con i valori singolari $s_k$: si ha $\lambda_k=s_k^2/N$ e i punteggi sono le colonne di $\mathbf{U}\mathbf{S}$. In alternativa si possono cercare gli autovettori con la **power iteration** (*power iteration*): si parte da un vettore $\mathbf{b}$ qualunque e si ripete $\mathbf{b}\leftarrow\boldsymbol{\Sigma}\mathbf{b}/\|\boldsymbol{\Sigma}\mathbf{b}\|$; $\mathbf{b}$ converge a $\mathbf{v}_1$. Per la seconda componente si **deflaziona** (*deflation*): si toglie a $\boldsymbol{\Sigma}$ la parte già trovata, $\boldsymbol{\Sigma}\leftarrow\boldsymbol{\Sigma}-\lambda_1\mathbf{v}_1\mathbf{v}_1^{\top}$, e si ripete. Il laboratorio fa così, anche per le cifre da 784 pixel, ma senza mai costruire la matrice $784\times784$: usa la matrice $N\times N$ dei prodotti scalari (derivazione, passo 3).
+
+<Callout type="mistake">
+
+**La PCA non cerca la struttura: cerca la varianza.** Le due cose coincidono quando la direzione più «larga» è anche quella che separa i gruppi o segue la forma dei dati, ma non sempre. Un foglio arrotolato ha varianza grande in tutte le direzioni del piano in cui è arrotolato: la PCA lo proietta su un piano e gli strati si sovrappongono, anche se un cammino lungo il foglio è semplicissimo. Inoltre la PCA dipende dalle unità di misura: se una caratteristica è in metri e un'altra in millimetri, la seconda domina solo perché i suoi numeri sono grandi. Per questo di solito si **standardizza** ogni caratteristica (media 0 e deviazione standard 1) prima di applicarla (le cifre del laboratorio hanno tutti i pixel nella stessa scala e non servono).
+
+</Callout>
+
+### t-SNE: tenere vicini i vicini
+
+t-SNE rinuncia alle coordinate e conserva i **vicinati**. In due passi: prima trasforma le distanze nello spazio originale in probabilità di essere vicini, poi cerca una mappa 2D in cui le probabilità siano le stesse.
+
+Nello spazio originale, la probabilità che $\mathbf{x}_j$ sia un vicino di $\mathbf{x}_i$ è una gaussiana della distanza, normalizzata sui punti diversi da $i$:
+
+$$
+p_{j|i}=\frac{\exp\!\big(-\|\mathbf{x}_i-\mathbf{x}_j\|^2/2\sigma_i^2\big)}{\sum_{k\ne i}\exp\!\big(-\|\mathbf{x}_i-\mathbf{x}_k\|^2/2\sigma_i^2\big)}, \qquad p_{i|i}=0
+$$
+
+La larghezza $\sigma_i$ è diversa per ogni punto: dove i punti sono fitti serve una gaussiana stretta, dove sono radi una larga. Si sceglie con una ricerca binaria (*binary search*) in modo che la **perplessità** della distribuzione $P_i=(p_{j|i})_j$ abbia un valore scelto da chi usa il metodo:
+
+$$
+\mathrm{Perp}(P_i)=2^{H(P_i)}, \qquad H(P_i)=-\sum_{j}p_{j|i}\log_2 p_{j|i}
+$$
+
+La perplessità è il **numero effettivo di vicini**: se $P_i$ è uniforme su $k$ punti vale $H=\log_2k$ e $\mathrm{Perp}=k$; più la distribuzione si concentra su pochi punti, più la perplessità scende verso 1. Valori tipici sono tra 5 e 50. Un esempio: un punto con tre vicini a distanze al quadrato $1$, $4$ e $9$ e $2\sigma_i^2=4$ ha pesi $e^{-1/4}=0.779$, $e^{-1}=0.368$, $e^{-9/4}=0.105$, somma $1.252$, quindi $p_{j|i}=0.622,\ 0.294,\ 0.084$; l'entropia è $H=1.246$ bit e la perplessità $2^{1.246}=2.37$: è come se il punto avesse circa 2.4 vicini «veri».
+
+Le due direzioni non coincidono ($p_{j|i}\ne p_{i|j}$), quindi si simmetrizza:
+
+$$
+p_{ij}=\frac{p_{j|i}+p_{i|j}}{2N}, \qquad \sum_{i\ne j}p_{ij}=1
+$$
+
+Con la divisione per $2N$ ogni punto ha $\sum_jp_{ij}\ge1/(2N)$, cioè ha sempre un po' di massa anche se è un valore anomalo. Nella mappa 2D le probabilità si definiscono con una **t di Student con un grado di libertà** (*Student's t*), invece della gaussiana:
+
+$$
+q_{ij}=\frac{\big(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2\big)^{-1}}{\sum_{k\ne l}\big(1+\|\mathbf{y}_k-\mathbf{y}_l\|^2\big)^{-1}}, \qquad q_{ii}=0
+$$
+
+La mappa $\mathbf{y}_1,\dots,\mathbf{y}_N$ si cerca minimizzando la divergenza KL (lezione 0.5) tra le due distribuzioni, con la discesa del gradiente (lezione 2.2):
+
+$$
+\mathcal{L}=D_{\mathrm{KL}}(P\,\|\,Q)=\sum_{i\ne j}p_{ij}\ln\frac{p_{ij}}{q_{ij}},\qquad
+\frac{\partial\mathcal{L}}{\partial\mathbf{y}_i}=4\sum_{j\ne i}\big(p_{ij}-q_{ij}\big)\big(\mathbf{y}_i-\mathbf{y}_j\big)\big(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2\big)^{-1}
+$$
+
+Il gradiente (dimostrato nella derivazione, passo 5) ha una lettura fisica: una coppia con $p_{ij}>q_{ij}$ (vicini nei dati ma lontani nella mappa) si **attrae**, una con $q_{ij}>p_{ij}$ si **respinge**. La mappa si ottiene con la discesa del gradiente con momento (lezione 2.5), iterazione dopo iterazione ($t=1,2,\dots$), a partire da una mappa molto piccola, con $\eta=200$ e un guadagno adattivo per ogni coordinata; il laboratorio fa 500 iterazioni. Due accorgimenti: nelle prime iterazioni (100 nel laboratorio, 250 nelle librerie più usate, come scikit-learn) si moltiplicano tutti i $p_{ij}$ per 12, la **esagerazione iniziale** (*early exaggeration*), che stringe ogni ammasso in un punto e lascia a ogni ammasso spazio per muoversi; e la mappa iniziale è quella della PCA, ridotta a deviazione standard $10^{-4}$ (come in scikit-learn), così il risultato non dipende dal caso: con una partenza casuale due esecuzioni danno mappe diverse. Il costo di una iterazione è proporzionale a $N^2$ (si guardano tutte le coppie): il laboratorio usa l'algoritmo esatto fino a 600 punti, le implementazioni vere usano approssimazioni (Barnes-Hut) per decine di migliaia di punti.
+
+La divergenza KL non è simmetrica (lezione 0.5), e qui questo conta. Se due punti sono vicini nei dati ($p_{ij}$ grande) ma lontani nella mappa ($q_{ij}$ piccolo) il termine $p_{ij}\ln(p_{ij}/q_{ij})$ cresce senza limite quando $q_{ij}\to0$: la perdita punisce molto. Se invece due punti sono lontani nei dati ($p_{ij}$ piccolo) ma vicini nella mappa, il termine tende a zero quando $p_{ij}\to0$: la perdita li perdona. Il risultato è che t-SNE conserva bene la struttura **locale** e quasi niente di quella globale.
+
+### Il problema dell'affollamento e la t di Student
+
+Il metodo originale, **SNE** (*stochastic neighbor embedding*, Hinton e Roweis, 2002), usava una gaussiana anche nella mappa; t-SNE (van der Maaten e Hinton, 2008) la sostituisce con una t e simmetrizza le probabilità. Perché la t? In molte dimensioni c'è tanto spazio «a distanza media»: la quantità di spazio a distanza $r$ da un punto cresce come $r^{d-1}$ in $d$ dimensioni, e un punto può avere moltissimi vicini moderatamente lontani. In 2D quello spazio è molto meno, e se si usasse la gaussiana questi punti dovrebbero stare a distanza media dove non c'è posto per tutti: finirebbero schiacciati addosso al centro. È il **problema dell'affollamento** (*crowding problem*). La t di Student ha **code pesanti**: la similarità scende come $r^{-2}$ invece che come $e^{-r^2/2}$, quindi un punto a distanza media nei dati può stare *più lontano* nella mappa senza pagare molto. Un confronto: andando da $r=1$ a $r=4$ la similarità si moltiplica per $0.118$ con la t ($0.5\to0.0588$) e per $0.00055$ con la gaussiana ($0.607\to0.000335$). Le conseguenze sono i *vuoti* che si vedono tra gli ammassi di una mappa t-SNE, e la loro dimensione non va letta come una misura (vedi più avanti).
+
+### UMAP, in breve
+
+**UMAP** (*uniform manifold approximation and projection*, McInnes, Healy e Melville, 2018) fa un lavoro simile con un'altra costruzione. Nello spazio originale costruisce un **grafo di vicinato fuzzy**: per ogni punto prende i $k$ vicini più prossimi e dà ad ogni arco un peso $w_{j|i}=\exp\!\big(-(d_{ij}-\rho_i)/\sigma_i\big)$, dove $\rho_i$ è la distanza dal vicino più vicino (così ogni punto è collegato con peso 1 ad almeno un vicino) e $\sigma_i$ si regola in modo che $\sum_jw_{j|i}=\log_2k$. I pesi delle due direzioni si combinano come probabilità, $w_{ij}=w_{j|i}+w_{i|j}-w_{j|i}\,w_{i|j}$. Nella mappa 2D si usa una similarità $\big(1+a\|\mathbf{y}_i-\mathbf{y}_j\|^{2b}\big)^{-1}$, con $a$ e $b$ scelti dal parametro `min_dist`, simile alla t di Student. La funzione obiettivo è l'**entropia incrociata** (*cross-entropy*) tra i pesi del grafo e quelli della mappa, calcolata arco per arco sia per la presenza che per l'assenza dell'arco; si ottimizza con una discesa del gradiente stocastica su un campione di coppie.
+
+In pratica UMAP è spesso molto più veloce di t-SNE sui dati grandi. Si dice spesso anche che conservi meglio la struttura globale: è un'affermazione da maneggiare con cautela, perché uno studio successivo (Kobak e Linderman, 2021) ha mostrato che gran parte della differenza dipende dall'inizializzazione, e che t-SNE inizializzato con la PCA se la cava in modo simile. Per UMAP valgono comunque le stesse avvertenze di t-SNE sulla lettura delle mappe. **Il laboratorio non calcola UMAP.**
+
+### Aritmetica e interpolazione nello spazio latente
+
+In uno spazio latente liscio si possono fare conti: la somma e la differenza di vettori, come nell'aritmetica delle analogie della lezione 6.1, e l'interpolazione $(1-\alpha)\,\mathbf{z}_a+\alpha\,\mathbf{z}_b$ tra due punti, da decodificare, come nella lezione 8.1. Hanno senso solo dove lo spazio è «pieno» intorno ai punti usati: un autoencoder semplice lascia dei buchi, il VAE li riempie. Una mappa 2D non è lo spazio latente: la PCA è una trasformazione lineare e conserva le somme, ma t-SNE no, quindi i conti si fanno sempre nello spazio originale e la mappa serve solo a guardare.
+
+## Derivazione
+
+Dimostriamo cinque fatti: la prima componente principale è un autovettore; tenere varianza equivale a ricostruire bene; le componenti si calcolano senza costruire la matrice $d\times d$; la power iteration converge; il gradiente di t-SNE è quello scritto sopra.
+
+### Passo 1: la varianza massima è un autovalore
+
+Poiché $\boldsymbol{\Sigma}$ è simmetrica ha $d$ autovettori $\mathbf{v}_1,\dots,\mathbf{v}_d$ perpendicolari tra loro e di lunghezza 1 (teorema spettrale), con autovalori $\lambda_1\ge\dots\ge\lambda_d\ge0$. Sono non negativi perché $\mathbf{v}_k^{\top}\boldsymbol{\Sigma}\mathbf{v}_k=\frac1N\sum_i(\tilde{\mathbf{x}}_i^{\top}\mathbf{v}_k)^2\ge0$ e quel numero è $\lambda_k$ ($\boldsymbol{\Sigma}\mathbf{v}_k=\lambda_k\mathbf{v}_k$ e $\|\mathbf{v}_k\|=1$). Una direzione qualunque $\mathbf{v}$ di lunghezza 1 si scrive come combinazione degli autovettori, $\mathbf{v}=\sum_kc_k\mathbf{v}_k$ con $c_k=\mathbf{v}_k^{\top}\mathbf{v}$ e $\sum_kc_k^2=\|\mathbf{v}\|^2=1$. Allora $\boldsymbol{\Sigma}\mathbf{v}=\sum_kc_k\lambda_k\mathbf{v}_k$ e, per la perpendicolarità,
+
+$$
+\mathbf{v}^{\top}\boldsymbol{\Sigma}\,\mathbf{v}=\sum_{k=1}^{d}\lambda_k\,c_k^2\;\le\;\lambda_1\sum_{k=1}^{d}c_k^2=\lambda_1
+$$
+
+con uguaglianza se e solo se tutto il peso $c_k^2$ sta sugli autovettori di autovalore $\lambda_1$. Quindi il massimo della varianza è $\lambda_1$, raggiunto da $\mathbf{v}_1$. Per la seconda componente si impone che $\mathbf{v}$ sia perpendicolare a $\mathbf{v}_1$, cioè $c_1=0$: la somma parte da $k=2$ e il massimo è $\lambda_2$, raggiunto da $\mathbf{v}_2$. In generale, perpendicolare a $\mathbf{v}_1,\dots,\mathbf{v}_{k-1}$ dà il massimo $\lambda_k$ in $\mathbf{v}_k$. Se due autovalori sono uguali ($\lambda_2=\lambda_3$) ogni direzione nel loro piano è ugualmente buona e la PCA ne sceglie una a caso: è il caso $\sigma_3=1.5$ del laboratorio.
+
+### Passo 2: tenere varianza è perdere meno nella ricostruzione
+
+Prendiamo $m$ direzioni $\mathbf{v}_1,\dots,\mathbf{v}_m$ perpendicolari e di lunghezza 1 (non per forza le componenti principali). La parte di $\tilde{\mathbf{x}}_i$ nel loro sottospazio è $\sum_k(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i)\mathbf{v}_k$, di lunghezza al quadrato $\sum_k(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i)^2$, e per il teorema di Pitagora la lunghezza al quadrato del residuo è $\|\tilde{\mathbf{x}}_i\|^2-\sum_k(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i)^2$. Facendo la media su $i$:
+
+$$
+\frac1N\sum_{i=1}^{N}\big\|\tilde{\mathbf{x}}_i-\hat{\tilde{\mathbf{x}}}_i\big\|^2=\underbrace{\operatorname{tr}\boldsymbol{\Sigma}}_{\text{varianza totale}}-\sum_{k=1}^{m}\underbrace{\mathbf{v}_k^{\top}\boldsymbol{\Sigma}\mathbf{v}_k}_{\text{varianza tenuta}}
+$$
+
+dove abbiamo usato $\frac1N\sum_i\|\tilde{\mathbf{x}}_i\|^2=\operatorname{tr}\boldsymbol{\Sigma}$. La varianza totale non dipende dalle direzioni scelte: minimizzare l'errore è la stessa cosa che massimizzare la varianza tenuta, e per il passo 1 il minimo si ha con le prime $m$ componenti principali ed è $\operatorname{tr}\boldsymbol{\Sigma}-\sum_{k\le m}\lambda_k=\sum_{k>m}\lambda_k$. Controllo con l'esempio svolto ($m=1$, $\mathbf{v}_1=(1,1)/\sqrt2$): i punteggi sulla PC2 sono $\mp1/\sqrt2$, i residui hanno lunghezza al quadrato $1/2$ e la media è $0.5=\lambda_2$.
+
+### Passo 3: la SVD e la matrice dei prodotti scalari
+
+Se $\tilde{\mathbf{X}}=\mathbf{U}\mathbf{S}\mathbf{V}^{\top}$ (con $\mathbf{U}$ e $\mathbf{V}$ a colonne perpendicolari e di lunghezza 1), allora
+
+$$
+\boldsymbol{\Sigma}=\frac1N\tilde{\mathbf{X}}^{\top}\tilde{\mathbf{X}}=\frac1N\mathbf{V}\mathbf{S}^2\mathbf{V}^{\top},\qquad
+\mathbf{G}=\tilde{\mathbf{X}}\tilde{\mathbf{X}}^{\top}=\mathbf{U}\mathbf{S}^2\mathbf{U}^{\top}
+$$
+
+Perciò gli autovettori di $\boldsymbol{\Sigma}$ sono le colonne di $\mathbf{V}$ con $\lambda_k=s_k^2/N$, e la matrice $\mathbf{G}$ ($N\times N$, con elementi $G_{ij}=\tilde{\mathbf{x}}_i^{\top}\tilde{\mathbf{x}}_j$, la **matrice di Gram**) ha gli stessi autovalori non nulli moltiplicati per $N$: $\mu_k=s_k^2=N\lambda_k$, con autovettori $\mathbf{u}_k$. I punteggi sono $\tilde{\mathbf{X}}\mathbf{v}_k=s_k\mathbf{u}_k=\sqrt{\mu_k}\,\mathbf{u}_k$. Quando $d>N$, come per le cifre ($d=784$ pixel e $N=600$ punti), conviene lavorare con $\mathbf{G}$, che è $600\times600$: ogni moltiplicazione costa $N^2=360\,000$ operazioni invece di $d^2=614\,656$ e non serve nemmeno costruire $\boldsymbol{\Sigma}$. Nell'esempio svolto $N=4$: $\mathbf{G}$ ha autovalori $18$ e $2$, cioè $4\cdot4.5$ e $4\cdot0.5$ (gli altri due sono zero), e il punteggio della PC1 ha lunghezza al quadrato $4\cdot(3/\sqrt2)^2=18=\mu_1$. Il passaggio $\mathbf{G}=\tilde{\mathbf{X}}\tilde{\mathbf{X}}^{\top}$ serve in ogni caso al resto: da $\mathbf{G}$ si ottengono anche tutte le distanze al quadrato, $\|\mathbf{x}_i-\mathbf{x}_j\|^2=G_{ii}+G_{jj}-2G_{ij}$, che sono il solo ingresso di t-SNE.
+
+### Passo 4: la power iteration converge
+
+Se $\mathbf{b}_0=\sum_kc_k\mathbf{v}_k$ con $c_1\ne0$, dopo $t$ moltiplicazioni per $\boldsymbol{\Sigma}$ si ha $\boldsymbol{\Sigma}^t\mathbf{b}_0=\sum_kc_k\lambda_k^t\mathbf{v}_k=c_1\lambda_1^t\Big(\mathbf{v}_1+\sum_{k\ge2}\tfrac{c_k}{c_1}\big(\tfrac{\lambda_k}{\lambda_1}\big)^t\mathbf{v}_k\Big)$. Se $\lambda_1>\lambda_2$ i termini tra parentesi, tranne il primo, tendono a zero come $(\lambda_2/\lambda_1)^t$: dopo la normalizzazione $\mathbf{b}_t$ tende a $\pm\mathbf{v}_1$, e la stima $\mathbf{b}_t^{\top}\boldsymbol{\Sigma}\mathbf{b}_t$ a $\lambda_1$ ancora più in fretta (come il quadrato di quel rapporto). La convergenza è lenta quando i primi due autovalori sono vicini. Con l'esempio svolto, $\lambda_2/\lambda_1=1/9$ e partendo da $\mathbf{b}_0=(1,0)$ l'angolo da $\mathbf{v}_1$ è $6.34^\circ$ dopo un passo, $0.71^\circ$ dopo due, $0.079^\circ$ dopo tre: ogni passo lo divide per circa 9. Se $c_1=0$ la power iteration non parte (resta nel complemento): per questo il laboratorio parte da un vettore casuale e non dal vettore di tutti uno, che per dati centrati è proprio perpendicolare a ogni autovettore con autovalore non nullo della matrice $\mathbf{G}$ (le righe di $\mathbf{G}$ sommano a zero).
+
+### Passo 5: il gradiente di t-SNE
+
+Poniamo $w_{ij}=\big(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2\big)^{-1}$ e $Z=\sum_{k\ne l}w_{kl}$, così che $q_{ij}=w_{ij}/Z$. Poiché $\sum_{k\ne l}p_{kl}=1$,
+
+$$
+\mathcal{L}=\sum_{k\ne l}p_{kl}\ln p_{kl}-\sum_{k\ne l}p_{kl}\ln\frac{w_{kl}}{Z}=\underbrace{\sum_{k\ne l}p_{kl}\ln p_{kl}}_{\text{non dipende da }\mathbf{y}}-\sum_{k\ne l}p_{kl}\ln w_{kl}+\ln Z
+$$
+
+Sia $\delta_{kl}=\|\mathbf{y}_k-\mathbf{y}_l\|^2$, con $\partial\delta_{il}/\partial\mathbf{y}_i=2(\mathbf{y}_i-\mathbf{y}_l)$. Poiché $\ln w=-\ln(1+\delta)$ si ha $\partial\ln w_{kl}/\partial\delta_{kl}=-w_{kl}$ e $\partial w_{kl}/\partial\delta_{kl}=-w_{kl}^2$. Il punto $\mathbf{y}_i$ compare nelle coppie $(i,l)$ e $(l,i)$, che sono uguali, e quindi
+
+$$
+\frac{\partial}{\partial\mathbf{y}_i}\Big(-\sum_{k\ne l}p_{kl}\ln w_{kl}\Big)=-2\sum_{l\ne i}p_{il}\,(-w_{il})\,2(\mathbf{y}_i-\mathbf{y}_l)=4\sum_{l\ne i}p_{il}\,w_{il}\,(\mathbf{y}_i-\mathbf{y}_l)
+$$
+
+$$
+\frac{\partial\ln Z}{\partial\mathbf{y}_i}=\frac1Z\cdot2\sum_{l\ne i}\big(-w_{il}^2\big)\,2(\mathbf{y}_i-\mathbf{y}_l)=-4\sum_{l\ne i}\frac{w_{il}}{Z}\,w_{il}\,(\mathbf{y}_i-\mathbf{y}_l)=-4\sum_{l\ne i}q_{il}\,w_{il}\,(\mathbf{y}_i-\mathbf{y}_l)
+$$
+
+Sommando i due contributi si ottiene
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{y}_i}=4\sum_{l\ne i}\big(p_{il}-q_{il}\big)\,w_{il}\,\big(\mathbf{y}_i-\mathbf{y}_l\big)
+$$
+
+che è la formula scritta sopra. Il passo $-\eta\,\partial\mathcal{L}/\partial\mathbf{y}_i$ sposta $\mathbf{y}_i$ verso $\mathbf{y}_l$ se $p_{il}>q_{il}$ e lontano da $\mathbf{y}_l$ se $q_{il}>p_{il}$, con una forza smorzata dal fattore $w_{il}$ che diminuisce con la distanza. Controllo numerico: il laboratorio calcola la KL in ogni iterazione con $\mathcal{L}=\sum p\ln p-\sum p\ln w+\ln Z$ e il test dell'unità la confronta con il calcolo diretto di $\sum p_{ij}\ln(p_{ij}/q_{ij})$ sulla mappa; l'accordo è entro $10^{-4}$.
+
+## Come leggere queste mappe
+
+Una mappa t-SNE o UMAP è un disegno, non una misura. L'articolo *How to Use t-SNE Effectively* (Wattenberg, Viégas e Johnson, 2016) raccoglie le trappole in una serie di esperimenti che nel laboratorio si possono ripetere.
+
+### Gli iperparametri cambiano il disegno
+
+La perplessità decide quanto è grande il vicinato che conta. Con valori molto piccoli ($\mathrm{Perp}=5$) gli ammassi si spezzano in filamenti e frammenti anche quando i dati sono semplici gaussiane, e il rumore sembra struttura; con valori molto grandi (100, vicino al massimo $N/3$ ammesso dal laboratorio) i vicinati locali si perdono: con tre ammassi da 100 punti, la quota dei 10 vicini veri conservati nella mappa è circa due terzi con perplessità 30 e circa la metà (53%) con perplessità 100. Non esiste un valore giusto: conviene provarne più d'uno e fidarsi solo di quello che resta uguale.
+
+### Le dimensioni e le distanze tra ammassi non si leggono
+
+t-SNE adatta la larghezza della gaussiana alla densità locale, quindi gli ammassi densi e quelli radi finiscono grandi uguale. Nel laboratorio, scenario *Difficile*, i tre ammassi hanno deviazioni standard $0.3$, $1.2$ e $0.6$ (il largo è 4 volte lo stretto), ma nella mappa con perplessità 30 il rapporto dei raggi è circa 1. Anche le distanze tra ammassi ben separati non hanno informazione: nei dati la distanza tra B e C è 2.4 volte quella tra A e B (12.4 contro 5.1), ma nella mappa il rapporto vale tra 0.5 e 1 con perplessità 5, circa 1 con perplessità 30 e circa 5 con perplessità 100 (le cifre esatte cambiano un poco da un browser all'altro, perché t-SNE amplifica le differenze numeriche più piccole). Due punti vicini nella mappa sono probabilmente vicini nei dati; due ammassi lontani nella mappa non sono necessariamente lontani nei dati. Gli assi non hanno significato.
+
+<Callout type="mistake">
+
+**Non misurare niente su una mappa t-SNE.** Le dimensioni degli ammassi, le distanze tra ammassi e gli assi non hanno significato: dipendono dalla perplessità, dalla partenza e dall'esagerazione. Quello che si può dire è locale: «questi punti sono probabilmente vicini nei dati». Per controllarlo si usa una misura, come la quota dei vicini veri conservati nella mappa (nel laboratorio, NN): la PCA conserva il 16% dei 10 vicini veri delle 600 cifre, t-SNE circa la metà.
+
+</Callout>
+
+### Quando la PCA e quando t-SNE
+
+La PCA è deterministica, veloce, fa capire *quali* direzioni hanno più varianza e la mappa si può leggere (le distanze lungo le componenti sono distanze vere dei dati proiettati). Non vede varietà curve: sul foglio arrotolato del laboratorio la PCA conserva il 56% dei vicini veri e t-SNE oltre l'80%; con rumore 0.6, che ispessisce il foglio fino a far toccare gli strati, t-SNE scende a circa due terzi e la PCA al 36%. Sulle 600 cifre di MNIST (LeCun, Cortes e Burges; sono le prime 600 del test set, con i pixel a 16 livelli di grigio) le prime due componenti spiegano solo il 18.3% della varianza e tra i 10 punti più vicini nella mappa PCA il 36% ha la stessa cifra; con t-SNE sono circa due terzi. t-SNE è bravo a mostrare i vicinati, ma costa molto di più, non ha una trasformazione da applicare a punti nuovi e non conserva le distanze. In pratica si guardano entrambe: la PCA per la struttura globale lineare, t-SNE o UMAP per i vicinati.
+
+Per approfondire le rappresentazioni apprese in generale, vedi la rassegna di Bengio, Courville e Vincent (2013), *Representation Learning: A Review and New Perspectives*. La PCA risale a Pearson (1901) e Hotelling (1933).
+
+## Riepilogo
+
+- Uno **spazio latente** è lo spazio delle rappresentazioni interne di una rete (strati nascosti, embedding, encoder). Per guardarlo si riducono le dimensioni a 2 o 3.
+- L'**ipotesi della varietà** dice che i dati stanno vicino a una superficie con poche dimensioni piegata nello spazio grande; è un'ipotesi, non un teorema.
+- La **PCA** proietta sulle direzioni di massima varianza, che sono gli autovettori della matrice di covarianza (convenzione $1/N$); la quota di varianza spiegata è $\lambda_k/\operatorname{tr}\boldsymbol{\Sigma}$. Tenere varianza equivale a minimizzare l'errore di ricostruzione, e l'errore è la somma degli autovalori scartati.
+- La PCA si calcola con la SVD o con la power iteration con deflazione; per $d>N$ si lavora con la matrice di Gram $N\times N$. È lineare e non vede varietà curve.
+- **t-SNE** conserva i vicinati: probabilità gaussiane $p_{j|i}$ con $\sigma_i$ scelto per avere la perplessità voluta ($2^H$), simmetrizzate in $p_{ij}$; nella mappa una t di Student ($q_{ij}$); si minimizza $D_{\mathrm{KL}}(P\,\|\,Q)$ con $\partial\mathcal{L}/\partial\mathbf{y}_i=4\sum_j(p_{ij}-q_{ij})(\mathbf{y}_i-\mathbf{y}_j)(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2)^{-1}$.
+- Le code pesanti della t risolvono il problema dell'affollamento; l'asimmetria della KL fa conservare il locale e non il globale.
+- **UMAP** costruisce un grafo di vicinato fuzzy e minimizza un'entropia incrociata; è spesso più veloce, e che conservi meglio la struttura globale è un'affermazione discussa. Il laboratorio non lo calcola.
+- In una mappa t-SNE le dimensioni degli ammassi, le distanze tra ammassi e gli assi non si leggono (Wattenberg e altri, 2016); si controllano con una misura come la quota dei vicini conservati. L'aritmetica dei vettori e l'interpolazione (lezioni 6.1 e 8.1) si fanno nello spazio latente, non sulla mappa.

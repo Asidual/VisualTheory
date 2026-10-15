@@ -1,0 +1,325 @@
+import starter from './code/arch.starter.py?raw';
+import solution from './code/arch.solution.py?raw';
+import tests from './code/arch.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="VGG stacks three $3\times 3$ convolutions where another network would use a single $7\times 7$ convolution, with $C$ channels in and out. Why?"
+  options={[
+    {
+      text: "They see the same part of the image ($7\\times 7$ pixels) with fewer weights ($27C^2$ against $49C^2$) and with three nonlinearities instead of one.",
+      correct: true,
+      explanation: "Right: without stride every $3\\times 3$ layer adds $2$ to the receptive field, so $1+3\\cdot 2 = 7$. The weights are $3\\cdot 9C^2 = 27C^2$ against $49C^2$, about $55\\%$; on top of that the three ReLUs allow richer functions."
+    },
+    {
+      text: "They see $9\\times 9$ pixels, the sum of the sides of the three kernels, so they see more than a $7\\times 7$.",
+      explanation: "No: the receptive field is not the sum of the kernels. Neighboring windows overlap and every layer adds only $k-1 = 2$ pixels: $r = 1 + 3\\cdot 2 = 7$."
+    },
+    {
+      text: "They have the same number of weights but are faster to compute on GPUs.",
+      explanation: "No: the weights are different ($27C^2$ against $49C^2$). As for time, three layers in sequence are not necessarily faster than a single one: the advantage claimed is in the weights and in the capacity, not in speed."
+    },
+    {
+      text: "Because a $7\\times 7$ convolution cannot be trained with gradient descent.",
+      explanation: "No: a $7\\times 7$ convolution is differentiable like any other and trains normally. AlexNet used $11\\times 11$ kernels."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="A ResNet-50 bottleneck block has the shape $256 \to 64 \to 64 \to 256$ ($1\times 1$, $3\times 3$, $1\times 1$ convolutions) plus a shortcut that adds the input. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The first $1\\times 1$ reduces the channels from 256 to 64, so the $3\\times 3$ works on few channels and costs less.",
+      correct: true,
+      explanation: "Right: the cost of a $3\\times 3$ grows with the square of the channels. With 64 channels it costs $9\\cdot 64^2 = 36864$ weights instead of $9\\cdot 256^2 = 589824$."
+    },
+    {
+      text: "The block has $69632$ weights (no biases), against $1179648$ for two $3\\times 3$ convolutions at 256 channels.",
+      correct: true,
+      explanation: "Right: $256\\cdot 64 + 9\\cdot 64^2 + 64\\cdot 256 = 16384 + 36864 + 16384 = 69632$, about $16.9$ times fewer than $2\\cdot 9\\cdot 256^2$."
+    },
+    {
+      text: "The last $1\\times 1$ must bring the channels back to 256 because the shortcut adds the input (256 channels) to the output of the branch.",
+      correct: true,
+      explanation: "Right: an element-wise sum (lesson 3.5) requires the two terms to have the same shape. If the channels changed, a projection on the shortcut would be needed."
+    },
+    {
+      text: "$1\\times 1$ convolutions are useless, because they look at a single pixel.",
+      explanation: "No: they look at a single pixel in space, but combine all the channels at that point: they are a dense layer applied at every position. They change the number of channels, which is exactly their job in the bottleneck."
+    },
+    {
+      text: "The saving compared with two $3\\times 3$ becomes smaller when the channels $C$ increase, with $C_b = C/4$.",
+      explanation: "No: with $C_b = C/4$ the ratio is $18C^2 / (1.0625\\,C^2) \\approx 16.9$, the same for every $C$: $C$ cancels because both counts grow with $C^2$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A depthwise separable convolution with $k=3$ costs $1/C_{\text{out}} + 1/9$ of the weights of a normal convolution. How much can it save at most, as $C_{\text{out}}$ grows?"
+  options={[
+    {
+      text: "Less than $9$ times: the saving tends to $9$ but never reaches it, because $1/C_{\\text{out}} + 1/9 > 1/9$.",
+      correct: true,
+      explanation: "Right: for $C_{\\text{out}}\\to\\infty$ the ratio tends to $1/9$ without getting there. With $C_{\\text{out}} = 256$ it is $0.115$, about $8.7$ times fewer."
+    },
+    {
+      text: "Exactly $3$ times, because $k=3$.",
+      explanation: "No: the term that matters is $1/k^2 = 1/9$, not $1/k$. The maximum saving is $k^2 = 9$ times, not $k$."
+    },
+    {
+      text: "$C_{\\text{out}}$ times, because depthwise does not mix the channels.",
+      explanation: "No: the $1\\times 1$ pointwise still mixes all the channels and costs $C_{\\text{in}}C_{\\text{out}}$, which stays in the count. The ratio is $1/C_{\\text{out}} + 1/9$, not $1/C_{\\text{out}}$."
+    },
+    {
+      text: "No saving: depthwise plus pointwise do the same multiplications as a normal convolution.",
+      explanation: "No: for $k=3$ and $C_{\\text{in}} = C_{\\text{out}} = 256$ they are $67840$ weights against $589824$, and the multiplications follow the same ratio."
+    }
+  ]}
+/>
+
+<Quiz
+  question="AlexNet has $61.1$ million parameters and $0.71$ GFLOPs; ResNet-18 has $11.7$ million parameters and $1.81$ GFLOPs (torchvision). Which statement is correct?"
+  options={[
+    {
+      text: "AlexNet has more parameters but fewer operations: most of its weights sit in the dense layers, which are used only once per image.",
+      correct: true,
+      explanation: "Right: in a convolution every weight is reused at all positions, in a dense layer only once. The three dense layers of AlexNet have about $58.6$ million weights but cost about $8\\%$ of the operations."
+    },
+    {
+      text: "ResNet-18 is smaller and lighter than AlexNet in every respect.",
+      explanation: "No: it has fewer parameters ($11.7$ against $61.1$ million) but more operations ($1.81$ against $0.71$ GFLOPs). It depends on the cost you care about."
+    },
+    {
+      text: "GFLOPs are proportional to parameters, so AlexNet should cost more operations.",
+      explanation: "No: the parameters of a convolution do not depend on the size of the map, the operations do. The ratio operations/parameters varies a lot from layer to layer."
+    },
+    {
+      text: "The number of GFLOPs tells how long the network takes on any hardware.",
+      explanation: "No: time also depends on memory accesses and on parallelism; parameters, GFLOPs and latency are three different measures."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In the compound scaling of EfficientNet ($\alpha=1.2$, $\beta=1.1$, $\gamma=1.15$) which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "Doubling the width (channels) multiplies by about $4$ the operations of a convolution.",
+      correct: true,
+      explanation: "Right: the channels appear twice in the count, $C_{\\text{in}}$ and $C_{\\text{out}}$, so the operations grow as the square of the width."
+    },
+    {
+      text: "With these values the operations grow by about $1.92$ times for every increase of $\\varphi$ by one unit.",
+      correct: true,
+      explanation: "Right: $\\alpha\\beta^2\\gamma^2 = 1.2\\cdot 1.21\\cdot 1.3225 = 1.9203$. The paper's constraint is $\\approx 2$, not exactly $2$."
+    },
+    {
+      text: "The $\\beta$ of EfficientNet is a width coefficient, different from the BatchNorm shift $\\beta$.",
+      correct: true,
+      explanation: "Right: it is just a coincidence of letters. Here $\\beta^{\\varphi}$ multiplies the channels; in lesson 3.4 $\\beta$ is a trainable parameter that shifts the normalization."
+    },
+    {
+      text: "For $\\varphi = 7$ the operations are exactly $128$ times those of B0.",
+      explanation: "No: $1.9203^7 \\approx 96.3$, about $25\\%$ less than $2^7 = 128$. The error of the approximation accumulates with the power."
+    },
+    {
+      text: "Doubling the depth quadruples the operations.",
+      explanation: "No: the operations are proportional to the depth, not to its square. It is the width and the resolution that appear squared."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In a chart of accuracy against GFLOPs, when is a model on the efficiency frontier?"
+  options={[
+    {
+      text: "When no other model has a lower or equal cost and a higher or equal accuracy.",
+      correct: true,
+      explanation: "Right: it is the definition. ResNet-50 is not on it, because EfficientNet-B0 has more accuracy ($77.7\\%$ against $76.1\\%$) with fewer GFLOPs ($0.39$ against $4.09$)."
+    },
+    {
+      text: "When it is the most accurate model of the set.",
+      explanation: "No: the most accurate one is only one point of the frontier (the rightmost). MobileNetV3-Large, much less accurate, is on it too, because it costs less than all the others."
+    },
+    {
+      text: "When it is the most recent model among those compared.",
+      explanation: "No: the year is not part of the definition. A recent model can be beaten by an older one, and vice versa."
+    },
+    {
+      text: "When it has fewer parameters than all the others.",
+      explanation: "No: that is a single point, and on the parameters axis at that. The frontier is a set of models, one for each trade-off between cost and accuracy."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Three 3×3 against one 7×7">
+
+A network has $C = 64$ channels in and out at every layer.
+
+**(a)** Compute the weights (no biases) of a $7\times 7$ convolution and of a stack of three $3\times 3$ convolutions.
+
+**(b)** Redo the count including the biases. By how much does the ratio stack / $7\times 7$ change?
+
+**(c)** Compute the receptive field of the stack with the formula of lesson 4.2. Why is the comparison fair?
+
+**(d)** If the first of the three convolutions had stride $2$, what would the receptive field be? With which single kernel should the stack be compared, and how many weights would it have?
+
+<Hint>
+
+A $k\times k$ convolution without biases has $k^2C^2$ weights. For the receptive field use $r_l = r_{l-1} + (k_l-1)\,j_{l-1}$ and $j_l = j_{l-1}s_l$, with $r_0 = j_0 = 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The $7\times 7$ has $49\cdot 64\cdot 64 = 49\cdot 4096 = 200704$ weights. Each $3\times 3$ has $9\cdot 4096 = 36864$ weights, so the stack has $3\cdot 36864 = 110592$.
+
+**(b)** With the biases you add one bias per output channel of every layer: $64$ for the $7\times 7$, $3\cdot 64 = 192$ for the stack. The totals are $200704 + 64 = 200768$ and $110592 + 192 = 110784$. The ratios:
+
+$$
+\frac{110592}{200704} \approx 0.5510, \qquad \frac{110784}{200768} \approx 0.5518
+$$
+
+that is $0.551$ without biases and $0.552$ with them: it changes in the third digit.
+
+**(c)** Without stride $j_l = 1$ always, so every layer adds $k-1 = 2$: $r_1 = 3$, $r_2 = 5$, $r_3 = 7$. It is the same field as the $7\times 7$ ($r = 7$), so the two networks see the same part of the image. The ratio of the weights is $9L/(2L+1)^2 = 27/49 \approx 0.551$ for $L = 3$.
+
+**(d)** With stride $2$ in the first layer: $r_1 = 3$, $j_1 = 2$; $r_2 = 3 + 2\cdot 2 = 7$, $j_2 = 2$; $r_3 = 7 + 2\cdot 2 = 11$. The field is $11$, so the fair comparison is with an $11\times 11$, which has $121\cdot 4096 = 495616$ weights. The weights of the stack do not change ($110592$, the stride does not touch them): the ratio drops to $110592/495616 \approx 0.223$. The stride made the field grow without adding weights, but it reduced the resolution of the maps.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The ResNet-50 bottleneck">
+
+A bottleneck block has the shape $256 \to 64 \to 64 \to 256$: a $1\times 1$ convolution from 256 to 64 channels, a $3\times 3$ from 64 to 64, a $1\times 1$ from 64 to 256. ResNet convolutions have no biases (there is a BatchNorm after each).
+
+**(a)** How many weights does each of the three convolutions have, and how many in total?
+
+**(b)** How many weights do two $3\times 3$ convolutions at 256 channels have? How many times larger is the count?
+
+**(c)** How many weights does the basic block of ResNet-34 at 64 channels (two $3\times 3$) have? Compare it with the bottleneck.
+
+**(d)** If you counted the biases, how much would the bottleneck and the two $3\times 3$ at 256 channels cost?
+
+<Hint>
+
+A convolution from $C_{\text{in}}$ to $C_{\text{out}}$ channels with a $k\times k$ kernel has $k^2C_{\text{in}}C_{\text{out}}$ weights. The biases are one per output channel.
+
+</Hint>
+
+<Solution>
+
+**(a)** The three convolutions have
+
+$$
+1\cdot 1\cdot 256\cdot 64 = 16384, \qquad 3\cdot 3\cdot 64\cdot 64 = 36864, \qquad 1\cdot 1\cdot 64\cdot 256 = 16384
+$$
+
+weights, in total $16384 + 36864 + 16384 = 69632$.
+
+**(b)** Two $3\times 3$ at 256 channels have $2\cdot 9\cdot 256\cdot 256 = 2\cdot 589824 = 1179648$ weights. The ratio is $1179648/69632 \approx 16.94$: the bottleneck costs about $17$ times less. You can see it without numbers: with $C_b = C/4$ the bottleneck costs $2CC_b + 9C_b^2 = 1.0625\,C^2$ and the two $3\times 3$ cost $18\,C^2$.
+
+**(c)** The basic block at 64 channels has $2\cdot 9\cdot 64\cdot 64 = 73728$ weights: a little more than the bottleneck ($69632$), and it works with 64 channels instead of 256 at its ends. The bottleneck costs as much as a narrow basic block but has a representation space four times wider at its input and output.
+
+**(d)** With the biases you add $64 + 64 + 256 = 384$ to the bottleneck, which becomes $70016$; the two $3\times 3$ add $2\cdot 256 = 512$ and become $1180160$. The ratio stays $\approx 16.86$: the biases matter little.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Depthwise separable convolution">
+
+Consider a $k\times k$ convolution with $k = 3$ and $C_{\text{out}} = 256$ output channels, without biases.
+
+**(a)** Write the ratio between the weights of the separable version (depthwise plus pointwise) and those of the normal convolution. Does it depend on $C_{\text{in}}$?
+
+**(b)** With $C_{\text{in}} = 128$ compute the weights of the two versions and check the ratio of (a).
+
+**(c)** What happens to the saving when $C_{\text{out}}$ grows? And for $k = 5$ with $C_{\text{out}} = 256$?
+
+<Hint>
+
+The depthwise part has one $k\times k$ filter per input channel; the pointwise part is a $1\times 1$ convolution from $C_{\text{in}}$ to $C_{\text{out}}$ channels.
+
+</Hint>
+
+<Solution>
+
+**(a)** The separable version has $k^2C_{\text{in}} + C_{\text{in}}C_{\text{out}}$ weights, the normal one $k^2C_{\text{in}}C_{\text{out}}$. Dividing, $C_{\text{in}}$ cancels:
+
+$$
+\frac{k^2C_{\text{in}} + C_{\text{in}}C_{\text{out}}}{k^2C_{\text{in}}C_{\text{out}}} = \frac{1}{C_{\text{out}}} + \frac{1}{k^2} = \frac{1}{256} + \frac{1}{9} \approx 0.00391 + 0.11111 = 0.11502
+$$
+
+It does not depend on $C_{\text{in}}$: the separable one costs about $11.5\%$, that is $1/0.11502 \approx 8.69$ times fewer.
+
+**(b)** The normal one has $9\cdot 128\cdot 256 = 294912$ weights. The separable one has $9\cdot 128 + 128\cdot 256 = 1152 + 32768 = 33920$ weights. The ratio is $33920/294912 \approx 0.11502$, as in (a).
+
+**(c)** As $C_{\text{out}}$ grows the term $1/C_{\text{out}}$ vanishes and the ratio tends to $1/k^2$: the saving tends to $k^2 = 9$ times for $k = 3$, without reaching it. For $k = 5$ and $C_{\text{out}} = 256$ the ratio is $1/256 + 1/25 = 0.04391$, that is about $22.8$ times fewer (the maximum would be $25$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Compound scaling by hand">
+
+With $\alpha = 1.2$, $\beta = 1.1$, $\gamma = 1.15$ (depth, width, resolution) and a starting resolution of $224$ pixels:
+
+**(a)** Compute $\alpha\beta^2\gamma^2$. Is it equal to $2$?
+
+**(b)** For $\varphi = 3$ compute the three multipliers, the resolution in pixels and the multiplier of the operations, and compare it with $2^3$.
+
+**(c)** The torchvision EfficientNet-B7 has $37.75$ GFLOPs and B0 has $0.39$. To which $\varphi$ does the ratio correspond?
+
+<Hint>
+
+The operations are proportional to $f_{\text{depth}}\,f_{\text{width}}^2\,f_{\text{res}}^2$ with $f_{\text{depth}} = \alpha^{\varphi}$, $f_{\text{width}} = \beta^{\varphi}$, $f_{\text{res}} = \gamma^{\varphi}$. For (c) solve $(\alpha\beta^2\gamma^2)^{\varphi} = $ ratio with logarithms.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\beta^2 = 1.21$ and $\gamma^2 = 1.3225$, so $\alpha\beta^2\gamma^2 = 1.2\cdot 1.21\cdot 1.3225 = 1.452\cdot 1.3225 = 1.9203$. It is not $2$: the paper's constraint is approximate.
+
+**(b)** For $\varphi = 3$: $f_{\text{depth}} = 1.2^3 = 1.728$, $f_{\text{width}} = 1.1^3 = 1.331$, $f_{\text{res}} = 1.15^3 = 1.5209$. The resolution is $224\cdot 1.5209 \approx 341$ pixels. The operations grow by $1.728\cdot 1.331^2\cdot 1.5209^2 = 1.728\cdot 1.7716\cdot 2.3131 \approx 7.08$, which coincides with $1.9203^3 = 7.08$. The nominal value is $2^3 = 8$: the real value is about $11.5\%$ lower.
+
+**(c)** The ratio is $37.75/0.39 \approx 96.8$. From $1.9203^{\varphi} = 96.8$ you get
+
+$$
+\varphi = \frac{\ln 96.8}{\ln 1.9203} = \frac{4.572}{0.6525} \approx 7.0
+$$
+
+B7 costs about as much as $\varphi = 7$ compared with B0.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Count the weights and the receptive field" starter={starter} solution={solution} tests={tests}>
+
+Write three functions in plain Python, no libraries.
+
+- `conv_params(k, c_in, c_out, bias=True)`: the parameters of a $k\times k$ convolution from `c_in` to `c_out` channels, that is $k^2\,C_{\text{in}}C_{\text{out}}$ weights plus one bias per output channel if `bias` is true.
+- `stack_receptive_field(kernel_sizes, strides)`: the receptive field (pixels per axis) of a stack of layers, with $r_l = r_{l-1} + (k_l-1)\,j_{l-1}$ and $j_l = j_{l-1}s_l$, starting from $r_0 = j_0 = 1$. The strides matter: the stride of a layer makes the field of the *following* layers grow.
+- `separable_params(k, c_in, c_out)`: the parameters of a depthwise separable convolution, without biases: the depthwise part ($k^2C_{\text{in}}$) plus the pointwise part ($C_{\text{in}}C_{\text{out}}$).
+
+Press *Run* to see three trial comparisons, and *Check* for the tests. The tests look for the typical mistakes: forgetting the biases, using $k$ instead of $k^2$, ignoring the strides in the receptive field.
+
+Then experiment: compute the receptive field of VGG-16 (13 $3\times 3$ convolutions with stride $1$ and 5 $2\times 2$ poolings with stride $2$) and compare it with $212$, and try changing $C_{\text{out}}$ in `separable_params` to see the ratio approach $1/k^2$.
+
+</CodeExercise>
+
+</ExerciseGroup>

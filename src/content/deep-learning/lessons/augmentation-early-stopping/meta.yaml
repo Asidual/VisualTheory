@@ -1,0 +1,56 @@
+slug: augmentation-early-stopping
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Due modi di frenare l'overfitting senza toccare il modello: dare alla rete più esempi (finti ma con la risposta giusta) e fermarsi quando la validazione smette di migliorare."
+  en: "Two ways to curb overfitting without touching the model: give the network more examples (fake but with the right answer) and stop when the validation loss stops improving."
+prerequisites: [overfitting, l1-l2-regularization, dropout, sgd-minibatch]
+knowledge:
+  it:
+    - "Overfitting: la loss di validazione risale mentre quella di addestramento scende (lezione 3.1)"
+    - "Regolarizzazione L2 e weight decay, nella forma θ ← (1 − ηλ)θ − η∇ℒ (lezione 3.2)"
+    - "La discesa del gradiente su una parabola: il fattore 1 − ηλ a ogni passo (lezione 2.2)"
+    - "Epoche e mini-batch (lezione 2.4)"
+    - "Valore atteso e varianza di una variabile casuale"
+  en:
+    - "Overfitting: the validation loss rises while the training loss falls (lesson 3.1)"
+    - "L2 regularization and weight decay, in the form θ ← (1 − ηλ)θ − η∇ℒ (lesson 3.2)"
+    - "Gradient descent on a parabola: the factor 1 − ηλ at every step (lesson 2.2)"
+    - "Epochs and mini-batches (lesson 2.4)"
+    - "Expected value and variance of a random variable"
+lab: augmentation-early-stopping
+videos:
+  - youtubeId: "BOCLq2gpcGU"
+    title: "Other Regularization Methods (C2W1L08)"
+    channel: "DeepLearningAI"
+    lang: en
+    start: 0
+    why:
+      it: "Andrew Ng presenta in pochi minuti sia la data augmentation (specchiare, ritagliare, ruotare le immagini) sia l'early stopping (fermarsi guardando l'errore sul set di validazione): i due temi della lezione."
+      en: "Andrew Ng covers both data augmentation (flipping, cropping, rotating images) and early stopping (stopping by watching the error on the validation set) in a few minutes: the two topics of this lesson."
+  - youtubeId: "rfM4DaLTkMs"
+    title: "Data Augmentation explained"
+    channel: "deeplizard"
+    lang: en
+    start: 0
+    why:
+      it: "Una spiegazione concettuale e breve (circa 3 minuti) di che cos'è la data augmentation nel machine learning e nel deep learning, utile per rivedere l'idea prima del laboratorio."
+      en: "A short conceptual explanation (about 3 minutes) of what data augmentation is in machine learning and deep learning, handy to review the idea before the lab."
+  - youtubeId: "CODw8292uqE"
+    title: "Early Stopping. The Most Popular Regularization Technique In Machine Learning."
+    channel: "Underfitted"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega il compromesso dell'early stopping: addestrare troppo fa perdere generalizzazione, addestrare troppo poco non fa imparare, e il numero giusto di iterazioni va trovato."
+      en: "Explains the early-stopping trade-off: training too long loses generalization, training too little does not learn, and the right number of iterations has to be found."
+readings:
+  - title: "Deep Learning (Goodfellow, Bengio, Courville), chapter 7 Regularization for Deep Learning: §7.4 Dataset Augmentation, §7.8 Early Stopping"
+    url: "https://www.deeplearningbook.org/contents/regularization.html"
+    kind: book
+  - title: "Prechelt (1998), Early Stopping - But When?"
+    url: "https://link.springer.com/chapter/10.1007/3-540-49430-8_3"
+    kind: article
+  - title: "Shorten & Khoshgoftaar (2019), A survey on Image Data Augmentation for Deep Learning"
+    url: "https://journalofbigdata.springeropen.com/articles/10.1186/s40537-019-0197-0"
+    kind: article

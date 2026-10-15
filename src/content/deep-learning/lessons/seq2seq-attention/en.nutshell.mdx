@@ -1,0 +1,7 @@
+Translating a sentence does not mean translating word by word: the order changes, and so does the length. A **seq2seq** (*sequence-to-sequence*) network has two parts: an *encoder* reads the whole sentence and a *decoder* writes the translation one word at a time. In the simplest version, everything the encoder has understood must pass through one fixed-size bundle of numbers, whether the sentence has three words or fifty: a bottleneck. **Attention** removes it. For every word to write, the decoder looks back at all the words of the original and decides how much weight to give to each.
+
+<Example title="the interpreter with notes">
+
+An interpreter listens to a ten-minute speech and then, without notes, repeats it in another language. If the speech is short, fine; if it is long, the beginning slips away, because there is only one memory to carry along. Now hand over a sheet with notes on the whole speech. Every time a sentence has to be said, the interpreter looks at the lines that are needed, maybe even the one that comes later, because in the other language the word order is different. How much each line is looked at is the attention **weight**. The interpreter working from memory is the bottleneck, the one with notes is attention.
+
+</Example>

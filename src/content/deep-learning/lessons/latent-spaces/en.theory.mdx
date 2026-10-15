@@ -1,0 +1,244 @@
+## Intuition
+
+What is "inside" a network? A hidden layer (lesson 1.3) takes the 784 pixels of a digit and turns them into 256 numbers; an embedding (lesson 6.1) describes a word with 300 numbers; the encoder of a VAE (lesson 8.1, later in the course) summarizes an image in 2 numbers. In every case the network has invented a new description of the object, and the set of all possible descriptions is a **latent space**: "latent" because nobody observes it, the coordinates are what the network learns. If it has learned well, position means something: nearby points are similar objects.
+
+The trouble is that nobody can look at a 256-dimensional space. To understand what a network has learned, or to explore a data set, you have to **reduce the dimensions**: draw each point with 2 or 3 coordinates while losing as little as possible. Something is always lost, as when you flatten a globe onto a sheet of paper, and each method chooses what to keep. **PCA** (*principal component analysis*) keeps the variance: it projects the data onto the plane where they are most spread out. **t-SNE** (*t-distributed stochastic neighbor embedding*) keeps the neighborhoods: it draws a map where points that were close stay close, and it cares little about what is far away. **UMAP** is a more recent cousin of t-SNE: we describe it, but the lab does not compute it.
+
+Why is reducing dimensions possible at all? According to the **manifold hypothesis** real data occupy a tiny part of the space they live in. A 784-pixel image chosen at random is noise; handwritten digits are a family of images that can be described with a few "knobs" (slant, thickness, shape). The points lie close to a surface with few dimensions, the **manifold**, folded inside the big space. The classic example is the **swiss roll**: points in 3 dimensions that are really a 2-dimensional sheet rolled up on itself. It is a hypothesis, not a theorem: it works well for images and text, and in this lesson we also see where it breaks down.
+
+In the preview at the top of the page the swiss roll becomes a 2D map. At iteration 0 the map is the PCA one, with the colors mixed; move the slider and watch t-SNE unroll the sheet. The rest of the lesson explains what each method does, what it guarantees and what it does not.
+
+<Callout type="notation">
+
+- $N$ is the number of points, $d$ the dimension of the original space, $\mathbf{x}_i\in\mathbb{R}^d$ the $i$-th point. $\mathbf{X}\in\mathbb{R}^{N\times d}$ is the matrix with one point per row. In this lesson the points are on the rows (in lesson 1.3 the examples of a batch were on the columns).
+- $\bar{\mathbf{x}}$ is the mean point and $\tilde{\mathbf{x}}_i=\mathbf{x}_i-\bar{\mathbf{x}}$ the **centered** point; $\tilde{\mathbf{X}}$ is the matrix of centered points. $\boldsymbol{\Sigma}$ is the **covariance matrix**.
+- $\lambda_k$ is the $k$-th eigenvalue of $\boldsymbol{\Sigma}$ and $\mathbf{v}_k$ its eigenvector of length 1, as in lesson 5.1: $\boldsymbol{\Sigma}\mathbf{v}_k=\lambda_k\mathbf{v}_k$. The eigenvalues are sorted, $\lambda_1\ge\lambda_2\ge\dots\ge\lambda_d$. $\mathbf{v}_k$ is the $k$-th **principal component** (PC$_k$).
+- $\mathbf{z}_i$ is the low-dimensional representation of $\mathbf{x}_i$, as in lesson 8.1. In t-SNE the points of the 2D map are $\mathbf{y}_i\in\mathbb{R}^2$.
+- $p_{j|i}$ and $p_{ij}$ are the **affinities** between the points in the original space, $q_{ij}$ those in the map. $\sigma_i$ is the standard deviation of the Gaussian centered on $\mathbf{x}_i$ and $\mathrm{Perp}$ the **perplexity**.
+- $D_{\mathrm{KL}}(P\,\|\,Q)$ and $\ln$ are those of lesson 0.5, in nats; $\mathcal{L}$ is the loss, $\eta$ the learning rate, $t$ the iteration index, as a subscript, as in lesson 2.2.
+
+</Callout>
+
+## Formalization
+
+### What a latent space is
+
+A network turns an input $\mathbf{x}\in\mathbb{R}^d$ into an internal representation: the activation $\mathbf{a}^{(l)}$ of a hidden layer, the embedding of a word, the vector $\mathbf{z}$ of an encoder. We write $\mathbf{z}=f(\mathbf{x})$, with $f$ learned together with the rest of the network. The **latent space** is the space of the vectors $\mathbf{z}$.
+
+The manifold hypothesis is written like this: there is a smooth function $g$ that builds a data point from a few parameters $\mathbf{s}\in\mathbb{R}^m$, and the observed data are $\mathbf{x}\approx g(\mathbf{s})$ with $m\ll d$. The decoder of the VAE (lesson 8.1) is exactly a learned $g$. The swiss roll of the lab has $m=2$ and $d=3$:
+
+$$
+g(s, h) = \tfrac{1}{5}\,\big(s\cos s,\ h,\ s\sin s\big), \qquad s\in[1.5\pi,\ 3.5\pi],\quad h\in[0,\ 21]
+$$
+
+The parameter $s$ is the position along the sheet (in the lab it is the color, from purple to yellow), $h$ is the height. Reducing dimensions to visualize means building, for each $\mathbf{x}_i$ with $i=1,\dots,N$, a point $\mathbf{y}_i\in\mathbb{R}^2$. Two decisions are needed: what to preserve and how to compute it. PCA and t-SNE answer differently.
+
+### PCA: the direction of maximum variance
+
+PCA looks for a **linear** projection that keeps as much variance as possible. It starts by centering the data, because the mean is not information about the shape of the cloud:
+
+$$
+\bar{\mathbf{x}}=\frac1N\sum_{i=1}^{N}\mathbf{x}_i, \qquad \tilde{\mathbf{x}}_i=\mathbf{x}_i-\bar{\mathbf{x}}, \qquad
+\boldsymbol{\Sigma}=\frac1N\sum_{i=1}^{N}\tilde{\mathbf{x}}_i\tilde{\mathbf{x}}_i^{\top}=\frac1N\,\tilde{\mathbf{X}}^{\top}\tilde{\mathbf{X}}
+$$
+
+The matrix $\boldsymbol{\Sigma}$ ($d\times d$, symmetric) holds the variances of the coordinates on the diagonal and the covariances off the diagonal. We use the $1/N$ convention; with $1/(N-1)$, found in many libraries, all the eigenvalues are multiplied by $N/(N-1)$ while the directions and the explained variance ratio stay the same (the worked example checks it).
+
+Projecting the data onto a direction of length 1, $\mathbf{v}$ with $\|\mathbf{v}\|=1$, gives one number per point, $\tilde{\mathbf{x}}_i^{\top}\mathbf{v}$, and the variance of these numbers is
+
+$$
+\frac1N\sum_{i=1}^{N}\big(\tilde{\mathbf{x}}_i^{\top}\mathbf{v}\big)^2=\mathbf{v}^{\top}\boldsymbol{\Sigma}\,\mathbf{v}
+$$
+
+The first principal component is the direction that maximizes this quantity; the second is the direction, perpendicular to the first, that maximizes the remaining variance, and so on. The result (proved in the derivation) is that the principal components are the **eigenvectors** of $\boldsymbol{\Sigma}$ sorted by decreasing eigenvalue, and that the variance along $\mathbf{v}_k$ is exactly $\lambda_k$. The eigenvectors of a symmetric matrix can be chosen perpendicular to each other, and the eigenvalues of a covariance matrix are real and non-negative. The decomposition $\boldsymbol{\Sigma}=\sum_k\lambda_k\mathbf{v}_k\mathbf{v}_k^{\top}$ holds. The total variance is the **trace** of $\boldsymbol{\Sigma}$, the sum of the eigenvalues: the **explained variance ratio** of component $k$ is
+
+$$
+\frac{\lambda_k}{\lambda_1+\lambda_2+\dots+\lambda_d}=\frac{\lambda_k}{\operatorname{tr}\boldsymbol{\Sigma}}
+$$
+
+The 2D PCA map puts each point at $\mathbf{z}_i=\big(\mathbf{v}_1^{\top}\tilde{\mathbf{x}}_i,\ \mathbf{v}_2^{\top}\tilde{\mathbf{x}}_i\big)$: its two **coordinates** are the *scores* on the first two components.
+
+### A worked example
+
+Four points in the plane: $(0,1)$, $(1,0)$, $(3,4)$, $(4,3)$. The mean is $\bar{\mathbf{x}}=(2,2)$ and the centered points are $(-2,-1)$, $(-1,-2)$, $(1,2)$, $(2,1)$. The sums are $\sum\tilde{x}^2=4+1+1+4=10$, $\sum\tilde{y}^2=1+4+4+1=10$ and $\sum\tilde{x}\tilde{y}=2+2+2+2=8$, so with the $1/N$ convention ($N=4$)
+
+$$
+\boldsymbol{\Sigma}=\frac14\begin{pmatrix}10&8\\8&10\end{pmatrix}=\begin{pmatrix}2.5&2\\2&2.5\end{pmatrix}
+$$
+
+The eigenvalues are the roots of $\det(\boldsymbol{\Sigma}-\lambda\mathbf{I})=(2.5-\lambda)^2-4=0$, that is $\lambda_1=4.5$ and $\lambda_2=0.5$, with eigenvectors $\mathbf{v}_1=(1,1)/\sqrt2$ and $\mathbf{v}_2=(1,-1)/\sqrt2$: indeed $\boldsymbol{\Sigma}(1,1)^{\top}=(4.5,\,4.5)^{\top}=4.5\,(1,1)^{\top}$. The total variance is $\operatorname{tr}\boldsymbol{\Sigma}=5=4.5+0.5$ and the first component explains $4.5/5=90\%$ of it. The scores on PC1 are $-3/\sqrt2,\ -3/\sqrt2,\ 3/\sqrt2,\ 3/\sqrt2$ (about $\mp2.121$), with variance $9/2=4.5=\lambda_1$; those on PC2 are $\mp1/\sqrt2$, with variance $1/2=\lambda_2$. With the $1/(N-1)=1/3$ convention the matrix becomes $\tfrac13\begin{pmatrix}10&8\\8&10\end{pmatrix}$, the eigenvalues $6$ and $\tfrac23$ (that is $\tfrac43$ times the previous ones) and the explained variance ratio stays $6/(6+\tfrac23)=90\%$.
+
+In the lab, *Easy* scenario, the 3D cloud has exact variances $9$, $2.25$ and $\sigma_3^2$ along its axes: with $\sigma_3=0.3$ the total variance is $9+2.25+0.09=11.34$ and the first two components explain $79.4\%$ and $19.8\%$, together $99.2\%$.
+
+### PCA, reconstruction and the SVD
+
+PCA can also be read as compression. With the first $m$ components, each point is reconstructed as
+
+$$
+\hat{\mathbf{x}}_i=\bar{\mathbf{x}}+\sum_{k=1}^{m}\big(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i\big)\,\mathbf{v}_k
+$$
+
+and the mean squared reconstruction error is the sum of the discarded eigenvalues, $\sum_{k>m}\lambda_k$ (derivation, step 2). Keeping a lot of variance and reconstructing well are the same thing. In the example with $m=1$ the error is $\lambda_2=0.5$. It is an encoder and a decoder, both linear: the encoder $\mathbf{z}=\mathbf{V}_m^{\top}\tilde{\mathbf{x}}$ and the decoder $\hat{\mathbf{x}}=\bar{\mathbf{x}}+\mathbf{V}_m\mathbf{z}$, where $\mathbf{V}_m$ is the matrix whose columns are $\mathbf{v}_1,\dots,\mathbf{v}_m$. An autoencoder (lesson 8.1) with linear activations learns the same subspace (its latent coordinates are those of PCA up to an invertible linear transformation); those with nonlinear activations can follow curved manifolds, which PCA cannot see.
+
+How are the components computed? By decomposing $\tilde{\mathbf{X}}$ with the **SVD** (*singular value decomposition*) $\tilde{\mathbf{X}}=\mathbf{U}\mathbf{S}\mathbf{V}^{\top}$, where $\mathbf{V}$ holds the vectors $\mathbf{v}_k$ and $\mathbf{S}$ is diagonal with the singular values $s_k$: then $\lambda_k=s_k^2/N$ and the scores are the columns of $\mathbf{U}\mathbf{S}$. Alternatively the eigenvectors can be found with **power iteration**: start from any vector $\mathbf{b}$ and repeat $\mathbf{b}\leftarrow\boldsymbol{\Sigma}\mathbf{b}/\|\boldsymbol{\Sigma}\mathbf{b}\|$; $\mathbf{b}$ converges to $\mathbf{v}_1$. For the second component you **deflate**: you remove from $\boldsymbol{\Sigma}$ the part already found, $\boldsymbol{\Sigma}\leftarrow\boldsymbol{\Sigma}-\lambda_1\mathbf{v}_1\mathbf{v}_1^{\top}$, and repeat. The lab does this, even for the 784-pixel digits, but never builds the $784\times784$ matrix: it uses the $N\times N$ matrix of dot products (derivation, step 3).
+
+<Callout type="mistake">
+
+**PCA does not look for structure: it looks for variance.** The two coincide when the "widest" direction is also the one that separates the groups or follows the shape of the data, but not always. A swiss roll has large variance in every direction of the plane it is rolled in: PCA projects it onto a plane and the layers overlap, even though a path along the sheet is very simple. PCA also depends on the units of measurement: if one feature is in meters and another in millimeters, the second dominates only because its numbers are large. That is why each feature is usually **standardized** (mean 0 and standard deviation 1) before applying it (the digits in the lab have all the pixels on the same scale and need no standardizing).
+
+</Callout>
+
+### t-SNE: keeping neighbors close
+
+t-SNE gives up coordinates and preserves **neighborhoods**. In two steps: first it turns the distances in the original space into probabilities of being neighbors, then it looks for a 2D map where the probabilities are the same.
+
+In the original space, the probability that $\mathbf{x}_j$ is a neighbor of $\mathbf{x}_i$ is a Gaussian of the distance, normalized over the points other than $i$:
+
+$$
+p_{j|i}=\frac{\exp\!\big(-\|\mathbf{x}_i-\mathbf{x}_j\|^2/2\sigma_i^2\big)}{\sum_{k\ne i}\exp\!\big(-\|\mathbf{x}_i-\mathbf{x}_k\|^2/2\sigma_i^2\big)}, \qquad p_{i|i}=0
+$$
+
+The width $\sigma_i$ is different for each point: where points are dense you need a narrow Gaussian, where they are sparse a wide one. It is chosen with a **binary search** so that the **perplexity** of the distribution $P_i=(p_{j|i})_j$ has a value chosen by the user:
+
+$$
+\mathrm{Perp}(P_i)=2^{H(P_i)}, \qquad H(P_i)=-\sum_{j}p_{j|i}\log_2 p_{j|i}
+$$
+
+The perplexity is the **effective number of neighbors**: if $P_i$ is uniform over $k$ points then $H=\log_2k$ and $\mathrm{Perp}=k$; the more the distribution concentrates on a few points, the more the perplexity drops toward 1. Typical values are between 5 and 50. An example: a point with three neighbors at squared distances $1$, $4$ and $9$ and $2\sigma_i^2=4$ has weights $e^{-1/4}=0.779$, $e^{-1}=0.368$, $e^{-9/4}=0.105$, sum $1.252$, hence $p_{j|i}=0.622,\ 0.294,\ 0.084$; the entropy is $H=1.246$ bits and the perplexity $2^{1.246}=2.37$: it is as if the point had about 2.4 "true" neighbors.
+
+The two directions do not coincide ($p_{j|i}\ne p_{i|j}$), so we symmetrize:
+
+$$
+p_{ij}=\frac{p_{j|i}+p_{i|j}}{2N}, \qquad \sum_{i\ne j}p_{ij}=1
+$$
+
+With the division by $2N$ every point has $\sum_jp_{ij}\ge1/(2N)$, that is it always has some mass even if it is an outlier. In the 2D map the probabilities are defined with a **Student's t distribution with one degree of freedom**, instead of the Gaussian:
+
+$$
+q_{ij}=\frac{\big(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2\big)^{-1}}{\sum_{k\ne l}\big(1+\|\mathbf{y}_k-\mathbf{y}_l\|^2\big)^{-1}}, \qquad q_{ii}=0
+$$
+
+The map $\mathbf{y}_1,\dots,\mathbf{y}_N$ is found by minimizing the KL divergence (lesson 0.5) between the two distributions, with gradient descent (lesson 2.2):
+
+$$
+\mathcal{L}=D_{\mathrm{KL}}(P\,\|\,Q)=\sum_{i\ne j}p_{ij}\ln\frac{p_{ij}}{q_{ij}},\qquad
+\frac{\partial\mathcal{L}}{\partial\mathbf{y}_i}=4\sum_{j\ne i}\big(p_{ij}-q_{ij}\big)\big(\mathbf{y}_i-\mathbf{y}_j\big)\big(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2\big)^{-1}
+$$
+
+The gradient (proved in the derivation, step 5) has a physical reading: a pair with $p_{ij}>q_{ij}$ (close in the data but far in the map) is **attracted**, one with $q_{ij}>p_{ij}$ is **repelled**. The map is obtained with gradient descent with momentum (lesson 2.5), iteration after iteration ($t=1,2,\dots$), starting from a very small map, with $\eta=200$ and an adaptive gain for each coordinate; the lab runs 500 iterations. Two refinements: in the first iterations (100 in the lab, 250 in the most used libraries, such as scikit-learn) all the $p_{ij}$ are multiplied by 12, the **early exaggeration**, which tightens each cluster into a point and leaves room for clusters to move; and the initial map is the PCA one, scaled to a standard deviation of $10^{-4}$ (as in scikit-learn), so that the result does not depend on chance: with a random start two runs give different maps. The cost of one iteration is proportional to $N^2$ (all pairs are looked at): the lab uses the exact algorithm up to 600 points, real implementations use approximations (Barnes-Hut) for tens of thousands of points.
+
+The KL divergence is not symmetric (lesson 0.5), and here that matters. If two points are close in the data ($p_{ij}$ large) but far in the map ($q_{ij}$ small) the term $p_{ij}\ln(p_{ij}/q_{ij})$ grows without bound as $q_{ij}\to0$: the loss punishes it heavily. If instead two points are far in the data ($p_{ij}$ small) but close in the map, the term goes to zero as $p_{ij}\to0$: the loss forgives it. The result is that t-SNE preserves **local** structure well and almost none of the global one.
+
+### The crowding problem and the Student's t
+
+The original method, **SNE** (*stochastic neighbor embedding*, Hinton and Roweis, 2002), used a Gaussian in the map too; t-SNE (van der Maaten and Hinton, 2008) replaces it with a t and symmetrizes the probabilities. Why the t? In many dimensions there is plenty of room "at a medium distance": the amount of space at distance $r$ from a point grows like $r^{d-1}$ in $d$ dimensions, and a point can have very many moderately distant neighbors. In 2D there is far less of that space, and if a Gaussian were used these points would have to sit at a medium distance where there is no room for all of them: they would end up squashed onto the center. This is the **crowding problem**. The Student's t has **heavy tails**: similarity falls like $r^{-2}$ instead of $e^{-r^2/2}$, so a point at a medium distance in the data can sit *farther* away in the map without paying much. A comparison: going from $r=1$ to $r=4$ the similarity is multiplied by $0.118$ with the t ($0.5\to0.0588$) and by $0.00055$ with the Gaussian ($0.607\to0.000335$). The consequences are the *gaps* seen between the clusters of a t-SNE map, and their size must not be read as a measurement (see below).
+
+### UMAP in brief
+
+**UMAP** (*uniform manifold approximation and projection*, McInnes, Healy and Melville, 2018) does a similar job with a different construction. In the original space it builds a **fuzzy neighborhood graph**: for each point it takes the $k$ nearest neighbors and gives each edge a weight $w_{j|i}=\exp\!\big(-(d_{ij}-\rho_i)/\sigma_i\big)$, where $\rho_i$ is the distance to the nearest neighbor (so each point is connected with weight 1 to at least one neighbor) and $\sigma_i$ is adjusted so that $\sum_jw_{j|i}=\log_2k$. The weights of the two directions are combined like probabilities, $w_{ij}=w_{j|i}+w_{i|j}-w_{j|i}\,w_{i|j}$. In the 2D map a similarity $\big(1+a\|\mathbf{y}_i-\mathbf{y}_j\|^{2b}\big)^{-1}$ is used, with $a$ and $b$ set by the parameter `min_dist`, similar to the Student's t. The objective is the **cross-entropy** between the weights of the graph and those of the map, computed edge by edge for both the presence and the absence of the edge; it is optimized with stochastic gradient descent on a sample of pairs.
+
+In practice UMAP is often much faster than t-SNE on large data. It is also often said to preserve global structure better: that claim should be handled with care, because a later study (Kobak and Linderman, 2021) showed that much of the difference depends on initialization, and that t-SNE initialized with PCA does similarly well. The same warnings as for t-SNE about reading maps apply to UMAP anyway. **The lab does not compute UMAP.**
+
+### Arithmetic and interpolation in latent space
+
+In a smooth latent space you can do computations: sums and differences of vectors, as in the analogy arithmetic of lesson 6.1, and the interpolation $(1-\alpha)\,\mathbf{z}_a+\alpha\,\mathbf{z}_b$ between two points, to be decoded, as in lesson 8.1. They make sense only where the space is "full" around the points used: a plain autoencoder leaves holes, the VAE fills them. A 2D map is not the latent space: PCA is a linear transformation and preserves sums, but t-SNE does not, so the computations are always done in the original space and the map is only for looking.
+
+## Derivation
+
+We prove five facts: the first principal component is an eigenvector; keeping variance is the same as reconstructing well; the components can be computed without building the $d\times d$ matrix; power iteration converges; the t-SNE gradient is the one written above.
+
+### Step 1: maximum variance is an eigenvalue
+
+Since $\boldsymbol{\Sigma}$ is symmetric it has $d$ eigenvectors $\mathbf{v}_1,\dots,\mathbf{v}_d$ perpendicular to each other and of length 1 (spectral theorem), with eigenvalues $\lambda_1\ge\dots\ge\lambda_d\ge0$. They are non-negative because $\mathbf{v}_k^{\top}\boldsymbol{\Sigma}\mathbf{v}_k=\frac1N\sum_i(\tilde{\mathbf{x}}_i^{\top}\mathbf{v}_k)^2\ge0$ and that number is $\lambda_k$ ($\boldsymbol{\Sigma}\mathbf{v}_k=\lambda_k\mathbf{v}_k$ and $\|\mathbf{v}_k\|=1$). Any direction $\mathbf{v}$ of length 1 is written as a combination of the eigenvectors, $\mathbf{v}=\sum_kc_k\mathbf{v}_k$ with $c_k=\mathbf{v}_k^{\top}\mathbf{v}$ and $\sum_kc_k^2=\|\mathbf{v}\|^2=1$. Then $\boldsymbol{\Sigma}\mathbf{v}=\sum_kc_k\lambda_k\mathbf{v}_k$ and, by perpendicularity,
+
+$$
+\mathbf{v}^{\top}\boldsymbol{\Sigma}\,\mathbf{v}=\sum_{k=1}^{d}\lambda_k\,c_k^2\;\le\;\lambda_1\sum_{k=1}^{d}c_k^2=\lambda_1
+$$
+
+with equality if and only if all the weight $c_k^2$ is on the eigenvectors with eigenvalue $\lambda_1$. So the maximum of the variance is $\lambda_1$, reached by $\mathbf{v}_1$. For the second component we require $\mathbf{v}$ to be perpendicular to $\mathbf{v}_1$, that is $c_1=0$: the sum starts at $k=2$ and the maximum is $\lambda_2$, reached by $\mathbf{v}_2$. In general, perpendicular to $\mathbf{v}_1,\dots,\mathbf{v}_{k-1}$ gives the maximum $\lambda_k$ at $\mathbf{v}_k$. If two eigenvalues are equal ($\lambda_2=\lambda_3$) every direction in their plane is equally good and PCA picks one by chance: this is the $\sigma_3=1.5$ case of the lab.
+
+### Step 2: keeping variance is losing less in the reconstruction
+
+Take $m$ directions $\mathbf{v}_1,\dots,\mathbf{v}_m$ perpendicular to each other and of length 1 (not necessarily the principal components). The part of $\tilde{\mathbf{x}}_i$ in their subspace is $\sum_k(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i)\mathbf{v}_k$, of squared length $\sum_k(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i)^2$, and by Pythagoras the squared length of the residual is $\|\tilde{\mathbf{x}}_i\|^2-\sum_k(\mathbf{v}_k^{\top}\tilde{\mathbf{x}}_i)^2$. Averaging over $i$:
+
+$$
+\frac1N\sum_{i=1}^{N}\big\|\tilde{\mathbf{x}}_i-\hat{\tilde{\mathbf{x}}}_i\big\|^2=\underbrace{\operatorname{tr}\boldsymbol{\Sigma}}_{\text{total variance}}-\sum_{k=1}^{m}\underbrace{\mathbf{v}_k^{\top}\boldsymbol{\Sigma}\mathbf{v}_k}_{\text{variance kept}}
+$$
+
+where we used $\frac1N\sum_i\|\tilde{\mathbf{x}}_i\|^2=\operatorname{tr}\boldsymbol{\Sigma}$. The total variance does not depend on the directions chosen: minimizing the error is the same as maximizing the variance kept, and by step 1 the minimum is obtained with the first $m$ principal components and equals $\operatorname{tr}\boldsymbol{\Sigma}-\sum_{k\le m}\lambda_k=\sum_{k>m}\lambda_k$. Check with the worked example ($m=1$, $\mathbf{v}_1=(1,1)/\sqrt2$): the scores on PC2 are $\mp1/\sqrt2$, the residuals have squared length $1/2$ and the average is $0.5=\lambda_2$.
+
+### Step 3: the SVD and the matrix of dot products
+
+If $\tilde{\mathbf{X}}=\mathbf{U}\mathbf{S}\mathbf{V}^{\top}$ (with $\mathbf{U}$ and $\mathbf{V}$ having perpendicular columns of length 1), then
+
+$$
+\boldsymbol{\Sigma}=\frac1N\tilde{\mathbf{X}}^{\top}\tilde{\mathbf{X}}=\frac1N\mathbf{V}\mathbf{S}^2\mathbf{V}^{\top},\qquad
+\mathbf{G}=\tilde{\mathbf{X}}\tilde{\mathbf{X}}^{\top}=\mathbf{U}\mathbf{S}^2\mathbf{U}^{\top}
+$$
+
+Hence the eigenvectors of $\boldsymbol{\Sigma}$ are the columns of $\mathbf{V}$ with $\lambda_k=s_k^2/N$, and the matrix $\mathbf{G}$ ($N\times N$, with entries $G_{ij}=\tilde{\mathbf{x}}_i^{\top}\tilde{\mathbf{x}}_j$, the **Gram matrix**) has the same non-zero eigenvalues multiplied by $N$: $\mu_k=s_k^2=N\lambda_k$, with eigenvectors $\mathbf{u}_k$. The scores are $\tilde{\mathbf{X}}\mathbf{v}_k=s_k\mathbf{u}_k=\sqrt{\mu_k}\,\mathbf{u}_k$. When $d>N$, as for the digits ($d=784$ pixels and $N=600$ points), it pays to work with $\mathbf{G}$, which is $600\times600$: each multiplication costs $N^2=360\,000$ operations instead of $d^2=614\,656$, and $\boldsymbol{\Sigma}$ need not even be built. In the worked example $N=4$: $\mathbf{G}$ has eigenvalues $18$ and $2$, that is $4\cdot4.5$ and $4\cdot0.5$ (the other two are zero), and the PC1 score has squared length $4\cdot(3/\sqrt2)^2=18=\mu_1$. The step $\mathbf{G}=\tilde{\mathbf{X}}\tilde{\mathbf{X}}^{\top}$ is needed anyway for the rest: from $\mathbf{G}$ all the squared distances also come out, $\|\mathbf{x}_i-\mathbf{x}_j\|^2=G_{ii}+G_{jj}-2G_{ij}$, which are the only input of t-SNE.
+
+### Step 4: power iteration converges
+
+If $\mathbf{b}_0=\sum_kc_k\mathbf{v}_k$ with $c_1\ne0$, after $t$ multiplications by $\boldsymbol{\Sigma}$ we have $\boldsymbol{\Sigma}^t\mathbf{b}_0=\sum_kc_k\lambda_k^t\mathbf{v}_k=c_1\lambda_1^t\Big(\mathbf{v}_1+\sum_{k\ge2}\tfrac{c_k}{c_1}\big(\tfrac{\lambda_k}{\lambda_1}\big)^t\mathbf{v}_k\Big)$. If $\lambda_1>\lambda_2$ the terms in the parentheses other than the first go to zero like $(\lambda_2/\lambda_1)^t$: after normalization $\mathbf{b}_t$ tends to $\pm\mathbf{v}_1$, and the estimate $\mathbf{b}_t^{\top}\boldsymbol{\Sigma}\mathbf{b}_t$ tends to $\lambda_1$ even faster (like the square of that ratio). Convergence is slow when the first two eigenvalues are close. With the worked example, $\lambda_2/\lambda_1=1/9$ and starting from $\mathbf{b}_0=(1,0)$ the angle from $\mathbf{v}_1$ is $6.34^\circ$ after one step, $0.71^\circ$ after two, $0.079^\circ$ after three: each step divides it by about 9. If $c_1=0$ power iteration cannot start (it stays in the complement): that is why the lab starts from a random vector and not from the all-ones vector, which for centered data is exactly perpendicular to every eigenvector with non-zero eigenvalue of the matrix $\mathbf{G}$ (the rows of $\mathbf{G}$ sum to zero).
+
+### Step 5: the t-SNE gradient
+
+Set $w_{ij}=\big(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2\big)^{-1}$ and $Z=\sum_{k\ne l}w_{kl}$, so that $q_{ij}=w_{ij}/Z$. Since $\sum_{k\ne l}p_{kl}=1$,
+
+$$
+\mathcal{L}=\sum_{k\ne l}p_{kl}\ln p_{kl}-\sum_{k\ne l}p_{kl}\ln\frac{w_{kl}}{Z}=\underbrace{\sum_{k\ne l}p_{kl}\ln p_{kl}}_{\text{does not depend on }\mathbf{y}}-\sum_{k\ne l}p_{kl}\ln w_{kl}+\ln Z
+$$
+
+Let $\delta_{kl}=\|\mathbf{y}_k-\mathbf{y}_l\|^2$, with $\partial\delta_{il}/\partial\mathbf{y}_i=2(\mathbf{y}_i-\mathbf{y}_l)$. Since $\ln w=-\ln(1+\delta)$ we have $\partial\ln w_{kl}/\partial\delta_{kl}=-w_{kl}$ and $\partial w_{kl}/\partial\delta_{kl}=-w_{kl}^2$. The point $\mathbf{y}_i$ appears in the pairs $(i,l)$ and $(l,i)$, which are equal, and therefore
+
+$$
+\frac{\partial}{\partial\mathbf{y}_i}\Big(-\sum_{k\ne l}p_{kl}\ln w_{kl}\Big)=-2\sum_{l\ne i}p_{il}\,(-w_{il})\,2(\mathbf{y}_i-\mathbf{y}_l)=4\sum_{l\ne i}p_{il}\,w_{il}\,(\mathbf{y}_i-\mathbf{y}_l)
+$$
+
+$$
+\frac{\partial\ln Z}{\partial\mathbf{y}_i}=\frac1Z\cdot2\sum_{l\ne i}\big(-w_{il}^2\big)\,2(\mathbf{y}_i-\mathbf{y}_l)=-4\sum_{l\ne i}\frac{w_{il}}{Z}\,w_{il}\,(\mathbf{y}_i-\mathbf{y}_l)=-4\sum_{l\ne i}q_{il}\,w_{il}\,(\mathbf{y}_i-\mathbf{y}_l)
+$$
+
+Adding the two contributions we obtain
+
+$$
+\frac{\partial\mathcal{L}}{\partial\mathbf{y}_i}=4\sum_{l\ne i}\big(p_{il}-q_{il}\big)\,w_{il}\,\big(\mathbf{y}_i-\mathbf{y}_l\big)
+$$
+
+which is the formula written above. The step $-\eta\,\partial\mathcal{L}/\partial\mathbf{y}_i$ moves $\mathbf{y}_i$ toward $\mathbf{y}_l$ if $p_{il}>q_{il}$ and away from $\mathbf{y}_l$ if $q_{il}>p_{il}$, with a force damped by the factor $w_{il}$, which decreases with distance. Numerical check: the lab computes the KL at every iteration with $\mathcal{L}=\sum p\ln p-\sum p\ln w+\ln Z$ and the unit test compares it with the direct computation of $\sum p_{ij}\ln(p_{ij}/q_{ij})$ on the map; they agree to within $10^{-4}$.
+
+## How to read these maps
+
+A t-SNE or UMAP map is a drawing, not a measurement. The article *How to Use t-SNE Effectively* (Wattenberg, Viégas and Johnson, 2016) collects the pitfalls in a series of experiments that can be repeated in the lab.
+
+### Hyperparameters change the drawing
+
+The perplexity decides how large the neighborhood that counts is. With very small values ($\mathrm{Perp}=5$) the clusters break into filaments and fragments even when the data are plain Gaussians, and noise looks like structure; with very large values (100, close to the maximum $N/3$ allowed in the lab) local neighborhoods are lost: with three clusters of 100 points each, the share of the 10 true neighbors kept in the map is about two thirds with perplexity 30 and about half (53%) with perplexity 100. There is no right value: it pays to try more than one and to trust only what stays the same.
+
+### Cluster sizes and distances between clusters cannot be read
+
+t-SNE adapts the width of the Gaussian to the local density, so dense and sparse clusters end up equally big. In the lab, *Hard* scenario, the three clusters have standard deviations $0.3$, $1.2$ and $0.6$ (the wide one is 4 times the tight one), but in the map with perplexity 30 the ratio of the radii is about 1. The distances between well-separated clusters also carry no information: in the data the distance between B and C is 2.4 times that between A and B (12.4 against 5.1), but in the map the ratio is between 0.5 and 1 with perplexity 5, about 1 with perplexity 30 and about 5 with perplexity 100 (the exact figures change a little from one browser to another, because t-SNE amplifies the tiniest numerical differences). Two points that are close in the map are probably close in the data; two clusters that are far apart in the map are not necessarily far apart in the data. The axes carry no meaning.
+
+<Callout type="mistake">
+
+**Do not measure anything on a t-SNE map.** The sizes of clusters, the distances between clusters and the axes have no meaning: they depend on the perplexity, on the starting point and on the exaggeration. What can be said is local: "these points are probably close in the data". To check it you use a measure, such as the share of true neighbors kept in the map (in the lab, NN): PCA keeps 16% of the 10 true neighbors of the 600 digits, t-SNE about half.
+
+</Callout>
+
+### When PCA and when t-SNE
+
+PCA is deterministic and fast, it tells you *which* directions have the most variance, and its map can be read (the distances along the components are true distances of the projected data). It does not see curved manifolds: on the swiss roll of the lab PCA keeps 56% of the true neighbors and t-SNE over 80%; with noise 0.6, which thickens the sheet until the layers touch, t-SNE drops to about two thirds and PCA to 36%. On the 600 MNIST digits (LeCun, Cortes and Burges; the first 600 of the test set, with the pixels at 16 gray levels) the first two components explain only 18.3% of the variance and, among the 10 nearest points in the PCA map, 36% show the same digit; with t-SNE it is about two thirds. t-SNE is good at showing neighborhoods, but it costs much more, it has no transformation to apply to new points, and it does not preserve distances. In practice you look at both: PCA for the global linear structure, t-SNE or UMAP for the neighborhoods.
+
+To go deeper into learned representations in general, see the review by Bengio, Courville and Vincent (2013), *Representation Learning: A Review and New Perspectives*. PCA goes back to Pearson (1901) and Hotelling (1933).
+
+## Summary
+
+- A **latent space** is the space of the internal representations of a network (hidden layers, embeddings, encoders). To look at it you reduce the dimensions to 2 or 3.
+- The **manifold hypothesis** says the data lie close to a surface with few dimensions folded in the big space; it is a hypothesis, not a theorem.
+- **PCA** projects onto the directions of maximum variance, which are the eigenvectors of the covariance matrix ($1/N$ convention); the explained variance ratio is $\lambda_k/\operatorname{tr}\boldsymbol{\Sigma}$. Keeping variance is the same as minimizing the reconstruction error, and the error is the sum of the discarded eigenvalues.
+- PCA is computed with the SVD or with power iteration with deflation; for $d>N$ you work with the $N\times N$ Gram matrix. It is linear and does not see curved manifolds.
+- **t-SNE** preserves neighborhoods: Gaussian probabilities $p_{j|i}$ with $\sigma_i$ chosen to get the wanted perplexity ($2^H$), symmetrized into $p_{ij}$; in the map a Student's t ($q_{ij}$); it minimizes $D_{\mathrm{KL}}(P\,\|\,Q)$ with $\partial\mathcal{L}/\partial\mathbf{y}_i=4\sum_j(p_{ij}-q_{ij})(\mathbf{y}_i-\mathbf{y}_j)(1+\|\mathbf{y}_i-\mathbf{y}_j\|^2)^{-1}$.
+- The heavy tails of the t solve the crowding problem; the asymmetry of the KL makes it keep the local and not the global.
+- **UMAP** builds a fuzzy neighborhood graph and minimizes a cross-entropy; it is often faster, and whether it preserves global structure better is a debated claim. The lab does not compute it.
+- In a t-SNE map the sizes of clusters, the distances between clusters and the axes cannot be read (Wattenberg et al., 2016); check with a measure such as the share of neighbors kept. Vector arithmetic and interpolation (lessons 6.1 and 8.1) are done in the latent space, not on the map.

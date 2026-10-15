@@ -1,0 +1,42 @@
+slug: cnn-architectures
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Da LeNet a ConvNeXt: ogni architettura risolve un problema, e contare i suoi pesi spiega perché."
+  en: "From LeNet to ConvNeXt: every architecture solves a problem, and counting its weights explains why."
+prerequisites: [convolution, padding-stride-receptive-field, pooling-cnn, residual-connections, normalization]
+knowledge:
+  it:
+    - "Parametri di una convoluzione e campo recettivo di una pila di strati (lezioni 4.1, 4.2 e 4.3)"
+    - "Connessioni residue e normalizzazione a livello intuitivo (lezioni 3.4 e 3.5)"
+  en:
+    - "Parameters of a convolution and receptive field of a stack of layers (lessons 4.1, 4.2 and 4.3)"
+    - "Residual connections and normalization at an intuitive level (lessons 3.4 and 3.5)"
+lab: cnn-architectures
+videos:
+  - youtubeId: "UZDiGooFs54"
+    title: "The moment we stopped understanding AI [AlexNet]"
+    channel: "Welch Labs"
+    lang: en
+    start: 0
+    why:
+      it: "La storia di AlexNet, la rete che nel 2012 ha cambiato la visione artificiale, raccontata con immagini a partire dall'articolo originale: il punto di partenza della linea del tempo della lezione."
+      en: "The story of AlexNet, the network that changed computer vision in 2012, told with images starting from the original paper: the starting point of the lesson's timeline."
+  - youtubeId: "DAOcjicFr1Y"
+    title: "Lecture 9 | CNN Architectures"
+    channel: "Stanford University School of Engineering"
+    lang: en
+    start: 0
+    why:
+      it: "La lezione di Stanford (CS231n, 2017) che passa in rassegna AlexNet, VGG, GoogLeNet e ResNet e altri modelli: completa il racconto della lezione con le loro scelte di progetto."
+      en: "The Stanford lecture (CS231n, 2017) that goes through AlexNet, VGG, GoogLeNet, ResNet and other models: it completes the lesson's story with their design choices."
+readings:
+  - title: "Krizhevsky, Sutskever, Hinton - ImageNet Classification with Deep Convolutional Neural Networks (2012)"
+    url: "https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf"
+    kind: article
+  - title: "He, Zhang, Ren, Sun - Deep Residual Learning for Image Recognition (2016)"
+    url: "https://arxiv.org/abs/1512.03385"
+    kind: article
+  - title: "Tan, Le - EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks (2019)"
+    url: "https://arxiv.org/abs/1905.11946"
+    kind: article

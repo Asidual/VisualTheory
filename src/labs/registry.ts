@@ -38,6 +38,11 @@ export const labIds = [
   'vae',
   'gan',
   'diffusion',
+  'augmentation-early-stopping',
+  'cnn-architectures',
+  'cnn-interpretability',
+  'seq2seq-attention',
+  'latent-spaces',
 ] as const;
 
 export type LabId = (typeof labIds)[number];

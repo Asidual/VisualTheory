@@ -1,0 +1,44 @@
+slug: seq2seq-attention
+level: intermediate
+readingMinutes: 40
+oneLiner:
+  it: "Un encoder legge la frase e un decoder la scrive, ma un solo vettore non basta per frasi lunghe: l'attenzione lascia che il decoder, a ogni parola, guardi tutti gli stati dell'encoder con pesi appresi."
+  en: "An encoder reads the sentence and a decoder writes it, but a single vector is not enough for long sentences: attention lets the decoder, at every word, look at all the encoder states with learned weights."
+prerequisites: [rnn, lstm-gru, dot-product, activation-functions]
+knowledge:
+  it:
+    - "Una rete ricorrente come stato nascosto aggiornato a ogni passo, e il suo gradiente come prodotto di fattori (lezioni 5.1 e 5.2)"
+    - "Il prodotto scalare come misura di somiglianza tra due vettori (lezione 0.2)"
+    - "La softmax come trasformazione di punteggi in pesi positivi con somma 1 (lezione 1.2)"
+  en:
+    - "A recurrent network as a hidden state updated at every step, and its gradient as a product of factors (lessons 5.1 and 5.2)"
+    - "The dot product as a measure of similarity between two vectors (lesson 0.2)"
+    - "The softmax as a way to turn scores into positive weights that sum to 1 (lesson 1.2)"
+lab: seq2seq-attention
+videos:
+  - youtubeId: "L8HKweZIOmg"
+    title: "Sequence-to-Sequence (seq2seq) Encoder-Decoder Neural Networks, Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Un esempio numerico lento di encoder e decoder con LSTM che traducono una frase breve: mostra come l'encoder riassume la frase in un contesto e come il decoder lo usa, prima che entri l'attenzione."
+      en: "A slow numerical example of an LSTM encoder and decoder translating a short sentence: it shows how the encoder summarizes the sentence in a context and how the decoder uses it, before attention comes in."
+  - youtubeId: "PSs6nxngL6k"
+    title: "Attention for Neural Networks, Clearly Explained!!!"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Prosegue il video precedente: aggiunge l'attenzione al decoder, con un esempio numerico in cui si confrontano gli stati dell'encoder con quello del decoder e si trasformano i punteggi in pesi per una somma pesata."
+      en: "Picks up from the previous video: it adds attention to the decoder, with a numerical example in which the encoder states are compared with the decoder state and the scores are turned into weights for a weighted sum."
+readings:
+  - title: "Bahdanau, Cho, Bengio - Neural Machine Translation by Jointly Learning to Align and Translate"
+    url: "https://arxiv.org/abs/1409.0473"
+    kind: article
+  - title: "Luong, Pham, Manning - Effective Approaches to Attention-based Neural Machine Translation"
+    url: "https://arxiv.org/abs/1508.04025"
+    kind: article
+  - title: "Jay Alammar - Visualizing A Neural Machine Translation Model (Mechanics of Seq2seq Models With Attention)"
+    url: "https://jalammar.github.io/visualizing-neural-machine-translation-mechanics-of-seq2seq-models-with-attention/"
+    kind: interactive

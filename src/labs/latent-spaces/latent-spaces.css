@@ -1,0 +1,261 @@
+/* Styles specific to the latent-spaces lab (prefix ls-). Colors come only from the global tokens;
+   the colors of the points are viridis samples set inline (a continuous scale and a class palette). */
+
+.ls-lab {
+  min-width: 0;
+}
+
+.ls-note {
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-inline-start: 0.375rem solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* The two charts: side by side when there is room, one above the other on a phone. */
+.ls-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+
+.ls-panel {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ls-chart-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.ls-plot {
+  aspect-ratio: 1;
+}
+
+.ls-plot-3d {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.ls-plot-3d:active {
+  cursor: grabbing;
+}
+
+.ls-plot-2d {
+  cursor: crosshair;
+}
+
+.ls-dot {
+  stroke: var(--bg);
+  stroke-width: 0.75;
+}
+
+.ls-ring-probe {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.ls-ring-neighbour {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.25;
+  stroke-dasharray: 2 1.5;
+}
+
+.ls-axis {
+  stroke-linecap: round;
+  fill: none;
+}
+
+.ls-axis-1 {
+  stroke: var(--path);
+  stroke-width: 2.25;
+}
+
+.ls-axis-2 {
+  stroke: var(--start);
+  stroke-width: 2.25;
+}
+
+.ls-axis-3 {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.ls-axis-label {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.ls-axis-label-edge {
+  fill: var(--muted);
+  font-weight: 500;
+}
+
+.ls-empty {
+  fill: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+/* ---- Controls ---------------------------------------------------------------------------------- */
+
+.ls-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.ls-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ls-field-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ls-run {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.ls-key {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.ls-classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ls-class {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.ls-class[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.ls-class:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ls-class-dot {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--bg);
+}
+
+.ls-state {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.ls-state p {
+  margin: 0;
+}
+
+.ls-state-error {
+  border-color: var(--bad);
+  color: var(--text);
+}
+
+.ls-status,
+.ls-preview-status {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--bg);
+  font-size: 0.9375rem;
+}
+
+.ls-preview-status {
+  font-size: 0.875rem;
+}
+
+.ls-bar-rest {
+  color: var(--muted);
+}
+
+/* ---- Legend swatches --------------------------------------------------------------------------- */
+
+.ls-sw-probe,
+.ls-sw-neighbour {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  margin-inline: 0.125rem;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+}
+
+.ls-sw-probe {
+  border: 2.5px solid currentColor;
+}
+
+.ls-sw-neighbour {
+  border: 1.5px dashed currentColor;
+}
+
+/* the three axes have three colors in the chart and are told apart by their labels: the swatch is neutral */
+.ls-sw-axis {
+  height: 0.1875rem;
+  border-radius: 999px;
+  color: var(--text-2);
+}
+
+/* the viridis scale of the points (the one color exception allowed for continuous scales) */
+.ls-sw-colour {
+  height: 0.625rem;
+  border-radius: 2px;
+  background: linear-gradient(to right, #440154, #3b528b, #21918c, #5ec962, #fde725);
+}

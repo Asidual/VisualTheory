@@ -1,0 +1,211 @@
+## Intuizione
+
+Nelle lezioni precedenti hai visto come frenare l'overfitting cambiando il modello o la loss: meno capacità (lezione 3.1), una tassa sui pesi (L1/L2, lezione 3.2), neuroni spenti a caso (dropout, lezione 3.3). Questa lezione ne aggiunge due che non toccano né il modello né la loss: agiscono sui **dati** e sul **tempo**.
+
+**Data augmentation** (*aumentazione dei dati*). Più esempi riducono la varianza: nella lezione 3.1 l'ottimismo dell'errore di addestramento scendeva come $2\sigma^2 p/N$. Ma raccogliere dati costa, e l'augmentation li fabbrica: da ogni esempio $(x, y)$ si ricavano copie $(A(x), y)$, dove $A$ è una trasformazione che cambia l'aspetto ma **non la risposta giusta**. Un 6 spostato di due pixel, ruotato di dieci gradi e un po' sporcato di rumore è ancora un 6. Il punto delicato è proprio quel «non la risposta giusta»: una trasformazione è valida solo se **conserva l'etichetta**. Un 6 ruotato di 180° è un 9, e un 2 riflesso allo specchio non è nemmeno una cifra. Scegliere le trasformazioni significa dire alla rete che cosa *non* conta nel problema (la posizione, un po' di inclinazione): sono **invarianze** (*invariances*) che noi conosciamo e la rete no. In questo senso l'augmentation è conoscenza a priori iniettata attraverso i dati.
+
+**Early stopping** (*arresto anticipato*). Una rete addestrata a lungo ha sempre più capacità effettiva, perché i pesi si allontanano da zero e imparano dettagli sempre più fini: la loss di addestramento scende per sempre, mentre quella di validazione scende, tocca un minimo e poi risale (lezione 3.1). L'arresto anticipato guarda la validazione dopo ogni epoca, si ferma quando non migliora da $P$ epoche e restituisce i pesi del minimo. Costa quasi niente e funziona come una regolarizzazione: la derivazione mostra che, per un modello lineare, fermarsi presto assomiglia alla penalità L2 della lezione 3.2.
+
+Nell'anteprima in cima alla pagina muovi la pazienza: la fascia grigia (le epoche passate dopo l'ultimo miglioramento) si allunga e lo stop si sposta, ma l'epoca migliore, il rombo verde, resta dov'è. Nel laboratorio completo prima si guardano le copie di una cifra e si scopre quali trasformazioni sono valide, poi si usa l'early stopping sui dati, con e senza augmentation.
+
+<Callout type="notation">
+
+- $N$ è il numero di esempi di addestramento, $(x_i, y_i)$ l'esempio $i$; $\mathcal{L}_{\mathrm{train}}$ e $\mathcal{L}_{\mathrm{val}}$ sono la loss (errore quadratico medio) di addestramento e di validazione, $\sigma^2$ il rumore irriducibile, come nella lezione 3.1.
+- $A$ è una trasformazione dell'ingresso e $\mathcal{A}$ la famiglia da cui la si estrae a caso. $k$ è il numero di **copie aumentate per esempio** (in questa lezione non c'entra la dimensione di un kernel). $\sigma_x$ è la deviazione standard del rumore aggiunto agli ingressi, da non confondere con $\sigma$, il rumore delle etichette.
+- $t$ conta le epoche: in questa lezione ogni epoca è un passo di discesa del gradiente su tutto l'insieme di addestramento, quindi $t$ è anche l'indice di passo della lezione 2.2. $\boldsymbol{\theta}_t$ sono i parametri dopo $t$ epoche e $v_t = \mathcal{L}_{\mathrm{val}}(\boldsymbol{\theta}_t)$ la loss di validazione.
+- $P$ è la **pazienza** (*patience*) e $\Delta$ la soglia minima di miglioramento (`min_delta` in Keras). $t^{*}$ è l'epoca migliore, $t_{\mathrm{stop}}$ l'epoca di stop. Non confondere $P$ con la probabilità di dropout $p$ (lezione 3.3) né con il numero di parametri $p$ (lezione 3.1).
+- $\eta$ è il learning rate, $\mathbf{H}$ la matrice delle derivate seconde della loss e $h_j$ i suoi autovalori (la curvatura della lezione 2.2, dove si chiamava $\lambda$; qui $\lambda$ resta la forza della penalità L2, come nella lezione 3.2). Non confondere $\mathbf{H}$ con la matrice di proiezione (*hat matrix*) della lezione 3.1, che usava la stessa lettera.
+
+</Callout>
+
+## Formalizzazione
+
+### Invarianza ed equivarianza
+
+Una funzione $f$ (la rete) è **invariante** (*invariant*) a una trasformazione $A$ se $f(A(x)) = f(x)$: la cifra letta è la stessa se sposti l'immagine. È **equivariante** (*equivariant*) se $f(A(x)) = A'(f(x))$: l'uscita si trasforma in modo corrispondente, per esempio la mappa delle posizioni trovate dalla rete si sposta insieme all'oggetto. Classificare chiede invarianza; localizzare o segmentare chiede equivarianza.
+
+Ci sono due strade per ottenerle. La prima è costruirle nell'architettura: la convoluzione (lezione 4.1) è equivariante alle traslazioni per costruzione, e il pooling (lezione 4.3) ne aggiunge una tolleranza parziale. La seconda è insegnarle attraverso i dati, ed è l'augmentation: serve per tutto ciò che l'architettura non garantisce, come rotazioni, ingrandimenti, variazioni di luce.
+
+### La loss con augmentation
+
+Sia $\mathcal{A}$ una famiglia di trasformazioni con una distribuzione (per esempio «ruota di un angolo uniforme tra $-15°$ e $15°$»). Con $\ell$ la loss di un singolo esempio (lezione 2.1), la loss con augmentation è la media sugli esempi **e** sulle trasformazioni:
+
+$$
+\mathcal{L}_{\mathrm{aug}}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\mathbb{E}_{A\sim\mathcal{A}}\Big[\ell\big(f(A(x_i);\boldsymbol{\theta}),\ y_i\big)\Big]
+$$
+
+Il valore atteso non si calcola: se ne pesca un campione. O si estrae una $A$ nuova per ogni esempio a ogni epoca (*online augmentation*), oppure si fabbricano in anticipo $k$ copie per esempio e l'insieme di addestramento diventa di $N(k+1)$ esempi, gli originali più le copie. Un'epoca costa allora $k+1$ volte di più: con $N = 2000$ e $k = 4$ ogni epoca legge $2000\cdot 5 = 10\,000$ esempi. Il laboratorio fa così nella parte di early stopping, e nella parte sulle cifre mostra 12 copie estratte di un esempio.
+
+### Quali trasformazioni sono valide
+
+La condizione è $y(A(x)) = y(x)$ per ogni $A\in\mathcal{A}$, dove $y(\cdot)$ è la risposta *giusta*. Non si può verificare dai pixel: la decide chi conosce il problema. Lo stesso gesto è valido o sbagliato a seconda del compito:
+
+- **Cifre scritte a mano** (il laboratorio): piccole rotazioni, piccoli spostamenti, zoom e un po' di rumore vanno bene. Lo specchio vale solo per 0, 1 e 8, che riflessi restano se stessi; un 2, un 3, un 4, un 5, un 6, un 7 o un 9 riflesso non è più una cifra. Il mezzo giro scambia 6 e 9 (l'etichetta diventa **sbagliata**), lascia uguali 0, 1 e 8 e rende non-cifre le altre.
+- **Foto di gatti**: lo specchio va benissimo (un gatto riflesso è un gatto), come i ritagli casuali, finché il gatto resta visibile, e le variazioni di luminosità e di colore. Capovolgere la foto lascerebbe l'etichetta «gatto» ma produrrebbe immagini che non assomigliano ai dati veri, quindi di solito non si fa. Per le foto aeree o al microscopio, invece, qualsiasi rotazione e qualsiasi specchio sono validi, perché non esiste un «sopra».
+- **Testo**: sostituire una parola con un sinonimo può andare, rimescolare le parole no (cambia il senso), specchiare le lettere nemmeno.
+
+Per le immagini le trasformazioni più comuni sono: il **ritaglio casuale** (*random crop*, seguito da un ridimensionamento), lo **specchio**, la **variazione di colore** (*color jitter*: luminosità, contrasto, tinta), il **cutout** di [DeVries e Taylor (2017)](https://arxiv.org/abs/1708.04552), che cancella un quadrato a caso, e il **mixup** di [Zhang e coll. (2018)](https://arxiv.org/abs/1710.09412), che mescola due esempi *e le loro etichette*:
+
+$$
+\tilde{x} = \lambda\,x_i + (1-\lambda)\,x_j, \qquad \tilde{y} = \lambda\,y_i + (1-\lambda)\,y_j, \qquad \lambda\sim\mathrm{Beta}(\alpha, \alpha)
+$$
+
+Con le etichette one-hot gatto $(1, 0)$ e cane $(0, 1)$ e $\lambda = 0.7$ la copia vale $(0.7, 0.3)$: un'immagine «70% gatto e 30% cane», e anche il suo bersaglio lo è. Il mixup non conserva l'etichetta: la cambia in modo coerente con l'ingresso. Per il testo si usano sinonimi e la retro-traduzione; per l'audio spostamenti nel tempo, rumore di fondo, cambi di velocità e mascheratura di bande di frequenza. Si può usare l'augmentation anche *dopo* l'addestramento: nella **test-time augmentation** si fa la media delle predizioni su alcune copie dello stesso ingresso.
+
+<Callout type="mistake">
+
+**Aumentare i dati prima di dividerli.** Se fabbrichi le copie e poi dividi in addestramento e validazione, le copie di uno stesso esempio finiscono in entrambi gli insiemi: la rete ha già visto, quasi identica, ogni immagine di validazione, e la loss di validazione diventa ottimistica (*data leakage*, lezione 3.1). Prima si divide, poi si aumenta **solo l'insieme di addestramento**: validazione e test restano i dati veri, senza trasformazioni.
+
+</Callout>
+
+### Early stopping: la regola
+
+Si addestra al massimo per $E$ epoche ($E = 500$ nel laboratorio). Dopo ogni epoca $t = 1, 2, \dots$ si misura $v_t$ e si tengono la migliore loss trovata finora, $v^{*}$ (all'inizio $+\infty$), la sua epoca $t^{*}$ e un contatore $w$ delle epoche senza miglioramento:
+
+- se $v_t < v^{*} - \Delta$ è un **miglioramento**: $v^{*}\leftarrow v_t$, $t^{*}\leftarrow t$ e $w\leftarrow 0$;
+- altrimenti $w\leftarrow w + 1$, e quando $w = P$ l'addestramento si ferma: $t_{\mathrm{stop}} = t$.
+
+All'arresto si **ripristinano i pesi** $\boldsymbol{\theta}_{t^{*}}$ (bisogna averli salvati). Due conseguenze: se la pazienza si esaurisce, $t_{\mathrm{stop}} = t^{*} + P$ esattamente; se non si esaurisce mai, l'addestramento finisce alle $E$ epoche e vale la migliore trovata. L'epoca migliore è quella dei pesi che restituisci, non quella dello stop.
+
+*Un esempio svolto.* Le loss di validazione delle epoche da 1 a 8 sono $0.90$, $0.60$, $0.45$, $0.40$, $0.41$, $0.43$, $0.42$, $0.44$, con $P = 3$ e $\Delta = 0$. Le prime quattro sono miglioramenti (ognuna batte la migliore precedente), quindi $t^{*} = 4$ e $v^{*} = 0.40$. L'epoca 5 ($0.41$) non batte $0.40$: $w = 1$. L'epoca 6 ($0.43$): $w = 2$. L'epoca 7 ($0.42$) è meglio della 6, ma non batte $0.40$: $w = 3 = P$ e si ferma, con $t_{\mathrm{stop}} = 7 = 4 + 3$ e pesi ripristinati dell'epoca 4. Conta il confronto con la *migliore*, non con l'epoca precedente. Con $P = 4$ si andrebbe all'epoca 8 ($0.44$, $w = 4$): stop a 8, sempre con i pesi dell'epoca 4.
+
+### L'igiene dell'insieme di validazione
+
+L'epoca $t^{*}$ è scelta guardando la validazione, quindi $v_{t^{*}}$ è un numero un po' ottimistico, come l'errore di validazione del grado migliore nella lezione 3.1: abbiamo scelto proprio il punto che, per caso, andava meglio. Per riportare una stima onesta serve il **test set**, aperto una volta sola, alla fine, con i pesi ripristinati.
+
+<Callout type="insight">
+
+L'augmentation e l'early stopping si compongono bene perché lavorano su assi diversi: la prima aggiunge informazione (le invarianze), il secondo sceglie quanta adattamento ai dati concedere. L'augmentation, inoltre, tende a rendere la curva di validazione più piatta dopo il minimo, quindi lo stop diventa una decisione meno delicata: lo vedrai nello scenario *Difficile* del laboratorio.
+
+</Callout>
+
+## Derivazione
+
+Vogliamo capire perché fermarsi presto è una regolarizzazione e che cosa fa davvero il rumore sugli ingressi. Per l'early stopping usiamo un modello lineare nei parametri, come il polinomio del laboratorio, perché lì si può calcolare tutto; per il rumore sugli ingressi partiamo da un modello lineare e poi guardiamo il caso generale.
+
+### Passo 1: la discesa del gradiente, direzione per direzione
+
+Sia $\hat{y}(x;\boldsymbol{\theta}) = \boldsymbol{\phi}(x)^{\top}\boldsymbol{\theta}$ e $\mathbf{X}$ la matrice con righe $\boldsymbol{\phi}(x_i)^{\top}$ (la matrice di Vandermonde della lezione 3.1 per un polinomio). La loss è $\mathcal{L}(\boldsymbol{\theta}) = \tfrac{1}{N}\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2$ e il suo gradiente $\tfrac{2}{N}\mathbf{X}^{\top}(\mathbf{X}\boldsymbol{\theta} - \mathbf{y})$ si scrive
+
+$$
+\nabla\mathcal{L}(\boldsymbol{\theta}) = \mathbf{H}\boldsymbol{\theta} - \mathbf{b}, \qquad \mathbf{H} = \tfrac{2}{N}\mathbf{X}^{\top}\mathbf{X}, \qquad \mathbf{b} = \tfrac{2}{N}\mathbf{X}^{\top}\mathbf{y}
+$$
+
+$\mathbf{H}$ è simmetrica e semidefinita positiva: ha autovalori $h_1\ge h_2\ge\dots\ge 0$ e una base ortonormale di autovettori $\mathbf{q}_1,\mathbf{q}_2,\dots$. Il minimo, se $\mathbf{H}$ è invertibile, è la soluzione ai minimi quadrati $\boldsymbol{\theta}^{\infty} = \mathbf{H}^{-1}\mathbf{b}$ (le equazioni normali della lezione 3.1). Dato che $\mathbf{b} = \mathbf{H}\boldsymbol{\theta}^{\infty}$, il passo di discesa del gradiente della lezione 2.2 diventa
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,(\mathbf{H}\boldsymbol{\theta}_t - \mathbf{b}) = \boldsymbol{\theta}_t - \eta\,\mathbf{H}\,(\boldsymbol{\theta}_t - \boldsymbol{\theta}^{\infty})
+$$
+
+Ora cambiamo coordinate: $u_j = \mathbf{q}_j^{\top}\boldsymbol{\theta}$ è la componente di $\boldsymbol{\theta}$ lungo l'autovettore $j$, e $u_j^{\infty} = \mathbf{q}_j^{\top}\boldsymbol{\theta}^{\infty}$. Moltiplicando il passo per $\mathbf{q}_j^{\top}$ e ricordando $\mathbf{q}_j^{\top}\mathbf{H} = h_j\mathbf{q}_j^{\top}$:
+
+$$
+u_{j,t+1} - u_j^{\infty} = (1 - \eta h_j)\,(u_{j,t} - u_j^{\infty}) \quad\Longrightarrow\quad u_{j,t} = \big(1 - (1-\eta h_j)^{t}\big)\,u_j^{\infty}
+$$
+
+dove l'ultima forma usa la partenza $\boldsymbol{\theta}_0 = \mathbf{0}$, cioè $u_{j,0} = 0$. È la stessa legge della lezione 2.2, il fattore $\rho = 1 - \eta\lambda$ a ogni passo, applicata separatamente a ogni direzione, con $h_j$ al posto della curvatura $\lambda$. La convergenza richiede $0 < \eta h_j < 2$ per ogni $j$, cioè $\eta < 2/h_1$: è il limite di stabilità del laboratorio (circa $0.85$ per i dodici punti dello scenario *Medio*, con $h_1 = 2.37$).
+
+Il significato è questo: una direzione con curvatura $h_j$ è «imparata» dopo circa $1/(\eta h_j)$ epoche. Le direzioni con $h_j$ grande sono i modi lisci, che si imparano subito; quelle con $h_j$ minuscolo sono le oscillazioni fini, che si imparano per ultime, e sono proprio dove il polinomio di grado alto insegue il rumore.
+
+### Passo 2: la ridge nella stessa base
+
+Ora risolviamo la regolarizzazione L2 della lezione 3.2 nelle stesse coordinate. La loss regolarizzata è $\mathcal{J}(\boldsymbol{\theta}) = \mathcal{L}(\boldsymbol{\theta}) + \tfrac{\lambda}{2}\|\boldsymbol{\theta}\|^2$, il suo gradiente si annulla in $\mathbf{H}\boldsymbol{\theta} - \mathbf{b} + \lambda\boldsymbol{\theta} = \mathbf{0}$, cioè $\boldsymbol{\theta}^{\lambda} = (\mathbf{H} + \lambda\mathbf{I})^{-1}\mathbf{b}$. Lungo l'autovettore $j$:
+
+$$
+u_j^{\lambda} = \frac{h_j}{h_j + \lambda}\,u_j^{\infty}
+$$
+
+### Passo 3: due filtri a confronto
+
+Nelle coordinate degli autovettori, entrambi i metodi prendono la soluzione ai minimi quadrati e ne moltiplicano ogni componente per un **fattore** tra 0 e 1, che dipende solo da $h_j$:
+
+$$
+g_t(h) = 1 - (1 - \eta h)^{t} \quad\text{(early stopping dopo } t \text{ epoche)}, \qquad r_{\lambda}(h) = \frac{h}{h + \lambda} \quad\text{(ridge)}
+$$
+
+Per $\eta h$ piccolo $(1-\eta h)^t \approx e^{-\eta h t}$, quindi $g_t(h)\approx 1 - e^{-\eta h t}$; e con $\lambda = 1/(\eta t)$ la ridge diventa $r(h) = \dfrac{\eta h t}{1 + \eta h t}$. Chiamando $x = \eta h t$ i due fattori sono $1 - e^{-x}$ e $\dfrac{x}{1+x}$:
+
+- $x = 0.1$: $0.095$ contro $0.091$;
+- $x = 1$: $0.632$ contro $0.5$;
+- $x = 3$: $0.950$ contro $0.75$;
+- $x = 10$: $0.99995$ contro $0.909$.
+
+Hanno la stessa forma: quasi $0$ per $x \ll 1$ (le direzioni piatte restano spente), quasi $1$ per $x \gg 1$ (le direzioni ripide sono adattate), con la transizione attorno a $h \approx 1/(\eta t)$. Il filtro della discesa del gradiente sale più in fretta di quello della ridge, quindi non sono uguali. Possiamo dire, **in modo approssimato**, che fermarsi all'epoca $t$ si comporta come una ridge con
+
+$$
+\lambda_{\mathrm{eff}} \approx \frac{1}{\eta\,t}
+$$
+
+Più si addestra, più la penalità effettiva si indebolisce: il tempo di addestramento è l'iperparametro di regolarizzazione. Per questo il minimo di validazione arriva a un'epoca che scala come $1/\eta$: nel laboratorio, con $\eta$ doppio l'epoca migliore passa da 116 a 58, cioè dimezza. L'approssimazione è per modelli lineari nei parametri, addestrati da $\boldsymbol{\theta}_0=\mathbf{0}$ con discesa del gradiente a pieno batch; per le reti neurali è un'analogia, non un teorema.
+
+Un caso con numeri tondi: $\eta = 0.1$, $t = 50$, quindi $\lambda_{\mathrm{eff}} = 1/(0.1\cdot 50) = 0.2$. Per una direzione con $h = 2$ il fattore della discesa del gradiente è $1 - 0.8^{50} \approx 0.99999$ e quello della ridge $2/2.2 = 0.909$: entrambi quasi pieni. Per $h = 0.02$ sono $1 - 0.998^{50} = 0.0953$ e $0.02/0.22 = 0.0909$: entrambi quasi nulli, e quasi uguali.
+
+### Passo 4: i numeri del laboratorio
+
+Nello scenario *Medio* ($N = 12$ punti, grado 11 quindi 12 parametri, $\eta = 0.3$) gli autovalori di $\mathbf{H}$ sono $2.37$, $1.04$, $0.31$, $0.076$, $0.015$, $0.0030$, $\dots$ fino a $2.3\cdot 10^{-10}$: dieci ordini di grandezza, perché le potenze $x^j$ sono molto correlate tra loro. All'epoca migliore $t^{*} = 116$ si ha $\lambda_{\mathrm{eff}} = 1/(0.3\cdot 116) = 0.0287$, e solo quattro autovalori lo superano (i primi quattro). Con il fattore $g_{116}$ del passo 3 le quattro direzioni più ripide sono imparate per oltre il 90%, la quinta ($h = 0.015$) per il 40% circa e le altre sette per meno del 10%: il polinomio ha imparato le forme più lisce e il resto è ancora spento. Le epoche successive accendono le direzioni più piatte e la loss di validazione risale, da $0.1075$ all'epoca 116 a $0.2451$ all'epoca 500, mentre quella di addestramento continua a scendere (da $0.1029$ a $0.0491$).
+
+Quanto è buona l'analogia? Una ridge con $\lambda = 0.0287$ ha loss di validazione $0.1307$ (e di addestramento $0.1132$), contro $0.1075$ ($0.1029$) dell'epoca 116. La migliore ridge su una griglia di valori di $\lambda$ ha $0.1294$ per $\lambda \approx 0.022$, che corrisponde a $t \approx 149$ epoche. Stessa famiglia e stesso ordine di grandezza del tempo (149 contro 116 epoche), ma non lo stesso numero, come ci si aspetta da due filtri che non coincidono. Con soli 12 punti di addestramento e 60 di validazione non c'è da trarre conclusioni su quale dei due sia migliore.
+
+### Passo 5: il rumore sugli ingressi è una penalità
+
+Passiamo all'augmentation con rumore: ogni esempio $(x, y)$ diventa $(x + \varepsilon, y)$ con $\varepsilon$ gaussiano a media zero e varianza $\sigma_x^2$. Cominciamo dal caso in cui i conti sono esatti, un modello lineare $\hat{y} = w\,x$ con un solo peso. Per un esempio:
+
+$$
+\mathbb{E}_{\varepsilon}\Big[\big(w(x+\varepsilon) - y\big)^2\Big] = \mathbb{E}_{\varepsilon}\Big[\big((wx - y) + w\varepsilon\big)^2\Big] = (wx - y)^2 + \sigma_x^2\,w^2
+$$
+
+perché il doppio prodotto $2(wx-y)\,w\,\mathbb{E}[\varepsilon]$ è nullo e $\mathbb{E}[(w\varepsilon)^2] = w^2\sigma_x^2$. Con un valore numerico: $w = 3$, $x = 1$, $y = 2$, $\sigma_x = 0.1$ danno $1 + 9\cdot 0.01 = 1.09$ al posto di $1$. Mediando sugli $N$ esempi, la loss con rumore è la loss di prima più $\sigma_x^2 w^2$: **una penalità L2**, equivalente a una ridge con $\lambda = 2\sigma_x^2$ nella convenzione $\tfrac{\lambda}{2}w^2$ della lezione 3.2 (per $p$ pesi la penalità è $\sigma_x^2\|\mathbf{w}\|^2$).
+
+Un esempio completo: $x = (1, 2)$, $y = (2, 3)$, $N = 2$. Senza rumore il minimo dei quadrati è $w = \sum x_i y_i/\sum x_i^2 = 8/5 = 1.6$. Con $\sigma_x^2 = 0.25$ si minimizza $\tfrac{1}{N}\sum_i (wx_i - y_i)^2 + \sigma_x^2 w^2$; derivando e ponendo a zero si ottiene $w = \sum x_i y_i/(\sum x_i^2 + N\sigma_x^2) = 8/(5 + 0.5) = 1.4545$. Il rumore ha ridotto il peso da 1.6 a 1.4545, come farebbe una ridge.
+
+<Callout type="deep-dive" title="Bishop (1995): il caso non lineare, con un'approssimazione">
+
+Per una funzione $\hat{y}(x)$ qualsiasi (come il polinomio del laboratorio), sviluppiamo al secondo ordine: $\hat{y}(x+\varepsilon) \approx \hat{y} + \varepsilon\,\hat{y}' + \tfrac{1}{2}\varepsilon^2\hat{y}''$, con derivate calcolate in $x$. Elevando al quadrato la differenza con $y$ e prendendo il valore atteso (i momenti dispari di $\varepsilon$ sono nulli, $\mathbb{E}[\varepsilon^2] = \sigma_x^2$):
+
+$$
+\mathbb{E}_{\varepsilon}\Big[\big(\hat{y}(x+\varepsilon) - y\big)^2\Big] \approx (\hat{y} - y)^2 + \sigma_x^2\Big[\hat{y}'^{\,2} + (\hat{y} - y)\,\hat{y}''\Big] + O(\sigma_x^4)
+$$
+
+Il secondo termine tra parentesi, mediato sui dati, diventa $(\hat{y} - \mathbb{E}[y\mid x])\,\hat{y}''$, perché la parte di $y$ che è rumore ha media zero. Se il modello è vicino alla funzione di regressione $\mathbb{E}[y\mid x]$, quel termine è piccolo rispetto a $\hat{y}'^{\,2}$, e resta
+
+$$
+\mathcal{L}_{\mathrm{rumore}}(\boldsymbol{\theta}) \approx \mathcal{L}(\boldsymbol{\theta}) + \sigma_x^2\,\mathbb{E}_x\big[\hat{y}'(x)^2\big]
+$$
+
+una **penalità di regolarità** (di tipo Tikhonov): punisce la pendenza della funzione, non la grandezza dei pesi. Per un modello lineare $\hat{y}'' = 0$ e $\hat{y}' = w$, e si ritrova $\sigma_x^2 w^2$ in modo esatto. Nel caso generale l'uguaglianza è solo approssimata: vale per $\sigma_x$ piccolo e per un modello non troppo lontano da $\mathbb{E}[y\mid x]$. Questo risultato è di [Bishop (1995)](https://doi.org/10.1162/neco.1995.7.1.108). Nel laboratorio le $k$ copie sono un campione finito (e gli ingressi vengono tagliati a $[-1, 1]$) di quel valore atteso: con $k$ piccolo l'effetto dipende dalla particolare estrazione.
+
+</Callout>
+
+Nel laboratorio, nello scenario *Difficile* (8 punti, 12 parametri), 10 copie rumorose per punto con $\sigma_x = 0.2$ portano la loss di validazione minima da $0.1703$ a $0.1325$, un miglioramento del 22%. Le 80 copie aggiunte non portano informazione nuova sulle etichette: dicono alla rete che la funzione deve variare poco in un intorno di ogni punto, ed è esattamente la penalità del passo 5.
+
+## Quando le cose vanno storte
+
+**Pazienza troppo piccola.** La curva di validazione non è sempre liscia: con pochi dati ha gobbe: di solito le direzioni di curvatura diversa vengono imparate in momenti diversi, e una di esse può far salire la validazione per qualche epoca prima che un'altra la faccia scendere ancora. Nello scenario *Difficile*, con $P = 3$ l'addestramento si ferma all'epoca 7 e ripristina l'epoca 4 (validazione $0.2484$) sulla gobba, mentre il vero minimo è all'epoca 68 ($0.1703$). Con $P = 25$ la gobba è superata. Non esiste un valore giusto per ogni problema: se la curva è rumorosa serve una pazienza maggiore, a costo di epoche in più.
+
+**Un insieme di validazione piccolo.** La loss di validazione è una media su pochi esempi, quindi è rumorosa a sua volta, e il minimo che scegli ne risente: tende a essere ottimistico. Con poche decine di esempi di validazione il numero riportato va preso con cautela, e si riporta sempre quello sul test set.
+
+<Callout type="mistake">
+
+**Scegliere $P$, $\Delta$ o l'augmentation guardando il test set.** Se provi decine di combinazioni e tieni quella con il test error più basso, il test set è diventato un secondo insieme di validazione, e il numero finale è ottimistico (lezione 3.1). Lo stesso vale per l'early stopping: la validazione serve a decidere *quando fermarsi*, il test serve solo a misurare il risultato, una volta.
+
+</Callout>
+
+**Il costo dell'augmentation.** Con $k$ copie per esempio ogni epoca costa $k+1$ volte di più: l'augmentation compra generalizzazione con calcolo. Con l'augmentation *online* (una trasformazione nuova a ogni epoca) il costo per epoca non cambia, ma servono più epoche per vedere abbastanza varianti.
+
+**Trasformazioni che cambiano l'etichetta.** È l'errore più subdolo, perché la loss di addestramento non lo segnala: la rete impara tranquillamente a chiamare «6» un 9 capovolto. La validazione lo scopre, ma solo se *non* è stata aumentata. Prima di usare una trasformazione chiediti: dopo averla applicata, un esperto darebbe ancora la stessa risposta?
+
+**Con learning rate che cambiano.** Se il learning rate cala per schedule (lezione 2.6) o si usa un ottimizzatore adattivo come Adam (lezione 2.5), le epoche non sono più tutte uguali e la regola $\lambda_{\mathrm{eff}} \approx 1/(\eta t)$ vale solo come ordine di grandezza. La regola dell'early stopping funziona ugualmente, ma la pazienza va scelta guardando la forma reale della curva.
+
+Un'ultima nota di prudenza. Nelle reti moderne la curva di validazione può anche scendere, risalire e scendere di nuovo (la lezione 3.1 ha mostrato il *double descent* in funzione della capacità; un effetto simile può comparire anche lungo le epoche di addestramento, ed è detto *epoch-wise double descent*): in quel caso la pazienza di un arresto anticipato semplice può fermare l'addestramento nel primo minimo.
+
+Il [laboratorio completo](#lab) ha tre scenari. **Facile** (*La galleria delle copie*): una cifra di MNIST e dodici copie, per capire quali trasformazioni conservano l'etichetta. **Medio** (*Quando fermarsi*): le curve di loss di un polinomio addestrato dal vivo, con pazienza, soglia $\Delta$ e learning rate. **Difficile** (*Pochi dati*): una pazienza troppo piccola si ferma su una gobba, e l'augmentation con rumore sugli ingressi abbassa il minimo di validazione e appiattisce la curva. Le cifre sono del test set di MNIST (LeCun, Cortes e Burges).
+
+## Riepilogo
+
+- L'**augmentation** aggiunge esempi $(A(x), y)$: è valida solo se la trasformazione **conserva l'etichetta**, e sceglierla vuol dire dichiarare le invarianze del problema (specchio sì per un gatto, no per un 2; mezzo giro scambia 6 e 9).
+- Si aumenta **solo l'insieme di addestramento**, dopo la divisione; con $k$ copie per esempio l'epoca costa $k+1$ volte di più. Mixup e cutout sono varianti più ardite, con il mixup che mescola anche le etichette.
+- L'**early stopping** tiene la migliore loss di validazione $v^{*}$ all'epoca $t^{*}$ e si ferma dopo $P$ epoche senza un miglioramento di almeno $\Delta$: $t_{\mathrm{stop}} = t^{*} + P$, e si **ripristinano i pesi dell'epoca $t^{*}$**, non quelli dello stop.
+- Per un modello lineare addestrato da $\boldsymbol{\theta}_0 = \mathbf{0}$, ogni direzione di curvatura $h$ viene appresa con il fattore $1 - (1-\eta h)^t$: fermarsi all'epoca $t$ si comporta, in modo approssimato, come una ridge con $\lambda_{\mathrm{eff}} \approx 1/(\eta t)$. Il tempo di addestramento è un iperparametro di regolarizzazione, e con $\eta$ doppio l'epoca migliore circa dimezza.
+- Il rumore gaussiano sugli ingressi, con deviazione $\sigma_x$, equivale per un modello lineare a una penalità L2 $\sigma_x^2\|\mathbf{w}\|^2$; nel caso generale e per $\sigma_x$ piccolo è approssimativamente una penalità di regolarità $\sigma_x^2\,\mathbb{E}[\hat{y}'^{\,2}]$ (Bishop, 1995).
+- La validazione sceglie l'epoca, quindi il suo valore è ottimistico: l'errore finale si misura sul **test set**, una volta sola, e non si scelgono iperparametri guardando il test.
+- Fermarsi troppo presto, su una gobba, è l'errore tipico di una pazienza piccola; trasformazioni che cambiano l'etichetta sono l'errore tipico dell'augmentation.

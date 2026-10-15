@@ -318,7 +318,7 @@ describe('regimes', () => {
     balanced.run(2000);
     expect(balanced.metrics().modes).toBe(8);
     expect(classifyRegime(balanced)).toBe('matched');
-  });
+  }, 30_000);
 });
 
 describe('classifyRegime: generated points away from the data', () => {

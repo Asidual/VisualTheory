@@ -1,0 +1,44 @@
+slug: cnn-interpretability
+level: advanced
+readingMinutes: 45
+oneLiner:
+  it: "Gradiente, occlusione, Grad-CAM e salita sul punteggio mostrano dove guarda una CNN e che cosa le piace: ma una mappa colorata non è ancora una spiegazione, e un controllo con pesi casuali lo dimostra."
+  en: "Gradient, occlusion, Grad-CAM and ascent on the score show where a CNN looks and what it likes: but a colorful map is not yet an explanation, and a random-weights check proves it."
+prerequisites: [mnist-live, pooling-cnn, backpropagation, gradient]
+knowledge:
+  it:
+    - "La rete di 4.4: convoluzioni, ReLU, max pooling e strato denso, con punteggi z per le dieci cifre"
+    - "Il gradiente come vettore di derivate parziali e la sua lettura come sensibilità (lezione 0.4)"
+    - "La backpropagation come regola della catena strato per strato, anche attraverso max pooling e ReLU (lezioni 2.3 e 4.3)"
+  en:
+    - "The network of 4.4: convolutions, ReLU, max pooling and a dense layer, with scores z for the ten digits"
+    - "The gradient as a vector of partial derivatives and its reading as sensitivity (lesson 0.4)"
+    - "Backpropagation as the chain rule layer by layer, also through max pooling and ReLU (lessons 2.3 and 4.3)"
+lab: cnn-interpretability
+videos:
+  - youtubeId: "6wcs6szJWMY"
+    title: "Lecture 12 | Visualizing and Understanding"
+    channel: "Stanford University School of Engineering"
+    lang: en
+    start: 0
+    why:
+      it: "La lezione di CS231n (2017) sullo stesso tema: mappe di saliency dal gradiente, esperimenti di occlusione e salita del gradiente sul punteggio di una classe per visualizzare ciò che una CNN ha imparato. È lunga: guardala dopo il laboratorio, per ritrovare i metodi della lezione sulle foto naturali."
+      en: "The CS231n (2017) lecture on the same theme: saliency maps from the gradient, occlusion experiments and gradient ascent on a class score to visualize what a CNN has learned. It is long: watch it after the lab, to find the methods of this lesson again on natural photographs."
+  - youtubeId: "G1hGwHVykDU"
+    title: "Lecture 14: Visualizing and Understanding"
+    channel: "Michigan Online"
+    lang: en
+    start: 0
+    why:
+      it: "La versione del corso di Justin Johnson (Università del Michigan), più recente, della stessa lezione: stessi temi, con esempi e notazione aggiornati. Utile come secondo punto di vista se la prima non ti convince."
+      en: "The more recent version, from Justin Johnson's course at the University of Michigan, of the same lecture: same themes, with updated examples and notation. Useful as a second point of view if the first one does not convince you."
+readings:
+  - title: "Olah, Mordvintsev, Schubert - Feature Visualization (Distill, 2017)"
+    url: "https://distill.pub/2017/feature-visualization/"
+    kind: interactive
+  - title: "Selvaraju et al. - Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization (2017)"
+    url: "https://arxiv.org/abs/1610.02391"
+    kind: article
+  - title: "Adebayo et al. - Sanity Checks for Saliency Maps (2018)"
+    url: "https://arxiv.org/abs/1810.03292"
+    kind: article

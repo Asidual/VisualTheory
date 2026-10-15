@@ -1,0 +1,218 @@
+## Intuition
+
+Many tasks turn a sequence into another one of a different length: translating a sentence, summarizing a text, answering a question. A recurrent network (lesson 5.1) or an LSTM (lesson 5.2) reads a sequence and can give an output at every step, but the output is as long as the input. The **encoder–decoder** architecture (also called **seq2seq**, from *sequence-to-sequence*) solves the problem with two recurrent networks in a row, proposed by [Sutskever et al. (2014)](https://arxiv.org/abs/1409.3215) and [Cho et al. (2014)](https://arxiv.org/abs/1406.1078). The **encoder** reads the source sentence and summarizes it in a state; the **decoder** starts from that summary and writes the target sentence one word at a time, until it produces an end-of-sentence symbol. The two sentences can have different lengths ($T$ and $T'$) because they are two separate recurrences.
+
+The flaw is in the summary. In the basic version it is **a single vector** of $d$ numbers, the final state of the encoder, and everything the decoder will know about the source sentence goes through it. Whether the sentence has 3 words or 50, the vector always has $d$ components: this is the **bottleneck**. It is like summarizing a page in one line and asking a friend to copy the page back: short pages go well, long ones do not. In their experiments [Bahdanau et al. (2015)](https://arxiv.org/abs/1409.0473) show (figure 2 of the paper) that the quality of translation without attention drops quickly as sentences get longer, while with attention it stays much more stable. The *Hard* scenario of the lab reproduces the phenomenon in miniature, with random vectors rather than a trained network.
+
+**Attention** removes the bottleneck with a simple idea: the encoder does not hand over a single state but **all** its states $\mathbf{h}_1, \dots, \mathbf{h}_T$, one per source word, and for every word to write the decoder takes a **weighted average** of them, with weights $\alpha_{ij}$ that depend on *what it needs at that moment*. When writing “black” it looks mostly at “nero”; when writing “cat” it goes back to “gatto”. Put in a table, with one row per target word and one column per source word, the weights form the **alignment matrix**. Nobody told the network which words correspond: the alignment emerges as a by-product of training.
+
+The preview at the top of the page shows the alignment matrix of an example sentence: every row is a target word, every column a source word, and the slider chooses the row to outline. The states are numbers invented by hand, not a trained network: they are there so that you can see the computation. The rest of the lesson answers three questions: how the weights are computed (additive score and multiplicative score); why attention removes the bottleneck and how much it costs; and how this idea leads to self-attention (lesson 7.1) and to the Transformer block (lesson 7.4).
+
+<Callout type="notation">
+
+- $T$ is the length of the source sentence $x_1, \dots, x_T$, like the sequence length in lesson 5.1; $T'$ is the length of the target sentence $y_1, \dots, y_{T'}$. (Bahdanau uses $T_x$ and $T_y$: here we choose $T$ and $T'$.) The index $j$ numbers the source words (the **columns** of the alignment matrix), $i$ the target words (the **rows**); $t$ remains the time index inside a recurrence, as in 5.1.
+- $\mathbf{h}_j\in\mathbb{R}^{d}$ is the **encoder state** (*annotation*) of source word $j$; $\mathbf{s}_i\in\mathbb{R}^{d}$ is the **decoder state** at step $i$, with initial state $\mathbf{s}_0$. The dot product needs vectors of the same dimension $d$; with the additive score they may have different dimensions. $\mathbf{y}_{i-1}$ is the embedding of the previous word (lesson 6.1).
+- $e_{ij}$ is the **score** between the decoder state and source word $j$ at step $i$; $\alpha_{ij}$ is the attention **weight**; $\mathbf{c}_i$ is the **context vector**, the average of the states weighted by the $\alpha_{ij}$; $\mathbf{A}=(\alpha_{ij})$ is the $T'\times T$ matrix of weights, whose rows sum to 1. In lesson 7.1 the score was called $s_{ij}$ and the output $\mathbf{o}_i$: here the letter $s$ is already the decoder state, so the score is $e_{ij}$ and the output is $\mathbf{c}_i$. The indices play the same roles: $i$ is the query (the word that asks), $j$ the key (the word that is looked at).
+- $\mathbf{W}_s$, $\mathbf{W}_h$, $\mathbf{b}$ and $\mathbf{v}$ are the parameters (part of $\boldsymbol{\theta}$) of the additive score; $\tanh$ is the hyperbolic tangent (lesson 1.2). The loss is $\mathcal{L}$, as always.
+- $\beta>0$ is the **sharpness** of the softmax, the inverse of a temperature: $\alpha_{ij}=\mathrm{softmax}_j(\beta\, e_{ij})$. In the standard formulas $\beta=1$; in lesson 7.1 it corresponds to $\beta=1/\sqrt{d_k}$. Other lessons use $\beta$ for other things (for example the forget-gate bias in 5.2): here it appears only as sharpness.
+- In the lab all the states are invented by hand and there is no training.
+
+</Callout>
+
+## Formalization
+
+### Encoder and decoder without attention
+
+The encoder is a recurrent network, plain or gated (lessons 5.1 and 5.2), that reads the embeddings $\mathbf{x}_1, \dots, \mathbf{x}_T$ of the source words (lesson 6.1):
+
+$$
+\mathbf{h}_t = f(\mathbf{h}_{t-1}, \mathbf{x}_t), \qquad t = 1, \dots, T, \qquad \mathbf{h}_0 = \mathbf{0}
+$$
+
+The summary is the final state, $\mathbf{c} = \mathbf{h}_T$. The decoder is another recurrent network that starts from $\mathbf{c}$ and, at every step $i$, receives the previous word $\mathbf{y}_{i-1}$ and updates its own state; from $\mathbf{s}_i$ a softmax over the vocabulary gives the probability of the next word:
+
+$$
+\mathbf{s}_i = f(\mathbf{s}_{i-1}, \mathbf{y}_{i-1}), \quad \mathbf{s}_0 = \mathbf{c}, \qquad p(y_i \mid y_{<i}, x) = \mathrm{softmax}(\mathbf{W}_o\,\mathbf{s}_i + \mathbf{b}_o)
+$$
+
+This is what Sutskever et al. do; Cho et al. instead feed $\mathbf{c}$ to **every** step of the decoder. In either case $\mathbf{c}$ has $d$ components, whatever $T$ is.
+
+Training uses cross-entropy (lesson 2.1) on the right word at every step, summed over the sentence: $\mathcal{L} = -\sum_{i=1}^{T'}\log p(y_i^{*}\mid y^{*}_{<i}, x)$, where $y^{*}$ is the reference translation. To train, at every step the decoder is given the **true** word $y^{*}_{i-1}$, not the one it produced: this is **teacher forcing**. Every step has its own correct target, whatever mistakes were made before, and training converges faster; but there is a difference with use: when it really translates, the decoder receives its own words (chosen with greedy search, *beam search* or sampling, lesson 7.5) and an early mistake propagates to the following steps.
+
+### The bottleneck
+
+The state $\mathbf{c}$ must contain everything needed to write the translation: the words, their order, the syntax. Two things make this hard as $T$ grows. The first is **capacity**: $d$ numbers are not enough for $T$ words if $T$ is large enough (the lab measures it). The second is the **gradient path**: the loss at word $y_i$ reaches the input $x_j$ only by going through the recurrences of the decoder and then those of the encoder from $T$ down to $j$, a product of many factors as in lesson 5.1. LSTMs and GRUs (lesson 5.2) lengthen the memory, but the size of $\mathbf{c}$ stays the same.
+
+### Bahdanau's attention
+
+[Bahdanau et al. (2015)](https://arxiv.org/abs/1409.0473) change two things. First, the encoder is **bidirectional**: one recurrence reads the sentence left to right and one right to left, and the state of word $j$ is the concatenation $\mathbf{h}_j = [\overrightarrow{\mathbf{h}}_j;\ \overleftarrow{\mathbf{h}}_j]$, which summarizes the words around $j$ on both sides. Second, the decoder does not receive a single context $\mathbf{c}$ but a context $\mathbf{c}_i$ for every word to write. At step $i$ a **score** is computed for every source word with a small network with one hidden layer, the **alignment model**:
+
+$$
+e_{ij} = a(\mathbf{s}_{i-1}, \mathbf{h}_j) = \mathbf{v}^{\top}\tanh\!\big(\mathbf{W}_s\,\mathbf{s}_{i-1} + \mathbf{W}_h\,\mathbf{h}_j + \mathbf{b}\big)
+$$
+
+(the paper writes this formula without the bias $\mathbf{b}$; we keep it because the lab's toy needs it). Then the scores become **weights** through a softmax over the source words, and the context is the weighted average of the states:
+
+$$
+\alpha_{ij} = \frac{\exp(e_{ij})}{\sum_{k=1}^{T}\exp(e_{ik})}, \qquad \mathbf{c}_i = \sum_{j=1}^{T}\alpha_{ij}\,\mathbf{h}_j
+$$
+
+The context enters the decoder together with the previous word, $\mathbf{s}_i = f(\mathbf{s}_{i-1}, \mathbf{y}_{i-1}, \mathbf{c}_i)$, and the softmax over the vocabulary. The weights are positive and sum to 1, so $\mathbf{c}_i$ is a convex combination of the states: it lies “between” the $\mathbf{h}_j$. Everything is differentiable (exponentials, sums, products, $\tanh$), so the parameters $\mathbf{W}_s$, $\mathbf{W}_h$, $\mathbf{b}$, $\mathbf{v}$ are trained together with the rest by backpropagation, **without any alignment label**. In the paper the matrix $\mathbf{A}$ computed after training shows sensible alignments, even with reorderings: for example “European Economic Area” corresponds to “zone économique européenne”, with the adjective before or after, and the weights follow it.
+
+### Multiplicative score: Luong
+
+[Luong et al. (2015)](https://arxiv.org/abs/1508.04025) compare several score functions. The simplest is the **dot product**, with no parameters; the *general* variant puts a matrix between the two vectors; the *concat* variant is Bahdanau's additive score:
+
+$$
+e_{ij} = \mathbf{s}_i^{\top}\mathbf{h}_j \qquad\text{or}\qquad e_{ij} = \mathbf{s}_i^{\top}\mathbf{W}_a\,\mathbf{h}_j
+$$
+
+There is a second difference, in the order: Luong uses the **current** decoder state $\mathbf{s}_i$, already computed from the previous word, and after computing the context $\mathbf{c}_i$ obtains the “attentional” state $\tilde{\mathbf{s}}_i = \tanh(\mathbf{W}_c[\mathbf{c}_i;\ \mathbf{s}_i])$ from which the word is read; Bahdanau uses the previous state $\mathbf{s}_{i-1}$ **before** computing $\mathbf{s}_i$. The practical advantage of the dot product is that all the scores of a sentence are **a single matrix multiplication**, $\mathbf{S}\mathbf{H}^{\top}$, with the rows of $\mathbf{S}$ the decoder states and those of $\mathbf{H}$ the encoder states: this is what GPUs do best. The price is that the score grows with the length of the vectors (derivation, step 1), while the additive one, with its $\tanh$, is bounded.
+
+<Callout type="insight">
+
+In the lab, *Medium* scenario, the two scores are compared on four points of the plane. With the dot product the weight goes to the state with the largest $\mathbf{s}\cdot\mathbf{h}_j$, which rewards **long** states; with the additive score *set by hand* in the toy the weight goes to the state **closest** to $\mathbf{s}$. A trained network would choose its own weights: the point is that the additive form can express comparisons that the dot product cannot, because it is a nonlinear function of $\mathbf{h}_j$.
+
+</Callout>
+
+### A worked example
+
+Take the sentence “il gatto nero dorme” → “the black cat sleeps” of the lab (*Easy* scenario, second step) with the dot product and $\beta = 1$. The encoder states, with $d = 4$ invented numbers per word, are
+
+- il: $\mathbf{h}_1 = (1.0,\ 0.1,\ 0,\ 0)$
+- gatto: $\mathbf{h}_2 = (0.1,\ 1.0,\ 0.3,\ 0)$
+- nero: $\mathbf{h}_3 = (0,\ 0.3,\ 1.0,\ 0)$
+- dorme: $\mathbf{h}_4 = (0,\ 0,\ 0.1,\ 1.0)$
+
+and the decoder state about to write “black” is $\mathbf{s} = (0,\ 0.6,\ 2.0,\ 0.2)$. The scores are the dot products: $e_{21} = 0.06$, $e_{22} = 0.6 + 0.6 = 1.2$, $e_{23} = 0.18 + 2.0 = 2.18$, $e_{24} = 0.2 + 0.2 = 0.4$. We subtract the maximum, $2.18$ (the reason is in the derivation):
+
+$$
+e - 2.18 = (-2.12,\ -0.98,\ 0,\ -1.78), \qquad \exp(\cdot) = (0.1200,\ 0.3753,\ 1,\ 0.1686)
+$$
+
+The sum is $1.6640$ and dividing gives the weights
+
+$$
+\boldsymbol{\alpha}_2 = (0.0721,\ 0.2256,\ 0.6010,\ 0.1013)
+$$
+
+“black” looks mostly at “nero” (0.60), but also gives weight to “gatto” (0.23) and “dorme” (0.10): the states share some features, and the average is soft. The context is $\mathbf{c}_2 = 0.0721\,\mathbf{h}_1 + 0.2256\,\mathbf{h}_2 + 0.6010\,\mathbf{h}_3 + 0.1013\,\mathbf{h}_4 = (0.0947,\ 0.4131,\ 0.6788,\ 0.1013)$. At the next step, “cat”, the decoder looks at “gatto” (0.62): the brightest cell of row 3 is to the **left** of the one in row 2, and this is the crossing between adjective and noun. With $\beta = 4$ the weight of “nero” rises to 0.98, with $\beta = 0.25$ it falls to 0.33 (uniform would be 0.25).
+
+<Callout type="mistake">
+
+**Normalizing over the wrong index.** The softmax of $\alpha_{ij}$ sums over the **source** words $j$, for each fixed $i$: every **row** of the matrix sums to 1, because the decoder spends one unit of attention for every word it writes. The **columns** do not sum to 1 and should not: in the lab's matrix (*Easy* scenario, $\beta = 1$) the column of “gatto” sums to 1.12 and that of “dorme” to 0.92: “gatto” receives a little more than one unit of attention in total, “dorme” a little less, and that is fine. If you normalized over the columns, every source word would receive exactly 1 and the rows would no longer sum to 1: the weights of a target word would no longer be an average. It often goes unnoticed when the matrix is square and the shape does not reveal the axis error: the code exercise checks it with a rectangular matrix.
+
+</Callout>
+
+### From attention to the Transformer
+
+The same idea, taken out of the translation setting, is the **self-attention** of lesson 7.1: the words of *one* sequence look at each other. There the decoder state $\mathbf{s}$ is replaced by a **query** $\mathbf{q}_i$ computed from token $i$ with a learned matrix, the states $\mathbf{h}_j$ split into a **key** $\mathbf{k}_j$ (used for the score) and a **value** $\mathbf{v}_j$ (the one that is averaged), the score is a dot product divided by $\sqrt{d_k}$, that is $\beta = 1/\sqrt{d_k}$, and the result is $\mathbf{o}_i = \sum_j\alpha_{ij}\mathbf{v}_j$, our $\mathbf{c}_i$. The leap in quality is that **no recurrence is needed any more**: all the positions are computed in parallel with matrix products. Lesson 7.2 multiplies the attention into several heads, 7.3 adds the information about position (which recurrence gave for free) and 7.4 combines it with an MLP, normalization and residual connections in the Transformer block.
+
+## Derivation
+
+We show (1) why the softmax with the maximum subtracted is stable and what $\beta$ does, (2) how a score moves the context, which is also the rule by which the alignment is learned, (3) why attention shortens the gradient path, (4) what it costs, (5) why reversing the source sentence helped seq2seq without attention, and (6) how many words fit in a single vector.
+
+### Step 1: the softmax is invariant to constants, and what $\beta$ does
+
+If the same constant $a$ is added to all the scores, the weights do not change:
+
+$$
+\frac{\exp(e_j + a)}{\sum_k\exp(e_k + a)} = \frac{e^{a}\exp(e_j)}{e^{a}\sum_k\exp(e_k)} = \frac{\exp(e_j)}{\sum_k\exp(e_k)}
+$$
+
+This is exploited with $a = -\max_k e_k$: the largest exponent becomes 0, so every exponential is at most 1 and the sum is at least 1. Without the subtraction $\exp(e)$ overflows (with 64-bit floating-point numbers, already for $e > 709$) and the result is $\infty/\infty$. The weights are positive and sum to 1 by construction.
+
+With the sharpness, $\alpha_j = \exp(\beta e_j)/\sum_k\exp(\beta e_k)$. For $\beta\to 0$ all the exponents tend to 0 and the weights to the uniform $1/T$; for $\beta\to\infty$, if the maximum is unique, its weight tends to 1 and the others to 0 (“hard” attention). $\beta$ does not change *which* word wins, it changes by how much. With the dot product, multiplying $\mathbf{s}$ by a number is the same as multiplying $\beta$, because $e_j = \mathbf{s}\cdot\mathbf{h}_j$ is linear in $\mathbf{s}$: doubling $\mathbf{s}$ is equivalent to doubling $\beta$ (third guided example of the *Medium* scenario). If the components of $\mathbf{s}$ and $\mathbf{h}_j$ are independent, with mean 0 and variance 1, the score has variance $d$: scores grow like $\sqrt{d}$, the softmax becomes almost hard and its gradient vanishes (step 2). This is why lesson 7.1 divides by $\sqrt{d_k}$, that is, sets $\beta = 1/\sqrt{d_k}$.
+
+### Step 2: how a score moves the context
+
+Fix $i$ and write $\alpha_j$, $e_j$, $\mathbf{h}_j$, $\mathbf{c}$. Differentiating the softmax, with $Z = \sum_k\exp(e_k)$:
+
+$$
+\frac{\partial\alpha_j}{\partial e_k} = \frac{\delta_{jk}\exp(e_j)\,Z - \exp(e_j)\exp(e_k)}{Z^{2}} = \alpha_j\,\delta_{jk} - \alpha_j\alpha_k
+$$
+
+where $\delta_{jk}$ is 1 if $j = k$ and 0 otherwise. The context is $\mathbf{c} = \sum_j\alpha_j\mathbf{h}_j$, so
+
+$$
+\frac{\partial\mathbf{c}}{\partial e_k} = \sum_j\big(\alpha_j\delta_{jk} - \alpha_j\alpha_k\big)\mathbf{h}_j = \alpha_k\mathbf{h}_k - \alpha_k\sum_j\alpha_j\mathbf{h}_j = \alpha_k\,(\mathbf{h}_k - \mathbf{c})
+$$
+
+Raising the score of word $k$ **drags the context toward $\mathbf{h}_k$**, with a strength proportional to $\alpha_k$. If $\mathcal{L}$ depends on $\mathbf{c}$ with gradient $\mathbf{g} = \partial\mathcal{L}/\partial\mathbf{c}$, by the chain rule $\partial\mathcal{L}/\partial e_k = \alpha_k\,(\mathbf{h}_k - \mathbf{c})^{\top}\mathbf{g}$: the score of a word goes up when moving $\mathbf{c}$ toward $\mathbf{h}_k$ reduces the loss ($(\mathbf{h}_k - \mathbf{c})^{\top}\mathbf{g} < 0$). This is the rule by which the alignment is learned without labels. It also shows a limit: if $\alpha_k\approx 0$ the gradient toward $e_k$ is almost zero, and an ignored word has a hard time getting noticed; the same happens to all the words when the softmax is almost hard. Finally $\mathbf{c}$ also depends on $\mathbf{h}_j$ directly, $\partial\mathbf{c}/\partial\mathbf{h}_j = \alpha_j\mathbf{I}$ plus the terms that go through the scores, and this is the route of step 3.
+
+### Step 3: why attention shortens the path
+
+Without attention the loss at word $y_i$ reaches the state $\mathbf{h}_j$ only through $\mathbf{c} = \mathbf{h}_T$: a path that crosses the encoder from $T$ down to $j$ ($T - j$ steps) and, in Sutskever's version, also $i$ decoder steps. By lesson 5.1, if every step shrinks the signal by at most a factor $\rho<1$, after $g$ steps at most $\rho^{g}$ is left: the signal from distant words vanishes exponentially. With attention there is the direct route of step 2: $\mathbf{c}_i$ contains $\mathbf{h}_j$ multiplied by $\alpha_{ij}$, so the gradient goes from $y_i$ to $\mathbf{h}_j$ in one step and is scaled only by $\alpha_{ij}$. And $\mathbf{h}_j$ is itself only one transition away from the input $x_j$, in both halves of the bidirectional encoder (each computes the state of word $j$ by reading $x_j$ itself). The distance between a word and the loss that concerns it no longer depends on $T$ or on $i$. This is the second reason, besides capacity, why attention helps.
+
+### Step 4: the cost
+
+The decoder computes a score for every (target word, source word) pair: $T\,T'$ scores. With the dot product each costs $d$ multiplications; the context of each target word sums $T$ vectors of $d$ components, another $T\,d$ multiplications per row. In total
+
+$$
+T\,T'\,d + T\,T'\,d = 2\,T\,T'\,d \quad\text{multiplications}
+$$
+
+With the additive score of hidden dimension $d_a$ the projections $\mathbf{W}_h\mathbf{h}_j$ are computed once per source word and $\mathbf{W}_s\mathbf{s}_{i-1}$ once per target word; for every pair there remain $d_a$ sums, $d_a$ $\tanh$ and $d_a$ products with $\mathbf{v}$, that is $T\,T'\,d_a$ operations, besides the projections, which cost $(T + T')\,d_a\,d$. The memory is $T\,d$ numbers (all the states) instead of $d$. For $T = T' = 20$ and $d = 512$ that is $2\cdot 20\cdot 20\cdot 512 = 409{,}600$ multiplications, about $4\%$ of the $512^2\cdot 40 = 10{,}485{,}760$ of a single $d\times d$ matrix over the 40 steps of the two recurrences: as long as $T$ and $T'$ are much smaller than $d$, the added cost is modest. But it grows like the **product** $T\,T'$: for $T = T' = 100$ the weights are $10^{4}$, for $T = T' = 1000$ they are $10^{6}$. The quadratic cost goes with attention all the way to Transformers (lesson 7.7, on efficiency, is coming soon).
+
+### Step 5: why reversing the source sentence helped
+
+Sutskever et al. (2014) found that reading the source sentence **backwards** (the translation stays in the normal order) greatly improved seq2seq without attention. Let us count the distance, in recurrence steps, between the moment when the encoder reads the word $x_k$ and the moment when the decoder must write the corresponding word $y_k$, in the simple case of sentences of $n$ words with $x_k\leftrightarrow y_k$. The word read in position $r$ occupies time $r$; the word $y_k$ is written at time $n + k$. In the normal order $x_k$ is read at time $k$ and the distance is $(n + k) - k = n$, the same for all the words. Reversed, $x_k$ is read at time $n - k + 1$ and the distance is
+
+$$
+(n + k) - (n - k + 1) = 2k - 1
+$$
+
+that is $1, 3, 5, \dots, 2n - 1$. The **average** is the same, $\frac{1}{n}\sum_{k=1}^{n}(2k-1) = n$, but the first word has distance 1. Short dependencies are the ones the gradient reaches well (step 3): if the signal that crosses $g$ steps shrinks to $\rho^{g}$, the average of $\rho^{g}$ over the words is higher when the distances are spread around the same mean, because $g\mapsto\rho^{g}$ is convex. The trick works if the alignment is more or less monotone, as between English and French; it is not a cure for the bottleneck, and with attention it is no longer needed (pen-and-paper exercise).
+
+### Step 6: how many words fit in a single vector
+
+To measure the bottleneck without training anything, the lab uses random vectors. Every word $v$ of the vocabulary ($V = 16$ words) is a vector $\mathbf{w}_v\in\{\pm 1\}^{d}$ and every position $k$ a vector $\mathbf{p}_k\in\{\pm 1\}^{d}$. The $n$ words $t_1, \dots, t_n$ of the sentence are **bound** to their position with the elementwise product $\odot$ and **summed** into a single vector:
+
+$$
+\mathbf{m} = \sum_{l=1}^{n}\mathbf{p}_l\odot\mathbf{w}_{t_l}
+$$
+
+To read position $k$ we multiply by $\mathbf{p}_k$: since $\mathbf{p}_k\odot\mathbf{p}_k = \mathbf{1}$,
+
+$$
+\mathbf{u} = \mathbf{p}_k\odot\mathbf{m} = \mathbf{w}_{t_k} + \mathbf{r}, \qquad \mathbf{r} = \sum_{l\ne k}\mathbf{p}_k\odot\mathbf{p}_l\odot\mathbf{w}_{t_l}
+$$
+
+and we pick the word $v$ with the highest score $\mathbf{u}^{\top}\mathbf{w}_v$ (a tie counts as a mistake). The noise $\mathbf{r}$ is the sum of $n-1$ independent vectors of $\pm 1$. The difference between the score of the right word and that of a wrong one $v$ is $D = \mathbf{u}^{\top}(\mathbf{w}_{t_k} - \mathbf{w}_v)$. Its mean is $d - \mathbf{w}_{t_k}^{\top}\mathbf{w}_v\approx d$ (the product of two random words has mean 0 and variance $d$). The vector $\mathbf{w}_{t_k} - \mathbf{w}_v$ has about $d/2$ components equal to $\pm 2$, so squared length $\approx 2d$, and each of the $n-1$ terms of $\mathbf{r}$ contributes to $D$ with variance $\approx 2d$. Adding the variance $d$ of $\mathbf{w}_{t_k}^{\top}\mathbf{w}_v$, the standard deviation of $D$ is about $\sqrt{(2n-1)\,d}$ and the signal-to-noise ratio is
+
+$$
+z = \frac{d}{\sqrt{(2n-1)\,d}} = \sqrt{\frac{d}{2n-1}}
+$$
+
+For each of the $V - 1$ wrong words the probability of beating the right one is about the Gaussian tail $Q(z)$, which falls quickly as $z$ grows. So the accuracy depends, to a first approximation, only on **$d/n$**: doubling $d$ and $n$ together leaves it the same (third guided example of the *Hard* scenario). For $d = 64$, the lab (fixed seed, 24 sequences for each $n$) gives
+
+- $n = 4$: $z = 3.02$, accuracy $0.99$;
+- $n = 8$: $z = 2.07$, accuracy $0.85$;
+- $n = 16$: $z = 1.44$, accuracy $0.60$;
+- $n = 32$: $z = 1.01$, accuracy $0.37$ (chance, with 16 words, would be $0.06$).
+
+This is an approximation: the components are not really Gaussian and the $V - 1$ comparisons are correlated, so we do not use the formula to predict an exact number, but the dependence on $d/n$ is confirmed. Attention, instead, keeps all the pairs $(\mathbf{p}_k, \mathbf{w}_{t_k})$ and reads with a score $e_j = \gamma\,\mathbf{p}_k^{\top}\mathbf{p}_j/d$ ($\gamma = 8$ in the lab), then a softmax: the right position has score $\gamma$ and the others about $\pm\gamma/\sqrt{d}$, and the result stays high for every $n$ up to 32. The price is memory: $n\,d$ numbers instead of $d$.
+
+## When things go wrong
+
+**Attention is not free.** The cost is quadratic, $T\,T'$ weights, and the memory grows with $T$ (step 4). What is gained in quality on long sentences is paid for in time and space.
+
+**The bottleneck moves, it does not disappear.** The decoder state $\mathbf{s}_i$ still has $d$ components and must remember what has already been written; but the content of the source sentence no longer has to go through it all.
+
+**Nearly hard or nearly uniform weights.** With the dot product and long vectors the scores are large, the softmax saturates (one weight near 1, the others near 0) and the gradient $\alpha_j(\delta_{jk} - \alpha_k)$ vanishes (step 2): hence the division by $\sqrt{d_k}$ in lesson 7.1. At the opposite extreme, scores that are too similar give nearly uniform weights and a context that is just the average of the states.
+
+**Alignment is not an explanation.** The matrix $\mathbf{A}$ shows where the decoder looks, not why the translation is right: the states $\mathbf{h}_j$ already mix the context of the sentence (especially with the bidirectional encoder), so a weight on “nero” can carry information that comes from “gatto”. The weights are a useful hint, not a proof.
+
+**Teacher forcing and real use.** In training the decoder sees the right words, in use its own. An early mistake changes the input of the following steps, and the model has never learned to recover from its own mistakes.
+
+The [full lab](#lab) has three scenarios. **Easy**: press *Restart* and then *One step* to fill the alignment matrix row by row, and watch the crossing between “black” and “cat”. **Medium**: move the decoder state on the plane and compare the dot-product score with the additive one. **Hard**: change $n$ and $d$ and watch the curve of a single vector fall while the one for attention stays high.
+
+## Summary
+
+- An **encoder–decoder** model (seq2seq) reads the source sentence with one recurrent network and writes the target with another: $\mathbf{h}_t = f(\mathbf{h}_{t-1}, \mathbf{x}_t)$, $\mathbf{s}_i = f(\mathbf{s}_{i-1}, \mathbf{y}_{i-1})$. It is trained with **teacher forcing**, giving the decoder the true word.
+- In the basic version everything goes through a **fixed-size vector** $\mathbf{c} = \mathbf{h}_T$: this is the bottleneck, for capacity and for the gradient path.
+- **Bahdanau's attention** gives the decoder all the states $\mathbf{h}_j$ of a bidirectional encoder: $e_{ij} = \mathbf{v}^{\top}\tanh(\mathbf{W}_s\mathbf{s}_{i-1} + \mathbf{W}_h\mathbf{h}_j + \mathbf{b})$, $\alpha_{ij} = \mathrm{softmax}_j(e_{ij})$, $\mathbf{c}_i = \sum_j\alpha_{ij}\mathbf{h}_j$. The matrix $\mathbf{A}$ ($T'\times T$, rows summing to 1) is a by-product: the **alignment**.
+- Luong's **multiplicative** score, $e_{ij} = \mathbf{s}_i^{\top}\mathbf{h}_j$, has no parameters and is computed with one matrix multiplication; it grows with the length of the vectors, while the additive one, with its $\tanh$, is bounded.
+- The softmax is computed by subtracting the maximum; $\partial\mathbf{c}/\partial e_k = \alpha_k(\mathbf{h}_k - \mathbf{c})$ is the rule by which the alignment is learned; $\beta$ sets the sharpness and for the dot product $\beta = 1/\sqrt{d_k}$ compensates for the growth of the scores.
+- Attention shortens the gradient path (from about $T + i$ steps to one) and overcomes the capacity of a single vector ($\sqrt{d/(2n-1)}$), at the cost of $2\,T\,T'\,d$ operations and $T\,d$ numbers in memory. Reversing the source sentence (Sutskever) shortened the early dependencies without attention.
+- Without the recurrence, the same idea is **self-attention** (lesson 7.1) and, with multiple heads, position and an MLP, the **Transformer block** (lessons 7.2–7.4).

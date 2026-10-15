@@ -1,0 +1,294 @@
+import starter from './code/attn.starter.py?raw';
+import solution from './code/attn.solution.py?raw';
+import tests from './code/attn.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Un modello encoder–decoder senza attenzione traduce frasi di 5 e di 50 parole. Quale limite strutturale ha?"
+  options={[
+    {
+      text: "Il decoder non si può addestrare con il teacher forcing.",
+      explanation: "No: il teacher forcing funziona benissimo, ed è proprio come si addestrano questi modelli. Il problema non è l'addestramento del decoder ma ciò che gli arriva dall'encoder."
+    },
+    {
+      text: "Tutto ciò che il decoder sa della frase sorgente passa da un vettore di dimensione fissa $d$, qualunque sia la lunghezza $T$.",
+      correct: true,
+      explanation: "Giusto: è il collo di bottiglia. Il vettore $\\mathbf{c} = \\mathbf{h}_T$ ha $d$ componenti per una frase di 5 parole come per una di 50, quindi la capacità per parola cala al crescere di $T$ (e il gradiente deve attraversare tutta la ricorrenza)."
+    },
+    {
+      text: "L'encoder deve avere lo stesso numero di strati del decoder.",
+      explanation: "No: i due possono avere profondità diverse. Quello che li collega è solo il vettore (o, con l'attenzione, gli stati) che l'encoder passa al decoder."
+    },
+    {
+      text: "La softmax finale è troppo lenta per le frasi lunghe.",
+      explanation: "No: la softmax sul vocabolario è la stessa per ogni lunghezza e si calcola una volta per parola scritta. Non c'entra con la lunghezza della frase sorgente."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nell'attenzione i pesi sono $\alpha_{ij}$, con $i$ la parola target e $j$ la parola sorgente. Su quale indice si somma per normalizzarli?"
+  options={[
+    {
+      text: "Su $j$, per ogni $i$ fisso: ogni riga della matrice $\\mathbf{A}$ somma a 1.",
+      correct: true,
+      explanation: "Giusto: per ogni parola da scrivere il decoder distribuisce un'unità di attenzione sulle parole sorgente, e il contesto $\\mathbf{c}_i = \\sum_j\\alpha_{ij}\\mathbf{h}_j$ è una media. Con 3 parole target e 5 sorgenti la matrice è $3\\times 5$ e la somma di tutti i pesi è 3."
+    },
+    {
+      text: "Su $i$, per ogni $j$ fisso: ogni colonna somma a 1.",
+      explanation: "No: sarebbe la softmax sull'asse sbagliato. Una parola sorgente può essere guardata molto da una parola target e poco da un'altra, e nel complesso più o meno di una volta: le colonne non sommano a 1, e non devono."
+    },
+    {
+      text: "Su entrambi: tutta la matrice somma a 1.",
+      explanation: "No: con $T'$ parole target ogni riga somma a 1, quindi tutta la matrice somma a $T'$. Normalizzare tutta la matrice darebbe pesi minuscoli e non farebbe di $\\mathbf{c}_i$ una media."
+    },
+    {
+      text: "Su nessuno: i pesi sono i punteggi grezzi $e_{ij}$.",
+      explanation: "No: i punteggi possono essere negativi e non sommano a nulla in particolare. La softmax li trasforma in numeri positivi con somma 1."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Si confrontano il punteggio additivo (Bahdanau) e quello a prodotto scalare (Luong). Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Il prodotto scalare non ha parametri e tutti i punteggi di una frase si calcolano con un solo prodotto di matrici $\\mathbf{S}\\mathbf{H}^{\\top}$.",
+      correct: true,
+      explanation: "Corretto: le righe di $\\mathbf{S}$ sono gli stati del decoder, quelle di $\\mathbf{H}$ gli stati dell'encoder, e l'elemento $(i, j)$ del prodotto è $\\mathbf{s}_i^{\\top}\\mathbf{h}_j$. È un'operazione che le GPU eseguono molto bene."
+    },
+    {
+      text: "Il punteggio additivo ha parametri $\\mathbf{W}_s$, $\\mathbf{W}_h$, $\\mathbf{b}$, $\\mathbf{v}$ che si addestrano insieme al resto della rete.",
+      correct: true,
+      explanation: "Corretto: è una piccola rete a uno strato nascosto, derivabile, e il gradiente arriva ai suoi parametri attraverso la softmax e la somma pesata."
+    },
+    {
+      text: "Il punteggio additivo è limitato per via della $\\tanh$, mentre il prodotto scalare cresce con la lunghezza dei vettori.",
+      correct: true,
+      explanation: "Corretto: $|\\mathbf{v}^{\\top}\\tanh(\\cdot)|\\le\\sum_u|v_u|$ perché ogni $\\tanh$ sta in $(-1, 1)$, mentre $|\\mathbf{s}^{\\top}\\mathbf{h}|$ può essere grande a piacere. Per questo con il prodotto scalare e vettori lunghi la softmax può saturare."
+    },
+    {
+      text: "I due punteggi danno sempre gli stessi pesi dopo la softmax.",
+      explanation: "No: sono funzioni diverse. Nel laboratorio, con $\\mathbf{s}$ esattamente sopra $\\mathbf{h}_2$, il prodotto scalare dà più peso a $\\mathbf{h}_1$, che è più lungo, e quello additivo scelto a mano a $\\mathbf{h}_2$."
+    },
+    {
+      text: "Il punteggio additivo non ha bisogno della softmax per diventare un peso.",
+      explanation: "No: la softmax serve in entrambi i casi. Il punteggio è un numero qualunque, e la softmax lo trasforma in un peso positivo con somma 1."
+    }
+  ]}
+/>
+
+<Quiz
+  question="I tre punteggi di una riga sono $e = (0,\ \ln 2,\ \ln 4)$. Quali sono i pesi dopo la softmax?"
+  options={[
+    {
+      text: "$(1/3,\\ 1/3,\\ 1/3)$",
+      explanation: "No: i pesi sono uniformi solo quando i punteggi sono tutti uguali. Qui sono diversi, e il terzo è il più grande."
+    },
+    {
+      text: "$(1/7,\\ 2/7,\\ 4/7)$",
+      correct: true,
+      explanation: "Giusto: $\\exp(e) = (1, 2, 4)$, somma 7, quindi i pesi sono $(1, 2, 4)/7 \\approx (0.143, 0.286, 0.571)$. Gli esponenziali di $\\ln 2$ e $\\ln 4$ sono 2 e 4."
+    },
+    {
+      text: "$(0,\\ 0.5,\\ 1)$",
+      explanation: "No: hai diviso per il massimo e non per la somma. I pesi devono sommare a 1: qui la somma è 1.5."
+    },
+    {
+      text: "$(0,\\ \\ln 2,\\ \\ln 4)$, cioè i punteggi stessi.",
+      explanation: "No: i punteggi grezzi sono la materia prima. La softmax li esponenzia e li normalizza; i pesi devono sommare a 1, e $0 + \\ln 2 + \\ln 4 \\approx 2.08$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Che cosa si intende per teacher forcing?"
+  options={[
+    {
+      text: "In addestramento il decoder riceve a ogni passo la parola vera precedente, non quella che ha prodotto lui.",
+      correct: true,
+      explanation: "Giusto: ogni passo ha così il proprio bersaglio corretto. In uso, però, le parole vere non ci sono e il decoder riceve le proprie: un errore iniziale può propagarsi."
+    },
+    {
+      text: "Si addestra prima il decoder e poi l'encoder.",
+      explanation: "No: i due si addestrano insieme, con un'unica perdita, perché il gradiente deve attraversare il decoder per arrivare all'encoder."
+    },
+    {
+      text: "Si costringe l'encoder a leggere la frase al contrario.",
+      explanation: "No: invertire la frase sorgente è un altro trucco (Sutskever e coll.), che accorcia le dipendenze iniziali, e non ha a che fare con ciò che riceve il decoder."
+    },
+    {
+      text: "Anche quando traduce davvero, il decoder riceve le parole giuste dall'insegnante.",
+      explanation: "No: quando traduce davvero non ci sono parole giuste da dargli. Questa differenza tra addestramento e uso è una delle cose che possono andare storte."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con il punteggio a prodotto scalare moltiplichi lo stato del decoder $\mathbf{s}$ per 2. Che cosa succede ai pesi?"
+  options={[
+    {
+      text: "Restano uguali, perché la direzione di $\\mathbf{s}$ non cambia.",
+      explanation: "No: la softmax non è invariante alla scala dei punteggi, e i punteggi $\\mathbf{s}\\cdot\\mathbf{h}_j$ raddoppiano insieme a $\\mathbf{s}$."
+    },
+    {
+      text: "Equivale a raddoppiare la nitidezza $\\beta$: i pesi diventano più nitidi e la parola con peso massimo resta la stessa.",
+      correct: true,
+      explanation: "Giusto: $e_j\\mapsto 2e_j$ per ogni $j$ è la stessa cosa che $\\beta\\mapsto 2\\beta$. Il peso maggiore cresce (nel laboratorio da 0.53 a 0.69) e l'ordine dei pesi non cambia."
+    },
+    {
+      text: "I pesi si appiattiscono verso l'uniforme.",
+      explanation: "No: è il contrario. I pesi tendono all'uniforme quando i punteggi si avvicinano tra loro (per esempio con $\\beta\\to 0$)."
+    },
+    {
+      text: "La parola con il peso massimo cambia.",
+      explanation: "No: moltiplicare tutti i punteggi per un numero positivo non cambia il loro ordine, quindi nemmeno quello dei pesi."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Dai punteggi al contesto">
+
+Una frase sorgente ha tre parole con stati dell'encoder $\mathbf{h}_1 = (1,\ 0)$, $\mathbf{h}_2 = (0,\ 2)$, $\mathbf{h}_3 = (-1,\ 1)$. Lo stato del decoder è $\mathbf{s} = (1,\ 1)$ e il punteggio è il prodotto scalare.
+
+**(a)** Calcola i punteggi $e_j = \mathbf{s}^{\top}\mathbf{h}_j$.
+
+**(b)** Calcola i pesi $\alpha_j$ con la softmax, sottraendo il massimo dei punteggi.
+
+**(c)** Calcola il contesto $\mathbf{c} = \sum_j\alpha_j\mathbf{h}_j$.
+
+**(d)** Somma 1000 a tutti i punteggi. Che cosa cambia nei pesi? Perché in pratica si sottrae il massimo?
+
+**(e)** Se $e_2$ sale di $0.1$, stima la variazione di $\mathbf{c}$ con $\partial\mathbf{c}/\partial e_k = \alpha_k(\mathbf{h}_k - \mathbf{c})$ e confrontala con il valore esatto.
+
+<Hint>
+
+Per (b) il punteggio massimo diventa 0 dopo la sottrazione. Per (d) ricorda che la softmax non cambia se si somma la stessa costante a tutti i punteggi. Per (e) serve il valore di $\mathbf{c}$ di (c).
+
+</Hint>
+
+<Solution>
+
+**(a)** $e_1 = 1\cdot 1 + 1\cdot 0 = 1$, $e_2 = 1\cdot 0 + 1\cdot 2 = 2$, $e_3 = 1\cdot(-1) + 1\cdot 1 = 0$. Quindi $e = (1,\ 2,\ 0)$.
+
+**(b)** Il massimo è 2. Sottraendolo, $e - 2 = (-1,\ 0,\ -2)$ e gli esponenziali sono
+
+$$
+\exp(-1) = 0.3679, \qquad \exp(0) = 1, \qquad \exp(-2) = 0.1353
+$$
+
+con somma $1.5032$. I pesi sono
+
+$$
+\boldsymbol{\alpha} = \frac{(0.3679,\ 1,\ 0.1353)}{1.5032} = (0.2447,\ 0.6652,\ 0.0900)
+$$
+
+(la somma delle tre cifre arrotondate è 0.9999, per l'arrotondamento: i pesi esatti sommano a 1).
+
+**(c)** Il contesto è la media pesata degli stati:
+
+$$
+\mathbf{c} = 0.2447\,(1, 0) + 0.6652\,(0, 2) + 0.0900\,(-1, 1) = (0.2447 - 0.0900,\ 1.3304 + 0.0900) = (0.1547,\ 1.4204)
+$$
+
+(con i pesi non arrotondati la seconda componente è $1.4205$: l'ultima cifra dipende dall'arrotondamento). Il contesto sta tra gli stati e più vicino a $\mathbf{h}_2$, che ha il peso maggiore.
+
+**(d)** I pesi non cambiano: $\exp(e_j + 1000)/\sum_k\exp(e_k + 1000) = e^{1000}\exp(e_j)/(e^{1000}\sum_k\exp(e_k))$ e $e^{1000}$ si semplifica. Ma calcolare $\exp(1002)$ con i numeri in virgola mobile a 64 bit dà *overflow* (il massimo rappresentabile è circa $e^{709.78}$) e il risultato sarebbe $\infty/\infty$. Sottraendo il massimo si ottiene $(-1, 0, -2)$ come in (b), con esponenziali tutti al più 1.
+
+**(e)** Con $\alpha_2 = 0.6652$ e $\mathbf{h}_2 - \mathbf{c} = (0, 2) - (0.1547, 1.4205) = (-0.1547,\ 0.5795)$:
+
+$$
+\Delta\mathbf{c}\approx 0.1\cdot 0.6652\cdot(-0.1547,\ 0.5795) \approx (-0.0103,\ 0.0385)
+$$
+
+Con $e = (1,\ 2.1,\ 0)$ i pesi esatti sono $(0.2287,\ 0.6871,\ 0.0841)$ e il contesto è $(0.1446,\ 1.4584)$, quindi $\Delta\mathbf{c} = (-0.0101,\ 0.0379)$. La stima al primo ordine ha lo stesso segno e quasi lo stesso valore: la differenza è di secondo ordine in $0.1$. Alzare il punteggio di $\mathbf{h}_2$ sposta il contesto verso $\mathbf{h}_2$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quanto costa l'attenzione">
+
+Una frase sorgente e una target hanno $T = T' = 20$ parole; gli stati hanno $d = 512$ componenti e il punteggio è il prodotto scalare.
+
+**(a)** Quanti punteggi si calcolano? Quante moltiplicazioni servono in tutto per i punteggi e per i contesti?
+
+**(b)** Quanti numeri si tengono in memoria per gli stati dell'encoder? E per il vettore unico $\mathbf{c} = \mathbf{h}_T$ senza attenzione?
+
+**(c)** Confronta il costo del punto (a) con quello di una matrice $d\times d$ applicata a ogni passo delle due ricorrenze ($T + T'$ passi).
+
+**(d)** Che cosa succede se $T$ e $T'$ raddoppiano a 40?
+
+<Hint>
+
+Un punteggio per ogni coppia (parola target, parola sorgente). Ogni punteggio e ogni parte del contesto costano $d$ moltiplicazioni. Il costo di una matrice $d\times d$ applicata a un vettore è $d^2$ moltiplicazioni.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le coppie sono $T\,T' = 20\cdot 20 = 400$, quindi 400 punteggi. Ognuno costa $d = 512$ moltiplicazioni: $400\cdot 512 = 204\,800$. Il contesto di ogni parola target somma 20 vettori di 512 componenti, 400 coppie in tutto, altre $400\cdot 512 = 204\,800$ moltiplicazioni. Totale: $2\,T\,T'\,d = 409\,600$.
+
+**(b)** Gli stati sono $T\,d = 20\cdot 512 = 10\,240$ numeri; il vettore unico ne ha $d = 512$. L'attenzione tiene $T = 20$ volte più numeri.
+
+**(c)** Una matrice $d\times d$ applicata a un vettore costa $d^2 = 262\,144$ moltiplicazioni; per i $T + T' = 40$ passi sono $262\,144\cdot 40 = 10\,485\,760$. L'attenzione ne costa $409\,600$, cioè $409\,600/10\,485\,760\approx 0.039$, circa il $4\%$.
+
+**(d)** Con $T = T' = 40$ l'attenzione costa $2\cdot 40\cdot 40\cdot 512 = 1\,638\,400$: **quattro** volte di più, perché cresce come $T\,T'$. Le ricorrenze fanno $80$ passi da $262\,144$, cioè $20\,971\,520$: **due** volte di più, perché i passi crescono come $T + T'$. Il rapporto sale a $1\,638\,400/20\,971\,520\approx 0.078$, circa l'$8\%$: la parte quadratica pesa sempre di più al crescere della lunghezza.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Perché invertire la frase sorgente">
+
+Una frase sorgente di $n = 5$ parole $x_1, \dots, x_5$ si traduce in $y_1, \dots, y_5$ con $x_k\leftrightarrow y_k$. L'encoder legge una parola per passo (tempi $1, \dots, 5$) e il decoder scrive $y_k$ al tempo $5 + k$. La **distanza** della parola $k$ è il numero di passi tra il tempo in cui $x_k$ viene letta e il tempo in cui $y_k$ viene scritta.
+
+**(a)** Calcola le distanze quando la frase è letta nell'ordine normale.
+
+**(b)** Calcola le distanze quando la frase è letta al contrario, e la loro media.
+
+**(c)** Supponi che il segnale che attraversa $g$ passi si riduca a $0.8^{g}$. Calcola $0.8^{g}$ per ogni parola nei due casi e confronta le medie.
+
+**(d)** Perché con l'attenzione invertire la frase non serve più?
+
+<Hint>
+
+Nell'ordine normale $x_k$ è letta al tempo $k$. Al contrario, $x_5$ è letta al tempo 1, $x_4$ al tempo 2, e così via: $x_k$ è letta al tempo $5 - k + 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Ordine normale: $x_k$ letta al tempo $k$, $y_k$ scritta al tempo $5 + k$, distanza $(5 + k) - k = 5$ per ogni $k$: $(5, 5, 5, 5, 5)$.
+
+**(b)** Al contrario $x_k$ è letta al tempo $6 - k$, quindi la distanza è $(5 + k) - (6 - k) = 2k - 1$, cioè $(1, 3, 5, 7, 9)$. La media è $25/5 = 5$: uguale a prima. Ma la prima parola è a distanza 1 invece di 5; l'ultima è peggiorata, a distanza 9.
+
+**(c)** Ordine normale: $0.8^5 = 0.3277$ per tutte, media $0.3277$. Al contrario: $0.8^{1} = 0.8$, $0.8^{3} = 0.512$, $0.8^{5} = 0.3277$, $0.8^{7} = 0.2097$, $0.8^{9} = 0.1342$, con somma $1.9836$ e media $0.3967$. Con la stessa distanza media il segnale medio è circa il $21\%$ più alto ($0.3967/0.3277 = 1.21$), perché la funzione $g\mapsto 0.8^{g}$ è convessa: le dipendenze corte guadagnano più di quanto le lunghe perdano. Le prime parole, che il decoder deve scrivere subito, si «sentono» molto meglio.
+
+**(d)** Con l'attenzione la perdita su $y_k$ raggiunge $\mathbf{h}_j$ direttamente, con peso $\alpha_{kj}$, quindi la distanza tra una parola sorgente e la parola target non dipende più dall'ordine di lettura né da $n$: è circa un passo per tutte. Invertire non cambia nulla, e non serve nemmeno quando l'allineamento non è monotono, caso in cui il trucco non funzionava.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa un passo di attenzione" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `attention(queries, states, score=None)` in Python puro. Riceve la lista `queries` dei $T'$ stati del decoder, la lista `states` dei $T$ stati dell'encoder (ognuno una lista di numeri) e, facoltativa, una funzione `score(s, h)` che dà il punteggio di una coppia; se manca, si usa il prodotto scalare. Deve restituire la coppia `(weights, contexts)`: `weights[i][j]` è $\alpha_{ij}$, una matrice $T'\times T$ in cui ogni **riga** somma a 1, e `contexts[i]` è il contesto $\mathbf{c}_i = \sum_j\alpha_{ij}\mathbf{h}_j$.
+
+Il ciclo e i punteggi sono già scritti. Devi completare due pezzi: la **softmax stabile** (sottrai il massimo prima di esponenziare, poi dividi per la somma) e il **contesto**, la somma pesata degli stati dell'**encoder**, non delle query. Premi *Esegui* per vedere pesi e contesto dell'esempio a carta e penna e *Verifica* per lanciare i test: controllano la normalizzazione, l'asse della softmax con una matrice rettangolare, i punteggi grandi e la funzione di punteggio personalizzata.
+
+Poi sperimenta: passa `score=lambda s, h: 3 * sum(a * b for a, b in zip(s, h))` e osserva come i pesi diventano più nitidi, come con $\beta = 3$; prova poi un punteggio come meno la distanza al quadrato e confrontalo con il prodotto scalare su stati di lunghezze diverse.
+
+</CodeExercise>
+
+</ExerciseGroup>

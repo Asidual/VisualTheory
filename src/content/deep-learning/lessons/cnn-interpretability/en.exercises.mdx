@@ -1,0 +1,275 @@
+import starter from './code/gradcam.starter.py?raw';
+import solution from './code/gradcam.solution.py?raw';
+import tests from './code/gradcam.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="On the clean digit, the map $|\partial z_c/\partial X_{ij}|$ has nonzero values even on the background pixels, which are exactly black. Why?"
+  options={[
+    {
+      text: "Because the derivative measures how much the score would change if that pixel changed, even though it is 0 today.",
+      correct: true,
+      explanation: "Right: the gradient is a sensitivity, not a contribution. A black pixel can change the score if you switch it on, and that is what the derivative says. The product with the input, on the other hand, is 0 where the pixel is 0."
+    },
+    {
+      text: "Because there is a mistake in the gradient computation.",
+      explanation: "No: the backward pass matches finite differences (difference below $10^{-6}$ in the tests). The computation is right, it is its reading that is delicate."
+    },
+    {
+      text: "Because the network learned that the background is important for recognizing the digit.",
+      explanation: "Not necessarily: a nonzero derivative does not prove that the background is used the way you imagine. It only says that the score is sensitive to a small change of that pixel. To know whether covering the background changes the answer you need occlusion."
+    },
+    {
+      text: "Because gradient × input makes them zero: background pixels never matter.",
+      explanation: "No: gradient × input zeroes them because it multiplies them by 0, not because the network is insensitive to them. The saliency $|g|$ and the product $g\\odot X$ answer different questions."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The Grad-CAM of class 9 on a digit is all zero, yet the network gives the 9 a probability of 48.3%. What does it mean?"
+  options={[
+    {
+      text: "The network is wrong: with an empty map the probability of the 9 should be 0.",
+      explanation: "No: the map is not the probability. The probability comes from the scores $z$ of all the classes, which depend on many cells and on the biases."
+    },
+    {
+      text: "In every cell the weighted sum $\\sum_k \\alpha_k A_k$ is $\\le 0$ and the ReLU zeroed it: at that layer Grad-CAM finds no localizable positive evidence for the 9.",
+      correct: true,
+      explanation: "Right. The ReLU keeps only the evidence in favor; if every cell is negative nothing is left. It does not mean there is no evidence: occlusion, for example, finds a sensitive spot for the same 9. In this network the map of class 9 is empty on almost every digit (even on a clean 9), because the $\\alpha_k^9$ do not depend on the image and 12 of 16 are negative while the positive ones are tiny: the method can be blind to a whole class."
+    },
+    {
+      text: "The Grad-CAM code forgot to normalize the map.",
+      explanation: "No: normalizing divides by the maximum, and with an all-zero map it would change nothing. The zero comes from the ReLU."
+    },
+    {
+      text: "The 9 has no pixel that supports it.",
+      explanation: "Too strong: the empty map only says that this method, at this layer, sees no positive evidence. With the gradient or with occlusion there are sensitive pixels."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="You replace the weights of the last layers with random numbers and compare the maps before and after with the rank correlation $\rho$. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "A method whose map has $\\rho$ close to 1 after randomization is not depending on the weights.",
+      correct: true,
+      explanation: "Correct: if the weights do not matter for the map, the map cannot explain what the network has learned. With absolute values, gradient × input on the 3 has $\\rho = 0.99$."
+    },
+    {
+      text: "Passing the check (low $\\rho$) proves that the map is a faithful explanation.",
+      explanation: "No: the check is a necessary condition, not a sufficient one. A map can change with the weights without what it shows being the reason for the decision."
+    },
+    {
+      text: "$|g\\odot X|$ is zero on the pixels where the image is 0, for any set of weights: this explains the high $\\rho$.",
+      correct: true,
+      explanation: "Correct: on the 3 that is 648 pixels out of 784. Sharing so many zeros makes the rankings almost equal (over the 136 ink pixels the correlation drops to 0.35)."
+    },
+    {
+      text: "A value of $\\rho$ close to 1 is a good sign: the map is stable.",
+      explanation: "On the contrary: stable with respect to weights that were destroyed means the map does not look at the weights. Stability with respect to noise on the input is something else."
+    }
+  ]}
+/>
+
+<Quiz
+  question="After 60 steps of gradient ascent the network gives the 3 a probability of 99.9%, but the image is a dust of specks. What is the best conclusion?"
+  options={[
+    {
+      text: "The score $z_3$ does not require the image to look like a digit: maximizing it finds what the network adores, not what we call a 3.",
+      correct: true,
+      explanation: "Right: the network was trained on real digits and no loss ever asked it what to do far from them. It is the seed of adversarial examples (lesson 9.1, coming soon), and the reason why regularizers are used."
+    },
+    {
+      text: "The ascent code has a bug, because a digit recognized at 99.9% must look like a digit.",
+      explanation: "No: probability and visual resemblance are different things. The code is verified; the result is a property of the model, not a malfunction."
+    },
+    {
+      text: "The network is very accurate: it recognizes the 3 even when there is almost no ink.",
+      explanation: "Accuracy and confidence are not the same thing. A network can be sure where it has no right to be, which is a reason for caution, not a merit."
+    },
+    {
+      text: "With a larger $L_2$ penalty the score would not rise at all.",
+      explanation: "In the lab a larger penalty ($\\lambda = 0.5$) leaves less ink but the score still rises: the factor $1 - 2\\eta\\lambda$ is still $0.98$ per step and the gradient dominates."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In the network of 4.4 the Grad-CAM weights $\alpha_k^c$ of class 3 are the same on the clean 3 and on the ambiguous 2/7. Why?"
+  options={[
+    {
+      text: "Because after the ReLU the maps are always equal.",
+      explanation: "No: the maps $A_k$ depend on the image, and they are exactly what changes from one digit to another. It is the final map that changes, not the weights."
+    },
+    {
+      text: "Because the gradient with respect to the cells goes to the winner of each max-pooling window with the value of the dense weight, and the sum over the 64 cells always adds up the same 16 weights.",
+      correct: true,
+      explanation: "Right: every $2\\times 2$ window has exactly one winner whatever the image, so $\\alpha_k^c = \\frac{1}{64}\\sum_{uv}W_{c,(k,uv)}$. The image enters only through $A_k$."
+    },
+    {
+      text: "Because the lab uses the same random seed.",
+      explanation: "No: Grad-CAM uses no random numbers. The seed is for the ascent and for the randomization of the weights."
+    },
+    {
+      text: "Because class 3 is the easiest to recognize.",
+      explanation: "No: the equality holds for any class, even those the network does not predict, and follows from the structure (max pooling plus dense layer), not from difficulty."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Saliency and gradient × input of a linear model">
+
+A linear model has $z = \mathbf{w}^{\top}\mathbf{x} + b$ with $\mathbf{w} = (3, -2, 1)$, $b = -1$ and input $\mathbf{x} = (0, 1, 4)$.
+
+**(a)** Compute $z$.
+
+**(b)** Compute the saliency $|\partial z/\partial x_i|$ and gradient × input $g_i x_i$. Which input is the most sensitive and which the largest contribution? What do you notice? Check that $\sum_i g_i x_i = z - b$.
+
+**(c)** Compute the integrated gradients with baseline $\mathbf{x}' = (1, 1, 1)$ and check completeness $\sum_i \mathrm{IG}_i = z(\mathbf{x}) - z(\mathbf{x}')$.
+
+<Hint>
+
+For a linear model $\partial z/\partial x_i = w_i$ at every point, so the integral along the line is $w_i(x_i - x'_i)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = 3\cdot 0 + (-2)\cdot 1 + 1\cdot 4 - 1 = 0 - 2 + 4 - 1 = 1$.
+
+**(b)** The gradient is $\mathbf{w}$, so the saliency is $|\mathbf{w}| = (3, 2, 1)$ and gradient × input is $\mathbf{w}\odot\mathbf{x} = (3\cdot 0,\ -2\cdot 1,\ 1\cdot 4) = (0, -2, 4)$. The most sensitive input is $x_1$ (saliency 3), but $x_1 = 0$ and does not contribute to the score at all; the largest contribution is that of $x_3$ ($+4$), and $x_2$ lowers it by $2$. Adding up: $0 - 2 + 4 = 2$, which is $z - b = 1 - (-1) = 2$. Sensitivity and contribution answer different questions: the first says “what would happen if I moved it”, the second “how much it weighs today”.
+
+**(c)** With baseline $\mathbf{x}' = (1, 1, 1)$ the path is $\mathbf{x}' + a(\mathbf{x} - \mathbf{x}')$ with $\mathbf{x} - \mathbf{x}' = (-1, 0, 3)$. The gradient is constant and equals $\mathbf{w}$, so $\mathrm{IG}_i = w_i(x_i - x'_i) = (3\cdot(-1),\ -2\cdot 0,\ 1\cdot 3) = (-3, 0, 3)$. The sum is $0$. The score at the baseline is $z(\mathbf{x}') = 3 - 2 + 1 - 1 = 1$, and $z(\mathbf{x}) - z(\mathbf{x}') = 1 - 1 = 0$: completeness holds.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="A Grad-CAM by hand">
+
+Two $2\times 2$ channels have activations $A_1 = \begin{bmatrix}1&0\\2&1\end{bmatrix}$ and $A_2 = \begin{bmatrix}0&3\\1&0\end{bmatrix}$, and gradients $\dfrac{\partial z_c}{\partial A_1} = \begin{bmatrix}0.2&0.4\\0&0.2\end{bmatrix}$ and $\dfrac{\partial z_c}{\partial A_2} = \begin{bmatrix}-0.5&-0.1\\-0.3&-0.1\end{bmatrix}$.
+
+**(a)** Compute the weights $\alpha_1$ and $\alpha_2$.
+
+**(b)** Compute the weighted sum $\sum_k \alpha_k A_k$ and then the map $L = \operatorname{ReLU}(\cdot)$.
+
+**(c)** Normalize the map by dividing it by its maximum.
+
+**(d)** What would change if you forgot the ReLU? And if you summed the gradients instead of averaging them?
+
+<Hint>
+
+$\alpha_k$ is the mean of the four values of the gradient of channel $k$, that is the sum divided by $2\cdot 2 = 4$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\alpha_1 = (0.2 + 0.4 + 0 + 0.2)/4 = 0.8/4 = 0.2$ and $\alpha_2 = (-0.5 - 0.1 - 0.3 - 0.1)/4 = -1.0/4 = -0.25$.
+
+**(b)** Cell by cell, $0.2\,A_1 - 0.25\,A_2$:
+
+$$
+\begin{aligned}
+(0,0)&:\ 0.2\cdot 1 - 0.25\cdot 0 = 0.2 \\
+(0,1)&:\ 0.2\cdot 0 - 0.25\cdot 3 = -0.75 \\
+(1,0)&:\ 0.2\cdot 2 - 0.25\cdot 1 = 0.15 \\
+(1,1)&:\ 0.2\cdot 1 - 0.25\cdot 0 = 0.2
+\end{aligned}
+$$
+
+The weighted sum is $\begin{bmatrix}0.2&-0.75\\0.15&0.2\end{bmatrix}$ and after the ReLU $L = \begin{bmatrix}0.2&0\\0.15&0.2\end{bmatrix}$.
+
+**(c)** The maximum is $0.2$: the normalized map is $\begin{bmatrix}1&0\\0.75&1\end{bmatrix}$.
+
+**(d)** Without the ReLU the cell $-0.75$ would stay, which after normalization would be $-3.75$: the map would also show the evidence *against* the class and the color scale would be dominated by it. With the sum in place of the mean the weights would be $\alpha = (0.8, -1)$, four times larger: the ReLU map becomes $\begin{bmatrix}0.8&0\\0.6&0.8\end{bmatrix}$, that is four times larger. After normalizing by the maximum it is identical, but the raw values are not: this is why the code checks the unnormalized values.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="An occlusion, and what it costs">
+
+A score is $z_c(\mathbf{X}) = 14.0$. Covering four different zones with a black patch, the score becomes: top left $14.0$, top right $12.5$, bottom left $5.4$, bottom right $15.1$.
+
+**(a)** Compute the drop $\Delta = z_c(\mathbf{X}) - z_c(\mathbf{X}^{(ab)})$ for each zone.
+
+**(b)** Which zone supports the class the most? Which one hinders it? What does a zero drop mean?
+
+**(c)** With a $6\times 6$ patch and stride 1 on a $28\times 28$ image, without going past the borders, how many positions are there? How many multiply-adds are needed, at 322,560 per forward pass? How many more than the 196 positions (stride 2) of the lab?
+
+<Hint>
+
+The number of positions of a window of side $s$ on a side $n$, with stride 1, is $n - s + 1$ in each direction.
+
+</Hint>
+
+<Solution>
+
+**(a)** Top left $14.0 - 14.0 = 0$; top right $14.0 - 12.5 = 1.5$; bottom left $14.0 - 5.4 = 8.6$; bottom right $14.0 - 15.1 = -1.1$.
+
+**(b)** The bottom-left zone supports the class the most (drop $8.6$). The bottom-right one hinders it: covering it makes the score *rise* by $1.1$. A zero drop (top left) means that zone does not influence the score: in the lab it happens on background corners, where covering black with black does not change the image.
+
+**(c)** With stride 1 and a patch of side 6 the positions per direction are $28 - 6 + 1 = 23$, in all $23^2 = 529$. At 322,560 operations per forward pass: $529\cdot 322{,}560 = 170{,}634{,}240$, about 171 million. The lab, with stride 2 and 196 positions, does $196\cdot 322{,}560 = 63{,}221{,}760$, about 63 million: the ratio is $529/196\approx 2.7$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The class model of a linear classifier">
+
+A classifier has score $z = \mathbf{w}^{\top}\mathbf{x}$ with $\mathbf{w} = (2, -1, 0.5)$. Gradient ascent is run on $z - \lambda\|\mathbf{x}\|^2$ with $\lambda = 0.5$ and $\eta = 0.2$ starting from $\mathbf{x}_0 = \mathbf{0}$.
+
+**(a)** Find the point where the gradient vanishes.
+
+**(b)** Write the step and compute $\mathbf{x}_1$ and $\mathbf{x}_3$ with the closed form.
+
+**(c)** If pixels are limited to $[0, 1]$, where does the ascent end up?
+
+**(d)** After how many steps is every component within 1% of the end point?
+
+<Hint>
+
+The step is $\mathbf{x}_{t+1} = (1 - 2\eta\lambda)\,\mathbf{x}_t + \eta\mathbf{w}$, and the closed form is $\mathbf{x}_t = \big(1 - (1 - 2\eta\lambda)^t\big)\,\mathbf{x}^{*}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The gradient is $\mathbf{w} - 2\lambda\mathbf{x}$, zero for $\mathbf{x}^{*} = \mathbf{w}/(2\lambda) = (2, -1, 0.5)/1 = (2, -1, 0.5)$.
+
+**(b)** The factor is $1 - 2\eta\lambda = 1 - 2\cdot 0.2\cdot 0.5 = 0.8$. The first step from $\mathbf{0}$ is $\mathbf{x}_1 = \eta\mathbf{w} = (0.4, -0.2, 0.1)$, which coincides with $(1 - 0.8)\,\mathbf{x}^{*}$. After three steps, $1 - 0.8^3 = 1 - 0.512 = 0.488$ and $\mathbf{x}_3 = 0.488\,\mathbf{x}^{*} = (0.976, -0.488, 0.244)$.
+
+**(c)** With the $\operatorname{clip}$ to $[0,1]$ negative values become 0 and values above 1 become 1: the ascent ends at $(1, 0, 0.5)$ (the fixed point $(2, -1, 0.5)$ is projected onto the cube).
+
+**(d)** We want $0.8^t < 0.01$, that is $t > \ln 0.01/\ln 0.8 = 20.6$: $21$ steps are needed (with $0.8^{20} = 0.0115$ still above 1%, with $0.8^{21} = 0.0092$ below).
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement Grad-CAM" starter={starter} solution={solution} tests={tests}>
+
+Write the function `grad_cam(activations, gradients)`. It receives two lists of $K$ maps, each $H\times W$ (lists of lists of numbers): the activations $A_k$ of the last convolutional layer and the gradients $\partial z_c/\partial A_k$ of the class score. It must return the $H\times W$ map (list of lists)
+
+$$
+L = \operatorname{ReLU}\!\Big(\sum_k \alpha_k A_k\Big), \qquad \alpha_k = \frac{1}{HW}\sum_{i,j}\frac{\partial z_c}{\partial A_{k,ij}}
+$$
+
+without normalizing it. The loop is already set up: you must compute the weights $\alpha_k$ as the **mean** of the gradients, the weighted sum of the activations and the **ReLU**. The tests reject three typical mistakes: forgetting the ReLU, summing the gradients instead of averaging them, and weighting by the activations instead of the gradients. Press *Run* to see the example of the pen-and-paper section and *Check* for the tests.
+
+</CodeExercise>
+
+</ExerciseGroup>

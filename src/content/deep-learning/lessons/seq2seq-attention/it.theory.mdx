@@ -1,0 +1,218 @@
+## Intuizione
+
+Molti compiti trasformano una sequenza in un'altra di lunghezza diversa: tradurre una frase, riassumere un testo, rispondere a una domanda. Una rete ricorrente (lezione 5.1) o una LSTM (lezione 5.2) legge una sequenza e può dare un'uscita per ogni passo, ma l'uscita è lunga quanto l'ingresso. L'architettura **encoder–decoder** (*encoder–decoder*, detta anche **seq2seq**, da *sequence-to-sequence*) risolve il problema con due reti ricorrenti in fila: la propongono [Sutskever e coll. (2014)](https://arxiv.org/abs/1409.3215) e [Cho e coll. (2014)](https://arxiv.org/abs/1406.1078). L'**encoder** legge la frase sorgente e la riassume in uno stato; il **decoder** parte da quel riassunto e scrive la frase di arrivo una parola alla volta, finché produce un simbolo di fine frase. Le due frasi possono avere lunghezze diverse ($T$ e $T'$) perché sono due ricorrenze separate.
+
+Il difetto sta nel riassunto. Nella versione base è **un solo vettore** di $d$ numeri, lo stato finale dell'encoder, e tutto ciò che il decoder saprà della frase sorgente passa di lì. Che la frase abbia 3 parole o 50, il vettore ha sempre $d$ componenti: è il **collo di bottiglia** (*bottleneck*). È come riassumere una pagina in una riga e chiedere a un amico di ricopiare la pagina: le pagine corte vanno bene, quelle lunghe no. Nei loro esperimenti [Bahdanau e coll. (2015)](https://arxiv.org/abs/1409.0473) mostrano (figura 2 dell'articolo) che la qualità della traduzione senza attenzione cala in fretta al crescere della lunghezza delle frasi, mentre con l'attenzione resta molto più stabile. Lo scenario *Difficile* del laboratorio riproduce il fenomeno in miniatura, con vettori casuali e non con una rete addestrata.
+
+L'**attenzione** (*attention*) toglie il collo di bottiglia con un'idea semplice: l'encoder non consegna un solo stato ma **tutti** i suoi stati $\mathbf{h}_1, \dots, \mathbf{h}_T$, uno per parola sorgente, e a ogni parola da scrivere il decoder ne fa una **media pesata**, con pesi $\alpha_{ij}$ che dipendono da *che cosa gli serve in quel momento*. Scrivendo «black» guarda soprattutto «nero»; scrivendo «cat» torna su «gatto». Messi in una tabella, con una riga per parola target e una colonna per parola sorgente, i pesi formano la **matrice di allineamento** (*alignment matrix*). Nessuno ha detto alla rete quali parole si corrispondono: l'allineamento emerge come sottoprodotto dell'addestramento.
+
+Nell'anteprima in cima alla pagina vedi la matrice di allineamento di una frase d'esempio: ogni riga è una parola target, ogni colonna una parola sorgente, e il cursore sceglie la riga da evidenziare. Gli stati sono numeri inventati a mano, non una rete addestrata: servono per vedere il calcolo. Il resto della lezione risponde a tre domande: come si calcolano i pesi (punteggio additivo e punteggio moltiplicativo); perché l'attenzione elimina il collo di bottiglia e quanto costa; e come questa idea porta alla self-attention (lezione 7.1) e al blocco Transformer (lezione 7.4).
+
+<Callout type="notation">
+
+- $T$ è la lunghezza della frase sorgente $x_1, \dots, x_T$, come la lunghezza della sequenza nella lezione 5.1; $T'$ è la lunghezza della frase target $y_1, \dots, y_{T'}$. (Bahdanau usa $T_x$ e $T_y$: qui scegliamo $T$ e $T'$.) L'indice $j$ numera le parole sorgente (le **colonne** della matrice di allineamento), $i$ le parole target (le **righe**); $t$ resta l'indice di tempo dentro una ricorrenza, come nella 5.1.
+- $\mathbf{h}_j\in\mathbb{R}^{d}$ è lo **stato dell'encoder** (*annotation*) della parola sorgente $j$; $\mathbf{s}_i\in\mathbb{R}^{d}$ è lo **stato del decoder** al passo $i$, con stato iniziale $\mathbf{s}_0$. Per il prodotto scalare servono vettori della stessa dimensione $d$; con il punteggio additivo possono avere dimensioni diverse. $\mathbf{y}_{i-1}$ è l'*embedding* della parola precedente (lezione 6.1).
+- $e_{ij}$ è il **punteggio** (*score*) tra lo stato del decoder e la parola sorgente $j$ al passo $i$; $\alpha_{ij}$ è il **peso** di attenzione; $\mathbf{c}_i$ è il **contesto** (*context vector*), la media degli stati pesata con gli $\alpha_{ij}$; $\mathbf{A}=(\alpha_{ij})$ è la matrice $T'\times T$ dei pesi, con le righe che sommano a 1. Nella lezione 7.1 il punteggio si chiamava $s_{ij}$ e l'uscita $\mathbf{o}_i$: qui la lettera $s$ è già lo stato del decoder, quindi il punteggio è $e_{ij}$ e l'uscita è $\mathbf{c}_i$. Gli indici hanno lo stesso ruolo: $i$ è la query (la parola che chiede), $j$ la key (la parola che viene guardata).
+- $\mathbf{W}_s$, $\mathbf{W}_h$, $\mathbf{b}$ e $\mathbf{v}$ sono i parametri (parte di $\boldsymbol{\theta}$) del punteggio additivo; $\tanh$ è la tangente iperbolica (lezione 1.2). La loss è $\mathcal{L}$, come sempre.
+- $\beta>0$ è la **nitidezza** della softmax, l'inverso di una temperatura: $\alpha_{ij}=\mathrm{softmax}_j(\beta\, e_{ij})$. Nelle formule standard $\beta=1$; nella lezione 7.1 equivale a $\beta=1/\sqrt{d_k}$. Altre lezioni usano $\beta$ per altro (per esempio il bias della porta di oblio nella 5.2): qui compare solo come nitidezza.
+- Nel laboratorio tutti gli stati sono inventati a mano e non c'è addestramento.
+
+</Callout>
+
+## Formalizzazione
+
+### Encoder e decoder senza attenzione
+
+L'encoder è una rete ricorrente, semplice o con porte (lezioni 5.1 e 5.2), che legge gli *embedding* $\mathbf{x}_1, \dots, \mathbf{x}_T$ delle parole sorgente (lezione 6.1):
+
+$$
+\mathbf{h}_t = f(\mathbf{h}_{t-1}, \mathbf{x}_t), \qquad t = 1, \dots, T, \qquad \mathbf{h}_0 = \mathbf{0}
+$$
+
+Il riassunto è lo stato finale, $\mathbf{c} = \mathbf{h}_T$. Il decoder è un'altra rete ricorrente che parte da $\mathbf{c}$ e, a ogni passo $i$, riceve la parola precedente $\mathbf{y}_{i-1}$ e aggiorna il proprio stato; da $\mathbf{s}_i$ una softmax sul vocabolario dà la probabilità della parola successiva:
+
+$$
+\mathbf{s}_i = f(\mathbf{s}_{i-1}, \mathbf{y}_{i-1}), \quad \mathbf{s}_0 = \mathbf{c}, \qquad p(y_i \mid y_{<i}, x) = \mathrm{softmax}(\mathbf{W}_o\,\mathbf{s}_i + \mathbf{b}_o)
+$$
+
+Così fanno Sutskever e coll.; Cho e coll. danno invece $\mathbf{c}$ in ingresso a **ogni** passo del decoder. In ogni caso $\mathbf{c}$ ha $d$ componenti, qualunque sia $T$.
+
+L'addestramento usa l'entropia incrociata (lezione 2.1) sulla parola giusta a ogni passo, sommata sulla frase: $\mathcal{L} = -\sum_{i=1}^{T'}\log p(y_i^{*}\mid y^{*}_{<i}, x)$, dove $y^{*}$ è la traduzione di riferimento. Per addestrare, a ogni passo si dà al decoder la parola **vera** $y^{*}_{i-1}$, non quella che ha prodotto: è il **teacher forcing** (letteralmente «forzatura dell'insegnante»). Ogni passo ha così il proprio bersaglio corretto, qualunque errore sia stato fatto prima, e l'addestramento converge più in fretta; ma c'è una differenza con l'uso: quando traduce davvero, il decoder riceve le proprie parole (scelte con greedy, *beam search* o campionamento, lezione 7.5) e un errore iniziale si propaga ai passi successivi.
+
+### Il collo di bottiglia
+
+Lo stato $\mathbf{c}$ deve contenere tutto ciò che serve a scrivere la traduzione: le parole, il loro ordine, la sintassi. Due cose rendono la cosa difficile al crescere di $T$. La prima è la **capacità**: $d$ numeri non bastano per $T$ parole se $T$ è abbastanza grande (il laboratorio lo misura). La seconda è il **cammino del gradiente**: la perdita alla parola $y_i$ raggiunge l'ingresso $x_j$ solo attraversando le ricorrenze del decoder e poi quelle dell'encoder da $T$ fino a $j$, un prodotto di tanti fattori come nella lezione 5.1. Le LSTM e le GRU (lezione 5.2) allungano la memoria, ma la dimensione di $\mathbf{c}$ resta quella.
+
+### L'attenzione di Bahdanau
+
+[Bahdanau e coll. (2015)](https://arxiv.org/abs/1409.0473) cambiano due cose. Primo, l'encoder è **bidirezionale**: una ricorrenza legge la frase da sinistra a destra e una da destra a sinistra, e lo stato della parola $j$ è la concatenazione $\mathbf{h}_j = [\overrightarrow{\mathbf{h}}_j;\ \overleftarrow{\mathbf{h}}_j]$, che riassume le parole intorno a $j$ da entrambi i lati. Secondo, il decoder non riceve un contesto unico $\mathbf{c}$ ma un contesto $\mathbf{c}_i$ per ogni parola da scrivere. Al passo $i$ si calcola un **punteggio** per ogni parola sorgente con una piccola rete a uno strato nascosto, il **modello di allineamento**:
+
+$$
+e_{ij} = a(\mathbf{s}_{i-1}, \mathbf{h}_j) = \mathbf{v}^{\top}\tanh\!\big(\mathbf{W}_s\,\mathbf{s}_{i-1} + \mathbf{W}_h\,\mathbf{h}_j + \mathbf{b}\big)
+$$
+
+(l'articolo scrive questa formula senza il bias $\mathbf{b}$; lo teniamo perché serve al giocattolo del laboratorio). Poi i punteggi diventano **pesi** con la softmax sulle parole sorgente, e il contesto è la media pesata degli stati:
+
+$$
+\alpha_{ij} = \frac{\exp(e_{ij})}{\sum_{k=1}^{T}\exp(e_{ik})}, \qquad \mathbf{c}_i = \sum_{j=1}^{T}\alpha_{ij}\,\mathbf{h}_j
+$$
+
+Il contesto entra nel decoder insieme alla parola precedente, $\mathbf{s}_i = f(\mathbf{s}_{i-1}, \mathbf{y}_{i-1}, \mathbf{c}_i)$, e nella softmax sul vocabolario. I pesi sono positivi e sommano a 1, quindi $\mathbf{c}_i$ è una combinazione convessa degli stati: sta «tra» gli $\mathbf{h}_j$. Tutto è derivabile (esponenziali, somme, prodotti, $\tanh$), quindi i parametri $\mathbf{W}_s$, $\mathbf{W}_h$, $\mathbf{b}$, $\mathbf{v}$ si addestrano insieme al resto con la backpropagation, **senza alcuna etichetta di allineamento**. Nell'articolo la matrice $\mathbf{A}$ calcolata dopo l'addestramento mostra allineamenti sensati, anche con inversioni: per esempio «European Economic Area» corrisponde a «zone économique européenne» con l'aggettivo prima o dopo, e i pesi lo seguono.
+
+### Punteggio moltiplicativo: Luong
+
+[Luong e coll. (2015)](https://arxiv.org/abs/1508.04025) confrontano diverse funzioni di punteggio. La più semplice è il **prodotto scalare** (*dot*), senza parametri; la variante *general* mette una matrice tra i due vettori; la variante *concat* è il punteggio additivo di Bahdanau:
+
+$$
+e_{ij} = \mathbf{s}_i^{\top}\mathbf{h}_j \qquad\text{oppure}\qquad e_{ij} = \mathbf{s}_i^{\top}\mathbf{W}_a\,\mathbf{h}_j
+$$
+
+C'è una seconda differenza, di ordine: Luong usa lo stato **corrente** $\mathbf{s}_i$ del decoder, già calcolato dalla parola precedente, e dopo aver calcolato il contesto $\mathbf{c}_i$ ottiene lo stato «attentivo» $\tilde{\mathbf{s}}_i = \tanh(\mathbf{W}_c[\mathbf{c}_i;\ \mathbf{s}_i])$ da cui legge la parola; Bahdanau usa lo stato precedente $\mathbf{s}_{i-1}$ **prima** di calcolare $\mathbf{s}_i$. Il vantaggio pratico del prodotto scalare è che tutti i punteggi di una frase sono **una sola moltiplicazione di matrici**, $\mathbf{S}\mathbf{H}^{\top}$, con le righe di $\mathbf{S}$ gli stati del decoder e quelle di $\mathbf{H}$ gli stati dell'encoder: è quello che le GPU fanno meglio. Il prezzo è che il punteggio cresce con la lunghezza dei vettori (derivazione, passo 1), mentre l'additivo, con la $\tanh$, è limitato.
+
+<Callout type="insight">
+
+Nel laboratorio, scenario *Medio*, i due punteggi si confrontano su quattro punti del piano. Con il prodotto scalare il peso va allo stato con $\mathbf{s}\cdot\mathbf{h}_j$ più grande, e questo premia gli stati **lunghi**; con il punteggio additivo *scelto a mano* nel giocattolo il peso va allo stato **più vicino** a $\mathbf{s}$. Una rete addestrata sceglierebbe i propri pesi: il punto è che la forma additiva può esprimere confronti che il prodotto scalare non può, perché è una funzione non lineare di $\mathbf{h}_j$.
+
+</Callout>
+
+### Un esempio con i numeri
+
+Prendiamo la frase «il gatto nero dorme» → «the black cat sleeps» del laboratorio (scenario *Facile*, secondo passo) con il prodotto scalare e $\beta = 1$. Gli stati dell'encoder, con $d = 4$ numeri inventati per parola, sono
+
+- il: $\mathbf{h}_1 = (1.0,\ 0.1,\ 0,\ 0)$
+- gatto: $\mathbf{h}_2 = (0.1,\ 1.0,\ 0.3,\ 0)$
+- nero: $\mathbf{h}_3 = (0,\ 0.3,\ 1.0,\ 0)$
+- dorme: $\mathbf{h}_4 = (0,\ 0,\ 0.1,\ 1.0)$
+
+e lo stato del decoder che sta per scrivere «black» è $\mathbf{s} = (0,\ 0.6,\ 2.0,\ 0.2)$. I punteggi sono i prodotti scalari: $e_{21} = 0.06$, $e_{22} = 0.6 + 0.6 = 1.2$, $e_{23} = 0.18 + 2.0 = 2.18$, $e_{24} = 0.2 + 0.2 = 0.4$. Sottraiamo il massimo, $2.18$ (il perché è nella derivazione):
+
+$$
+e - 2.18 = (-2.12,\ -0.98,\ 0,\ -1.78), \qquad \exp(\cdot) = (0.1200,\ 0.3753,\ 1,\ 0.1686)
+$$
+
+La somma è $1.6640$ e dividendo si ottengono i pesi
+
+$$
+\boldsymbol{\alpha}_2 = (0.0721,\ 0.2256,\ 0.6010,\ 0.1013)
+$$
+
+«black» guarda soprattutto «nero» (0.60), ma dà peso anche a «gatto» (0.23) e a «dorme» (0.10): gli stati condividono un po' di caratteristiche, e la media è morbida. Il contesto è $\mathbf{c}_2 = 0.0721\,\mathbf{h}_1 + 0.2256\,\mathbf{h}_2 + 0.6010\,\mathbf{h}_3 + 0.1013\,\mathbf{h}_4 = (0.0947,\ 0.4131,\ 0.6788,\ 0.1013)$. Al passo seguente, «cat», il decoder guarda «gatto» (0.62): la riga 3 ha la cella più chiara a **sinistra** di quella della riga 2, e questo è l'incrocio tra aggettivo e nome. Con $\beta = 4$ il peso di «nero» sale a 0.98, con $\beta = 0.25$ scende a 0.33 (l'uniforme sarebbe 0.25).
+
+<Callout type="mistake">
+
+**Normalizzare sull'indice sbagliato.** La softmax di $\alpha_{ij}$ somma sulle parole **sorgente** $j$, per ogni $i$ fisso: ogni **riga** della matrice somma a 1, perché il decoder distribuisce un'unità di attenzione per ogni parola che scrive. Le **colonne** non sommano a 1 e non devono: nella matrice del laboratorio (scenario *Facile*, $\beta = 1$) la colonna di «gatto» somma a 1.12 e quella di «dorme» a 0.92: «gatto» riceve in totale un po' più di un'unità di attenzione, «dorme» un po' meno, ed è giusto così. Se si normalizzasse sulle colonne, ogni parola sorgente riceverebbe esattamente 1 e le righe non sommerebbero più a 1: i pesi di una parola target non sarebbero più una media. Succede spesso quando la matrice è quadrata e l'errore di asse non si vede dalla forma: l'esercizio di codice lo controlla con una matrice rettangolare.
+
+</Callout>
+
+### Dall'attenzione al Transformer
+
+La stessa idea, tolta dal contesto della traduzione, è la **self-attention** della lezione 7.1: le parole di *una stessa* sequenza si guardano a vicenda. Lì lo stato del decoder $\mathbf{s}$ è sostituito da una **query** $\mathbf{q}_i$ calcolata dal token $i$ con una matrice appresa, gli stati $\mathbf{h}_j$ si dividono in una **key** $\mathbf{k}_j$ (con cui si calcola il punteggio) e un **value** $\mathbf{v}_j$ (che si media), il punteggio è un prodotto scalare diviso per $\sqrt{d_k}$, cioè $\beta = 1/\sqrt{d_k}$, e il risultato è $\mathbf{o}_i = \sum_j\alpha_{ij}\mathbf{v}_j$, il nostro $\mathbf{c}_i$. Il salto di qualità è che **non serve più nessuna ricorrenza**: tutte le posizioni si calcolano in parallelo con prodotti di matrici. La lezione 7.2 moltiplica l'attenzione in più teste, la 7.3 aggiunge l'informazione sulla posizione (che la ricorrenza dava gratis) e la 7.4 la combina con una MLP, la normalizzazione e le connessioni residue nel blocco Transformer.
+
+## Derivazione
+
+Mostriamo (1) perché la softmax con il massimo sottratto è stabile e cosa fa $\beta$, (2) come un punteggio sposta il contesto, che è anche la regola con cui si impara l'allineamento, (3) perché l'attenzione accorcia il cammino del gradiente, (4) quanto costa, (5) perché invertire la frase sorgente aiutava la seq2seq senza attenzione e (6) quante parole entrano in un vettore solo.
+
+### Passo 1: la softmax è invariante alle costanti, e che cosa fa $\beta$
+
+Se si somma una stessa costante $a$ a tutti i punteggi, i pesi non cambiano:
+
+$$
+\frac{\exp(e_j + a)}{\sum_k\exp(e_k + a)} = \frac{e^{a}\exp(e_j)}{e^{a}\sum_k\exp(e_k)} = \frac{\exp(e_j)}{\sum_k\exp(e_k)}
+$$
+
+Si sfrutta con $a = -\max_k e_k$: l'esponente più grande diventa 0, quindi ogni esponenziale è al più 1 e la somma è almeno 1. Senza questa sottrazione $\exp(e)$ va in overflow (con i numeri in virgola mobile a 64 bit, già per $e > 709$) e il risultato è $\infty/\infty$. I pesi sono positivi e sommano a 1 per costruzione.
+
+Con la nitidezza, $\alpha_j = \exp(\beta e_j)/\sum_k\exp(\beta e_k)$. Per $\beta\to 0$ tutti gli esponenti tendono a 0 e i pesi all'uniforme $1/T$; per $\beta\to\infty$, se il massimo è unico, il suo peso tende a 1 e gli altri a 0 (attenzione «dura»). $\beta$ non cambia *quale* parola vince, cambia quanto vince. Con il prodotto scalare moltiplicare $\mathbf{s}$ per un numero è lo stesso che moltiplicare $\beta$, perché $e_j = \mathbf{s}\cdot\mathbf{h}_j$ è lineare in $\mathbf{s}$: raddoppiare $\mathbf{s}$ equivale a raddoppiare $\beta$ (terzo esempio guidato dello scenario *Medio*). Se le componenti di $\mathbf{s}$ e $\mathbf{h}_j$ sono indipendenti, di media 0 e varianza 1, il punteggio ha varianza $d$: i punteggi crescono come $\sqrt{d}$, la softmax diventa quasi dura e il suo gradiente si annulla (passo 2). Ecco perché la lezione 7.1 divide per $\sqrt{d_k}$, cioè pone $\beta = 1/\sqrt{d_k}$.
+
+### Passo 2: come un punteggio sposta il contesto
+
+Fissiamo $i$ e scriviamo $\alpha_j$, $e_j$, $\mathbf{h}_j$, $\mathbf{c}$. Derivando la softmax, con $Z = \sum_k\exp(e_k)$:
+
+$$
+\frac{\partial\alpha_j}{\partial e_k} = \frac{\delta_{jk}\exp(e_j)\,Z - \exp(e_j)\exp(e_k)}{Z^{2}} = \alpha_j\,\delta_{jk} - \alpha_j\alpha_k
+$$
+
+dove $\delta_{jk}$ vale 1 se $j = k$ e 0 altrimenti. Il contesto è $\mathbf{c} = \sum_j\alpha_j\mathbf{h}_j$, quindi
+
+$$
+\frac{\partial\mathbf{c}}{\partial e_k} = \sum_j\big(\alpha_j\delta_{jk} - \alpha_j\alpha_k\big)\mathbf{h}_j = \alpha_k\mathbf{h}_k - \alpha_k\sum_j\alpha_j\mathbf{h}_j = \alpha_k\,(\mathbf{h}_k - \mathbf{c})
+$$
+
+Alzare il punteggio della parola $k$ **trascina il contesto verso $\mathbf{h}_k$**, con una forza proporzionale a $\alpha_k$. Se $\mathcal{L}$ dipende da $\mathbf{c}$ con gradiente $\mathbf{g} = \partial\mathcal{L}/\partial\mathbf{c}$, per la regola della catena $\partial\mathcal{L}/\partial e_k = \alpha_k\,(\mathbf{h}_k - \mathbf{c})^{\top}\mathbf{g}$: il punteggio di una parola sale quando spostare $\mathbf{c}$ verso $\mathbf{h}_k$ riduce la perdita ($(\mathbf{h}_k - \mathbf{c})^{\top}\mathbf{g} < 0$). È la regola con cui l'allineamento si impara senza etichette. Mostra anche un limite: se $\alpha_k\approx 0$ il gradiente verso $e_k$ è quasi nullo, e una parola ignorata fa fatica a farsi notare; lo stesso accade a tutte le parole quando la softmax è quasi dura. Infine $\mathbf{c}$ dipende da $\mathbf{h}_j$ anche direttamente, $\partial\mathbf{c}/\partial\mathbf{h}_j = \alpha_j\mathbf{I}$ più i termini che passano dai punteggi, ed è la strada del passo 3.
+
+### Passo 3: perché l'attenzione accorcia il cammino
+
+Senza attenzione la perdita alla parola $y_i$ raggiunge lo stato $\mathbf{h}_j$ solo passando per $\mathbf{c} = \mathbf{h}_T$: un cammino che attraversa l'encoder da $T$ fino a $j$ ($T - j$ passi) e, nella versione di Sutskever, anche $i$ passi del decoder. Per la lezione 5.1, se ogni passo riduce il segnale al più di un fattore $\rho<1$, dopo $g$ passi ne resta al più $\rho^{g}$: il segnale delle parole lontane svanisce in modo esponenziale. Con l'attenzione c'è il cammino diretto del passo 2: $\mathbf{c}_i$ contiene $\mathbf{h}_j$ moltiplicato per $\alpha_{ij}$, quindi il gradiente va da $y_i$ a $\mathbf{h}_j$ in un passo e viene scalato solo da $\alpha_{ij}$. E $\mathbf{h}_j$ è a sua volta a una sola transizione dall'ingresso $x_j$, in entrambe le metà dell'encoder bidirezionale (ognuna calcola lo stato della parola $j$ leggendo proprio $x_j$). La distanza tra una parola e la perdita che la riguarda non dipende più né da $T$ né da $i$. Questa è la seconda ragione, accanto alla capacità, per cui l'attenzione aiuta.
+
+### Passo 4: il costo
+
+Il decoder calcola un punteggio per ogni coppia (parola target, parola sorgente): $T\,T'$ punteggi. Con il prodotto scalare ognuno costa $d$ moltiplicazioni; il contesto di ogni parola target somma $T$ vettori di $d$ componenti, altre $T\,d$ moltiplicazioni per riga. In totale
+
+$$
+T\,T'\,d + T\,T'\,d = 2\,T\,T'\,d \quad\text{moltiplicazioni}
+$$
+
+Con il punteggio additivo di dimensione nascosta $d_a$ le proiezioni $\mathbf{W}_h\mathbf{h}_j$ si calcolano una volta per parola sorgente e $\mathbf{W}_s\mathbf{s}_{i-1}$ una per parola target; per ogni coppia restano $d_a$ somme, $d_a$ $\tanh$ e $d_a$ prodotti con $\mathbf{v}$, cioè $T\,T'\,d_a$ operazioni, oltre alle proiezioni, che costano $(T + T')\,d_a\,d$. La memoria è $T\,d$ numeri (tutti gli stati) invece di $d$. Per $T = T' = 20$ e $d = 512$ sono $2\cdot 20\cdot 20\cdot 512 = 409\,600$ moltiplicazioni, circa il $4\%$ delle $512^2\cdot 40 = 10\,485\,760$ di una sola matrice $d\times d$ nei 40 passi delle due ricorrenze: finché $T$ e $T'$ sono molto più piccoli di $d$, il costo aggiunto è modesto. Ma cresce come il **prodotto** $T\,T'$: per $T = T' = 100$ i pesi sono $10^{4}$, per $T = T' = 1000$ sono $10^{6}$. Il costo quadratico accompagna l'attenzione fino ai Transformer (la lezione 7.7, sull'efficienza, è in arrivo).
+
+### Passo 5: perché invertire la frase sorgente aiutava
+
+Sutskever e coll. (2014) trovarono che leggere la frase sorgente **al contrario** (la traduzione resta nell'ordine normale) migliorava molto la seq2seq senza attenzione. Contiamo la distanza, in passi di ricorrenza, tra il momento in cui l'encoder legge la parola $x_k$ e quello in cui il decoder deve scrivere la parola corrispondente $y_k$, nel caso semplice di frasi di $n$ parole con $x_k\leftrightarrow y_k$. La parola letta in posizione $r$ occupa il tempo $r$; la parola $y_k$ viene scritta al tempo $n + k$. Nell'ordine normale $x_k$ è letta al tempo $k$ e la distanza è $(n + k) - k = n$, uguale per tutte le parole. Invertita, $x_k$ è letta al tempo $n - k + 1$ e la distanza è
+
+$$
+(n + k) - (n - k + 1) = 2k - 1
+$$
+
+cioè $1, 3, 5, \dots, 2n - 1$. La **media** è la stessa, $\frac{1}{n}\sum_{k=1}^{n}(2k-1) = n$, ma la prima parola ha distanza 1. Le dipendenze corte sono quelle che il gradiente raggiunge bene (passo 3): se il segnale che attraversa $g$ passi si riduce a $\rho^{g}$, la media di $\rho^{g}$ sulle parole è più alta quando le distanze sono sparse attorno alla stessa media, perché $g\mapsto\rho^{g}$ è convessa. Il trucco funziona se l'allineamento è più o meno monotono, come tra inglese e francese; non è un rimedio al collo di bottiglia, e con l'attenzione non serve più (esercizio a carta e penna).
+
+### Passo 6: quante parole entrano in un vettore solo
+
+Per misurare il collo di bottiglia senza addestrare nulla, il laboratorio usa vettori casuali. Ogni parola $v$ del vocabolario ($V = 16$ parole) è un vettore $\mathbf{w}_v\in\{\pm 1\}^{d}$ e ogni posizione $k$ un vettore $\mathbf{p}_k\in\{\pm 1\}^{d}$. Le $n$ parole $t_1, \dots, t_n$ della frase si **legano** alla loro posizione con il prodotto elemento per elemento $\odot$ e si **sommano** in un vettore unico:
+
+$$
+\mathbf{m} = \sum_{l=1}^{n}\mathbf{p}_l\odot\mathbf{w}_{t_l}
+$$
+
+Per leggere la posizione $k$ si moltiplica per $\mathbf{p}_k$: poiché $\mathbf{p}_k\odot\mathbf{p}_k = \mathbf{1}$,
+
+$$
+\mathbf{u} = \mathbf{p}_k\odot\mathbf{m} = \mathbf{w}_{t_k} + \mathbf{r}, \qquad \mathbf{r} = \sum_{l\ne k}\mathbf{p}_k\odot\mathbf{p}_l\odot\mathbf{w}_{t_l}
+$$
+
+e si sceglie la parola $v$ con il punteggio $\mathbf{u}^{\top}\mathbf{w}_v$ più alto (un pareggio conta come errore). Il rumore $\mathbf{r}$ è la somma di $n-1$ vettori di $\pm 1$ indipendenti. La differenza tra il punteggio della parola giusta e quello di una sbagliata $v$ è $D = \mathbf{u}^{\top}(\mathbf{w}_{t_k} - \mathbf{w}_v)$. La sua media è $d - \mathbf{w}_{t_k}^{\top}\mathbf{w}_v\approx d$ (il prodotto di due parole casuali ha media 0 e varianza $d$). Il vettore $\mathbf{w}_{t_k} - \mathbf{w}_v$ ha circa $d/2$ componenti uguali a $\pm 2$, quindi lunghezza al quadrato $\approx 2d$, e ognuno degli $n-1$ termini di $\mathbf{r}$ contribuisce a $D$ con varianza $\approx 2d$. Sommando anche la varianza $d$ di $\mathbf{w}_{t_k}^{\top}\mathbf{w}_v$, la deviazione standard di $D$ è circa $\sqrt{(2n-1)\,d}$ e il rapporto segnale/rumore è
+
+$$
+z = \frac{d}{\sqrt{(2n-1)\,d}} = \sqrt{\frac{d}{2n-1}}
+$$
+
+Per ciascuna delle $V - 1$ parole sbagliate la probabilità di superare quella giusta è circa la coda $Q(z)$ della gaussiana, che cala in fretta al crescere di $z$. L'accuratezza dipende quindi, in prima approssimazione, solo da **$d/n$**: raddoppiando $d$ e $n$ insieme resta uguale (terzo esempio guidato dello scenario *Difficile*). Per $d = 64$, il laboratorio (seme fisso, 24 sequenze per ogni $n$) dà
+
+- $n = 4$: $z = 3.02$, accuratezza $0.99$;
+- $n = 8$: $z = 2.07$, accuratezza $0.85$;
+- $n = 16$: $z = 1.44$, accuratezza $0.60$;
+- $n = 32$: $z = 1.01$, accuratezza $0.37$ (il caso, con 16 parole, sarebbe $0.06$).
+
+È un'approssimazione: le componenti non sono davvero gaussiane e i $V - 1$ confronti sono correlati, perciò non usiamo la formula per prevedere un numero esatto, ma la dipendenza da $d/n$ è confermata. L'attenzione tiene invece tutte le coppie $(\mathbf{p}_k, \mathbf{w}_{t_k})$ e legge con un punteggio $e_j = \gamma\,\mathbf{p}_k^{\top}\mathbf{p}_j/d$ ($\gamma = 8$ nel laboratorio), poi una softmax: la posizione giusta ha punteggio $\gamma$ e le altre circa $\pm\gamma/\sqrt{d}$, e il risultato resta alto per ogni $n$ fino a 32. Il prezzo è la memoria: $n\,d$ numeri invece di $d$.
+
+## Quando le cose vanno storte
+
+**L'attenzione non è gratis.** Il costo è quadratico, $T\,T'$ pesi, e la memoria cresce con $T$ (passo 4). Ciò che si guadagna in qualità sulle frasi lunghe si paga in tempo e spazio.
+
+**Il collo di bottiglia si sposta, non sparisce.** Lo stato del decoder $\mathbf{s}_i$ ha ancora $d$ componenti e deve ricordare cosa ha già scritto; ma il contenuto della frase sorgente non passa più tutto da lì.
+
+**Pesi quasi duri o quasi uniformi.** Con il prodotto scalare e vettori lunghi i punteggi sono grandi, la softmax satura (un peso vicino a 1, gli altri vicino a 0) e il gradiente $\alpha_j(\delta_{jk} - \alpha_k)$ si annulla (passo 2): da qui la divisione per $\sqrt{d_k}$ della lezione 7.1. All'estremo opposto, punteggi troppo simili danno pesi quasi uniformi e un contesto che è solo la media degli stati.
+
+**L'allineamento non è una spiegazione.** La matrice $\mathbf{A}$ mostra dove il decoder guarda, non perché la traduzione è giusta: gli stati $\mathbf{h}_j$ già mescolano il contesto della frase (specie con l'encoder bidirezionale), quindi un peso su «nero» può portare informazione che viene da «gatto». I pesi sono un indizio utile e non una prova.
+
+**Teacher forcing e uso reale.** In addestramento il decoder vede le parole giuste, in uso le proprie. Un errore all'inizio cambia l'ingresso dei passi successivi, e il modello non ha mai imparato a recuperare da errori suoi.
+
+Il [laboratorio completo](#lab) ha tre scenari. **Facile**: premi *Ricomincia* e poi *Un passo* per riempire la matrice di allineamento riga per riga, e guarda l'incrocio tra «black» e «cat». **Medio**: muovi lo stato del decoder sul piano e confronta il punteggio a prodotto scalare con quello additivo. **Difficile**: sposta $n$ e $d$ e guarda la curva di un vettore solo scendere mentre quella dell'attenzione resta alta.
+
+## Riepilogo
+
+- Un modello **encoder–decoder** (seq2seq) legge la frase sorgente con una rete ricorrente e la scrive con un'altra: $\mathbf{h}_t = f(\mathbf{h}_{t-1}, \mathbf{x}_t)$, $\mathbf{s}_i = f(\mathbf{s}_{i-1}, \mathbf{y}_{i-1})$. Si addestra con il **teacher forcing**, dando al decoder la parola vera.
+- Nella versione base tutto passa da un **vettore di dimensione fissa** $\mathbf{c} = \mathbf{h}_T$: è il collo di bottiglia, per capacità e per cammino del gradiente.
+- L'**attenzione di Bahdanau** dà al decoder tutti gli stati $\mathbf{h}_j$ di un encoder bidirezionale: $e_{ij} = \mathbf{v}^{\top}\tanh(\mathbf{W}_s\mathbf{s}_{i-1} + \mathbf{W}_h\mathbf{h}_j + \mathbf{b})$, $\alpha_{ij} = \mathrm{softmax}_j(e_{ij})$, $\mathbf{c}_i = \sum_j\alpha_{ij}\mathbf{h}_j$. La matrice $\mathbf{A}$ ($T'\times T$, righe che sommano a 1) è un sottoprodotto: l'**allineamento**.
+- Il punteggio **moltiplicativo** di Luong, $e_{ij} = \mathbf{s}_i^{\top}\mathbf{h}_j$, è senza parametri e si calcola con una moltiplicazione di matrici; cresce con la lunghezza dei vettori, mentre l'additivo, con la $\tanh$, è limitato.
+- La softmax si calcola sottraendo il massimo; $\partial\mathbf{c}/\partial e_k = \alpha_k(\mathbf{h}_k - \mathbf{c})$ è la regola con cui si impara l'allineamento; $\beta$ regola la nitidezza e per il prodotto scalare $\beta = 1/\sqrt{d_k}$ compensa la crescita dei punteggi.
+- L'attenzione accorcia il cammino del gradiente (da circa $T + i$ passi a uno) e supera la capacità di un vettore solo ($\sqrt{d/(2n-1)}$), al costo di $2\,T\,T'\,d$ operazioni e di $T\,d$ numeri in memoria. Invertire la frase sorgente (Sutskever) accorciava le dipendenze iniziali senza attenzione.
+- Tolta la ricorrenza, la stessa idea è la **self-attention** (lezione 7.1) e, con teste multiple, posizione e MLP, il **blocco Transformer** (lezioni 7.2–7.4).

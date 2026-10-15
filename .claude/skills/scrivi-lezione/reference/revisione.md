@@ -71,6 +71,10 @@ Per ogni laboratorio nuovo (leggere codice e test; se serve, fare screenshot con
 - Numeri negli attributi SVG e negli stili: arrotondati (`px()` del kit o `Math.round(v * 100) / 100`). Node e il browser
   possono differire nell'ultima cifra di `Math.log10`/`Math.exp`: in sviluppo React segnala una differenza di idratazione
   (in `rnn` e `residual-connections` succedeva). Controllo: aprire il laboratorio con `astro dev` e guardare la console.
+- Algoritmi iterativi e caotici (t-SNE, addestramenti lunghi dal vivo): quelle differenze di un ulp crescono fino a
+  cambiare i risultati. Gli esempi guidati non devono promettere cifre esatte calcolate in Node: intervalli o «circa»,
+  verificati con una tolleranza nel test (in 6.3 un rapporto 0.50 in Node era 0.68 in Chromium). Grad-CAM, metodi di
+  spiegazione e simili: controllare che un'osservazione su un esempio non sia in realtà vera per tutti gli ingressi.
 - Formule nei laboratori: solo con `lab-kit/tex` (`Tex`, oppure `renderTex` + `useTex` e `suppressHydrationWarning`
   sull'elemento), mai `import katex` (vedi `contratti.md`).
 

@@ -1,12 +1,12 @@
 ---
 tags: [curriculum, moc]
-aggiornato: 2026-10-13
+aggiornato: 2026-10-14
 ---
 
 # Mappa del curriculum: Deep Learning & Neural Networks
 
 > [!summary] Avanzamento
-> **39 / 52 lezioni pubblicate**: le 12 lezioni MVP e tutte le 27 della seconda ondata. I Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10), i modelli generativi 8.1–8.3 (14/10). Restano le 13 lezioni avanzate.
+> **44 / 52 lezioni pubblicate**: le 12 lezioni MVP e tutte le 27 della seconda ondata. I Moduli 0, 1 e 2 completi, il Modulo 3 fino alla 3.5 (13/10), le CNN 4.2–4.4 e le reti ricorrenti 5.1–5.2 (14/10), la tokenizzazione 6.2 e il Transformer 7.2–7.4 (14/10), i modelli generativi 8.1–8.3 (14/10), il lotto D delle avanzate 3.6, 4.5, 4.6, 5.3 e 6.3 (14/10). Restano 8 lezioni avanzate: 7.6–7.8, 8.4, 9.1–9.4.
 > La fonte di verità è `src/content/deep-learning/modules.yaml`; la 9.5 *Deep Reinforcement Learning* è stata spostata nell'area [[Aree future|Reinforcement Learning]].
 
 Legenda: ★ MVP (prima ondata) · ● seconda ondata · ○ avanzato / futuro
@@ -65,7 +65,7 @@ Dal singolo neurone fino a come un LLM genera testo.
 | 3.3 | [[3.3 Dropout]] <br/><small>`dropout` · Dropout</small> | ● 2ª ondata | ✅ pubblicata |
 | 3.4 | [[3.4 Normalizzazione]] <br/><small>`normalization` · Normalization</small> | ● 2ª ondata | ✅ pubblicata |
 | 3.5 | [[3.5 Connessioni residue]] <br/><small>`residual-connections` · Residual connections</small> | ● 2ª ondata | ✅ pubblicata |
-| 3.6 | Data augmentation ed early stopping <br/><small>`augmentation-early-stopping` · Data augmentation and early stopping</small> | ○ avanzato | ⏳ da fare |
+| 3.6 | Data augmentation ed early stopping <br/><small>`augmentation-early-stopping` · Data augmentation and early stopping</small> | ○ avanzato | ✅ pubblicata |
 
 ## Modulo 4 · Reti convoluzionali (CNN)
 *Convolutional networks (CNN)*
@@ -76,8 +76,8 @@ Dal singolo neurone fino a come un LLM genera testo.
 | 4.2 | [[4.2 Padding, stride, dilation, campo recettivo]] <br/><small>`padding-stride-receptive-field` · Padding, stride, dilation, receptive field</small> | ● 2ª ondata | ✅ pubblicata |
 | 4.3 | [[4.3 Pooling e architettura CNN completa]] <br/><small>`pooling-cnn` · Pooling and the complete CNN architecture</small> | ● 2ª ondata | ✅ pubblicata |
 | 4.4 | [[4.4 Disegna una cifra (MNIST nel browser)]] <br/><small>`mnist-live` · Draw a digit (MNIST in the browser)</small> | ● 2ª ondata | ✅ pubblicata |
-| 4.5 | Storia delle architetture <br/><small>`cnn-architectures` · A history of architectures</small> | ○ avanzato | ⏳ da fare |
-| 4.6 | Cosa "vede" una CNN <br/><small>`cnn-interpretability` · What a CNN "sees"</small> | ○ avanzato | ⏳ da fare |
+| 4.5 | Storia delle architetture <br/><small>`cnn-architectures` · A history of architectures</small> | ○ avanzato | ✅ pubblicata |
+| 4.6 | Cosa "vede" una CNN <br/><small>`cnn-interpretability` · What a CNN "sees"</small> | ○ avanzato | ✅ pubblicata |
 
 ## Modulo 5 · Sequenze: RNN, LSTM, GRU
 *Sequences: RNN, LSTM, GRU*
@@ -86,7 +86,7 @@ Dal singolo neurone fino a come un LLM genera testo.
 |---|---|---|---|
 | 5.1 | [[5.1 Reti ricorrenti (RNN)]] <br/><small>`rnn` · Recurrent networks (RNN)</small> | ● 2ª ondata | ✅ pubblicata |
 | 5.2 | [[5.2 LSTM e GRU]] <br/><small>`lstm-gru` · LSTM and GRU</small> | ● 2ª ondata | ✅ pubblicata |
-| 5.3 | Seq2seq e prima attenzione <br/><small>`seq2seq-attention` · Seq2seq and early attention</small> | ○ avanzato | ⏳ da fare |
+| 5.3 | Seq2seq e prima attenzione <br/><small>`seq2seq-attention` · Seq2seq and early attention</small> | ○ avanzato | ✅ pubblicata |
 
 ## Modulo 6 · Rappresentazioni ed embedding
 *Representations and embeddings*
@@ -95,7 +95,7 @@ Dal singolo neurone fino a come un LLM genera testo.
 |---|---|---|---|
 | 6.1 | [[6.1 Word embedding]] <br/><small>`word-embeddings` · Word embeddings</small> | ★ MVP | ✅ pubblicata |
 | 6.2 | [[6.2 Tokenizzazione (BPE)]] <br/><small>`tokenization-bpe` · Tokenization (BPE)</small> | ● 2ª ondata | ✅ pubblicata |
-| 6.3 | Spazi latenti <br/><small>`latent-spaces` · Latent spaces</small> | ○ avanzato | ⏳ da fare |
+| 6.3 | Spazi latenti <br/><small>`latent-spaces` · Latent spaces</small> | ○ avanzato | ✅ pubblicata |
 
 ## Modulo 7 · Transformer e Large Language Model
 *Transformers and Large Language Models*

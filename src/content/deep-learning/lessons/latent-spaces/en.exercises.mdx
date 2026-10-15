@@ -1,0 +1,284 @@
+import starter from './code/pca.starter.py?raw';
+import solution from './code/pca.solution.py?raw';
+import tests from './code/pca.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="The first principal component of a data set is…"
+  options={[
+    {
+      text: "the direction of length 1 along which the projected data have maximum variance: the eigenvector of the covariance with the largest eigenvalue.",
+      correct: true,
+      explanation: "Right: for a direction $\\mathbf{v}$ of length 1 the variance of the projected data is $\\mathbf{v}^{\\top}\\boldsymbol{\\Sigma}\\mathbf{v}=\\sum_k\\lambda_kc_k^2$, which is maximal, and equals $\\lambda_1$, when all the weight is on the eigenvector $\\mathbf{v}_1$."
+    },
+    {
+      text: "the direction that best separates the classes of the data.",
+      explanation: "No: PCA does not use labels. It looks for variance, not separation: the two can coincide, but it is not guaranteed."
+    },
+    {
+      text: "the direction along which nearby points stay closest.",
+      explanation: "No: that is what t-SNE and UMAP look for. PCA is a linear projection that only looks at the overall variance."
+    },
+    {
+      text: "the direction from the origin to the mean point of the data.",
+      explanation: "No: the data are centered first, so the mean affects neither the shape of the cloud nor the components."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A PCA on centered 3-dimensional data gives the covariance eigenvalues 6, 3 and 1. What share of the variance do the first two components explain together?"
+  options={[
+    {
+      text: "90 %",
+      correct: true,
+      explanation: "Right: the total variance is the sum of the eigenvalues, $6+3+1=10$, and the first two components keep $(6+3)/10=0.9$ of it."
+    },
+    {
+      text: "60 %",
+      explanation: "That is the share of the first component alone, $6/10$. The first two together explain more."
+    },
+    {
+      text: "30 %",
+      explanation: "That is the share of the second component alone, $3/10$."
+    },
+    {
+      text: "10 %",
+      explanation: "That is the share of the third component, $1/10$: it is the variance lost by discarding it."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In a t-SNE map with perplexity 30 you see three clusters: A small, B large, C medium; A and B are close, C is far. Which conclusions are fair? Select all the correct ones."
+  options={[
+    {
+      text: "Points inside the same cluster are probably close in the data too.",
+      correct: true,
+      explanation: "Correct: t-SNE preserves neighborhoods, so local structure can be read (better if it is checked with a measure, such as the share of neighbors kept)."
+    },
+    {
+      text: "To check a reading it pays to redo the map with other perplexities and see what stays the same.",
+      correct: true,
+      explanation: "Correct: the map changes with the perplexity (and with the starting point). What stays the same across several maps is more reliable than what appears in only one."
+    },
+    {
+      text: "B has a larger variance than A, because it is bigger in the map.",
+      explanation: "No: t-SNE adapts the width of the Gaussian to the local density, so dense and sparse clusters look equally big. In the Hard scenario a cluster with a standard deviation 4 times larger has the same radius in the map."
+    },
+    {
+      text: "C is farther from A and B than A and B are from each other, so in the data the distance is greater.",
+      explanation: "No: distances between well-separated clusters carry no information. In the lab the ratio between two true distances (2.4) becomes less than 1, about 1 or about 5 just by changing the perplexity (5, 30, 100)."
+    },
+    {
+      text: "The horizontal axis of the map is the most important feature of the data.",
+      explanation: "No: the axes of a t-SNE map carry no meaning; the map can be rotated or flipped without changing the neighborhoods."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Why does t-SNE use a Student's t distribution in the 2D map instead of a Gaussian?"
+  options={[
+    {
+      text: "Because its heavy tails let points at a medium distance in the data sit farther apart in the map, which eases the crowding problem.",
+      correct: true,
+      explanation: "Right: in 2D there is little room 'at a medium distance'; with the t the similarity falls like $r^{-2}$ instead of $e^{-r^2/2}$, so points at a medium distance can move away without paying much."
+    },
+    {
+      text: "Because it is much faster to compute than a Gaussian.",
+      explanation: "No: the cost of an iteration is proportional to $N^2$ in both cases, and the choice is about the shape of the tails, not about speed."
+    },
+    {
+      text: "Because that makes the KL divergence symmetric.",
+      explanation: "No: the KL stays asymmetric, and that asymmetry is exactly why t-SNE preserves the local more than the global."
+    },
+    {
+      text: "Because a Gaussian cannot be differentiated, and the gradient is needed.",
+      explanation: "No: a Gaussian is as differentiable as a t. The choice is about the behavior at large distances."
+    }
+  ]}
+/>
+
+<Quiz
+  question="With perplexity 30, how does t-SNE choose the width $\sigma_i$ of the Gaussian of each point?"
+  options={[
+    {
+      text: "So that the entropy of the distribution of its neighbors gives $2^{H(P_i)}=30$: about 30 effective neighbors.",
+      correct: true,
+      explanation: "Right: the perplexity $2^{H}$ is the effective number of neighbors, and a binary search on $\\sigma_i$ brings it to the chosen value, point by point."
+    },
+    {
+      text: "So that the Gaussian contains exactly the 30 nearest points, all with the same weight.",
+      explanation: "No: the weights are Gaussian, that is they decrease with distance. Only a uniform distribution over $k$ points has perplexity exactly $k$."
+    },
+    {
+      text: "So that the final map has 30 clusters.",
+      explanation: "No: the number of clusters comes from the data. The perplexity controls the size of the neighborhood, not the number of groups."
+    },
+    {
+      text: "So that the optimization makes 30 iterations.",
+      explanation: "No: the number of iterations is another parameter (500 in the lab)."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What does the manifold hypothesis claim?"
+  options={[
+    {
+      text: "That real data lie close to a surface with few dimensions, folded in the many-dimensional space in which we describe them.",
+      correct: true,
+      explanation: "Right: that is why reducing dimensions can work. The swiss roll is the example: 3 coordinates, but the points lie on a 2-dimensional surface."
+    },
+    {
+      text: "That all the data lie on a plane, so PCA never loses anything.",
+      explanation: "No: the manifold can be curved, and PCA projects onto a plane without following the curve. On the swiss roll PCA keeps only 56 % of the true neighbors."
+    },
+    {
+      text: "That every data set can be projected to 2 dimensions without losing information.",
+      explanation: "No: the hypothesis is about real data, not any data set. Random data with 784 independent coordinates have no low-dimensional structure."
+    },
+    {
+      text: "That the latent space always has 2 dimensions.",
+      explanation: "No: the latent dimension $m$ depends on the data and the model, and is usually larger than 2 (the VAE of lesson 8.1 uses 2 only so that it can be drawn)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Which statements about UMAP are correct? Select all the correct ones."
+  options={[
+    {
+      text: "It builds a weighted (fuzzy) neighborhood graph between the points and looks for a 2D map with a similar graph, minimizing a cross-entropy.",
+      correct: true,
+      explanation: "Correct: the weights of the graph come from the distances of the $k$ nearest neighbors, and the objective compares the weights in the original space with those in the map."
+    },
+    {
+      text: "Its main parameters are the number of neighbors and the minimum distance between points in the map.",
+      correct: true,
+      explanation: "Correct: the number of neighbors ($k$) plays the role of the perplexity, and the minimum distance (min_dist) sets how tightly points may be packed in the map."
+    },
+    {
+      text: "It preserves the distances between clusters, so they can be measured on the map.",
+      explanation: "No: for UMAP too, the distances between clusters and their size should be read with caution. Whether it preserves global structure better than t-SNE is a debated claim."
+    },
+    {
+      text: "It is a linear transformation like PCA.",
+      explanation: "No: UMAP is nonlinear and does not come from a projection matrix, unlike PCA."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="PCA by hand">
+
+Four points in the plane: $(0,0)$, $(1,3)$, $(3,1)$, $(4,4)$. Use the $1/N$ convention for the covariance.
+
+**(a)** Compute the mean, center the points and write the covariance matrix $\boldsymbol{\Sigma}$.
+
+**(b)** Find the eigenvalues and the directions of the two principal components.
+
+**(c)** What share of the variance does the first component explain? Compute the scores of the four points on PC1 and check that their variance is $\lambda_1$.
+
+**(d)** Redo the eigenvalues with the $1/(N-1)$ convention: do the eigenvalues change? And the explained variance ratio? What is the mean squared reconstruction error with a single component, with the $1/N$ convention?
+
+<Hint>
+
+For the eigenvalues of a symmetric $2\times2$ matrix $\begin{pmatrix}a&b\\b&a\end{pmatrix}$ use the polynomial $(a-\lambda)^2-b^2=0$. For the scores, PC1 is $(1,1)/\sqrt2$: the score of $(x,y)$ is $(x+y)/\sqrt2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** The mean is $\bar{\mathbf{x}}=\big((0+1+3+4)/4,\ (0+3+1+4)/4\big)=(2,2)$. The centered points are $(-2,-2)$, $(-1,1)$, $(1,-1)$, $(2,2)$. The sums are $\sum\tilde{x}^2=4+1+1+4=10$, $\sum\tilde{y}^2=4+1+1+4=10$ and $\sum\tilde{x}\tilde{y}=4-1-1+4=6$, so
+
+$$
+\boldsymbol{\Sigma}=\frac14\begin{pmatrix}10&6\\6&10\end{pmatrix}=\begin{pmatrix}2.5&1.5\\1.5&2.5\end{pmatrix}
+$$
+
+**(b)** $\det(\boldsymbol{\Sigma}-\lambda\mathbf{I})=(2.5-\lambda)^2-1.5^2=0$ gives $2.5-\lambda=\pm1.5$, that is $\lambda_1=4$ and $\lambda_2=1$. For $\lambda_1=4$: $(\boldsymbol{\Sigma}-4\mathbf{I})\mathbf{v}=\begin{pmatrix}-1.5&1.5\\1.5&-1.5\end{pmatrix}\mathbf{v}=\mathbf{0}$ gives $v_1=v_2$, so $\mathbf{v}_1=(1,1)/\sqrt2$. For $\lambda_2=1$ we get $v_1=-v_2$, so $\mathbf{v}_2=(1,-1)/\sqrt2$. The two vectors are perpendicular, as they must be.
+
+**(c)** The total variance is $\operatorname{tr}\boldsymbol{\Sigma}=5=4+1$ and the first component explains $4/5=80\%$ of it. The scores on PC1 are $(x+y)/\sqrt2$ on the centered points: $-4/\sqrt2$, $0$, $0$, $4/\sqrt2$ (about $-2.828$, $0$, $0$, $2.828$). Their mean is 0 and their variance is $(8+0+0+8)/4=4=\lambda_1$.
+
+**(d)** With $1/(N-1)=1/3$ the matrix is $\tfrac13\begin{pmatrix}10&6\\6&10\end{pmatrix}=\begin{pmatrix}10/3&2\\2&10/3\end{pmatrix}$, with eigenvalues $10/3\pm2$, that is $16/3\approx5.333$ and $4/3\approx1.333$: all multiplied by $4/3=N/(N-1)$. The directions are the same and the explained variance ratio stays $(16/3)/(20/3)=80\%$. The reconstruction error with one component, with the $1/N$ convention, is the discarded eigenvalue $\lambda_2=1$. Direct check: the scores on PC2, $(x-y)/\sqrt2$, are $0$, $-2/\sqrt2$, $2/\sqrt2$, $0$; their squares are $0,\ 2,\ 2,\ 0$ and the mean is $1$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="One row of t-SNE affinities and the perplexity">
+
+A point $\mathbf{x}_i$ has three neighbors at squared distances $\|\mathbf{x}_i-\mathbf{x}_j\|^2$ equal to $1$, $1$ and $4$, and its Gaussian has $2\sigma_i^2=2$.
+
+**(a)** Compute the weights $\exp(-\|\mathbf{x}_i-\mathbf{x}_j\|^2/2\sigma_i^2)$ and the probabilities $p_{j|i}$.
+
+**(b)** Compute the entropy $H$ in bits and the perplexity $2^H$.
+
+**(c)** What perplexity do you get for $\sigma_i\to0$ and for $\sigma_i\to\infty$? Can perplexity 1.5 be obtained with this row?
+
+<Hint>
+
+For $\sigma_i\to0$ all the weight goes to the nearest neighbors; watch out for ties. For $\sigma_i\to\infty$ all the weights become equal.
+
+</Hint>
+
+<Solution>
+
+**(a)** The weights are $e^{-1/2}=0.6065$ (twice) and $e^{-4/2}=e^{-2}=0.1353$. The sum is $0.6065+0.6065+0.1353=1.3484$, so
+
+$$
+p_{j|i}=\frac{0.6065}{1.3484},\ \frac{0.6065}{1.3484},\ \frac{0.1353}{1.3484}=0.4498,\ 0.4498,\ 0.1004
+$$
+
+**(b)** $H=-\sum_jp_{j|i}\log_2p_{j|i}=-2\cdot0.4498\cdot\log_2(0.4498)-0.1004\cdot\log_2(0.1004)\approx2\cdot0.4498\cdot1.152+0.1004\cdot3.316\approx1.04+0.33\approx1.37$ bits. The perplexity is $2^{1.37}\approx2.58$: it is as if the point had about 2.6 effective neighbors.
+
+**(c)** For $\sigma_i\to0$ the two neighbors at squared distance $1$ split all the weight, $p_{j|i}\to(\tfrac12,\tfrac12,0)$, with $H=1$ bit and perplexity $2$ (not 1, because the two nearest are equally far). For $\sigma_i\to\infty$ the weights tend to be all equal, $p_{j|i}\to(\tfrac13,\tfrac13,\tfrac13)$, with $H=\log_23$ and perplexity $3$. Since the entropy grows with $\sigma_i$, with this row the perplexity can only lie between $2$ and $3$ (endpoints excluded): $2.58$ is obtained with $2\sigma_i^2=2$, while no width at all gives $1.5$. With real data, without ties, the perplexity can come close to 1, but neighborhoods of a single point make the map meaningless, so the lab starts at 2.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="The tails of the Student's t">
+
+In the 2D t-SNE map the similarity between two points at distance $r$ is proportional to $1/(1+r^2)$; with a Gaussian it would be proportional to $e^{-r^2/2}$.
+
+**(a)** Compute the two values for $r=1,\ 2,\ 3$.
+
+**(b)** By what factor does the similarity decrease going from $r=1$ to $r=3$, in the two cases?
+
+**(c)** Which of the two lets a point at a medium distance in the data sit far away in the map without paying too much? What does it have to do with the crowding problem?
+
+<Solution>
+
+**(a)** For the t: $1/2=0.5$, $1/5=0.2$, $1/10=0.1$. For the Gaussian: $e^{-1/2}=0.6065$, $e^{-2}=0.1353$, $e^{-9/2}=0.0111$.
+
+**(b)** With the t the factor is $0.1/0.5=0.2$. With the Gaussian it is $0.0111/0.6065=e^{-4}\approx0.0183$: the factor of the Gaussian is about 11 times smaller (0.0183 against 0.2), that is the Gaussian loses similarity much faster.
+
+**(c)** The t, which has heavy tails: at $r=3$ it still keeps 20 % of the similarity it had at $r=1$. In 2D there is little room at a medium distance, and to fit the many moderately distant neighbors of a point (which have room in many dimensions) they have to be allowed to go farther in the map: with the t this costs little, with the Gaussian it costs a lot. That is why the t solves the crowding problem, and the visible consequence is the gaps between clusters.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="The first principal component with power iteration" starter={starter} solution={solution} tests={tests}>
+
+Write the function `first_component(points, iterations=200)`, in plain Python (only the `math` module). It receives `points`, a list of points (each a list of $d$ numbers), and returns the pair `(v, ratio)`: the vector $\mathbf{v}$ of **length 1** of the first principal component and the **explained variance ratio** $\lambda_1/\operatorname{tr}\boldsymbol{\Sigma}$.
+
+The covariance matrix ($1/N$ convention) and the power iteration loop are already written, but three things are missing: **(1)** centering the data, **(2)** normalizing the vector at every step (otherwise the numbers explode) and **(3)** computing the eigenvalue $\lambda_1=\mathbf{v}^{\top}\boldsymbol{\Sigma}\mathbf{v}$ and the ratio. Press *Run* to see the result on the four points of the worked example (you should get $\mathbf{v}\approx(0.707,0.707)$ and ratio $0.9$) and *Check* to run the tests.
+
+Then experiment: move all the points by $(30,0)$ and remove the line that centers the data. What happens to the direction and the ratio? Can you see why PCA always centers the data?
+
+</CodeExercise>
+
+</ExerciseGroup>

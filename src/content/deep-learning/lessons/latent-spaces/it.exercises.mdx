@@ -1,0 +1,284 @@
+import starter from './code/pca.starter.py?raw';
+import solution from './code/pca.solution.py?raw';
+import tests from './code/pca.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="La prima componente principale di un insieme di dati è…"
+  options={[
+    {
+      text: "la direzione di lunghezza 1 lungo cui i dati proiettati hanno varianza massima: l'autovettore della covarianza con l'autovalore più grande.",
+      correct: true,
+      explanation: "Giusto: per una direzione $\\mathbf{v}$ di lunghezza 1 la varianza dei dati proiettati è $\\mathbf{v}^{\\top}\\boldsymbol{\\Sigma}\\mathbf{v}=\\sum_k\\lambda_kc_k^2$, che è massima, e vale $\\lambda_1$, quando tutto il peso sta sull'autovettore $\\mathbf{v}_1$."
+    },
+    {
+      text: "la direzione che separa meglio le classi dei dati.",
+      explanation: "No: la PCA non usa le etichette. Cerca varianza, non separazione: le due cose possono coincidere, ma non è garantito."
+    },
+    {
+      text: "la direzione lungo cui i punti vicini restano più vicini.",
+      explanation: "No: è quello che cercano t-SNE e UMAP. La PCA è una proiezione lineare che guarda solo la varianza complessiva."
+    },
+    {
+      text: "la direzione che va dall'origine al punto medio dei dati.",
+      explanation: "No: i dati vengono prima centrati, quindi la media non influisce sulla forma della nuvola né sulle componenti."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una PCA su dati centrati con 3 dimensioni dà gli autovalori 6, 3 e 1 della matrice di covarianza. Quale quota di varianza spiegano insieme le prime due componenti?"
+  options={[
+    {
+      text: "90 %",
+      correct: true,
+      explanation: "Giusto: la varianza totale è la somma degli autovalori, $6+3+1=10$, e le prime due componenti ne tengono $(6+3)/10=0.9$."
+    },
+    {
+      text: "60 %",
+      explanation: "È la quota della sola prima componente, $6/10$. Le prime due insieme spiegano di più."
+    },
+    {
+      text: "30 %",
+      explanation: "È la quota della sola seconda componente, $3/10$."
+    },
+    {
+      text: "10 %",
+      explanation: "È la quota della terza componente, $1/10$: è la varianza che si perde scartandola."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="In una mappa t-SNE con perplessità 30 vedi tre ammassi: A piccolo, B grande, C medio; A e B sono vicini, C è lontano. Quali conclusioni sono lecite? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "I punti che stanno dentro lo stesso ammasso sono probabilmente vicini anche nei dati.",
+      correct: true,
+      explanation: "Corretto: t-SNE conserva i vicinati, quindi la struttura locale si può leggere (meglio se la si controlla con una misura, come la quota di vicini conservati)."
+    },
+    {
+      text: "Per controllare una lettura conviene rifare la mappa con altre perplessità e vedere che cosa resta uguale.",
+      correct: true,
+      explanation: "Corretto: la mappa cambia con la perplessità (e con la partenza). Ciò che resta uguale in più mappe è più affidabile di ciò che compare in una sola."
+    },
+    {
+      text: "B ha una varianza maggiore di A, perché nella mappa è più grande.",
+      explanation: "No: t-SNE adatta la larghezza della gaussiana alla densità locale, quindi ammassi densi e radi appaiono grandi uguale. Nello scenario Difficile un ammasso con deviazione standard 4 volte maggiore ha nella mappa lo stesso raggio."
+    },
+    {
+      text: "C è più lontano da A e B di quanto A e B lo siano tra loro, quindi nei dati la distanza è maggiore.",
+      explanation: "No: le distanze tra ammassi ben separati non hanno informazione. Nel laboratorio il rapporto tra due distanze vere (2.4) diventa meno di 1, circa 1 o circa 5 cambiando solo la perplessità (5, 30, 100)."
+    },
+    {
+      text: "L'asse orizzontale della mappa è la caratteristica più importante dei dati.",
+      explanation: "No: gli assi di una mappa t-SNE non hanno significato; la mappa si può ruotare o riflettere senza cambiare i vicinati."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Perché nella mappa 2D t-SNE usa una distribuzione t di Student invece di una gaussiana?"
+  options={[
+    {
+      text: "Perché le sue code pesanti permettono a punti a distanza media nei dati di stare più lontani nella mappa, e questo attenua il problema dell'affollamento.",
+      correct: true,
+      explanation: "Giusto: in 2D c'è poco spazio «a distanza media»; con la t la similarità scende come $r^{-2}$ invece che come $e^{-r^2/2}$, quindi i punti a distanza media possono allontanarsi senza pagare molto."
+    },
+    {
+      text: "Perché è molto più veloce da calcolare di una gaussiana.",
+      explanation: "No: il costo di un'iterazione è proporzionale a $N^2$ in entrambi i casi, e la scelta riguarda la forma delle code, non la velocità."
+    },
+    {
+      text: "Perché così la divergenza KL diventa simmetrica.",
+      explanation: "No: la KL resta asimmetrica, e questa asimmetria è proprio la ragione per cui t-SNE conserva il locale più del globale."
+    },
+    {
+      text: "Perché la gaussiana non si può derivare, e il gradiente servirebbe.",
+      explanation: "No: la gaussiana è derivabile quanto la t. La scelta è sul comportamento a grande distanza."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Con perplessità 30, come sceglie t-SNE la larghezza $\sigma_i$ della gaussiana di ogni punto?"
+  options={[
+    {
+      text: "In modo che l'entropia della distribuzione dei suoi vicini dia $2^{H(P_i)}=30$: circa 30 vicini effettivi.",
+      correct: true,
+      explanation: "Giusto: la perplessità $2^{H}$ è il numero effettivo di vicini, e una ricerca binaria su $\\sigma_i$ la porta al valore scelto, punto per punto."
+    },
+    {
+      text: "In modo che la gaussiana contenga esattamente i 30 punti più vicini, tutti con lo stesso peso.",
+      explanation: "No: i pesi sono gaussiani, cioè decrescono con la distanza. Solo una distribuzione uniforme su $k$ punti ha perplessità esattamente $k$."
+    },
+    {
+      text: "In modo che la mappa finale abbia 30 ammassi.",
+      explanation: "No: il numero di ammassi viene dai dati. La perplessità controlla la dimensione del vicinato, non il numero di gruppi."
+    },
+    {
+      text: "In modo che l'ottimizzazione faccia 30 iterazioni.",
+      explanation: "No: il numero di iterazioni è un altro parametro (500 nel laboratorio)."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Che cosa afferma l'ipotesi della varietà (manifold hypothesis)?"
+  options={[
+    {
+      text: "Che i dati reali stanno vicino a una superficie con poche dimensioni, piegata nello spazio a molte dimensioni in cui li descriviamo.",
+      correct: true,
+      explanation: "Giusto: è per questo che ridurre le dimensioni può funzionare. Il foglio arrotolato è l'esempio: 3 coordinate, ma i punti stanno su una superficie a 2 dimensioni."
+    },
+    {
+      text: "Che tutti i dati stanno su un piano, quindi la PCA non perde mai niente.",
+      explanation: "No: la varietà può essere curva, e la PCA proietta su un piano senza seguire la curva. Sul foglio arrotolato la PCA conserva solo il 56 % dei vicini veri."
+    },
+    {
+      text: "Che ogni insieme di dati si può proiettare in 2 dimensioni senza perdere informazione.",
+      explanation: "No: l'ipotesi riguarda dati reali, non qualsiasi insieme. Dati casuali con 784 coordinate indipendenti non hanno una struttura a poche dimensioni."
+    },
+    {
+      text: "Che lo spazio latente ha sempre 2 dimensioni.",
+      explanation: "No: la dimensione latente $m$ dipende dai dati e dal modello, e di solito è maggiore di 2 (il VAE della lezione 8.1 ne usa 2 solo per poterlo disegnare)."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Quali affermazioni su UMAP sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Costruisce un grafo di vicinato pesato (fuzzy) tra i punti e cerca una mappa 2D con un grafo simile, minimizzando un'entropia incrociata.",
+      correct: true,
+      explanation: "Corretto: i pesi del grafo vengono dalle distanze dei $k$ vicini più prossimi, e l'obiettivo confronta i pesi nello spazio originale con quelli nella mappa."
+    },
+    {
+      text: "Ha come parametri principali il numero di vicini e la distanza minima tra i punti nella mappa.",
+      correct: true,
+      explanation: "Corretto: il numero di vicini ($k$) fa la parte della perplessità, e la distanza minima (min_dist) fissa quanto possono stare stretti i punti nella mappa."
+    },
+    {
+      text: "Conserva le distanze tra gli ammassi, quindi si possono misurare sulla mappa.",
+      explanation: "No: anche per UMAP le distanze tra ammassi e la loro dimensione vanno lette con cautela. Che conservi meglio la struttura globale di t-SNE è un'affermazione discussa."
+    },
+    {
+      text: "È una trasformazione lineare come la PCA.",
+      explanation: "No: UMAP è non lineare e non si ottiene da una matrice di proiezione, a differenza della PCA."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="PCA a mano">
+
+Quattro punti del piano: $(0,0)$, $(1,3)$, $(3,1)$, $(4,4)$. Usa la convenzione $1/N$ per la covarianza.
+
+**(a)** Calcola la media, centra i punti e scrivi la matrice di covarianza $\boldsymbol{\Sigma}$.
+
+**(b)** Trova gli autovalori e le direzioni delle due componenti principali.
+
+**(c)** Qual è la quota di varianza spiegata dalla prima componente? Calcola i punteggi dei quattro punti sulla PC1 e controlla che la loro varianza sia $\lambda_1$.
+
+**(d)** Rifai gli autovalori con la convenzione $1/(N-1)$: cambiano gli autovalori? E la quota di varianza spiegata? Quanto vale l'errore quadratico medio di ricostruzione con una sola componente, con la convenzione $1/N$?
+
+<Hint>
+
+Per gli autovalori di una matrice $2\times2$ simmetrica $\begin{pmatrix}a&b\\b&a\end{pmatrix}$ prova con il polinomio $(a-\lambda)^2-b^2=0$. Per i punteggi, la PC1 è $(1,1)/\sqrt2$: il punteggio di $(x,y)$ è $(x+y)/\sqrt2$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La media è $\bar{\mathbf{x}}=\big((0+1+3+4)/4,\ (0+3+1+4)/4\big)=(2,2)$. I punti centrati sono $(-2,-2)$, $(-1,1)$, $(1,-1)$, $(2,2)$. Le somme sono $\sum\tilde{x}^2=4+1+1+4=10$, $\sum\tilde{y}^2=4+1+1+4=10$ e $\sum\tilde{x}\tilde{y}=4-1-1+4=6$, quindi
+
+$$
+\boldsymbol{\Sigma}=\frac14\begin{pmatrix}10&6\\6&10\end{pmatrix}=\begin{pmatrix}2.5&1.5\\1.5&2.5\end{pmatrix}
+$$
+
+**(b)** $\det(\boldsymbol{\Sigma}-\lambda\mathbf{I})=(2.5-\lambda)^2-1.5^2=0$ dà $2.5-\lambda=\pm1.5$, cioè $\lambda_1=4$ e $\lambda_2=1$. Per $\lambda_1=4$: $(\boldsymbol{\Sigma}-4\mathbf{I})\mathbf{v}=\begin{pmatrix}-1.5&1.5\\1.5&-1.5\end{pmatrix}\mathbf{v}=\mathbf{0}$ dà $v_1=v_2$, quindi $\mathbf{v}_1=(1,1)/\sqrt2$. Per $\lambda_2=1$ si ottiene $v_1=-v_2$, quindi $\mathbf{v}_2=(1,-1)/\sqrt2$. I due vettori sono perpendicolari, come deve essere.
+
+**(c)** La varianza totale è $\operatorname{tr}\boldsymbol{\Sigma}=5=4+1$ e la prima componente ne spiega $4/5=80\%$. I punteggi sulla PC1 sono $(x+y)/\sqrt2$ sui punti centrati: $-4/\sqrt2$, $0$, $0$, $4/\sqrt2$ (circa $-2.828$, $0$, $0$, $2.828$). La loro media è 0 e la varianza è $(8+0+0+8)/4=4=\lambda_1$.
+
+**(d)** Con $1/(N-1)=1/3$ la matrice è $\tfrac13\begin{pmatrix}10&6\\6&10\end{pmatrix}=\begin{pmatrix}10/3&2\\2&10/3\end{pmatrix}$, con autovalori $10/3\pm2$, cioè $16/3\approx5.333$ e $4/3\approx1.333$: tutti moltiplicati per $4/3=N/(N-1)$. Le direzioni sono le stesse e la quota di varianza spiegata resta $(16/3)/(20/3)=80\%$. L'errore di ricostruzione con una componente, con la convenzione $1/N$, è l'autovalore scartato $\lambda_2=1$. Controllo diretto: i punteggi sulla PC2, $(x-y)/\sqrt2$, sono $0$, $-2/\sqrt2$, $2/\sqrt2$, $0$; i loro quadrati sono $0,\ 2,\ 2,\ 0$ e la media è $1$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Una riga di affinità t-SNE e la perplessità">
+
+Un punto $\mathbf{x}_i$ ha tre vicini a distanze al quadrato $\|\mathbf{x}_i-\mathbf{x}_j\|^2$ uguali a $1$, $1$ e $4$, e la sua gaussiana ha $2\sigma_i^2=2$.
+
+**(a)** Calcola i pesi $\exp(-\|\mathbf{x}_i-\mathbf{x}_j\|^2/2\sigma_i^2)$ e le probabilità $p_{j|i}$.
+
+**(b)** Calcola l'entropia $H$ in bit e la perplessità $2^H$.
+
+**(c)** Che perplessità si ottiene per $\sigma_i\to0$ e per $\sigma_i\to\infty$? Si può ottenere perplessità 1.5 con questa riga?
+
+<Hint>
+
+Per $\sigma_i\to0$ il peso va tutto sui vicini più vicini; attenzione ai pareggi. Per $\sigma_i\to\infty$ tutti i pesi diventano uguali.
+
+</Hint>
+
+<Solution>
+
+**(a)** I pesi sono $e^{-1/2}=0.6065$ (due volte) e $e^{-4/2}=e^{-2}=0.1353$. La somma è $0.6065+0.6065+0.1353=1.3484$, quindi
+
+$$
+p_{j|i}=\frac{0.6065}{1.3484},\ \frac{0.6065}{1.3484},\ \frac{0.1353}{1.3484}=0.4498,\ 0.4498,\ 0.1004
+$$
+
+**(b)** $H=-\sum_jp_{j|i}\log_2p_{j|i}=-2\cdot0.4498\cdot\log_2(0.4498)-0.1004\cdot\log_2(0.1004)\approx2\cdot0.4498\cdot1.152+0.1004\cdot3.316\approx1.04+0.33\approx1.37$ bit. La perplessità è $2^{1.37}\approx2.58$: è come se il punto avesse circa 2.6 vicini effettivi.
+
+**(c)** Per $\sigma_i\to0$ i due vicini a distanza al quadrato $1$ si dividono tutto il peso, $p_{j|i}\to(\tfrac12,\tfrac12,0)$, con $H=1$ bit e perplessità $2$ (non 1, perché i due più vicini sono a pari distanza). Per $\sigma_i\to\infty$ i pesi tendono a essere tutti uguali, $p_{j|i}\to(\tfrac13,\tfrac13,\tfrac13)$, con $H=\log_23$ e perplessità $3$. Poiché l'entropia cresce con $\sigma_i$, con questa riga la perplessità può valere solo tra $2$ e $3$ (esclusi gli estremi): $2.58$ si ottiene con $2\sigma_i^2=2$, mentre $1.5$ non si ottiene con nessuna larghezza. Con dati reali, senza pareggi, la perplessità può avvicinarsi a 1, ma un vicinato di un solo punto rende la mappa priva di senso, e per questo il laboratorio parte da 2.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Le code della t di Student">
+
+Nella mappa 2D t-SNE la similarità tra due punti a distanza $r$ è proporzionale a $1/(1+r^2)$; con una gaussiana sarebbe proporzionale a $e^{-r^2/2}$.
+
+**(a)** Calcola i due valori per $r=1,\ 2,\ 3$.
+
+**(b)** Di che fattore diminuisce la similarità passando da $r=1$ a $r=3$, nei due casi?
+
+**(c)** Quale delle due permette meglio a un punto a distanza media nei dati di stare lontano nella mappa senza pagare troppo? Che cosa c'entra con il problema dell'affollamento?
+
+<Solution>
+
+**(a)** Per la t: $1/2=0.5$, $1/5=0.2$, $1/10=0.1$. Per la gaussiana: $e^{-1/2}=0.6065$, $e^{-2}=0.1353$, $e^{-9/2}=0.0111$.
+
+**(b)** Con la t il fattore è $0.1/0.5=0.2$. Con la gaussiana è $0.0111/0.6065=e^{-4}\approx0.0183$: il fattore della gaussiana è circa 11 volte più piccolo (0.0183 contro 0.2), cioè la gaussiana perde la similarità molto più in fretta.
+
+**(c)** La t, che ha le code pesanti: a $r=3$ conserva ancora il 20 % della similarità che aveva a $r=1$. In 2D c'è poco spazio a distanza media, e per far stare i tanti vicini moderatamente lontani di un punto (che in molte dimensioni hanno posto) bisogna lasciarli andare più lontano nella mappa: con la t questo costa poco, con la gaussiana costa molto. È la ragione per cui la t risolve il problema dell'affollamento, e la conseguenza visibile sono i vuoti tra gli ammassi.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="La prima componente principale con la power iteration" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `first_component(points, iterations=200)`, in puro Python (solo il modulo `math`). Riceve `points`, una lista di punti (ognuno una lista di $d$ numeri), e restituisce la coppia `(v, ratio)`: il vettore $\mathbf{v}$ di **lunghezza 1** della prima componente principale e la **quota di varianza spiegata** $\lambda_1/\operatorname{tr}\boldsymbol{\Sigma}$.
+
+La matrice di covarianza (convenzione $1/N$) e il ciclo della power iteration sono già scritti, ma mancano tre cose: **(1)** centrare i dati, **(2)** normalizzare il vettore a ogni passo (altrimenti i numeri esplodono) e **(3)** calcolare l'autovalore $\lambda_1=\mathbf{v}^{\top}\boldsymbol{\Sigma}\mathbf{v}$ e la quota. Premi *Esegui* per vedere il risultato sui quattro punti dell'esempio svolto (devi ottenere $\mathbf{v}\approx(0.707,0.707)$ e quota $0.9$) e *Verifica* per lanciare i test.
+
+Poi sperimenta: sposta tutti i punti di $(30,0)$ e togli la riga che centra i dati. Che cosa succede alla direzione e alla quota? Ritrovi il motivo per cui la PCA centra sempre i dati?
+
+</CodeExercise>
+
+</ExerciseGroup>

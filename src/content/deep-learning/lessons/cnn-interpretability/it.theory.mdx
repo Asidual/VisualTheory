@@ -1,0 +1,214 @@
+## Intuizione
+
+La rete della lezione 4.4 guarda una cifra e risponde «3» con probabilità 100.0%. Funziona, ma non sappiamo **perché**: dentro ci sono soltanto 5 994 numeri, e nessuno di essi porta un cartellino con scritto «questo è il tratto centrale del 3». L'**interpretabilità** (*interpretability*) prova a rispondere con strumenti matematici. Le ragioni sono pratiche: per fidarti di un modello, per scoprire che sbaglia per un motivo sciocco (per esempio guarda lo sfondo invece dell'oggetto), per correggerlo, e in certi campi (medicina, giustizia) per poterlo giustificare.
+
+Qui costruiamo quattro strumenti, tutti applicati alla rete di 4.4, che gira nel tuo browser (le cifre sono quelle di MNIST, di LeCun, Cortes e Burges). Per ciascuno chiediamo la spiegazione del **punteggio** $z_c$ di una classe $c$ qualunque, non solo di quella prevista.
+
+- **Il gradiente** (*saliency*): se cambio un po' un pixel, di quanto si muove il punteggio? È la sensibilità, e si legge con una sola passata all'indietro, la stessa della backpropagation (lezione 2.3), ma fino ai pixel invece che fino ai pesi.
+- **L'occlusione** (*occlusion*): se copro un quadrato, di quanto cala il punteggio? Non serve il gradiente: basta rifare il passaggio in avanti tante volte.
+- **Grad-CAM**: in quali *regioni* lavorano i filtri dell'ultima convoluzione, e quali spingono la classe? Dà mappe più lisce ma più grossolane.
+- **Il modello di classe** (*class model*, o *activation maximization*): invece di spiegare una cifra, cerchiamo l'immagine che fa salire di più il punteggio, partendo da una tela nera e seguendo il gradiente.
+
+Ogni strumento produce una mappa di calore da sovrapporre all'immagine: l'anteprima in cima alla pagina mostra Grad-CAM, e sposta il cursore da una classe all'altra sulla stessa cifra. È facile credere a quelle mappe, perché sono belle. Il resto della lezione serve a capire che cosa dicono davvero e dove ingannano: una mappa può somigliare all'immagine più che alla rete, e un'immagine che la rete adora può non somigliare a nulla.
+
+<Callout type="notation">
+
+- $\mathbf{X}\in[0,1]^{28\times 28}$ è l'immagine con pixel $X_{ij}$; $z_c$ il **punteggio** (*logit*) della classe $c$ e $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ le probabilità, come in 4.4. La letteratura scrive $y^c$ o $S_c$ al posto di $z_c$.
+- $g_{ij} = \partial z_c/\partial X_{ij}$ è il **gradiente rispetto ai pixel**, non rispetto ai parametri $\boldsymbol{\theta}$ di cui ci siamo occupati finora: i pesi restano fermi, si muove l'immagine.
+- $\mathbf{A}^{(2)}$ sono le $K = 16$ mappe $8\times 8$ dopo la convoluzione 2 e la ReLU (4.4); $A_{k,ij}$ è la cella $(i,j)$ della mappa $k$. $\alpha_k^c$ è il peso del canale $k$ per la classe $c$.
+- $s$ è il lato della patch di occlusione; $\eta$ il passo e $\lambda$ la penalità $L_2$ della salita sul punteggio (come in 3.2); $\rho$ è la **correlazione di rango** tra due mappe (la definiamo nel Passo 6).
+
+</Callout>
+
+## Formalizzazione
+
+### Il gradiente come mappa
+
+Il **gradiente del punteggio rispetto all'immagine** ha un numero per pixel:
+
+$$
+g_{ij} = \frac{\partial z_c}{\partial X_{ij}}, \qquad S_{ij} = |g_{ij}|, \qquad G_{ij} = g_{ij}\,X_{ij}
+$$
+
+La mappa $S$ è la **saliency** di Simonyan, Vedaldi e Zisserman (2013): i pixel con $S$ grande sono quelli a cui il punteggio è più sensibile. La mappa $G$ è **gradiente × ingresso** (*gradient × input*): moltiplica la sensibilità per il valore del pixel. Al primo ordine, spostare l'immagine di $\boldsymbol{\Delta}$ cambia il punteggio di $\sum_{ij} g_{ij}\Delta_{ij}$, e $G$ è quel termine per $\boldsymbol{\Delta} = \mathbf{X}$, cioè «tutta l'immagine accesa dal nero». Il segno conta: $g_{ij} > 0$ vuol dire che aumentare il pixel alza il punteggio. Per questo $G$ si disegna con una scala divergente (rosso positivo, blu negativo) e $S$ con una scala che parte da zero.
+
+Un'estensione importante sono i **gradienti integrati** (*integrated gradients*, Sundararajan e colleghi, 2017). Si sceglie un'immagine di riferimento $\mathbf{X}'$ (qui tutta nera) e si integra il gradiente lungo la retta che va da $\mathbf{X}'$ a $\mathbf{X}$:
+
+$$
+\mathrm{IG}_{ij} = (X_{ij} - X'_{ij})\int_0^1 \frac{\partial z_c\big(\mathbf{X}' + a(\mathbf{X} - \mathbf{X}')\big)}{\partial X_{ij}}\,da
+$$
+
+L'integrale si approssima con $m$ punti, cioè $m$ passate all'indietro. Il vantaggio è la **completezza** (*completeness*): $\sum_{ij}\mathrm{IG}_{ij} = z_c(\mathbf{X}) - z_c(\mathbf{X}')$, cioè le attribuzioni sommano esattamente al cambio di punteggio. Gradiente × ingresso non ha questa proprietà (vedi il Passo 1).
+
+### L'occlusione
+
+Zeiler e Fergus (2014) proposero di non usare derivate: si copre una zona e si guarda quanto cala il punteggio. Con un quadrato di lato $s$ centrato in $(a, b)$, riempito di nero (il valore dello sfondo), indichiamo con $\mathbf{X}^{(ab)}$ l'immagine coperta:
+
+$$
+\Delta_{ab} = z_c(\mathbf{X}) - z_c\big(\mathbf{X}^{(ab)}\big)
+$$
+
+$\Delta_{ab} > 0$ vuol dire che quella zona sosteneva la classe; $\Delta_{ab} < 0$ che coprendola il punteggio *sale*. Nel laboratorio $s\in\{2, 4, 6, 8, 10\}$ e il quadrato scorre con passo 2: sono $14\times 14 = 196$ posizioni, cioè 196 passaggi in avanti, ognuno da 322 560 moltiplicazioni-somme (lezione 4.4): circa 63 milioni di operazioni per mappa.
+
+### CAM e Grad-CAM
+
+Le mappe dell'ultima convoluzione hanno un pregio: ogni cella guarda una parte precisa dell'immagine, e il suo valore dice quanto «c'è» il tratto cercato da quel filtro. La **CAM** (*class activation map*, Zhou e colleghi, 2016) vale per reti con una struttura particolare: ultime mappe $A_k$, poi *global average pooling*, poi un solo strato lineare. Se $h\times w$ è la dimensione delle mappe, il punteggio è
+
+$$
+z_c = \sum_{k} w^c_k\,\frac{1}{hw}\sum_{i,j}A_{k,ij}
+\qquad\Longrightarrow\qquad
+M^c_{ij} = \sum_k w^c_k\,A_{k,ij}
+$$
+
+e $M^c$, ingrandita, è la mappa: $z_c$ è la media di $M^c$, quindi ogni cella contribuisce al punteggio per la sua parte. **Grad-CAM** (Selvaraju e colleghi, 2017) toglie il vincolo sull'architettura: il peso del canale $k$ si ricava dal gradiente, per qualunque rete.
+
+$$
+\alpha_k^c = \frac{1}{hw}\sum_{i,j}\frac{\partial z_c}{\partial A_{k,ij}},
+\qquad
+L^c_{\text{Grad-CAM}} = \operatorname{ReLU}\!\Big(\sum_k \alpha_k^c\,A_k\Big)
+$$
+
+Si fa la **media spaziale** del gradiente per ottenere un numero per canale, si pesa la somma delle mappe e si tiene solo la parte positiva; poi la mappa $h\times w$ viene ingrandita (qui con interpolazione bilineare) fino a $28\times 28$. Nella nostra rete l'ultimo strato convoluzionale è la convoluzione 2 con la sua ReLU: $K = 16$, $h = w = 8$.
+
+Un esempio minimo con due canali $2\times 2$. Sia $A_1 = \begin{bmatrix}2&0\\0&2\end{bmatrix}$ con gradiente $0.5$ ovunque, e $A_2 = \begin{bmatrix}0&1\\1&0\end{bmatrix}$ con gradiente $-1$ ovunque. Le medie dei gradienti sono $\alpha_1 = 0.5$ e $\alpha_2 = -1$. La somma pesata vale $0.5\cdot 2 + (-1)\cdot 0 = 1$ sulla diagonale e $0.5\cdot 0 + (-1)\cdot 1 = -1$ fuori:
+
+$$
+\sum_k \alpha_k A_k = \begin{bmatrix}1&-1\\-1&1\end{bmatrix}
+\qquad\Longrightarrow\qquad
+L = \operatorname{ReLU}(\cdot) = \begin{bmatrix}1&0\\0&1\end{bmatrix}
+$$
+
+Il primo canale, con peso positivo, spinge la classe sulla diagonale; il secondo, con peso negativo, la frena fuori dalla diagonale, e la ReLU toglie quelle celle: la mappa mostra solo l'evidenza **a favore**.
+
+### Visualizzare ciò che la rete cerca
+
+Se vogliamo sapere quale immagine una classe «ama» di più, la cerchiamo. Simonyan e colleghi (2013) massimizzano il punteggio con una penalità $L_2$ che tiene i pixel piccoli:
+
+$$
+\mathbf{X}^{*} = \arg\max_{\mathbf{X}}\; z_c(\mathbf{X}) - \lambda\,\|\mathbf{X}\|_2^2
+$$
+
+Si risolve con la **salita del gradiente** (*gradient ascent*), la discesa di 2.2 con il segno cambiato. Il laboratorio fa un passo così:
+
+$$
+\mathbf{X}_{t+1} = \operatorname{clip}_{[0,1]}\Big(\mathbf{X}_t + \eta\,\big(\nabla_{\mathbf{X}} z_c(\mathbf{X}'_t) - 2\lambda\,\mathbf{X}_t\big)\Big)
+$$
+
+dove $\mathbf{X}'_t$ è $\mathbf{X}_t$ spostata a caso di al più 2 pixel (il **jitter**, il cui effetto sul gradiente viene poi annullato rimettendo a posto lo spostamento), e il $\operatorname{clip}$ tiene i pixel tra 0 e 1, così ogni immagine del percorso è un ingresso valido. Si parte da un'immagine nera o da rumore (con un seme fisso: lo stesso seme dà sempre lo stesso percorso). Si usa il punteggio $z_c$ e non la probabilità $p_c$: la softmax potrebbe salire abbassando gli altri punteggi, senza che $c$ piaccia di più alla rete.
+
+Olah, Mordvintsev e Schubert (2017, *Feature Visualization*, su Distill) mostrano che senza vincoli l'ottimizzazione produce rumore ad alta frequenza, e discutono tre famiglie di **regolarizzatori**: penalizzare le alte frequenze, rendere l'immagine robusta a piccole trasformazioni (il jitter, la scala, la rotazione) e usare un modello a priori delle immagini naturali. Lo stesso lavoro estende la visualizzazione dai punteggi di classe ai singoli neuroni, canali e strati interi.
+
+<Callout type="mistake">
+
+**«La mappa di calore mi dice perché la rete ha deciso così.»** Dice *dove* il metodo ha trovato sensibilità o evidenza, e i metodi in disaccordo tra loro sono la regola, non l'eccezione: nel laboratorio il Grad-CAM della classe 9 è vuoto su quasi ogni cifra, anche sul 9 pulito riconosciuto come 9, mentre sul 4/9 ambiguo l'occlusione trova per la stessa classe un punto con un calo di 4.8. Un metodo può essere cieco a una classe intera. Anche il gradiente da solo inganna: sulla cifra pulita del laboratorio solo il 21% della saliency cade sui 125 pixel di inchiostro più scuro (valore sopra 0.1). Una spiegazione si guadagna superando controlli (come quello del Passo 6), non si legge dal colore.
+
+</Callout>
+
+## Derivazione
+
+Sei passi: perché il gradiente di un modello lineare è il suo vettore di pesi, e che cosa resta per una rete (1); come si calcola $g_{ij}$ fino ai pixel (2); da dove viene Grad-CAM (3) e che forma prende in questa rete (4); che cosa fa la salita del gradiente in un caso risolvibile (5); perché il controllo con pesi casuali smaschera gradiente × ingresso (6).
+
+### Passo 1: un modello lineare, poi una rete a tratti lineare
+
+Per $z = \mathbf{w}^{\top}\mathbf{x} + b$ la derivata rispetto a $x_i$ è $\partial z/\partial x_i = w_i$: **il gradiente è il vettore dei pesi**, la saliency è $|\mathbf{w}|$ e gradiente × ingresso è $\mathbf{w}\odot\mathbf{x}$, il contributo di ogni ingresso. Con $\mathbf{w} = (2, -1, 0.5)$, $b = 1$ e $\mathbf{x} = (1, 3, 4)$ si ha $z = 2 - 3 + 2 + 1 = 2$, i contributi sono $(2, -3, 2)$ e sommano a $1 = z - b$: per un modello lineare gradiente × ingresso spiega tutto il punteggio tranne il bias.
+
+La rete di 4.4 è fatta di convoluzioni e strati densi (lineari), ReLU e max pooling. Le ultime due sono **lineari a tratti**: in una regione dello spazio delle immagini dove ogni ReLU è accesa o spenta e ogni finestra ha lo stesso vincitore, l'intera rete è una funzione affine. Quindi attorno a $\mathbf{X}$
+
+$$
+z_c(\mathbf{X}) = \sum_{ij} g_{ij}X_{ij} + \beta_c(\mathbf{X})
+$$
+
+con $\beta_c$ costante nella regione: i bias propagati attraverso gli strati. Il gradiente è il vettore dei pesi **del modello lineare locale**. Sul 3 pulito $\sum_{ij} g_{ij}X_{ij} = 12.65$ mentre $z_3 = 14.01$: restano $\beta_3 = 1.36$ che nessun pixel «possiede», e gradiente × ingresso non somma al punteggio. I gradienti integrati sì: con baseline nera, $z_3(\mathbf{0}) = -0.10$, quindi $z_3(\mathbf{X}) - z_3(\mathbf{0}) = 14.11$, e con $m = 50$ punti la somma delle attribuzioni è $14.09$.
+
+<Callout type="deep-dive" title="Perché i gradienti integrati sommano a z(X) − z(X')">
+
+Sia $\gamma(a) = \mathbf{X}' + a(\mathbf{X} - \mathbf{X}')$ la retta tra riferimento e immagine, e $f(a) = z_c(\gamma(a))$. Per la regola della catena (lezione 0.3)
+
+$$
+f'(a) = \sum_{ij}\frac{\partial z_c(\gamma(a))}{\partial X_{ij}}\,(X_{ij} - X'_{ij})
+$$
+
+e per il teorema fondamentale del calcolo $f(1) - f(0) = \int_0^1 f'(a)\,da$. Il membro di sinistra è $z_c(\mathbf{X}) - z_c(\mathbf{X}')$; a destra, scambiando somma e integrale, resta $\sum_{ij}\mathrm{IG}_{ij}$. Per una rete lineare a tratti $f$ è continua e derivabile quasi ovunque lungo la retta, quindi il passaggio vale (le poche posizioni dove cambia regione non contano nell'integrale). La somma approssimata con $m$ punti converge all'integrale al crescere di $m$: con $m = 5$ la somma per il 3 è $14.34$, con $m = 20$ è $14.12$, con $m = 200$ è $14.11$.
+
+</Callout>
+
+### Passo 2: il gradiente fino ai pixel
+
+La backpropagation (lezione 2.3) calcola $g_{ij}$ andando all'indietro, strato per strato, con le derivate locali già viste. Per la rete di 4.4, partendo dal punteggio $z_c$:
+
+- **Denso.** $z_c = \sum W^{(3)}_{c,(k,uv)}\,f_{k,uv} + b_c$, quindi $\partial z_c/\partial f_{k,uv} = W^{(3)}_{c,(k,uv)}$: la riga $c$ dei pesi.
+- **Max pooling** (lezione 4.3, Passo 2). Il gradiente va solo al vincitore di ogni finestra $2\times 2$, gli altri tre ricevono 0.
+- **ReLU.** Il gradiente passa dove l'uscita prima della ReLU era positiva, altrove si ferma.
+- **Convoluzione.** Sia $U$ la mappa che entra nella convoluzione, con canali di indice $q$ (per la prima convoluzione è l'immagine $\mathbf{X}$, con un solo canale). Ogni uscita $(c', i, j)$ con errore $\delta_{c',ij}$ manda alla cella $(q, i+u, j+v)$ di $U$ il valore $K_{c',q,u,v}\,\delta_{c',ij}$. Sommando su tutte le uscite che toccano la cella $(m, n)$ del canale $q$:
+
+$$
+\frac{\partial z_c}{\partial U_{q,\,mn}} = \sum_{c'}\sum_{u,v} K_{c',q,u,v}\;\delta_{c',\,m-u,\,n-v}
+$$
+
+con $\delta = 0$ fuori dalla mappa. È la stessa convoluzione dei pesi, percorsa al contrario. Ripetuta per le due convoluzioni, dà $g_{ij}$ per tutti i 784 pixel con una sola passata all'indietro, circa tanto lavoro quanto il passaggio in avanti.
+
+Si controlla con le **differenze finite** (lezione 2.3, Passo 4): $\big(z_c(\mathbf{X} + \varepsilon\mathbf{e}_{ij}) - z_c(\mathbf{X} - \varepsilon\mathbf{e}_{ij})\big)/(2\varepsilon)$ con $\varepsilon = 10^{-6}$. Su un'immagine casuale e tre classi il metodo e la passata all'indietro differiscono per meno di $10^{-6}$ in ogni pixel provato, e così per il gradiente rispetto alle 16 mappe dell'ultima convoluzione usato da Grad-CAM. Su un'immagine con tanti pixel esattamente uguali (come lo sfondo nero di una cifra) il confronto va fatto con cura: dove una finestra del max pooling ha più massimi uguali la funzione non è derivabile, e la differenza finita centrata dà metà dello scalino mentre la backpropagation, come le librerie, sceglie il primo massimo.
+
+### Passo 3: da CAM a Grad-CAM
+
+Se la rete è «mappe $A_k$, media globale, strato lineare», allora $z_c = \sum_k w^c_k\,\frac{1}{hw}\sum_{ij}A_{k,ij}$ e la derivata rispetto a ogni cella del canale $k$ è la stessa, $\partial z_c/\partial A_{k,ij} = w^c_k/(hw)$. La media spaziale dà
+
+$$
+\alpha_k^c = \frac{1}{hw}\sum_{ij}\frac{w^c_k}{hw} = \frac{w^c_k}{hw}
+$$
+
+cioè il peso della CAM diviso per la costante $hw$: per quelle architetture Grad-CAM e CAM danno la stessa mappa, a meno di un fattore di scala. Per le altre il gradiente, mediato nello spazio, è il peso «giusto» del canale al primo ordine: se $A_k$ cambia di $\delta A_k$, il punteggio cambia di circa $\sum_{ij}\frac{\partial z_c}{\partial A_{k,ij}}\delta A_{k,ij}$, e la media spaziale è il caso in cui $\delta A_k$ è la stessa in ogni cella. La ReLU finale toglie le celle dove la somma è negativa, cioè dove i canali che frenano la classe superano quelli che la spingono: senza di essa la mappa mostrerebbe anche le zone che vanno contro $c$, come le celle $-1$ dell'esempio sopra.
+
+### Passo 4: Grad-CAM in questa rete
+
+Tra l'ultima convoluzione e il punteggio c'è il max pooling. Per il Passo 2, $\partial z_c/\partial A_{k,ij}$ è zero tranne nel vincitore di ogni finestra $2\times 2$ (le $4\times 4 = 16$ finestre del canale $k$), dove vale $W^{(3)}_{c,(k,uv)}$ con $(u,v)$ la posizione della finestra. Ogni finestra ha esattamente un vincitore, qualunque immagine arrivi: la somma sulle 64 celle è quindi la somma dei 16 pesi del canale,
+
+$$
+\alpha_k^c = \frac{1}{64}\sum_{u,v=0}^{3} W^{(3)}_{c,(k,uv)}
+$$
+
+**Per questa rete i pesi di Grad-CAM non dipendono dall'immagine**: sono una proprietà della classe e dei pesi (il laboratorio lo verifica: gli $\alpha_k^c$ della classe 3 sono gli stessi sul 3 pulito e sul 2/7 ambiguo). L'immagine entra solo attraverso le mappe $A_k$. Inoltre la posizione dei pesi nello strato denso viene mediata via: due classi che usano le stesse feature in posti diversi possono avere $\alpha$ simili. Il caso estremo è la classe 9: dei suoi 16 pesi $\alpha_k^9$ solo 4 sono positivi e il più grande vale $0.0063$, quindi per quasi ogni immagine la somma pesata è negativa in ogni cella. Nel laboratorio il Grad-CAM della classe 9 è vuoto su 15 delle 16 cifre (l'eccezione è il 4 pulito, con 2 celle su 64), compreso il 9 pulito che la rete riconosce come 9. Sul 4/9 ambiguo ha 0 celle positive su 64 (il massimo della somma pesata è $-0.006$) pur essendo la classe più probabile, con il 48.3%. Non è una particolarità di quella cifra: poiché gli $\alpha_k^9$ non dipendono dall'immagine, la mappa è cieca alla classe 9 quasi in blocco. La media spaziale cancella la posizione dei pesi e, per il 9, con essa quasi tutta l'evidenza positiva localizzabile.
+
+Resta la risoluzione. Le celle $8\times 8$ hanno un campo recettivo di $14\times 14$ pixel (lezione 4.4) e si ingrandiscono per interpolazione: la mappa è liscia, non precisa. Sul 4/9 il baricentro della mappa del 4 cade alla colonna 21.1, mentre sulla riga 14 l'inchiostro arriva alla colonna 16.
+
+### Passo 5: il modello di classe di un classificatore lineare
+
+Per $z = \mathbf{w}^{\top}\mathbf{x}$ l'obiettivo è $J(\mathbf{x}) = \mathbf{w}^{\top}\mathbf{x} - \lambda\|\mathbf{x}\|^2$. Il suo gradiente, $\mathbf{w} - 2\lambda\mathbf{x}$, si annulla in
+
+$$
+\mathbf{x}^{*} = \frac{\mathbf{w}}{2\lambda}
+$$
+
+**Il modello di classe di un classificatore lineare è il suo vettore dei pesi**, riscalato: l'immagine preferita è il suo modello (*template*). Il passo di salita è $\mathbf{x}_{t+1} = \mathbf{x}_t + \eta(\mathbf{w} - 2\lambda\mathbf{x}_t) = (1 - 2\eta\lambda)\,\mathbf{x}_t + \eta\mathbf{w}$, e partendo da $\mathbf{x}_0 = \mathbf{0}$ si ottiene la forma chiusa $\mathbf{x}_t = \big(1 - (1 - 2\eta\lambda)^t\big)\,\mathbf{x}^{*}$: converge al punto fisso se $|1 - 2\eta\lambda| < 1$, come in 2.2. Con $\mathbf{w} = (1, -0.5, 0.2)$, $\lambda = 0.25$ e $\eta = 0.1$: $\mathbf{x}^{*} = (2, -1, 0.4)$, il fattore è $1 - 2\eta\lambda = 0.95$, $\mathbf{x}_1 = (0.1, -0.05, 0.02)$ e $\mathbf{x}_{10} = (0.80, -0.40, 0.16)$. Con il $\operatorname{clip}$ in $[0,1]$ il punto di arrivo diventa $(1, 0, 0.4)$.
+
+Nella rete vera il punteggio non è lineare e il gradiente cambia lungo il percorso, ma la logica è la stessa. Con $\eta = 0.02$ e $\lambda = 0.1$ il fattore del freno è $1 - 2\eta\lambda = 0.996$: in 60 passi $0.996^{60} = 0.79$, quindi la penalità $L_2$ toglie al più un quinto dell'immagine e il punteggio sale quasi indisturbato. Partendo da nero, con $\lambda = 0.1$ e jitter 2, dopo 60 passi la rete dà al 3 il 99.9% ($z_3 = 8.5$): ma l'immagine ha 34.6 di inchiostro totale contro 97.8 del 3 vero della lezione 4.4, e somiglia a un pulviscolo di puntini.
+
+### Passo 6: perché il controllo con pesi casuali smaschera gradiente × ingresso
+
+Adebayo e colleghi (2018) propongono un controllo semplice (*sanity check*): se una mappa spiega il modello, deve **cambiare** quando il modello cambia. Si sostituiscono i pesi degli ultimi strati con numeri casuali (qui con la stessa distribuzione di prima dell'addestramento, gaussiana con deviazione standard $\sqrt{2/\text{fan-in}}$ e bias nulli, seme fisso), strato dopo strato dall'uscita verso l'ingresso, e si confronta la mappa nuova con quella vecchia. Il confronto è una **correlazione di rango** (*Spearman*): si sostituiscono i valori delle due mappe con le loro posizioni nella classifica (con la media delle posizioni in caso di parità) e si calcola la correlazione di Pearson. Senza parità $\rho = 1 - 6\sum_i d_i^2/\big(n(n^2 - 1)\big)$ con $d_i$ la differenza delle posizioni. Esempio: $\mathbf{a} = (0.1, 0.5, 0.2, 0.9, 0.4)$ e $\mathbf{b} = (0.3, 0.4, 0.1, 0.8, 0.2)$ hanno posizioni $(1,4,2,5,3)$ e $(3,4,1,5,2)$, differenze $(-2, 0, 1, 0, 1)$, $\sum d^2 = 6$ e $\rho = 1 - 36/120 = 0.7$. L'articolo riporta il confronto sui valori assoluti (le mappe si guardano per intensità) e su quelli con segno; il laboratorio li offre entrambi e parte dai valori assoluti.
+
+Sul 3 pulito, con tutti e tre gli strati casuali e il seme 1 (la rete casuale prevede un 6 con il 31.1%), le correlazioni dei valori assoluti sono: saliency $|g|$ 0.50, Grad-CAM 0.43, occlusione 0.93, gradiente × ingresso **0.99**. Le prime due cambiano molto, le ultime due quasi nulla. Il perché si vede per gradiente × ingresso: $|G_{ij}| = |g_{ij}|\,X_{ij}$ è esattamente 0 dove $X_{ij} = 0$, e sul 3 sono 648 pixel su 784 (83%), *qualunque* siano i pesi. Due mappe che condividono il 83% dei pixel a zero hanno classifiche quasi identiche: sui soli 136 pixel di inchiostro la correlazione scende a 0.35. La mappa vive sull'inchiostro: mostra l'ingresso, non la rete. Con il segno, la stessa coppia di mappe ha $\rho = -0.05$: i valori sono diversi, solo il supporto è lo stesso. L'occlusione si comporta in modo simile con i valori assoluti, perché coprire l'inchiostro fa cambiare il punteggio di *qualsiasi* rete (con segno la correlazione è 0.00).
+
+Il controllo non dice che il Grad-CAM sia «giusto» né che l'occlusione sia «sbagliata»: è una condizione **necessaria**, non sufficiente. Dice che con un po' di astuzia puoi fare mappe che somigliano a spiegazioni senza dipendere dal modello.
+
+## Quando le cose vanno storte
+
+**Una saliency non è una spiegazione.** Sul 3 pulito solo il 21% della saliency cade sui 125 pixel con valore sopra 0.1, che sono il 16% dell'immagine: il resto è sensibilità a pixel di sfondo, dove l'immagine è esattamente nera e la cifra non c'è. Gradiente × ingresso toglie lo sfondo moltiplicando per zero, ma non ne sa più della rete per questo. I gradienti sono locali: valgono per piccoli cambi, mentre i pixel di una cifra cambiano da 0 a 1.
+
+**Le mappe non concordano.** Sul 2 ambiguo che somiglia a un 7 (50.8% contro 49.2%) il Grad-CAM della classe 2 è centrato alla riga 12.0 e quello della classe 7 alla riga 21.6, con 50 e 20 celle positive. Il Grad-CAM della classe 9 è vuoto su quasi ogni cifra del laboratorio, non solo sul 4/9 ambiguo: lì però l'occlusione trova un punto sensibile. Un metodo che non vede non è un metodo che nega.
+
+**Le immagini che la rete adora.** La salita del gradiente con $\lambda$ piccolo dà un'immagine a cui la rete assegna il 99.9% e che a noi sembra rumore: il punteggio non ha alcun vincolo che l'immagine somigli a una cifra. Conta anche *come* si ottimizza: senza la penalità, il jitter e il $\operatorname{clip}$ l'immagine diventa ancora meno riconoscibile; con regolarizzatori ben scelti (Olah e colleghi, 2017) le visualizzazioni diventano leggibili, ma sono scelte di chi le fa, non misure. Le immagini costruite apposta per ingannare un modello sono il tema degli **esempi avversari** (lezione 9.1, in arrivo).
+
+**Controlli di sanità.** Una mappa che non cambia quando i pesi diventano casuali non ha nulla da dire sul modello. Va applicato ai metodi che si usano, ma resta insufficiente: passare il controllo non prova che la spiegazione sia fedele.
+
+**Oltre le mappe.** Tutto questo guarda gli ingressi dall'esterno. L'**interpretabilità meccanicistica** (lezione 9.4, in arrivo) prova invece a leggere i circuiti interni della rete, cioè quali feature si combinano in quali altre, invece di colorare i pixel.
+
+## Riepilogo
+
+- Un metodo di attribuzione spiega il **punteggio $z_c$ di una classe $c$** qualunque, non solo quella prevista, con una mappa sull'immagine: gradiente (saliency $|g|$ e gradiente × ingresso $g\odot\mathbf{X}$), occlusione, Grad-CAM, e la salita del gradiente per il modello di classe.
+- Il gradiente rispetto ai pixel si calcola con la backpropagation fino all'ingresso: per un modello lineare è il vettore dei pesi, per una rete a tratti lineare è il vettore dei pesi del modello locale; $\sum g_{ij}X_{ij}$ è $z_c$ meno un'intercetta (12.65 contro 14.01 sul 3). I gradienti integrati sommano esattamente a $z_c(\mathbf{X}) - z_c(\mathbf{X}')$.
+- L'**occlusione** calcola $\Delta_{ab} = z_c(\mathbf{X}) - z_c(\mathbf{X}^{(ab)})$ con passaggi in avanti: lenta (196 per mappa nel laboratorio) ma senza derivate.
+- **Grad-CAM**: $L^c = \operatorname{ReLU}(\sum_k\alpha_k^c A_k)$ con $\alpha_k^c$ la media spaziale del gradiente. In questa rete $\alpha_k^c$ è la media dei pesi densi del canale divisa per 4 e non dipende dall'immagine; la mappa è grossolana ($8\times 8$ celle da $14\times 14$ pixel) e mostra solo evidenza positiva, quindi può essere vuota.
+- Il **modello di classe** massimizza $z_c - \lambda\|\mathbf{X}\|^2$ per salita del gradiente: per un classificatore lineare è $\mathbf{w}/(2\lambda)$. Sulla rete vera si arriva al 99.9% con un'immagine che non somiglia a una cifra.
+- Il **controllo con pesi casuali** (Adebayo e colleghi, 2018) è necessario, non sufficiente: sul 3 gradiente × ingresso resta a $\rho = 0.99$ perché mostra l'inchiostro, mentre la saliency $|g|$ scende a 0.50 e Grad-CAM a 0.43.
+- Prossimi passi: le immagini costruite per ingannare (9.1, in arrivo) e la lettura dei circuiti interni (9.4, in arrivo). Come la rete si addestra e che cosa significano le sue mappe di attivazione è in 4.4; come si calcola il suo gradiente in 2.3 e 4.3.

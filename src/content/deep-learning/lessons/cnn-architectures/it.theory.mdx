@@ -1,0 +1,216 @@
+## Intuizione
+
+Nelle lezioni 4.1–4.3 hai visto i mattoni di una rete convoluzionale: il kernel che scorre sull'immagine, il padding e lo stride, il pooling. Questa lezione racconta che cosa ci hanno costruito sopra in venticinque anni. Sorpresa: l'idea di fondo non è cambiata. Una rete moderna usa ancora convoluzioni, attivazioni e riduzioni di risoluzione, con **meno risoluzione e più canali** a ogni tappa, come LeNet-5. Quello che è cambiato è *come si organizzano gli strati in un blocco* e *quanti se ne mettono*.
+
+La storia si legge come una successione di problemi concreti, ognuno risolto da un'idea di progetto:
+
+- **Dati e calcolo non bastavano** (anni '90–2011). Le reti convoluzionali funzionavano su cifre piccole; per fotografie vere servivano milioni di esempi e una scheda grafica. AlexNet (2012) li ebbe, e vinse la gara ImageNet con un distacco enorme.
+- **Più profonda è meglio, ma si addestra male.** VGG mostrò che si può andare in profondità impilando solo convoluzioni $3\times 3$; le connessioni residue (ResNet, lezione 3.5) permisero di arrivare a 152 strati.
+- **Il calcolo costa.** Inception e poi MobileNet e EfficientNet cercarono la stessa accuratezza con molti meno pesi e operazioni, con convoluzioni $1\times 1$ che riducono i canali e convoluzioni separabili.
+- **Progettare a mano è lento.** EfficientNet cercò il blocco con una ricerca automatica e lo ingrandì con una regola sola, la scalatura composta; ConvNeXt (2022) rifece una ResNet con le abitudini dei Transformer e mostrò che una CNN poteva ancora competere.
+
+Nell'anteprima in cima alla pagina muovi il cursore: ogni punto è un modello addestrato su ImageNet, più in alto è più accurato. Il resto della lezione risponde a quattro domande. Che cosa ha introdotto ogni modello, e perché proprio quello? Quanti pesi costa ogni idea, calcolati esattamente? Perché *parametri*, *operazioni* e *tempo* sono tre costi diversi? E come si fa a ingrandire una rete senza sprecare risorse?
+
+<Callout type="notation">
+
+- $C$ è il numero di **canali** di una mappa (lezione 4.1); $C_{\text{in}}$ e $C_{\text{out}}$ sono quelli in ingresso e in uscita di una convoluzione ($C'$ nel laboratorio). $k$ è il lato del kernel. $L$ è il numero di strati impilati e $r_l$ il campo recettivo dello strato $l$, come nella lezione 4.2; $H$ e $W$ sono altezza e larghezza di una mappa.
+- $P$ è il numero di **parametri** di uno strato o di un blocco (pesi più bias); per l'intera rete la lezione 4.3 scrive $|\boldsymbol{\theta}|$.
+- **GFLOPs**: miliardi di operazioni per immagine. Come negli articoli, una moltiplicazione con la sua somma conta come *una* operazione.
+- $C_b$ è la larghezza ridotta di un bottleneck (i canali «stretti» in mezzo al blocco).
+- $\varphi$ è il coefficiente composto di EfficientNet; $\alpha$, $\beta$, $\gamma$ fissano la crescita di profondità, larghezza e risoluzione, e $f_{\text{prof}}$, $f_{\text{larg}}$, $f_{\text{ris}}$ sono i fattori che ne risultano. Sono numeri scelti dai progettisti, non parametri addestrabili: non fanno parte di $\boldsymbol{\theta}$. Attenzione: questo $\beta$ è un **coefficiente di larghezza**, non il $\beta$ di spostamento della BatchNorm (lezione 3.4) né la scala del ramo della lezione 3.5.
+
+</Callout>
+
+## Formalizzazione
+
+### Contare: parametri, calcolo e campo recettivo
+
+Tre quantità bastano per confrontare quasi tutte le scelte di progetto. La prima sono i **parametri** di una convoluzione $k\times k$ da $C_{\text{in}}$ a $C_{\text{out}}$ canali (lezione 4.3), uno per ogni peso del kernel più un bias per canale di uscita:
+
+$$
+P = k^2\,C_{\text{in}}\,C_{\text{out}} + C_{\text{out}}
+$$
+
+Non dipendono da $H$ e $W$: lo stesso kernel scorre su tutta la mappa. La seconda sono le **operazioni**: ogni cella della mappa di uscita ($H'\times W'$ celle) costa $k^2C_{\text{in}}$ moltiplicazioni-somme per canale di uscita, quindi
+
+$$
+\text{operazioni} = H'\,W'\,k^2\,C_{\text{in}}\,C_{\text{out}}
+$$
+
+A differenza dei parametri, le operazioni crescono con l'area della mappa. La terza è il **campo recettivo** (*receptive field*) dopo $L$ strati, dalla lezione 4.2: $r_L = 1+\sum_{l=1}^{L}(k_l-1)\,j_{l-1}$, con il salto $j_l = s_1\cdots s_l$ (prodotto degli stride, $j_0=1$). Senza stride vale $r_L = 1+L(k-1)$, quindi $2L+1$ per i kernel $3\times3$.
+
+Un esempio svolto: una convoluzione $3\times 3$ da 64 a 128 canali ha $9\cdot 64\cdot 128 = 73728$ pesi e $73728+128 = 73856$ parametri con i bias. Su una mappa $56\times 56$ (con padding «same») costa $56\cdot 56\cdot 73728 = 231211008$ operazioni, cioè circa $0.23$ GFLOPs.
+
+<Callout type="mistake">
+
+**Dimenticare i bias, o scrivere $k$ al posto di $k^2$.** Per $k=7$ e 64 canali in ingresso e in uscita, $49\cdot 64^2 = 200704$ pesi (senza bias) diventano $200768$ con i bias; con $k$ al posto di $k^2$ si otterrebbe $7\cdot 64^2 = 28672$, sette volte troppo poco. I bias sono pochi, ma sono nel conto; molte reti con una normalizzazione dopo ogni convoluzione (lezione 3.4) li tolgono, perché la BatchNorm ha già il suo spostamento $\beta$. Va dichiarato quale convenzione si usa.
+
+</Callout>
+
+### Da LeNet ad AlexNet
+
+**LeNet-5** (LeCun e altri, 1998) è lo schema di tutte le CNN classiche: convoluzione $5\times 5$, pooling, ancora convoluzione e pooling, poi strati densi (lezione 4.3), con circa 60 mila parametri. Perché funzionava: i pesi condivisi della convoluzione (lezione 4.1) riducono i parametri e danno equivarianza alla traslazione, il pooling tollera piccoli spostamenti. Perché poi ha aspettato quattordici anni: i dati erano cifre MNIST, non fotografie, e per immagini grandi mancavano esempi e potenza di calcolo. Fino al 2011 la visione artificiale usava soprattutto descrittori scelti a mano (SIFT, vettori di Fisher) con classificatori lineari.
+
+**ImageNet e la gara ILSVRC.** Nel 2010 parte la *ImageNet Large Scale Visual Recognition Challenge* (ILSVRC): circa $1.2$ milioni di fotografie di addestramento, 1000 classi. Si misura l'**errore top-5**: la risposta è giusta se la classe vera è tra le cinque più probabili. I numeri della tabella più sotto sono invece l'accuratezza **top-1** e top-5 sull'insieme di validazione, cioè $100\%$ meno l'errore. Per questo gli errori «di gara» e le accuratezze di torchvision non vanno mescolati senza cautela.
+
+**AlexNet** (Krizhevsky, Sutskever, Hinton, 2012) vinse ILSVRC-2012 con un errore top-5 di $15.3\%$ (media di più reti, come riportato nell'articolo) contro $26.2\%$ del secondo classificato; una sola rete dava $18.2\%$. Ogni ingrediente ha un motivo preciso:
+
+- **Due GPU** (GTX 580 da 3 GB) e cinque o sei giorni di addestramento: senza questo, una rete con 60 milioni di parametri su 1.2 milioni di immagini non si addestra.
+- **ReLU** al posto di $\tanh$ (lezione 1.2): non satura per valori positivi, e nell'articolo una rete con ReLU raggiunge il $25\%$ di errore di addestramento su CIFAR-10 sei volte più in fretta (lezione 2.8: il gradiente non svanisce).
+- **Dropout** (lezione 3.3) nei primi due strati densi, che contengono la grande maggioranza dei pesi, e **data augmentation** (ritagli casuali, riflessioni orizzontali): sono la difesa dall'overfitting (lezione 3.1).
+- **Un primo strato grande**, kernel $11\times 11$ con stride $4$: riduce subito la risoluzione e il costo (lezione 4.2).
+
+**ZFNet** (Zeiler e Fergus, 2013), in una frase: guardando che cosa imparano gli strati intermedi, mostrarono che il primo strato di AlexNet era troppo aggressivo e lo sostituirono con kernel $7\times 7$ e stride $2$, un piccolo ritocco che migliorò il risultato.
+
+### Più profonde: VGG, Inception, ResNet
+
+**VGG** (Simonyan e Zisserman, 2014) fece una domanda semplice: che cosa succede se si fissa la forma del blocco e si aumenta solo la profondità? Risposta: usare **solo convoluzioni $3\times 3$** (con padding «same») e pooling $2\times 2$, ripetuti in cinque tappe da 64, 128, 256, 512, 512 canali, fino a 16–19 strati con pesi. Il motivo è nella Derivazione: una pila di $3\times 3$ vede quanto un kernel più grande e costa meno. VGG-16 ha però $138.4$ milioni di parametri e $15.47$ GFLOPs, un costo che i modelli successivi attaccarono.
+
+**GoogLeNet / Inception** (Szegedy e altri, 2014) vinse la classificazione ILSVRC-2014 con un errore top-5 di $6.67\%$ e 22 strati con pesi. Due idee. Primo, il **modulo Inception**: invece di scegliere una dimensione di kernel, quattro rami in parallelo guardano la stessa mappa con finestre $1\times 1$, $3\times 3$, $5\times 5$ e con un pooling, e le uscite si **concatenano** lungo i canali. Secondo, le **convoluzioni $1\times 1$** davanti ai rami costosi, che riducono i canali prima della $3\times 3$ o della $5\times 5$ e tengono basso il conto: GoogLeNet ha $6.6$ milioni di parametri e $1.5$ GFLOPs, contro i $138.4$ milioni di VGG-16.
+
+**BatchNorm** (Ioffe e Szegedy, 2015) non è un'architettura ma ha cambiato tutte le successive: normalizzare le attivazioni di ogni canale (lezione 3.4) permette learning rate più alti e reti più profonde. Da allora quasi ogni convoluzione è seguita da una normalizzazione.
+
+**ResNet** (He e altri, 2015; lezione 3.5) risolse il problema del degrado: oltre una certa profondità una rete «semplice» si addestra *peggio*. Il blocco calcola $\mathbf{y}=\mathbf{x}+F(\mathbf{x})$, quindi il gradiente ha sempre un cammino diretto, e l'articolo arriva a 152 strati, otto volte più di VGG, vincendo ILSVRC-2015 con un errore top-5 di $3.57\%$ (insieme di reti, come riportato nell'articolo). Per le reti da 50 strati in su i blocchi usano il **bottleneck**: una convoluzione $1\times 1$ riduce i canali (256 → 64), la $3\times 3$ lavora su pochi canali, una seconda $1\times 1$ li riporta a 256. ResNet-152 ha $60.2$ milioni di parametri e $11.51$ GFLOPs: più profonda di VGG-16 e più leggera.
+
+### Più efficienti: DenseNet, MobileNet, EfficientNet, ConvNeXt
+
+**DenseNet** (Huang e altri; pubblicata nel 2016, CVPR 2017) sostituisce la somma con la **concatenazione**: ogni strato riceve le mappe di *tutti* gli strati precedenti e aggiunge le proprie $g$ nuove mappe (il «tasso di crescita»). Con $L$ strati i collegamenti diretti sono $L(L+1)/2$ invece di $L$. Il motivo: le caratteristiche già calcolate si riusano invece di ricalcolarle, quindi bastano pochi canali nuovi per strato. DenseNet-121 ha $8.0$ milioni di parametri contro i $25.6$ di ResNet-50, con un'accuratezza vicina ($74.4\%$ contro $76.1\%$); in cambio le mappe concatenate occupano memoria.
+
+**MobileNet** (Howard e altri, 2017) è pensata per i telefoni e usa la **convoluzione separabile in profondità** (*depthwise separable*): una convoluzione $k\times k$ per canale, senza mescolare i canali (*depthwise*), seguita da una $1\times 1$ che li mescola (*pointwise*). Nella Derivazione si trova il costo esatto: $1/C_{\text{out}}+1/k^2$ di una convoluzione normale. MobileNetV2 (2018) la incornicia tra due convoluzioni $1\times 1$ e una scorciatoia (*inverted residual*); MobileNetV3 (2019) aggiunge un piccolo modulo che pesa i canali (*squeeze-and-excitation*) e una struttura trovata con la ricerca automatica. MobileNetV3-Large ha $5.5$ milioni di parametri e $0.22$ GFLOPs.
+
+**EfficientNet** (Tan e Le, 2019) fa due cose. Una **ricerca automatica di architettura** (*neural architecture search*) trova la rete di partenza B0, fatta di blocchi MBConv, cioè il blocco di MobileNetV2 con il modulo di pesatura dei canali. Poi la **scalatura composta** ingrandisce B0 in B1…B7 aumentando profondità, larghezza e risoluzione *insieme* con un solo coefficiente $\varphi$ (Derivazione, Passo 5). EfficientNet-B7 ha, nell'articolo, il $84.3\%$ di top-1; torchvision, con le sue ricette, riporta $84.1\%$.
+
+**ConvNeXt** (Liu e altri, 2022) risponde ai Vision Transformer: si parte da una ResNet-50 e si applicano uno alla volta gli accorgimenti dell'epoca dei Transformer: ricetta di addestramento moderna, primo strato che taglia l'immagine in blocchi $4\times 4$, convoluzioni *depthwise* $7\times 7$, bottleneck «rovesciato» con espansione $4\times$, normalizzazione di strato (LayerNorm) e GELU. Il risultato è una CNN pura, con $82.5\%$ (ConvNeXt-Tiny) e $84.1\%$ (ConvNeXt-Base) in torchvision. Che cosa fa un Transformer sulle immagini si vedrà nella lezione 7.8 (*in arrivo*).
+
+### I numeri dei modelli
+
+Tutti i numeri sono quelli di torchvision per i pesi `IMAGENET1K_V1` (documentazione consultata il 14/10/2026): accuratezza su ImageNet-1K con un solo ritaglio, parametri e GFLOPs per immagine. **Torchvision ha riaddestrato i modelli** con le sue ricette, quindi i valori differiscono, poco o molto, da quelli degli articoli (per esempio EfficientNet-B7: $84.1\%$ qui, $84.3\%$ nell'articolo). Gli anni sono quelli del primo rilascio.
+
+$$
+\begin{array}{lrrrr}
+\text{modello} & \text{anno} & \text{top-1 (\%)} & \text{param. (M)} & \text{GFLOPs} \\
+\hline
+\text{AlexNet} & 2012 & 56.5 & 61.1 & 0.71 \\
+\text{VGG-16} & 2014 & 71.6 & 138.4 & 15.47 \\
+\text{GoogLeNet} & 2014 & 69.8 & 6.6 & 1.5 \\
+\text{ResNet-18} & 2015 & 69.8 & 11.7 & 1.81 \\
+\text{ResNet-50} & 2015 & 76.1 & 25.6 & 4.09 \\
+\text{ResNet-152} & 2015 & 78.3 & 60.2 & 11.51 \\
+\text{DenseNet-121} & 2016 & 74.4 & 8.0 & 2.83 \\
+\text{MobileNetV2} & 2018 & 71.9 & 3.5 & 0.3 \\
+\text{MobileNetV3-L} & 2019 & 74.0 & 5.5 & 0.22 \\
+\text{EfficientNet-B0} & 2019 & 77.7 & 5.3 & 0.39 \\
+\text{EfficientNet-B4} & 2019 & 83.4 & 19.3 & 4.39 \\
+\text{EfficientNet-B7} & 2019 & 84.12 & 66.3 & 37.75 \\
+\text{ConvNeXt-T} & 2022 & 82.5 & 28.6 & 4.46 \\
+\text{ConvNeXt-B} & 2022 & 84.06 & 88.6 & 15.36
+\end{array}
+$$
+
+Il salto 2012–2015 si legge subito: da $56.5\%$ (AlexNet) a $78.3\%$ (ResNet-152), $21.8$ punti in tre anni, con una profondità che passa da 8 a 152 strati. Dopo il 2015 il progresso cambia natura: la stessa accuratezza di ResNet-50 ($76.1\%$) si ottiene con EfficientNet-B0 spendendo circa dieci volte meno operazioni ($0.39$ contro $4.09$ GFLOPs).
+
+## Derivazione
+
+Cinque conti spiegano le scelte: perché impilare $3\times3$ (1), perché il bottleneck risparmia (2), perché la convoluzione separabile risparmia (3), perché parametri e operazioni non sono la stessa cosa (4) e che cosa dice la scalatura composta (5). Tutti i numeri sono esatti e riproducibili nel laboratorio.
+
+### Passo 1: perché impilare convoluzioni 3×3
+
+Confrontiamo una convoluzione $k\times k$ con una pila di $L$ convoluzioni $3\times 3$, tutte con $C$ canali in ingresso e in uscita e senza bias. Per la lezione 4.2, senza stride, ogni strato $3\times 3$ aggiunge $k-1 = 2$ al campo recettivo, quindi $r_L = 1+2L$: la pila vede quanto un kernel di lato $k = 2L+1$. A parità di campo recettivo i pesi sono
+
+$$
+P_{\text{pila}} = L\cdot 9\,C^2, \qquad P_{k\times k} = (2L+1)^2\,C^2, \qquad \frac{P_{\text{pila}}}{P_{k\times k}} = \frac{9L}{(2L+1)^2}
+$$
+
+Il rapporto è $1$ per $L=1$ (la stessa convoluzione), $0.72$ per $L=2$ (due $3\times 3$ contro una $5\times 5$: $18C^2$ contro $25C^2$) e $27/49 \approx 0.551$ per $L=3$ (tre $3\times 3$ contro una $7\times 7$). Per $L$ grande il numeratore cresce come $L$ e il denominatore come $4L^2$, quindi il rapporto va a zero come $9/(4L)$: più si vuole vedere lontano, più conviene la pila. Con $C=64$ e senza bias: $49\cdot 64^2 = 200704$ pesi per la $7\times 7$, $3\cdot 9\cdot 64^2 = 110592$ per la pila. Con i bias si aggiungono $64$ e $3\cdot 64 = 192$: i totali sono $200768$ e $110784$, e il rapporto passa da $0.551$ a $0.552$.
+
+Il risparmio non è l'unico vantaggio: la pila ha $L$ non linearità (ReLU, lezione 1.2) invece di una, quindi può rappresentare funzioni più complesse con lo stesso campo. Il prezzo è che gli strati si calcolano uno dopo l'altro e le mappe intermedie vanno tenute in memoria.
+
+### Passo 2: perché il bottleneck risparmia
+
+Il blocco «base» di ResNet-18 ha due convoluzioni $3\times 3$ a $C$ canali: $2\cdot 9\,C^2 = 18\,C^2$ pesi. Il **bottleneck** sostituisce le due con tre convoluzioni $1\times 1$, $3\times 3$, $1\times 1$ e usa $C_b < C$ canali nel mezzo:
+
+$$
+P_{\text{bottleneck}} = \underbrace{C\,C_b}_{1\times 1} + \underbrace{9\,C_b^2}_{3\times 3} + \underbrace{C_b\,C}_{1\times 1} = 2\,C\,C_b + 9\,C_b^2
+$$
+
+Con $C_b = C/4$: $2C^2/4 + 9C^2/16 = 1.0625\,C^2$, e il rapporto con il blocco base è $18/1.0625 \approx 16.94$, **indipendente da $C$**. Con i numeri di ResNet-50, $C=256$ e $C_b = 64$: la $1\times1$ che riduce ha $256\cdot 64 = 16384$ pesi, la $3\times 3$ ha $9\cdot 64^2 = 36864$, la $1\times 1$ che riespande ha $64\cdot 256 = 16384$, in tutto $69632$; due $3\times 3$ a 256 canali ne avrebbero $2\cdot 9\cdot 256^2 = 1179648$. Con $C_b = C/2$ il rapporto è circa $5.5$, con $C_b = C/8$ circa $46$.
+
+Il motivo di fondo è che il costo di una $3\times 3$ cresce con il **quadrato** dei canali, mentre le $1\times 1$ crescono con $C\,C_b$: si comprimono i canali con un'operazione economica, si fa il lavoro spaziale costoso su pochi canali e si riespande. In ResNet-50 il blocco ha circa lo stesso costo ($69632$) di due $3\times 3$ a 64 canali ($73728$, il blocco base di ResNet-34), ma lavora ai suoi estremi con 256 canali. I bias, se contati, aggiungono $64+64+256 = 384$ ai $69632$: $70016$ (e $1180160$ per le due $3\times 3$).
+
+### Passo 3: perché la convoluzione separabile risparmia
+
+Una convoluzione normale $k\times k$ da $C_{\text{in}}$ a $C_{\text{out}}$ canali ha $k^2C_{\text{in}}C_{\text{out}}$ pesi: ogni canale di uscita guarda *tutti* i canali di ingresso, in tutte le posizioni del kernel. La versione separabile divide il lavoro in due:
+
+- **depthwise**: un filtro $k\times k$ per canale di ingresso, che non mescola i canali: $k^2C_{\text{in}}$ pesi;
+- **pointwise**: una convoluzione $1\times 1$ che mescola i canali: $C_{\text{in}}C_{\text{out}}$ pesi.
+
+Il rapporto tra i pesi separabili e quelli normali è
+
+$$
+\frac{k^2C_{\text{in}} + C_{\text{in}}C_{\text{out}}}{k^2C_{\text{in}}C_{\text{out}}} = \frac{1}{C_{\text{out}}} + \frac{1}{k^2}
+$$
+
+e **non dipende da $C_{\text{in}}$**. Con $k=3$ e $C_{\text{out}}=256$ vale $1/256 + 1/9 \approx 0.115$: circa $8.7$ volte meno. Con $C_{\text{in}}=256$ sono $9\cdot 256 + 256\cdot 256 = 67840$ pesi contro $9\cdot 256\cdot 256 = 589824$. Le moltiplicazioni seguono lo stesso rapporto, perché i due strati scorrono sulle stesse posizioni. Per $C_{\text{out}}$ molto grande il termine $1/C_{\text{out}}$ sparisce e il risparmio tende a $k^2$ senza raggiungerlo: $9$ volte per le $3\times 3$, $25$ per le $5\times 5$ ($1/256+1/25$ dà circa $22.8$).
+
+Il prezzo è espressivo: la separabile suppone che «guardare nello spazio» e «mescolare i canali» si possano fare separatamente. Funziona bene in pratica, e questo ha reso possibile MobileNet.
+
+### Passo 4: parametri, calcolo e velocità non coincidono
+
+I parametri di una convoluzione non dipendono dalla dimensione della mappa, le operazioni sì: $H'W'$ volte tanto. In uno strato denso, invece, ogni peso si usa una volta sola per immagine: operazioni e parametri sono uguali. Quindi i parametri si concentrano dove le mappe sono piccole e i collegamenti sono densi, il calcolo dove le mappe sono grandi.
+
+Due esempi. In VGG-16 la seconda convoluzione, a risoluzione $224\times 224$ con 64 canali, ha $9\cdot 64\cdot 64 = 36864$ pesi ($36928$ con i bias) e costa $224\cdot 224\cdot 36864 \approx 1.85$ miliardi di operazioni, il $12\%$ dei $15.47$ GFLOPs dell'intera rete; il primo strato denso, da $7\cdot 7\cdot 512 = 25088$ ingressi a $4096$ uscite, ha $102.8$ milioni di parametri e costa solo $0.1$ GFLOPs, lo $0.7\%$. In AlexNet (versione di torchvision) i tre strati densi contengono $58.6$ milioni dei $61.1$ milioni di parametri ($96\%$), ma costano circa l'$8\%$ delle operazioni: per questo AlexNet ha *più* parametri di ResNet-18 ($61.1$ contro $11.7$ milioni) e *meno* GFLOPs ($0.71$ contro $1.81$).
+
+Aggiungi un terzo costo, che questa lezione non misura: il **tempo** su un dato hardware dipende anche da quanta memoria si legge e scrive e da quanto parallelismo permette uno strato. Una convoluzione depthwise ha poche operazioni per byte letto, quindi il suo risparmio in GFLOPs non si traduce in un uguale risparmio di tempo. Parametri, GFLOPs e latenza sono tre misure diverse.
+
+### Passo 5: la scalatura composta
+
+Una rete convoluzionale si può ingrandire in tre modi: più strati (profondità $d$), più canali per strato (larghezza $w$), immagini più grandi (risoluzione $r$). Come cambiano le operazioni? Moltiplicare la profondità per $f_{\text{prof}}$ moltiplica per $f_{\text{prof}}$ il numero di strati. Moltiplicare la larghezza per $f_{\text{larg}}$ moltiplica *sia* $C_{\text{in}}$ *sia* $C_{\text{out}}$, quindi le operazioni per $f_{\text{larg}}^2$. Moltiplicare la risoluzione per $f_{\text{ris}}$ moltiplica sia $H'$ sia $W'$, quindi per $f_{\text{ris}}^2$. In totale
+
+$$
+\text{operazioni} \;\propto\; f_{\text{prof}}\,f_{\text{larg}}^2\,f_{\text{ris}}^2
+$$
+
+Tan e Le osservano che ingrandire una sola dimensione fa saturare presto l'accuratezza, e propongono di farle crescere insieme, con un coefficiente $\varphi$ e tre costanti fissate **una volta per tutte** su B0 con una piccola ricerca:
+
+$$
+f_{\text{prof}} = \alpha^{\varphi},\quad f_{\text{larg}} = \beta^{\varphi},\quad f_{\text{ris}} = \gamma^{\varphi}, \qquad \alpha\beta^2\gamma^2\approx 2,\quad \alpha,\beta,\gamma\ge 1
+$$
+
+Con il vincolo, ogni aumento di $\varphi$ di una unità raddoppia circa le operazioni: $(\alpha\beta^2\gamma^2)^{\varphi}\approx 2^{\varphi}$. I valori trovati sono $\alpha=1.2$, $\beta=1.1$, $\gamma=1.15$. **Verifica**: $\alpha\beta^2\gamma^2 = 1.2\cdot 1.21\cdot 1.3225 = 1.9203$, non $2$. L'errore si accumula con la potenza: per $\varphi=1$ si ha $1.92$ contro $2$, per $\varphi=3$ si ha $7.08$ contro $8$, per $\varphi=7$ si ha $96.3$ contro $128$, cioè il $25\%$ in meno.
+
+Per $\varphi=7$ la profondità cresce di $1.2^7 = 3.58$, la larghezza di $1.1^7 = 1.95$ e la risoluzione di $1.15^7 = 2.66$, cioè $224\cdot 2.66 \approx 596$ pixel di lato. Il vero EfficientNet-B7 di torchvision ha profondità $\times 3.1$, larghezza $\times 2.0$ e ritaglio di 600 pixel; la formula «profondità · larghezza$^2$ · risoluzione$^2$» con questi numeri dà $3.1\cdot 4\cdot (600/224)^2 \approx 89$, mentre il rapporto dei GFLOPs di tabella è $37.75/0.39 \approx 96.8$: la rete reale non è esattamente proporzionale (ci sono parti fisse come il primo e l'ultimo strato, e i canali sono arrotondati a multipli di 8). Invertendo $(1.9203)^{\varphi} = 96.8$ si trova $\varphi \approx 7.0$: B7 è proprio «$\varphi=7$» in termini di operazioni. Per B4 il rapporto è $4.39/0.39\approx 11.3$, cioè $\varphi\approx 3.7$, con moltiplicatori reali $(1.8,\ 1.4,\ 380\text{ px})$ vicini a quelli della formula ($1.97,\ 1.42,\ 376\text{ px}$).
+
+<Callout type="deep-dive" title="La frontiera di efficienza">
+
+Un modello $A$ **batte** un modello $B$ se ha un costo minore o uguale *e* un'accuratezza maggiore o uguale (con almeno una disuguaglianza stretta). La **frontiera di efficienza** (*Pareto frontier*) è l'insieme dei modelli che nessun altro batte. Si calcola ordinando i modelli per costo crescente e tenendo solo quelli la cui accuratezza supera tutte le precedenti. Con i GFLOPs la frontiera dei 14 modelli ImageNet della tabella è MobileNetV3-Large, EfficientNet-B0, EfficientNet-B4, ConvNeXt-Base ed EfficientNet-B7 (che arrotondati hanno entrambi $84.1\%$: la tabella ne mostra due decimali perché B7 resta sulla frontiera solo per $0.06$ punti, $84.12\%$ contro $84.06\%$); con i parametri è MobileNetV2, EfficientNet-B0, B4 e B7. ResNet-50, famosissima, non è su nessuna delle due: EfficientNet-B0 la batte con $77.7\%$ contro $76.1\%$, con $10.5$ volte meno operazioni ($0.39$ contro $4.09$ GFLOPs) e con $5.3$ milioni di parametri contro $25.6$. La frontiera dipende dal costo scelto: AlexNet ($61.1$ milioni di parametri, $0.71$ GFLOPs) è lontanissima dalla frontiera dei parametri e molto più vicina a quella delle operazioni.
+
+</Callout>
+
+## Quando le cose vanno storte
+
+**Confrontare numeri di fonti diverse.** L'errore top-5 di gara di un articolo (insieme di reti, insieme di test, ricetta propria) non è l'accuratezza top-1 di torchvision (una rete, insieme di validazione, ricetta di torchvision). Nel laboratorio e qui i numeri sono tutti di torchvision proprio per poterli confrontare tra loro; confrontarli con quelli degli articoli no.
+
+**«Più profonda è sempre meglio.»** I rendimenti decrescono: ResNet-152 ha $2.2$ punti in più di ResNet-50 ($78.3\%$ contro $76.1\%$) ma costa $2.8$ volte le operazioni ($11.51$ contro $4.09$ GFLOPs) e $2.4$ volte i parametri. EfficientNet-B4, con $4.39$ GFLOPs (quasi quanto ResNet-50), arriva all'$83.4\%$.
+
+**Confondere parametri, operazioni e velocità.** Una rete con pochi parametri non è per forza veloce, e una con poche operazioni non è per forza piccola in memoria (Passo 4). Se devi scegliere un modello, misura il tempo sul tuo hardware.
+
+**Prendere la scalatura composta per una legge.** $\alpha$, $\beta$, $\gamma$ sono il risultato di una piccola ricerca su B0, non un teorema, e il vincolo $\alpha\beta^2\gamma^2\approx 2$ è approssimato (qui vale $1.92$). Su un'altra rete di partenza i valori giusti sarebbero altri.
+
+**Ricordarsi la risoluzione.** Parte dei guadagni di EfficientNet viene dalla risoluzione di ingresso (da 224 a 600 pixel per B7): un confronto con una rete valutata a 224 pixel non è alla pari.
+
+## Il laboratorio e le fonti
+
+Il laboratorio ha tre scenari. *Facile*: la linea del tempo, con il cursore scorri i modelli e vedi il blocco che ognuno ha introdotto (Formalizzazione). *Medio*: il calcolatore, in cui scegli $C$, $k$, il numero $L$ di strati e la larghezza del bottleneck e leggi i pesi esatti dei tre confronti (Passi 1–3). *Difficile*: l'efficienza, cioè la frontiera sugli assi logaritmici dei GFLOPs e dei parametri e la scalatura composta con $\varphi$ (Passi 4 e 5). I dati sono una tabella statica con le fonti scritte nel codice (`src/labs/cnn-architectures/data.ts`).
+
+Le fonti originali: [LeCun e altri 1998](http://yann.lecun.com/exdb/publis/pdf/lecun-98.pdf) (LeNet-5); [Krizhevsky e altri 2012](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf) (AlexNet); [Zeiler e Fergus 2013](https://arxiv.org/abs/1311.2901) (ZFNet); [Simonyan e Zisserman 2014](https://arxiv.org/abs/1409.1556) (VGG); [Szegedy e altri 2015](https://arxiv.org/abs/1409.4842) (GoogLeNet); [Ioffe e Szegedy 2015](https://arxiv.org/abs/1502.03167) (BatchNorm); [He e altri 2016](https://arxiv.org/abs/1512.03385) (ResNet); [Huang e altri 2017](https://arxiv.org/abs/1608.06993) (DenseNet); [Howard e altri 2017](https://arxiv.org/abs/1704.04861) (MobileNet); [Tan e Le 2019](https://arxiv.org/abs/1905.11946) (EfficientNet); [Liu e altri 2022](https://arxiv.org/abs/2201.03545) (ConvNeXt). I numeri della tabella vengono dalla [documentazione di torchvision](https://docs.pytorch.org/vision/stable/models.html).
+
+Con questa lezione sai come sono fatte le reti che vedono. Che cosa «vedono» davvero dentro i loro strati è il tema della lezione 4.6; i Transformer per le immagini arriveranno con la lezione 7.8 (*in arrivo*).
+
+## Riepilogo
+
+- Una CNN moderna ha ancora la struttura di LeNet-5 (convoluzioni, attivazioni, meno risoluzione e più canali); sono cambiati il **blocco** e la **profondità**. AlexNet (2012) ha unito dati, GPU, ReLU, dropout e augmentation: errore top-5 di gara $15.3\%$ contro $26.2\%$. In torchvision il salto 2012–2015 è da $56.5\%$ (AlexNet) a $78.3\%$ (ResNet-152) di top-1, con 8 e 152 strati.
+- **VGG**: solo $3\times 3$. Una pila di $L$ strati $3\times 3$ vede come un kernel di lato $2L+1$ e costa $9L/(2L+1)^2$ dei suoi pesi: $0.72$ per $L=2$, $27/49\approx 0.551$ per $L=3$ (con $C=64$, $110592$ contro $200704$ pesi).
+- **Inception** ha rami in parallelo e $1\times 1$ che riducono i canali; **ResNet** somma l'ingresso all'uscita (lezione 3.5); **DenseNet** concatena. Il **bottleneck** $256\to64\to64\to256$ costa $69632$ pesi contro $1179648$ di due $3\times 3$ a 256 canali: circa $16.9$ volte meno, per ogni $C$ con $C_b = C/4$.
+- **Convoluzione separabile**: $1/C_{\text{out}}+1/k^2$ dei pesi normali, indipendente da $C_{\text{in}}$; con $k=3$ e $C_{\text{out}}=256$ vale $0.115$, circa $8.7$ volte meno, con un massimo di $k^2$ volte.
+- **Parametri, operazioni e tempo sono costi diversi**: AlexNet ha $61.1$ milioni di parametri e $0.71$ GFLOPs, ResNet-18 $11.7$ milioni e $1.81$. La **frontiera di efficienza** sui GFLOPs è MobileNetV3-Large, EfficientNet-B0, B4, ConvNeXt-Base e B7; ResNet-50 non ne fa parte.
+- **EfficientNet**: ricerca automatica del blocco e scalatura composta con $\varphi$: profondità $\alpha^{\varphi}$, larghezza $\beta^{\varphi}$, risoluzione $\gamma^{\varphi}$ con $\alpha=1.2$, $\beta=1.1$, $\gamma=1.15$. Le operazioni crescono come $(\alpha\beta^2\gamma^2)^{\varphi}=1.92^{\varphi}$, non $2^{\varphi}$ ($96.3$ contro $128$ per $\varphi=7$). Questo $\beta$ è una larghezza, non il $\beta$ della normalizzazione. **ConvNeXt** (2022) mostra che una CNN rifatta con le abitudini dei Transformer può ancora competere (lezione 7.8, *in arrivo*).

@@ -1,0 +1,211 @@
+## Intuition
+
+In the previous lessons you saw how to curb overfitting by changing the model or the loss: less capacity (lesson 3.1), a tax on the weights (L1/L2, lesson 3.2), neurons switched off at random (dropout, lesson 3.3). This lesson adds two that touch neither the model nor the loss: they act on the **data** and on **time**.
+
+**Data augmentation.** More examples reduce the variance: in lesson 3.1 the optimism of the training error fell like $2\sigma^2 p/N$. But collecting data is expensive, and augmentation manufactures it: from every example $(x, y)$ it derives copies $(A(x), y)$, where $A$ is a transformation that changes the appearance but **not the right answer**. A 6 shifted by two pixels, rotated by ten degrees and a bit noisy is still a 6. The delicate point is precisely that "not the right answer": a transformation is valid only if it **preserves the label**. A 6 rotated by 180° is a 9, and a mirrored 2 is not even a digit. Choosing the transformations means telling the network what does *not* matter in the problem (position, a little tilt): these are **invariances** that we know and the network does not. In this sense augmentation is prior knowledge injected through the data.
+
+**Early stopping.** A network trained for a long time has more and more effective capacity, because the weights move away from zero and learn finer and finer details: the training loss falls forever, while the validation loss falls, reaches a minimum and then rises (lesson 3.1). Early stopping looks at the validation loss after every epoch, stops when it has not improved for $P$ epochs, and returns the weights of the minimum. It costs almost nothing and acts as a regularizer: the derivation shows that, for a linear model, stopping early resembles the L2 penalty of lesson 3.2.
+
+In the preview at the top of the page move the patience: the grey band (the epochs elapsed since the last improvement) gets longer and the stop moves, but the best epoch, the green diamond, stays where it is. In the full lab you first look at the copies of a digit and find out which transformations are valid, then you use early stopping on data, with and without augmentation.
+
+<Callout type="notation">
+
+- $N$ is the number of training examples, $(x_i, y_i)$ is example $i$; $\mathcal{L}_{\mathrm{train}}$ and $\mathcal{L}_{\mathrm{val}}$ are the training and validation loss (mean squared error), $\sigma^2$ is the irreducible noise, as in lesson 3.1.
+- $A$ is a transformation of the input and $\mathcal{A}$ the family it is drawn from at random. $k$ is the number of **augmented copies per example** (it has nothing to do with a kernel size here). $\sigma_x$ is the standard deviation of the noise added to the inputs, not to be confused with $\sigma$, the noise of the labels.
+- $t$ counts epochs: in this lesson every epoch is one gradient descent step on the whole training set, so $t$ is also the step index of lesson 2.2. $\boldsymbol{\theta}_t$ are the parameters after $t$ epochs and $v_t = \mathcal{L}_{\mathrm{val}}(\boldsymbol{\theta}_t)$ the validation loss.
+- $P$ is the **patience** and $\Delta$ the minimum improvement threshold (`min_delta` in Keras). $t^{*}$ is the best epoch, $t_{\mathrm{stop}}$ the stop epoch. Do not confuse $P$ with the dropout probability $p$ (lesson 3.3) or with the number of parameters $p$ (lesson 3.1).
+- $\eta$ is the learning rate, $\mathbf{H}$ the matrix of second derivatives of the loss and $h_j$ its eigenvalues (the curvature of lesson 2.2, where it was called $\lambda$; here $\lambda$ stays the strength of the L2 penalty, as in lesson 3.2). Do not confuse $\mathbf{H}$ with the projection matrix (*hat matrix*) of lesson 3.1, which used the same letter.
+
+</Callout>
+
+## Formalization
+
+### Invariance and equivariance
+
+A function $f$ (the network) is **invariant** to a transformation $A$ if $f(A(x)) = f(x)$: the digit read is the same if you shift the image. It is **equivariant** if $f(A(x)) = A'(f(x))$: the output transforms in a corresponding way, for example the map of positions found by the network moves together with the object. Classifying asks for invariance; localizing or segmenting asks for equivariance.
+
+There are two ways to get them. The first is to build them into the architecture: convolution (lesson 4.1) is equivariant to translations by construction, and pooling (lesson 4.3) adds a partial tolerance. The second is to teach them through the data, and that is augmentation: it covers everything the architecture does not guarantee, such as rotations, zooms, lighting changes.
+
+### The loss with augmentation
+
+Let $\mathcal{A}$ be a family of transformations with a distribution (for example "rotate by an angle uniform between $-15°$ and $15°$"). With $\ell$ the loss of a single example (lesson 2.1), the loss with augmentation is the average over the examples **and** over the transformations:
+
+$$
+\mathcal{L}_{\mathrm{aug}}(\boldsymbol{\theta}) = \frac{1}{N}\sum_{i=1}^{N}\mathbb{E}_{A\sim\mathcal{A}}\Big[\ell\big(f(A(x_i);\boldsymbol{\theta}),\ y_i\big)\Big]
+$$
+
+The expected value is not computed: a sample of it is drawn. Either a new $A$ is drawn for every example at every epoch (*online augmentation*), or $k$ copies per example are manufactured in advance and the training set becomes $N(k+1)$ examples, the originals plus the copies. An epoch then costs $k+1$ times more: with $N = 2000$ and $k = 4$ every epoch reads $2000\cdot 5 = 10\,000$ examples. The lab does this in the early-stopping part, and in the digits part it shows 12 copies drawn from one example.
+
+### Which transformations are valid
+
+The condition is $y(A(x)) = y(x)$ for every $A\in\mathcal{A}$, where $y(\cdot)$ is the *right* answer. It cannot be checked from the pixels: it is decided by someone who knows the problem. The same gesture is valid or wrong depending on the task:
+
+- **Handwritten digits** (the lab): small rotations, small shifts, zooms and a little noise are fine. The mirror is valid only for 0, 1 and 8, which stay themselves when mirrored; a mirrored 2, 3, 4, 5, 6, 7 or 9 is no longer a digit. The half turn swaps 6 and 9 (the label becomes **wrong**), leaves 0, 1 and 8 unchanged and turns the others into non-digits.
+- **Photos of cats**: the mirror is perfectly fine (a mirrored cat is a cat), and so are random crops, as long as the cat stays visible, and changes of brightness and color. Turning the photo upside down would keep the label "cat" but produce images that do not look like real data, so it is usually not done. For aerial or microscope images, on the other hand, any rotation and any mirror are valid, because there is no "up".
+- **Text**: replacing a word with a synonym can work, shuffling the words cannot (it changes the meaning), and mirroring the letters is out of the question.
+
+For images the most common transformations are: the **random crop** (followed by a resize), the **mirror**, the **color jitter** (brightness, contrast, hue), the **cutout** of [DeVries and Taylor (2017)](https://arxiv.org/abs/1708.04552), which erases a random square, and the **mixup** of [Zhang et al. (2018)](https://arxiv.org/abs/1710.09412), which mixes two examples *and their labels*:
+
+$$
+\tilde{x} = \lambda\,x_i + (1-\lambda)\,x_j, \qquad \tilde{y} = \lambda\,y_i + (1-\lambda)\,y_j, \qquad \lambda\sim\mathrm{Beta}(\alpha, \alpha)
+$$
+
+With the one-hot labels cat $(1, 0)$ and dog $(0, 1)$ and $\lambda = 0.7$ the copy is $(0.7, 0.3)$: a "70% cat and 30% dog" image, and its target is too. Mixup does not preserve the label: it changes it in a way that is consistent with the input. For text one uses synonyms and back-translation; for audio time shifts, background noise, speed changes and masking of frequency bands. Augmentation can also be used *after* training: in **test-time augmentation** the predictions on a few copies of the same input are averaged.
+
+<Callout type="mistake">
+
+**Augmenting the data before splitting it.** If you manufacture the copies and then split into training and validation, the copies of the same example end up in both sets: the network has already seen, almost identical, every validation image, and the validation loss becomes optimistic (*data leakage*, lesson 3.1). First you split, then you augment **only the training set**: validation and test stay the real data, with no transformations.
+
+</Callout>
+
+### Early stopping: the rule
+
+You train for at most $E$ epochs ($E = 500$ in the lab). After every epoch $t = 1, 2, \dots$ you measure $v_t$ and keep the best loss found so far, $v^{*}$ (at the start $+\infty$), its epoch $t^{*}$ and a counter $w$ of the epochs without improvement:
+
+- if $v_t < v^{*} - \Delta$ it is an **improvement**: $v^{*}\leftarrow v_t$, $t^{*}\leftarrow t$ and $w\leftarrow 0$;
+- otherwise $w\leftarrow w + 1$, and when $w = P$ training stops: $t_{\mathrm{stop}} = t$.
+
+At the stop you **restore the weights** $\boldsymbol{\theta}_{t^{*}}$ (you must have saved them). Two consequences: if the patience runs out, $t_{\mathrm{stop}} = t^{*} + P$ exactly; if it never runs out, training ends at $E$ epochs and the best one found is used. The best epoch is the one of the weights you return, not the one of the stop.
+
+*A worked example.* The validation losses of epochs 1 to 8 are $0.90$, $0.60$, $0.45$, $0.40$, $0.41$, $0.43$, $0.42$, $0.44$, with $P = 3$ and $\Delta = 0$. The first four are improvements (each beats the previous best), so $t^{*} = 4$ and $v^{*} = 0.40$. Epoch 5 ($0.41$) does not beat $0.40$: $w = 1$. Epoch 6 ($0.43$): $w = 2$. Epoch 7 ($0.42$) is better than 6, but does not beat $0.40$: $w = 3 = P$ and it stops, with $t_{\mathrm{stop}} = 7 = 4 + 3$ and the weights of epoch 4 restored. What counts is the comparison with the *best*, not with the previous epoch. With $P = 4$ you would go on to epoch 8 ($0.44$, $w = 4$): stop at 8, still with the weights of epoch 4.
+
+### Validation-set hygiene
+
+The epoch $t^{*}$ is chosen by looking at the validation set, so $v_{t^{*}}$ is a slightly optimistic number, like the validation error of the best degree in lesson 3.1: we picked exactly the point that happened to do better. To report an honest estimate you need the **test set**, opened only once, at the end, with the restored weights.
+
+<Callout type="insight">
+
+Augmentation and early stopping combine well because they work on different axes: the first adds information (the invariances), the second chooses how much fitting to the data to allow. Augmentation also tends to make the validation curve flatter after the minimum, so the stop becomes a less delicate decision: you will see it in the *Hard* scenario of the lab.
+
+</Callout>
+
+## Derivation
+
+We want to understand why stopping early is a regularization and what input noise really does. For early stopping we use a model that is linear in the parameters, like the polynomial of the lab, because everything can be computed there; for input noise we start from a linear model and then look at the general case.
+
+### Step 1: gradient descent, direction by direction
+
+Let $\hat{y}(x;\boldsymbol{\theta}) = \boldsymbol{\phi}(x)^{\top}\boldsymbol{\theta}$ and $\mathbf{X}$ the matrix with rows $\boldsymbol{\phi}(x_i)^{\top}$ (the Vandermonde matrix of lesson 3.1 for a polynomial). The loss is $\mathcal{L}(\boldsymbol{\theta}) = \tfrac{1}{N}\|\mathbf{X}\boldsymbol{\theta} - \mathbf{y}\|^2$ and its gradient $\tfrac{2}{N}\mathbf{X}^{\top}(\mathbf{X}\boldsymbol{\theta} - \mathbf{y})$ is written
+
+$$
+\nabla\mathcal{L}(\boldsymbol{\theta}) = \mathbf{H}\boldsymbol{\theta} - \mathbf{b}, \qquad \mathbf{H} = \tfrac{2}{N}\mathbf{X}^{\top}\mathbf{X}, \qquad \mathbf{b} = \tfrac{2}{N}\mathbf{X}^{\top}\mathbf{y}
+$$
+
+$\mathbf{H}$ is symmetric and positive semidefinite: it has eigenvalues $h_1\ge h_2\ge\dots\ge 0$ and an orthonormal basis of eigenvectors $\mathbf{q}_1,\mathbf{q}_2,\dots$. The minimum, if $\mathbf{H}$ is invertible, is the least-squares solution $\boldsymbol{\theta}^{\infty} = \mathbf{H}^{-1}\mathbf{b}$ (the normal equations of lesson 3.1). Since $\mathbf{b} = \mathbf{H}\boldsymbol{\theta}^{\infty}$, the gradient descent step of lesson 2.2 becomes
+
+$$
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta\,(\mathbf{H}\boldsymbol{\theta}_t - \mathbf{b}) = \boldsymbol{\theta}_t - \eta\,\mathbf{H}\,(\boldsymbol{\theta}_t - \boldsymbol{\theta}^{\infty})
+$$
+
+Now change coordinates: $u_j = \mathbf{q}_j^{\top}\boldsymbol{\theta}$ is the component of $\boldsymbol{\theta}$ along eigenvector $j$, and $u_j^{\infty} = \mathbf{q}_j^{\top}\boldsymbol{\theta}^{\infty}$. Multiplying the step by $\mathbf{q}_j^{\top}$ and recalling $\mathbf{q}_j^{\top}\mathbf{H} = h_j\mathbf{q}_j^{\top}$:
+
+$$
+u_{j,t+1} - u_j^{\infty} = (1 - \eta h_j)\,(u_{j,t} - u_j^{\infty}) \quad\Longrightarrow\quad u_{j,t} = \big(1 - (1-\eta h_j)^{t}\big)\,u_j^{\infty}
+$$
+
+where the last form uses the start $\boldsymbol{\theta}_0 = \mathbf{0}$, that is $u_{j,0} = 0$. This is the same law as in lesson 2.2, the factor $\rho = 1 - \eta\lambda$ at every step, applied separately to every direction, with $h_j$ in place of the curvature $\lambda$. Convergence requires $0 < \eta h_j < 2$ for every $j$, that is $\eta < 2/h_1$: this is the stability limit of the lab (about $0.85$ for the twelve points of the *Medium* scenario, with $h_1 = 2.37$).
+
+The meaning is this: a direction with curvature $h_j$ is "learned" after about $1/(\eta h_j)$ epochs. The directions with large $h_j$ are the smooth modes, learned right away; those with tiny $h_j$ are the fine wiggles, learned last, and they are exactly where a high-degree polynomial chases the noise.
+
+### Step 2: ridge in the same basis
+
+Now we solve the L2 regularization of lesson 3.2 in the same coordinates. The regularized loss is $\mathcal{J}(\boldsymbol{\theta}) = \mathcal{L}(\boldsymbol{\theta}) + \tfrac{\lambda}{2}\|\boldsymbol{\theta}\|^2$, its gradient vanishes at $\mathbf{H}\boldsymbol{\theta} - \mathbf{b} + \lambda\boldsymbol{\theta} = \mathbf{0}$, that is $\boldsymbol{\theta}^{\lambda} = (\mathbf{H} + \lambda\mathbf{I})^{-1}\mathbf{b}$. Along eigenvector $j$:
+
+$$
+u_j^{\lambda} = \frac{h_j}{h_j + \lambda}\,u_j^{\infty}
+$$
+
+### Step 3: two filters compared
+
+In the eigenvector coordinates, both methods take the least-squares solution and multiply each component by a **factor** between 0 and 1 that depends only on $h_j$:
+
+$$
+g_t(h) = 1 - (1 - \eta h)^{t} \quad\text{(early stopping after } t \text{ epochs)}, \qquad r_{\lambda}(h) = \frac{h}{h + \lambda} \quad\text{(ridge)}
+$$
+
+For small $\eta h$, $(1-\eta h)^t \approx e^{-\eta h t}$, so $g_t(h)\approx 1 - e^{-\eta h t}$; and with $\lambda = 1/(\eta t)$ ridge becomes $r(h) = \dfrac{\eta h t}{1 + \eta h t}$. Calling $x = \eta h t$ the two factors are $1 - e^{-x}$ and $\dfrac{x}{1+x}$:
+
+- $x = 0.1$: $0.095$ against $0.091$;
+- $x = 1$: $0.632$ against $0.5$;
+- $x = 3$: $0.950$ against $0.75$;
+- $x = 10$: $0.99995$ against $0.909$.
+
+They have the same shape: almost $0$ for $x \ll 1$ (the flat directions stay off), almost $1$ for $x \gg 1$ (the steep directions are fitted), with the transition around $h \approx 1/(\eta t)$. The gradient descent filter rises faster than the ridge one, so they are not equal. We can say, **approximately**, that stopping at epoch $t$ behaves like a ridge with
+
+$$
+\lambda_{\mathrm{eff}} \approx \frac{1}{\eta\,t}
+$$
+
+The longer you train, the weaker the effective penalty gets: training time is the regularization hyperparameter. This is why the validation minimum arrives at an epoch that scales like $1/\eta$: in the lab, with double $\eta$ the best epoch goes from 116 to 58, that is it halves. The approximation is for models that are linear in the parameters, trained from $\boldsymbol{\theta}_0=\mathbf{0}$ by full-batch gradient descent; for neural networks it is an analogy, not a theorem.
+
+A case with round numbers: $\eta = 0.1$, $t = 50$, so $\lambda_{\mathrm{eff}} = 1/(0.1\cdot 50) = 0.2$. For a direction with $h = 2$ the gradient descent factor is $1 - 0.8^{50} \approx 0.99999$ and the ridge one is $2/2.2 = 0.909$: both almost full. For $h = 0.02$ they are $1 - 0.998^{50} = 0.0953$ and $0.02/0.22 = 0.0909$: both almost zero, and almost equal.
+
+### Step 4: the numbers of the lab
+
+In the *Medium* scenario ($N = 12$ points, degree 11 hence 12 parameters, $\eta = 0.3$) the eigenvalues of $\mathbf{H}$ are $2.37$, $1.04$, $0.31$, $0.076$, $0.015$, $0.0030$, $\dots$ down to $2.3\cdot 10^{-10}$: ten orders of magnitude, because the powers $x^j$ are strongly correlated with each other. At the best epoch $t^{*} = 116$ we have $\lambda_{\mathrm{eff}} = 1/(0.3\cdot 116) = 0.0287$, and only four eigenvalues exceed it (the first four). With the factor $g_{116}$ of step 3 the four steepest directions are learned by more than 90%, the fifth ($h = 0.015$) by about 40% and the other seven by less than 10%: the polynomial has learned the smoothest shapes and the rest is still off. The following epochs switch on the flattest directions and the validation loss rises, from $0.1075$ at epoch 116 to $0.2451$ at epoch 500, while the training loss keeps falling (from $0.1029$ to $0.0491$).
+
+How good is the analogy? A ridge with $\lambda = 0.0287$ has validation loss $0.1307$ (and training loss $0.1132$), against $0.1075$ ($0.1029$) at epoch 116. The best ridge over a grid of $\lambda$ values has $0.1294$ for $\lambda \approx 0.022$, which corresponds to $t \approx 149$ epochs. Same family and same order of magnitude of the time (149 against 116 epochs), but not the same number, as expected from two filters that do not coincide. With only 12 training points and 60 validation points there is nothing to conclude about which of the two is better.
+
+### Step 5: input noise is a penalty
+
+Now augmentation with noise: every example $(x, y)$ becomes $(x + \varepsilon, y)$ with $\varepsilon$ Gaussian with zero mean and variance $\sigma_x^2$. We start from the case where the computations are exact, a linear model $\hat{y} = w\,x$ with a single weight. For one example:
+
+$$
+\mathbb{E}_{\varepsilon}\Big[\big(w(x+\varepsilon) - y\big)^2\Big] = \mathbb{E}_{\varepsilon}\Big[\big((wx - y) + w\varepsilon\big)^2\Big] = (wx - y)^2 + \sigma_x^2\,w^2
+$$
+
+because the cross term $2(wx-y)\,w\,\mathbb{E}[\varepsilon]$ vanishes and $\mathbb{E}[(w\varepsilon)^2] = w^2\sigma_x^2$. With numbers: $w = 3$, $x = 1$, $y = 2$, $\sigma_x = 0.1$ give $1 + 9\cdot 0.01 = 1.09$ instead of $1$. Averaging over the $N$ examples, the loss with noise is the previous loss plus $\sigma_x^2 w^2$: **an L2 penalty**, equivalent to a ridge with $\lambda = 2\sigma_x^2$ in the $\tfrac{\lambda}{2}w^2$ convention of lesson 3.2 (for $p$ weights the penalty is $\sigma_x^2\|\mathbf{w}\|^2$).
+
+A complete example: $x = (1, 2)$, $y = (2, 3)$, $N = 2$. Without noise the least-squares minimum is $w = \sum x_i y_i/\sum x_i^2 = 8/5 = 1.6$. With $\sigma_x^2 = 0.25$ we minimize $\tfrac{1}{N}\sum_i (wx_i - y_i)^2 + \sigma_x^2 w^2$; differentiating and setting to zero gives $w = \sum x_i y_i/(\sum x_i^2 + N\sigma_x^2) = 8/(5 + 0.5) = 1.4545$. The noise has shrunk the weight from 1.6 to 1.4545, as a ridge would.
+
+<Callout type="deep-dive" title="Bishop (1995): the nonlinear case, with an approximation">
+
+For any function $\hat{y}(x)$ (like the polynomial of the lab), we expand to second order: $\hat{y}(x+\varepsilon) \approx \hat{y} + \varepsilon\,\hat{y}' + \tfrac{1}{2}\varepsilon^2\hat{y}''$, with derivatives computed at $x$. Squaring the difference with $y$ and taking the expected value (the odd moments of $\varepsilon$ vanish, $\mathbb{E}[\varepsilon^2] = \sigma_x^2$):
+
+$$
+\mathbb{E}_{\varepsilon}\Big[\big(\hat{y}(x+\varepsilon) - y\big)^2\Big] \approx (\hat{y} - y)^2 + \sigma_x^2\Big[\hat{y}'^{\,2} + (\hat{y} - y)\,\hat{y}''\Big] + O(\sigma_x^4)
+$$
+
+The second term in brackets, averaged over the data, becomes $(\hat{y} - \mathbb{E}[y\mid x])\,\hat{y}''$, because the part of $y$ that is noise has zero mean. If the model is close to the regression function $\mathbb{E}[y\mid x]$, that term is small compared to $\hat{y}'^{\,2}$, and what is left is
+
+$$
+\mathcal{L}_{\mathrm{noise}}(\boldsymbol{\theta}) \approx \mathcal{L}(\boldsymbol{\theta}) + \sigma_x^2\,\mathbb{E}_x\big[\hat{y}'(x)^2\big]
+$$
+
+a **smoothness penalty** (of Tikhonov type): it punishes the slope of the function, not the size of the weights. For a linear model $\hat{y}'' = 0$ and $\hat{y}' = w$, and one recovers $\sigma_x^2 w^2$ exactly. In the general case the equality is only approximate: it holds for small $\sigma_x$ and for a model not too far from $\mathbb{E}[y\mid x]$. This result is due to [Bishop (1995)](https://doi.org/10.1162/neco.1995.7.1.108). In the lab the $k$ copies are a finite sample (and the inputs are clipped to $[-1, 1]$) of that expected value: with small $k$ the effect depends on the particular draw.
+
+</Callout>
+
+In the lab, in the *Hard* scenario (8 points, 12 parameters), 10 noisy copies per point with $\sigma_x = 0.2$ bring the minimum validation loss from $0.1703$ to $0.1325$, a 22% improvement. The 80 added copies carry no new information about the labels: they tell the network that the function must vary little in a neighborhood of every point, which is exactly the penalty of step 5.
+
+## When things go wrong
+
+**Patience too small.** The validation curve is not always smooth: with few data it has bumps: usually directions of different curvature are learned at different times, and one of them can make the validation loss rise for a few epochs before another makes it fall again. In the *Hard* scenario, with $P = 3$ training stops at epoch 7 and restores epoch 4 (validation $0.2484$), on the bump, while the true minimum is at epoch 68 ($0.1703$). With $P = 25$ the bump is passed. There is no value that is right for every problem: if the curve is noisy you need a larger patience, at the cost of more epochs.
+
+**A small validation set.** The validation loss is an average over few examples, so it is noisy itself, and the minimum you pick suffers from it: it tends to be optimistic. With a few dozen validation examples the reported number should be taken with caution, and you always report the one on the test set.
+
+<Callout type="mistake">
+
+**Choosing $P$, $\Delta$ or the augmentation by looking at the test set.** If you try dozens of combinations and keep the one with the lowest test error, the test set has become a second validation set, and the final number is optimistic (lesson 3.1). The same holds for early stopping: the validation set is for deciding *when to stop*, the test set is only for measuring the result, once.
+
+</Callout>
+
+**The cost of augmentation.** With $k$ copies per example every epoch costs $k+1$ times more: augmentation buys generalization with computation. With *online* augmentation (a new transformation every epoch) the cost per epoch does not change, but more epochs are needed to see enough variants.
+
+**Transformations that change the label.** This is the most insidious mistake, because the training loss does not flag it: the network happily learns to call an upside-down 9 a "6". The validation set finds it out, but only if it has *not* been augmented. Before using a transformation ask yourself: after applying it, would an expert still give the same answer?
+
+**With changing learning rates.** If the learning rate falls by a schedule (lesson 2.6) or you use an adaptive optimizer such as Adam (lesson 2.5), the epochs are no longer all alike and the rule $\lambda_{\mathrm{eff}} \approx 1/(\eta t)$ holds only as an order of magnitude. The early-stopping rule works all the same, but the patience must be chosen by looking at the real shape of the curve.
+
+One last word of caution. In modern networks the validation curve can also fall, rise and fall again (lesson 3.1 showed *double descent* as a function of capacity; a similar effect can also appear over the training epochs, called *epoch-wise double descent*): in that case the patience of a simple early stopping can stop training in the first minimum.
+
+The [full lab](#lab) has three scenarios. **Easy** (*The gallery of copies*): one MNIST digit and twelve copies, to understand which transformations preserve the label. **Medium** (*When to stop*): the loss curves of a polynomial trained live, with patience, threshold $\Delta$ and learning rate. **Hard** (*Few data points*): a patience that is too small stops on a bump, and augmentation with input noise lowers the validation minimum and flattens the curve. The digits come from the MNIST test set (LeCun, Cortes and Burges).
+
+## Summary
+
+- **Augmentation** adds examples $(A(x), y)$: it is valid only if the transformation **preserves the label**, and choosing it means declaring the invariances of the problem (mirror yes for a cat, no for a 2; a half turn swaps 6 and 9).
+- You augment **only the training set**, after the split; with $k$ copies per example an epoch costs $k+1$ times more. Mixup and cutout are bolder variants, with mixup mixing the labels too.
+- **Early stopping** keeps the best validation loss $v^{*}$ at epoch $t^{*}$ and stops after $P$ epochs without an improvement of at least $\Delta$: $t_{\mathrm{stop}} = t^{*} + P$, and you **restore the weights of epoch $t^{*}$**, not those of the stop.
+- For a linear model trained from $\boldsymbol{\theta}_0 = \mathbf{0}$, every curvature direction $h$ is learned with the factor $1 - (1-\eta h)^t$: stopping at epoch $t$ behaves, approximately, like a ridge with $\lambda_{\mathrm{eff}} \approx 1/(\eta t)$. Training time is a regularization hyperparameter, and with double $\eta$ the best epoch roughly halves.
+- Gaussian input noise with standard deviation $\sigma_x$ is, for a linear model, equivalent to an L2 penalty $\sigma_x^2\|\mathbf{w}\|^2$; in the general case and for small $\sigma_x$ it is approximately a smoothness penalty $\sigma_x^2\,\mathbb{E}[\hat{y}'^{\,2}]$ (Bishop, 1995).
+- The validation set chooses the epoch, so its value is optimistic: the final error is measured on the **test set**, once, and hyperparameters are never chosen by looking at the test set.
+- Stopping too early, on a bump, is the typical mistake of a small patience; transformations that change the label are the typical mistake of augmentation.

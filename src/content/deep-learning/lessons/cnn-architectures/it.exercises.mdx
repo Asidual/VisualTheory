@@ -1,0 +1,325 @@
+import starter from './code/arch.starter.py?raw';
+import solution from './code/arch.solution.py?raw';
+import tests from './code/arch.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="VGG impila tre convoluzioni $3\times 3$ dove un'altra rete userebbe una sola convoluzione $7\times 7$, con $C$ canali in ingresso e in uscita. Perché?"
+  options={[
+    {
+      text: "Vedono la stessa porzione d'immagine ($7\\times 7$ pixel) con meno pesi ($27C^2$ contro $49C^2$) e con tre non linearità invece di una.",
+      correct: true,
+      explanation: "Giusto: senza stride ogni strato $3\\times 3$ aggiunge $2$ al campo recettivo, quindi $1+3\\cdot 2 = 7$. I pesi sono $3\\cdot 9C^2 = 27C^2$ contro $49C^2$, il $55\\%$ circa; in più le tre ReLU permettono funzioni più ricche."
+    },
+    {
+      text: "Vedono $9\\times 9$ pixel, la somma dei lati dei tre kernel, quindi vedono di più di una $7\\times 7$.",
+      explanation: "No: il campo recettivo non è la somma dei kernel. Le finestre vicine si sovrappongono e ogni strato aggiunge solo $k-1 = 2$ pixel: $r = 1 + 3\\cdot 2 = 7$."
+    },
+    {
+      text: "Hanno lo stesso numero di pesi ma sono più veloci da calcolare sulle GPU.",
+      explanation: "No: i pesi sono diversi ($27C^2$ contro $49C^2$). Quanto al tempo, tre strati in sequenza non sono necessariamente più veloci di uno solo: il vantaggio dichiarato è nei pesi e nella capacità, non nella velocità."
+    },
+    {
+      text: "Perché una convoluzione $7\\times 7$ non si può addestrare con la discesa del gradiente.",
+      explanation: "No: una convoluzione $7\\times 7$ è derivabile come qualsiasi altra e si addestra normalmente. AlexNet usava kernel $11\\times 11$."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Un blocco bottleneck di ResNet-50 ha la forma $256 \to 64 \to 64 \to 256$ (convoluzioni $1\times 1$, $3\times 3$, $1\times 1$) più una scorciatoia che somma l'ingresso. Quali affermazioni sono corrette? Seleziona tutte quelle giuste."
+  options={[
+    {
+      text: "La prima $1\\times 1$ riduce i canali da 256 a 64, così la $3\\times 3$ lavora su pochi canali e costa meno.",
+      correct: true,
+      explanation: "Giusto: il costo di una $3\\times 3$ cresce con il quadrato dei canali. Con 64 canali costa $9\\cdot 64^2 = 36864$ pesi invece di $9\\cdot 256^2 = 589824$."
+    },
+    {
+      text: "Il blocco ha $69632$ pesi (senza bias), contro $1179648$ di due convoluzioni $3\\times 3$ a 256 canali.",
+      correct: true,
+      explanation: "Giusto: $256\\cdot 64 + 9\\cdot 64^2 + 64\\cdot 256 = 16384 + 36864 + 16384 = 69632$, circa $16.9$ volte meno di $2\\cdot 9\\cdot 256^2$."
+    },
+    {
+      text: "L'ultima $1\\times 1$ deve riportare i canali a 256 perché la scorciatoia somma l'ingresso (256 canali) all'uscita del ramo.",
+      correct: true,
+      explanation: "Giusto: una somma elemento per elemento (lezione 3.5) richiede che i due termini abbiano la stessa forma. Se i canali cambiassero servirebbe una proiezione sulla scorciatoia."
+    },
+    {
+      text: "Le convoluzioni $1\\times 1$ non servono a niente, perché guardano un solo pixel.",
+      explanation: "No: guardano un solo pixel nello spazio, ma combinano tutti i canali in quel punto: sono uno strato denso applicato a ogni posizione. Cambiano il numero di canali, e questo è proprio il loro compito nel bottleneck."
+    },
+    {
+      text: "Il risparmio rispetto a due $3\\times 3$ diventa più piccolo quando i canali $C$ aumentano, con $C_b = C/4$.",
+      explanation: "No: con $C_b = C/4$ il rapporto è $18C^2 / (1.0625\\,C^2) \\approx 16.9$, lo stesso per ogni $C$: $C$ si semplifica perché entrambi i conti crescono con $C^2$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Una convoluzione depthwise separabile con $k=3$ costa $1/C_{\text{out}} + 1/9$ dei pesi di una convoluzione normale. Quanto può risparmiare al massimo, al crescere di $C_{\text{out}}$?"
+  options={[
+    {
+      text: "Meno di $9$ volte: il risparmio tende a $9$ ma non lo raggiunge, perché $1/C_{\\text{out}} + 1/9 > 1/9$.",
+      correct: true,
+      explanation: "Giusto: per $C_{\\text{out}}\\to\\infty$ il rapporto tende a $1/9$ senza arrivarci. Con $C_{\\text{out}} = 256$ vale $0.115$, circa $8.7$ volte meno."
+    },
+    {
+      text: "Esattamente $3$ volte, perché $k=3$.",
+      explanation: "No: il termine che conta è $1/k^2 = 1/9$, non $1/k$. Il risparmio massimo è $k^2 = 9$ volte, non $k$."
+    },
+    {
+      text: "$C_{\\text{out}}$ volte, perché il depthwise non mescola i canali.",
+      explanation: "No: il pointwise $1\\times 1$ mescola comunque tutti i canali e costa $C_{\\text{in}}C_{\\text{out}}$, che resta nel conto. Il rapporto è $1/C_{\\text{out}} + 1/9$, non $1/C_{\\text{out}}$."
+    },
+    {
+      text: "Nessun risparmio: depthwise più pointwise fanno le stesse moltiplicazioni di una convoluzione normale.",
+      explanation: "No: per $k=3$ e $C_{\\text{in}} = C_{\\text{out}} = 256$ sono $67840$ pesi contro $589824$, e le moltiplicazioni seguono lo stesso rapporto."
+    }
+  ]}
+/>
+
+<Quiz
+  question="AlexNet ha $61.1$ milioni di parametri e $0.71$ GFLOPs; ResNet-18 ha $11.7$ milioni di parametri e $1.81$ GFLOPs (torchvision). Quale affermazione è corretta?"
+  options={[
+    {
+      text: "AlexNet ha più parametri ma meno operazioni: la maggior parte dei suoi pesi sta negli strati densi, che si usano una volta sola per immagine.",
+      correct: true,
+      explanation: "Giusto: in una convoluzione ogni peso si riusa su tutte le posizioni, in uno strato denso una volta sola. I tre strati densi di AlexNet hanno circa $58.6$ milioni di pesi ma costano circa l'$8\\%$ delle operazioni."
+    },
+    {
+      text: "ResNet-18 è più piccola e più leggera di AlexNet sotto ogni aspetto.",
+      explanation: "No: ha meno parametri ($11.7$ contro $61.1$ milioni) ma più operazioni ($1.81$ contro $0.71$ GFLOPs). Dipende dal costo che ti interessa."
+    },
+    {
+      text: "I GFLOPs sono proporzionali ai parametri, quindi AlexNet dovrebbe costare più operazioni.",
+      explanation: "No: i parametri di una convoluzione non dipendono dalla dimensione della mappa, le operazioni sì. Il rapporto operazioni/parametri varia molto da uno strato all'altro."
+    },
+    {
+      text: "Il numero di GFLOPs dice quanto tempo impiega la rete su qualsiasi hardware.",
+      explanation: "No: il tempo dipende anche dagli accessi alla memoria e dal parallelismo; parametri, GFLOPs e latenza sono tre misure diverse."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Nella scalatura composta di EfficientNet ($\alpha=1.2$, $\beta=1.1$, $\gamma=1.15$) quali affermazioni sono corrette? Seleziona tutte quelle giuste."
+  options={[
+    {
+      text: "Raddoppiare la larghezza (canali) moltiplica per circa $4$ le operazioni di una convoluzione.",
+      correct: true,
+      explanation: "Giusto: i canali compaiono due volte nel conto, $C_{\\text{in}}$ e $C_{\\text{out}}$, quindi le operazioni crescono come il quadrato della larghezza."
+    },
+    {
+      text: "Con questi valori le operazioni crescono di circa $1.92$ volte per ogni aumento di $\\varphi$ di una unità.",
+      correct: true,
+      explanation: "Giusto: $\\alpha\\beta^2\\gamma^2 = 1.2\\cdot 1.21\\cdot 1.3225 = 1.9203$. Il vincolo dell'articolo è $\\approx 2$, non esattamente $2$."
+    },
+    {
+      text: "Il $\\beta$ di EfficientNet è un coefficiente di larghezza, diverso dal $\\beta$ di spostamento della BatchNorm.",
+      correct: true,
+      explanation: "Giusto: è solo una coincidenza di lettere. Qui $\\beta^{\\varphi}$ moltiplica i canali; nella lezione 3.4 $\\beta$ è un parametro addestrabile che sposta la normalizzazione."
+    },
+    {
+      text: "Per $\\varphi = 7$ le operazioni sono esattamente $128$ volte quelle di B0.",
+      explanation: "No: $1.9203^7 \\approx 96.3$, circa il $25\\%$ in meno di $2^7 = 128$. L'errore dell'approssimazione si accumula con la potenza."
+    },
+    {
+      text: "Raddoppiare la profondità quadruplica le operazioni.",
+      explanation: "No: le operazioni sono proporzionali alla profondità, non al suo quadrato. È la larghezza e la risoluzione che compaiono al quadrato."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In un grafico di accuratezza contro GFLOPs, quando un modello sta sulla frontiera di efficienza?"
+  options={[
+    {
+      text: "Quando nessun altro modello ha un costo minore o uguale e un'accuratezza maggiore o uguale.",
+      correct: true,
+      explanation: "Giusto: è la definizione. ResNet-50 non ci sta, perché EfficientNet-B0 ha più accuratezza ($77.7\\%$ contro $76.1\\%$) con meno GFLOPs ($0.39$ contro $4.09$)."
+    },
+    {
+      text: "Quando è il modello più accurato dell'insieme.",
+      explanation: "No: il più accurato è solo un punto della frontiera (quello più a destra). Anche MobileNetV3-Large, molto meno accurato, ci sta, perché costa meno di tutti."
+    },
+    {
+      text: "Quando è il modello più recente tra quelli confrontati.",
+      explanation: "No: l'anno non entra nella definizione. Un modello recente può essere battuto da uno più vecchio, e viceversa."
+    },
+    {
+      text: "Quando ha meno parametri di tutti gli altri.",
+      explanation: "No: quello è un solo punto, e per giunta sull'asse dei parametri. La frontiera è un insieme di modelli, uno per ogni compromesso tra costo e accuratezza."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Tre 3×3 contro una 7×7">
+
+Una rete ha $C = 64$ canali in ingresso e in uscita a ogni strato.
+
+**(a)** Calcola i pesi (senza bias) di una convoluzione $7\times 7$ e di una pila di tre convoluzioni $3\times 3$.
+
+**(b)** Rifai il conto contando i bias. Di quanto cambia il rapporto pila / $7\times 7$?
+
+**(c)** Calcola il campo recettivo della pila con la formula della lezione 4.2. Perché il confronto è alla pari?
+
+**(d)** Se la prima delle tre convoluzioni avesse stride $2$, quale sarebbe il campo recettivo? Con quale kernel singolo andrebbe confrontata la pila, e quanti pesi avrebbe?
+
+<Hint>
+
+Una convoluzione $k\times k$ senza bias ha $k^2C^2$ pesi. Per il campo recettivo usa $r_l = r_{l-1} + (k_l-1)\,j_{l-1}$ e $j_l = j_{l-1}s_l$, con $r_0 = j_0 = 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** La $7\times 7$ ha $49\cdot 64\cdot 64 = 49\cdot 4096 = 200704$ pesi. Ogni $3\times 3$ ha $9\cdot 4096 = 36864$ pesi, quindi la pila ne ha $3\cdot 36864 = 110592$.
+
+**(b)** Con i bias si aggiunge un bias per canale di uscita di ogni strato: $64$ per la $7\times 7$, $3\cdot 64 = 192$ per la pila. I totali sono $200704 + 64 = 200768$ e $110592 + 192 = 110784$. I rapporti:
+
+$$
+\frac{110592}{200704} \approx 0.5510, \qquad \frac{110784}{200768} \approx 0.5518
+$$
+
+cioè $0.551$ senza bias e $0.552$ con i bias: cambia nella terza cifra.
+
+**(c)** Senza stride $j_l = 1$ sempre, quindi ogni strato aggiunge $k-1 = 2$: $r_1 = 3$, $r_2 = 5$, $r_3 = 7$. È lo stesso campo della $7\times 7$ ($r = 7$), quindi le due reti vedono la stessa porzione d'immagine. Il rapporto dei pesi è $9L/(2L+1)^2 = 27/49 \approx 0.551$ per $L = 3$.
+
+**(d)** Con stride $2$ nel primo strato: $r_1 = 3$, $j_1 = 2$; $r_2 = 3 + 2\cdot 2 = 7$, $j_2 = 2$; $r_3 = 7 + 2\cdot 2 = 11$. Il campo è $11$, quindi il confronto alla pari è con una $11\times 11$, che ha $121\cdot 4096 = 495616$ pesi. I pesi della pila non cambiano ($110592$, lo stride non li tocca): il rapporto scende a $110592/495616 \approx 0.223$. Lo stride ha fatto crescere il campo senza aggiungere pesi, ma ha ridotto la risoluzione delle mappe.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il bottleneck di ResNet-50">
+
+Un blocco bottleneck ha la forma $256 \to 64 \to 64 \to 256$: convoluzione $1\times 1$ da 256 a 64 canali, $3\times 3$ da 64 a 64, $1\times 1$ da 64 a 256. Le convoluzioni di ResNet non hanno bias (c'è una BatchNorm dopo ciascuna).
+
+**(a)** Quanti pesi ha ciascuna delle tre convoluzioni, e quanti in tutto?
+
+**(b)** Quanti pesi hanno due convoluzioni $3\times 3$ a 256 canali? Di quante volte è maggiore il conto?
+
+**(c)** Quanti pesi ha il blocco base di ResNet-34 a 64 canali (due $3\times 3$)? Confrontalo con il bottleneck.
+
+**(d)** Se contassi i bias, quanto costerebbero il bottleneck e le due $3\times 3$ a 256 canali?
+
+<Hint>
+
+Una convoluzione da $C_{\text{in}}$ a $C_{\text{out}}$ canali con kernel $k\times k$ ha $k^2C_{\text{in}}C_{\text{out}}$ pesi. I bias sono uno per canale di uscita.
+
+</Hint>
+
+<Solution>
+
+**(a)** Le tre convoluzioni hanno
+
+$$
+1\cdot 1\cdot 256\cdot 64 = 16384, \qquad 3\cdot 3\cdot 64\cdot 64 = 36864, \qquad 1\cdot 1\cdot 64\cdot 256 = 16384
+$$
+
+pesi, in tutto $16384 + 36864 + 16384 = 69632$.
+
+**(b)** Due $3\times 3$ a 256 canali hanno $2\cdot 9\cdot 256\cdot 256 = 2\cdot 589824 = 1179648$ pesi. Il rapporto è $1179648/69632 \approx 16.94$: il bottleneck costa circa $17$ volte meno. Si può vedere senza numeri: con $C_b = C/4$ il bottleneck costa $2CC_b + 9C_b^2 = 1.0625\,C^2$ e le due $3\times 3$ costano $18\,C^2$.
+
+**(c)** Il blocco base a 64 canali ha $2\cdot 9\cdot 64\cdot 64 = 73728$ pesi: un po' più del bottleneck ($69632$), e lavora con 64 canali invece di 256 ai suoi estremi. Il bottleneck costa quanto un blocco base stretto ma ha uno spazio di rappresentazione quattro volte più largo all'ingresso e all'uscita.
+
+**(d)** Con i bias si aggiungono $64 + 64 + 256 = 384$ al bottleneck, che passa a $70016$; le due $3\times 3$ aggiungono $2\cdot 256 = 512$ e passano a $1180160$. Il rapporto resta $\approx 16.86$: i bias contano poco.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Convoluzione separabile in profondità">
+
+Considera una convoluzione $k\times k$ con $k = 3$ e $C_{\text{out}} = 256$ canali in uscita, senza bias.
+
+**(a)** Scrivi il rapporto tra i pesi della versione separabile (depthwise più pointwise) e quelli della convoluzione normale. Dipende da $C_{\text{in}}$?
+
+**(b)** Con $C_{\text{in}} = 128$ calcola i pesi delle due versioni e controlla il rapporto di (a).
+
+**(c)** Che cosa succede al risparmio quando $C_{\text{out}}$ cresce? E per $k = 5$ con $C_{\text{out}} = 256$?
+
+<Hint>
+
+La parte depthwise ha un filtro $k\times k$ per canale di ingresso; la parte pointwise è una convoluzione $1\times 1$ da $C_{\text{in}}$ a $C_{\text{out}}$ canali.
+
+</Hint>
+
+<Solution>
+
+**(a)** La versione separabile ha $k^2C_{\text{in}} + C_{\text{in}}C_{\text{out}}$ pesi, quella normale $k^2C_{\text{in}}C_{\text{out}}$. Dividendo, $C_{\text{in}}$ si semplifica:
+
+$$
+\frac{k^2C_{\text{in}} + C_{\text{in}}C_{\text{out}}}{k^2C_{\text{in}}C_{\text{out}}} = \frac{1}{C_{\text{out}}} + \frac{1}{k^2} = \frac{1}{256} + \frac{1}{9} \approx 0.00391 + 0.11111 = 0.11502
+$$
+
+Non dipende da $C_{\text{in}}$: la separabile costa circa l'$11.5\%$, cioè $1/0.11502 \approx 8.69$ volte meno.
+
+**(b)** La normale ha $9\cdot 128\cdot 256 = 294912$ pesi. La separabile ha $9\cdot 128 + 128\cdot 256 = 1152 + 32768 = 33920$ pesi. Il rapporto è $33920/294912 \approx 0.11502$, come in (a).
+
+**(c)** Al crescere di $C_{\text{out}}$ il termine $1/C_{\text{out}}$ si annulla e il rapporto tende a $1/k^2$: il risparmio tende a $k^2 = 9$ volte per $k = 3$, senza raggiungerlo. Per $k = 5$ e $C_{\text{out}} = 256$ il rapporto è $1/256 + 1/25 = 0.04391$, cioè circa $22.8$ volte meno (il massimo sarebbe $25$).
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="La scalatura composta a mano">
+
+Con $\alpha = 1.2$, $\beta = 1.1$, $\gamma = 1.15$ (profondità, larghezza, risoluzione) e una risoluzione di partenza di $224$ pixel:
+
+**(a)** Calcola $\alpha\beta^2\gamma^2$. È uguale a $2$?
+
+**(b)** Per $\varphi = 3$ calcola i tre moltiplicatori, la risoluzione in pixel e il moltiplicatore delle operazioni, e confrontalo con $2^3$.
+
+**(c)** EfficientNet-B7 di torchvision ha $37.75$ GFLOPs e B0 ne ha $0.39$. A quale $\varphi$ corrisponde il rapporto?
+
+<Hint>
+
+Le operazioni sono proporzionali a $f_{\text{prof}}\,f_{\text{larg}}^2\,f_{\text{ris}}^2$ con $f_{\text{prof}} = \alpha^{\varphi}$, $f_{\text{larg}} = \beta^{\varphi}$, $f_{\text{ris}} = \gamma^{\varphi}$. Per (c) risolvi $(\alpha\beta^2\gamma^2)^{\varphi} = $ rapporto con i logaritmi.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\beta^2 = 1.21$ e $\gamma^2 = 1.3225$, quindi $\alpha\beta^2\gamma^2 = 1.2\cdot 1.21\cdot 1.3225 = 1.452\cdot 1.3225 = 1.9203$. Non è $2$: il vincolo dell'articolo è approssimato.
+
+**(b)** Per $\varphi = 3$: $f_{\text{prof}} = 1.2^3 = 1.728$, $f_{\text{larg}} = 1.1^3 = 1.331$, $f_{\text{ris}} = 1.15^3 = 1.5209$. La risoluzione è $224\cdot 1.5209 \approx 341$ pixel. Le operazioni crescono di $1.728\cdot 1.331^2\cdot 1.5209^2 = 1.728\cdot 1.7716\cdot 2.3131 \approx 7.08$, che coincide con $1.9203^3 = 7.08$. Il valore nominale è $2^3 = 8$: il valore reale è circa l'$11.5\%$ più basso.
+
+**(c)** Il rapporto è $37.75/0.39 \approx 96.8$. Da $1.9203^{\varphi} = 96.8$ si ricava
+
+$$
+\varphi = \frac{\ln 96.8}{\ln 1.9203} = \frac{4.572}{0.6525} \approx 7.0
+$$
+
+B7 ha circa il costo di $\varphi = 7$ rispetto a B0.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Conta i pesi e il campo recettivo" starter={starter} solution={solution} tests={tests}>
+
+Scrivi tre funzioni di Python semplice, senza librerie.
+
+- `conv_params(k, c_in, c_out, bias=True)`: i parametri di una convoluzione $k\times k$ da `c_in` a `c_out` canali, cioè $k^2\,C_{\text{in}}C_{\text{out}}$ pesi più un bias per canale di uscita se `bias` è vero.
+- `stack_receptive_field(kernel_sizes, strides)`: il campo recettivo (pixel per asse) di una pila di strati, con $r_l = r_{l-1} + (k_l-1)\,j_{l-1}$ e $j_l = j_{l-1}s_l$, partendo da $r_0 = j_0 = 1$. Gli stride contano: lo stride di uno strato fa crescere il campo degli strati *successivi*.
+- `separable_params(k, c_in, c_out)`: i parametri di una convoluzione depthwise separabile, senza bias: la parte depthwise ($k^2C_{\text{in}}$) più la parte pointwise ($C_{\text{in}}C_{\text{out}}$).
+
+Premi *Esegui* per vedere tre confronti di prova, e *Verifica* per i test. I test controllano gli errori tipici: dimenticare i bias, usare $k$ al posto di $k^2$, ignorare gli stride nel campo recettivo.
+
+Poi sperimenta: calcola il campo recettivo di VGG-16 (13 convoluzioni $3\times 3$ con stride $1$ e 5 pooling $2\times 2$ con stride $2$) e confrontalo con $212$, e prova a cambiare $C_{\text{out}}$ in `separable_params` per vedere il rapporto avvicinarsi a $1/k^2$.
+
+</CodeExercise>
+
+</ExerciseGroup>

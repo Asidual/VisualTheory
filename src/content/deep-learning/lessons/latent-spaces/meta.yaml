@@ -1,0 +1,44 @@
+slug: latent-spaces
+level: advanced
+readingMinutes: 40
+oneLiner:
+  it: "Per guardare uno spazio a centinaia di dimensioni lo si schiaccia su una mappa: la PCA tiene la varianza, t-SNE tiene i vicini, e nessuna mappa si legge alla lettera."
+  en: "To look at a space with hundreds of dimensions we squash it onto a map: PCA keeps the variance, t-SNE keeps the neighbors, and no map should be read literally."
+prerequisites: [word-embeddings, vectors-matrices, probability-information]
+knowledge:
+  it:
+    - "Vettori, lunghezza di un vettore e prodotto scalare; moltiplicare una matrice per un vettore"
+    - "Media, varianza e deviazione standard di un insieme di numeri"
+    - "Entropia e divergenza KL (lezione 0.5), e l'idea di spazio di embedding (lezione 6.1); gli autoencoder e i VAE della lezione 8.1, che viene dopo, sono citati solo come esempi e non servono per seguire questa lezione"
+  en:
+    - "Vectors, the length of a vector and the dot product; multiplying a matrix by a vector"
+    - "Mean, variance and standard deviation of a set of numbers"
+    - "Entropy and KL divergence (lesson 0.5), and the idea of an embedding space (lesson 6.1); the autoencoders and VAEs of lesson 8.1, which comes later, are cited only as examples and are not needed to follow this lesson"
+lab: latent-spaces
+videos:
+  - youtubeId: "FgakZw6K1QQ"
+    title: "StatQuest: Principal Component Analysis (PCA), Step-by-Step"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "La PCA passo per passo su un piccolo esempio: centrare i dati, trovare la retta di massima varianza, la seconda componente perpendicolare e la quota di varianza spiegata. Utile per ricontrollare l'esempio svolto e gli esercizi."
+      en: "PCA step by step on a small example: centering the data, finding the line of maximum variance, the perpendicular second component and the explained variance. Handy to check the worked example and the exercises."
+  - youtubeId: "NEaUSP4YerM"
+    title: "StatQuest: t-SNE, Clearly Explained"
+    channel: "StatQuest with Josh Starmer"
+    lang: en
+    start: 0
+    why:
+      it: "Spiega t-SNE senza formule: i punteggi di somiglianza gaussiani normalizzati, il ruolo della perplessità, la distribuzione t nella mappa e come i punti si spostano passo dopo passo. È il lato intuitivo della sezione sul t-SNE."
+      en: "Explains t-SNE without heavy formulas: the normalized Gaussian similarity scores, the role of perplexity, the t distribution in the map and how the points move step by step. It is the intuitive side of the t-SNE section."
+readings:
+  - title: "Wattenberg, Viégas, Johnson - How to Use t-SNE Effectively (Distill, 2016)"
+    url: "https://distill.pub/2016/misread-tsne/"
+    kind: interactive
+  - title: "van der Maaten, Hinton - Visualizing Data using t-SNE (JMLR, 2008)"
+    url: "https://www.jmlr.org/papers/v9/vandermaaten08a.html"
+    kind: article
+  - title: "McInnes, Healy, Melville - UMAP: Uniform Manifold Approximation and Projection (2018)"
+    url: "https://arxiv.org/abs/1802.03426"
+    kind: article

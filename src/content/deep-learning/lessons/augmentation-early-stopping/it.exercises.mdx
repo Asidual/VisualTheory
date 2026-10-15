@@ -1,0 +1,287 @@
+import starter from './code/es.starter.py?raw';
+import solution from './code/es.solution.py?raw';
+import tests from './code/es.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  multiple
+  question="Addestri un classificatore di cifre scritte a mano (0-9). Quali di queste trasformazioni sono augmentation valide per tutte le cifre? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Rotazione casuale tra -10° e 10°.",
+      correct: true,
+      explanation: "Corretto: una cifra inclinata di pochi gradi è ancora la stessa cifra, come una calligrafia un po' storta. È l'augmentation più usata sulle cifre."
+    },
+    {
+      text: "Spostamento di 2 pixel in una direzione casuale.",
+      correct: true,
+      explanation: "Corretto: la cifra resta la stessa e la rete impara che la posizione esatta non conta. Basta che l'inchiostro non esca dall'immagine."
+    },
+    {
+      text: "Specchio sinistra-destra.",
+      explanation: "No: solo 0, 1 e 8 restano se stessi. Un 2, un 3, un 4, un 5, un 6, un 7 o un 9 riflessi non sono più cifre, quindi la copia non ha più una risposta giusta."
+    },
+    {
+      text: "Rotazione di 180°.",
+      explanation: "No: un 6 ruotato di 180° è un 9 e viceversa, quindi l'etichetta diventerebbe sbagliata; per 2, 3, 4, 5 e 7 il risultato non è nemmeno una cifra."
+    }
+  ]}
+/>
+
+<Quiz
+  question="La loss di addestramento scende per tutte le 100 epoche. La loss di validazione ha il suo minimo all'epoca 40 e poi risale. Con pazienza $P = 10$ e $\Delta = 0$, quando si ferma l'early stopping e quali pesi restituisce?"
+  options={[
+    {
+      text: "Si ferma all'epoca 50 e restituisce i pesi dell'epoca 40.",
+      correct: true,
+      explanation: "Giusto: dall'epoca 41 la validazione non batte il minimo dell'epoca 40, quindi il contatore arriva a $P = 10$ all'epoca $40 + 10 = 50$. Si ripristinano i pesi del minimo, $t^{*} = 40$."
+    },
+    {
+      text: "Si ferma all'epoca 50 e restituisce i pesi dell'epoca 50.",
+      explanation: "No: i pesi dell'epoca 50 sono peggiori di quelli dell'epoca 40 (la validazione è risalita). Senza il ripristino si terrebbe il modello già sovra-adattato."
+    },
+    {
+      text: "Si ferma all'epoca 40 e restituisce i pesi dell'epoca 40.",
+      explanation: "No: all'epoca 40 non si può ancora sapere che è il minimo. Lo si capisce solo dopo $P$ epoche senza miglioramento, quindi lo stop è all'epoca $t^{*} + P = 50$."
+    },
+    {
+      text: "Non si ferma, perché la loss di addestramento continua a scendere.",
+      explanation: "No: l'early stopping guarda solo la validazione. La loss di addestramento scende comunque, ed è proprio questo il segnale dell'overfitting quando la validazione risale."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Un modello lineare nei parametri si addestra con la discesa del gradiente da $\boldsymbol{\theta}_0 = \mathbf{0}$ con learning rate $\eta$. Che legame c'è tra fermarsi all'epoca $t$ e la regolarizzazione L2 della lezione 3.2?"
+  options={[
+    {
+      text: "Fermarsi all'epoca $t$ si comporta, in modo approssimato, come una ridge con $\\lambda \\approx 1/(\\eta t)$: più si addestra, più la penalità effettiva è debole.",
+      correct: true,
+      explanation: "Giusto: ogni direzione di curvatura $h$ viene appresa con il fattore $1 - (1-\\eta h)^t$, simile a $h/(h+\\lambda)$ della ridge quando $\\lambda = 1/(\\eta t)$. Le direzioni piatte, che sono le ultime a essere imparate, restano spente: è l'effetto della penalità."
+    },
+    {
+      text: "Fermarsi all'epoca $t$ equivale esattamente a una ridge con $\\lambda = \\eta t$.",
+      explanation: "No, due errori: la corrispondenza è solo approssimata (i due filtri non coincidono, per esempio $0.632$ contro $0.5$ in $x = 1$), e la penalità efficace diminuisce con $t$, quindi è $1/(\\eta t)$ e non $\\eta t$."
+    },
+    {
+      text: "Fermarsi presto equivale a una penalità L1, perché azzera i pesi più piccoli.",
+      explanation: "No: l'arresto anticipato riduce le componenti lungo le direzioni piatte in modo continuo, come L2, e non porta i pesi esattamente a zero come L1 (lezione 3.2)."
+    },
+    {
+      text: "Non c'è nessun legame: l'early stopping non cambia la soluzione, sceglie solo quando smettere.",
+      explanation: "No: la soluzione restituita è diversa da quella dei minimi quadrati completi, ed è più regolare. Smettere presto *è* una scelta di quanta soluzione tenere."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Hai 10 000 immagini e vuoi usare l'augmentation con $k = 3$ copie per immagine, tenendo da parte il 20% dei dati per la validazione. Qual è l'ordine corretto?"
+  options={[
+    {
+      text: "Dividere in addestramento e validazione, poi aumentare solo l'insieme di addestramento.",
+      correct: true,
+      explanation: "Giusto: la validazione deve restare fatta di dati veri e mai visti. Si aumenta dopo la divisione, e solo dove serve, cioè nell'addestramento."
+    },
+    {
+      text: "Aumentare tutte le immagini, poi dividere a caso in addestramento e validazione.",
+      explanation: "No: le copie di una stessa immagine finiscono sia nell'addestramento sia nella validazione. La rete ha già visto una versione quasi identica di ogni immagine di validazione, e la loss di validazione diventa ottimistica (data leakage)."
+    },
+    {
+      text: "Aumentare anche la validazione, per averne una stima più stabile.",
+      explanation: "No: la validazione stima l'errore su dati *nuovi*, non trasformati. Con le copie la stima si calcolerebbe su esempi inventati, e le copie sarebbero molto correlate tra loro."
+    },
+    {
+      text: "Aumentare solo la validazione, perché è lì che servono dati in più.",
+      explanation: "No: l'augmentation serve ad addestrare. Aumentare solo la validazione renderebbe la misura più difficile senza migliorare il modello."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Per quale di questi problemi un capovolgimento verticale (sopra-sotto) è un'augmentation valida?"
+  options={[
+    {
+      text: "Classificare i tipi di coltura in foto scattate da un satellite.",
+      correct: true,
+      explanation: "Giusto: da sopra non esiste un «sopra» o un «sotto», quindi qualsiasi rotazione e qualsiasi riflessione lasciano la risposta giusta invariata."
+    },
+    {
+      text: "Riconoscere cifre scritte a mano.",
+      explanation: "No: un 6 capovolto verticalmente non è un 6, e per molte cifre il risultato non è nemmeno una cifra."
+    },
+    {
+      text: "Classificare foto di gatti scattate da terra.",
+      explanation: "No: l'etichetta «gatto» resterebbe giusta, ma le immagini capovolte non assomigliano ai dati veri, quindi la rete sprecherebbe capacità su una situazione che non incontrerà."
+    },
+    {
+      text: "Riconoscere la scritta di un cartello stradale.",
+      explanation: "No: le lettere capovolte non sono le stesse lettere (una «p» capovolta è una «b», una «n» una «u»), quindi la risposta giusta cambia."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Pazienza e soglia">
+
+Le loss di validazione delle epoche da 1 a 7 sono $0.50$, $0.40$, $0.395$, $0.392$, $0.45$, $0.46$, $0.47$.
+
+**(a)** Con $P = 3$ e $\Delta = 0$, in quale epoca si ferma l'addestramento e di quale epoca si ripristinano i pesi?
+
+**(b)** Con $P = 3$ e $\Delta = 0.01$?
+
+**(c)** Con $P = 4$ e $\Delta = 0$ la pazienza si esaurisce entro l'epoca 7?
+
+<Hint>
+
+Per ogni epoca confronta la loss con la migliore trovata finora meno $\Delta$, non con l'epoca precedente: se è più piccola è un miglioramento e il contatore torna a 0, altrimenti il contatore sale di 1.
+
+</Hint>
+
+<Solution>
+
+**(a)** Con $\Delta = 0$ le epoche 1, 2, 3, 4 sono miglioramenti ($0.50 > 0.40 > 0.395 > 0.392$), quindi $t^{*} = 4$ e $v^{*} = 0.392$. L'epoca 5 ($0.45$), la 6 ($0.46$) e la 7 ($0.47$) non battono $0.392$: il contatore va a 1, 2, 3. A $w = 3 = P$ ci si ferma: $t_{\mathrm{stop}} = 7 = 4 + 3$, e si ripristinano i pesi dell'epoca 4.
+
+**(b)** Con $\Delta = 0.01$ un'epoca è un miglioramento solo se batte la migliore di *più* di $0.01$. L'epoca 1 lo è sempre ($v^{*} = 0.50$). L'epoca 2: $0.40 < 0.50 - 0.01 = 0.49$, sì: $t^{*} = 2$, $v^{*} = 0.40$. L'epoca 3: $0.395$ contro $0.40 - 0.01 = 0.39$: no, $w = 1$. L'epoca 4: $0.392$ contro $0.39$: no, $w = 2$. L'epoca 5 ($0.45$): $w = 3 = P$. Si ferma a $t_{\mathrm{stop}} = 5 = 2 + 3$ e ripristina i pesi dell'epoca 2. I piccoli miglioramenti delle epoche 3 e 4 (0.005 e 0.003) sono stati ignorati.
+
+**(c)** Con $P = 4$ e $\Delta = 0$ il contatore arriva a 3 all'epoca 7 (epoche 5, 6, 7 senza miglioramento) ma non a 4: la pazienza non si esaurisce entro l'epoca 7. Se l'addestramento termina lì, si restituiscono comunque i pesi dell'epoca 4. Per fermarsi servirebbe un'epoca 8 senza miglioramento.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Quanto costano le copie">
+
+Hai $N = 2000$ immagini e un batch di 100.
+
+**(a)** Fabbrichi in anticipo $k = 4$ copie per immagine e le aggiungi all'insieme di addestramento (gli originali restano). Quanti esempi legge un'epoca, e quanti aggiornamenti fa?
+
+**(b)** Quanti aggiornamenti fa un'epoca senza augmentation?
+
+**(c)** Con l'augmentation *online* (a ogni epoca ogni immagine riceve una trasformazione nuova, e non si tiene nessuna copia) quanti esempi legge un'epoca? Quante versioni diverse della stessa immagine vede la rete in 30 epoche, e quante con le 4 copie fisse del punto (a)?
+
+<Hint>
+
+Un'epoca legge tutto l'insieme di addestramento una volta, e fa tanti aggiornamenti quanti sono i batch (lezione 2.4).
+
+</Hint>
+
+<Solution>
+
+**(a)** L'insieme di addestramento ha $N(k+1) = 2000\cdot 5 = 10\,000$ esempi. Un'epoca li legge tutti: $10\,000$ esempi, in $10\,000/100 = 100$ aggiornamenti.
+
+**(b)** Senza augmentation: $2000/100 = 20$ aggiornamenti. L'augmentation con copie fisse costa $k+1 = 5$ volte di più per ogni epoca, ed è il prezzo della generalizzazione in più.
+
+**(c)** Online, un'epoca legge ancora $2000$ esempi (un'immagine, con la sua trasformazione) in 20 aggiornamenti: il costo per epoca non cambia. In 30 epoche la rete vede, per ogni immagine, $30$ versioni (quasi certamente distinte); con le copie fisse ne vede solo $k + 1 = 5$, sempre le stesse, ripetute a ogni epoca. Il prezzo dell'online è che servono più epoche per vederle tutte.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Che trasformazioni?">
+
+Per ciascuna trasformazione dì se è un'augmentation valida (cioè conserva l'etichetta) per **(a)** cifre scritte a mano, **(b)** foto di gatti, **(c)** analisi del sentimento di una frase (positiva o negativa): specchio sinistra-destra; rotazione di $\pm 10°$; rotazione di $180°$; ritaglio del 90% centrale; variazione di luminosità del $\pm 20\%$; rimescolare le parole di una frase; sostituire una parola con un sinonimo.
+
+<Hint>
+
+Per ogni coppia (trasformazione, problema) chiediti: dopo averla applicata, una persona esperta darebbe ancora la stessa risposta? Se sì, è valida.
+
+</Hint>
+
+<Solution>
+
+**(a) Cifre.** Valide: rotazione di $\pm 10°$, ritaglio del 90% centrale (purché l'inchiostro resti), variazione di luminosità. Specchio: valido solo per 0, 1 e 8; per le altre cifre no. Rotazione di $180°$: no, perché scambia 6 e 9 e rende non-cifre le altre (salvo 0, 1, 8). Rimescolare parole e sinonimi non si applicano.
+
+**(b) Gatti.** Valide: specchio, rotazione di $\pm 10°$, ritaglio, luminosità. La rotazione di $180°$ lascia l'etichetta «gatto» ma produce immagini poco realistiche: di solito non si usa. Le operazioni sulle parole non si applicano.
+
+**(c) Sentimento.** Valida: sostituire una parola con un sinonimo (se non cambia il senso, per esempio «bello» con «splendido»). Non valida: rimescolare le parole, perché cambia o distrugge il senso («non è bello» diventa «bello è non»); le operazioni sulle immagini non si applicano.
+
+Lo stesso gesto (lo specchio) è valido per i gatti, solo per alcune cifre e privo di senso per il testo: **la validità dipende dal problema, non dalla trasformazione**.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il rumore sugli ingressi come ridge">
+
+Un modello lineare $\hat{y} = w\,x$ viene addestrato su $x = (1, 2, 3)$, $y = (1, 2, 2)$, con la loss $\tfrac{1}{N}\sum_i(wx_i - y_i)^2$.
+
+**(a)** Calcola il peso ai minimi quadrati.
+
+**(b)** Si aggiunge rumore gaussiano agli ingressi, con varianza $\sigma_x^2 = 0.5$. Quanto vale la loss attesa per un esempio, in funzione di $w$? Calcola il nuovo peso ottimo.
+
+**(c)** Verifica che coincide con la ridge $\mathcal{J}(w) = \mathcal{L}(w) + \tfrac{\lambda}{2}w^2$ con $\lambda = 2\sigma_x^2$.
+
+<Hint>
+
+La loss attesa con rumore è $(wx - y)^2 + \sigma_x^2 w^2$. Per la ridge in una dimensione usa il gradiente $h\,w - b + \lambda w$, con $h = \tfrac{2}{N}\sum x_i^2$ e $b = \tfrac{2}{N}\sum x_i y_i$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\sum x_i y_i = 1 + 4 + 6 = 11$ e $\sum x_i^2 = 1 + 4 + 9 = 14$, quindi $w = 11/14 = 0.7857$.
+
+**(b)** Per un esempio $\mathbb{E}_{\varepsilon}\big[(w(x+\varepsilon) - y)^2\big] = (wx - y)^2 + \sigma_x^2 w^2$. Mediando sui tre esempi, $\tfrac{1}{3}\sum_i (wx_i - y_i)^2 + \sigma_x^2 w^2$. Derivando e ponendo a zero: $\tfrac{2}{3}\sum_i x_i(wx_i - y_i) + 2\sigma_x^2 w = 0$, cioè $w\big(\sum x_i^2 + N\sigma_x^2\big) = \sum x_i y_i$:
+
+$$
+w = \frac{11}{14 + 3\cdot 0.5} = \frac{11}{15.5} = 0.7097
+$$
+
+Il rumore ha ridotto il peso del $10\%$ circa: $0.7097/0.7857 = 14/15.5 = 0.903$.
+
+**(c)** Con $h = \tfrac{2}{3}\cdot 14 = 9.333$, $b = \tfrac{2}{3}\cdot 11 = 7.333$ e $\lambda = 2\sigma_x^2 = 1$, la ridge dà $w = b/(h + \lambda) = 7.333/10.333 = 22/31 = 0.7097$: lo stesso numero. Per un modello lineare il rumore gaussiano sugli ingressi *è* una ridge.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Fermarsi presto è una penalità">
+
+Per un modello lineare addestrato da $\boldsymbol{\theta}_0 = \mathbf{0}$, una direzione di curvatura $h$ è appresa con il fattore $g_t(h) = 1 - (1 - \eta h)^t$, mentre la ridge ha $r_{\lambda}(h) = h/(h+\lambda)$. Con $\eta = 0.2$ e $t = 25$:
+
+**(a)** Calcola la penalità equivalente $\lambda_{\mathrm{eff}} = 1/(\eta t)$.
+
+**(b)** Per $h = 1$ e per $h = 0.04$ calcola i due fattori. Quale direzione è quasi tutta appresa e quale è ancora quasi spenta?
+
+**(c)** Quante epoche servono perché la direzione $h = 0.04$ sia appresa per almeno il $90\%$?
+
+<Hint>
+
+Per (c) imponi $(1 - \eta h)^t \le 0.1$ e passa ai logaritmi: ricorda che $\ln(1 - \eta h) < 0$, quindi la disuguaglianza si inverte.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\lambda_{\mathrm{eff}} = 1/(0.2\cdot 25) = 0.2$.
+
+**(b)** Per $h = 1$: $g_{25}(1) = 1 - 0.8^{25} = 1 - 0.0038 = 0.9962$ e $r_{0.2}(1) = 1/1.2 = 0.8333$. La direzione ripida è quasi tutta appresa da entrambi. Per $h = 0.04$: $g_{25}(0.04) = 1 - 0.992^{25} = 0.1819$ e $r_{0.2}(0.04) = 0.04/0.24 = 0.1667$. La direzione piatta è ancora appresa solo per il $17$-$18\%$: è quasi spenta, e i due filtri danno numeri vicini.
+
+**(c)** Serve $0.992^t \le 0.1$, cioè $t \ge \ln 0.1/\ln 0.992 = (-2.3026)/(-0.008032) = 286.7$. Il primo intero è $t = 287$: per $t = 286$ il fattore è $0.8995$ (appena sotto il $90\%$), per $t = 287$ è $0.9003$. La direzione ripida ($h = 1$) arriva al $90\%$ in $11$ epoche ($0.8^{11} = 0.086$), quella piatta ne richiede più di venti volte tante: è così che l'addestramento «arriva» alle oscillazioni fini per ultime.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa il conteggio dell'early stopping" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `early_stopping(val_losses, patience, min_delta=0.0)`. Riceve la lista delle loss di validazione, una per epoca (`val_losses[0]` è l'epoca 1), la pazienza e la soglia minima di miglioramento. Deve restituire la coppia `(best_epoch, stop_epoch)`, con le epoche numerate da 1:
+
+- `best_epoch` è l'epoca i cui pesi si ripristinano, cioè l'**ultimo miglioramento**;
+- `stop_epoch` è l'epoca in cui l'addestramento si ferma, cioè la prima in cui il contatore delle epoche senza miglioramento raggiunge la pazienza; se non la raggiunge mai, è l'ultima epoca.
+
+Una loss è un miglioramento solo se è minore della migliore trovata finora **meno** `min_delta`; il confronto è con la *migliore*, non con l'epoca precedente, e un miglioramento azzera il contatore. Lo scheletro del ciclo c'è già: devi scrivere il corpo del ciclo, cioè il test di miglioramento e i due casi (miglioramento, nessun miglioramento). Premi *Esegui* per provare la lista dell'esempio svolto nella lezione e *Verifica* per i test.
+
+I test respingono gli errori tipici: la pazienza sbagliata di uno, restituire l'ultima epoca invece della migliore, ignorare `min_delta`, confrontare con l'epoca precedente e non con la migliore, non azzerare il contatore. Poi sperimenta: con `patience=4` la lista dell'esempio svolto si ferma all'epoca 8? E con `min_delta=0.06` (prevedi il risultato prima di eseguire)?
+
+</CodeExercise>
+
+</ExerciseGroup>

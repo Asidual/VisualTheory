@@ -1,0 +1,294 @@
+import starter from './code/attn.starter.py?raw';
+import solution from './code/attn.solution.py?raw';
+import tests from './code/attn.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="An encoder–decoder model without attention translates sentences of 5 and of 50 words. What structural limit does it have?"
+  options={[
+    {
+      text: "The decoder cannot be trained with teacher forcing.",
+      explanation: "No: teacher forcing works very well, and it is exactly how these models are trained. The problem is not the training of the decoder but what reaches it from the encoder."
+    },
+    {
+      text: "Everything the decoder knows about the source sentence goes through a fixed-size vector of $d$ numbers, whatever the length $T$.",
+      correct: true,
+      explanation: "Right: this is the bottleneck. The vector $\\mathbf{c} = \\mathbf{h}_T$ has $d$ components for a 5-word sentence as for a 50-word one, so the capacity per word falls as $T$ grows (and the gradient has to cross the whole recurrence)."
+    },
+    {
+      text: "The encoder must have the same number of layers as the decoder.",
+      explanation: "No: the two can have different depths. All that connects them is the vector (or, with attention, the states) that the encoder passes to the decoder."
+    },
+    {
+      text: "The final softmax is too slow for long sentences.",
+      explanation: "No: the softmax over the vocabulary is the same for every length and is computed once per word written. It has nothing to do with the length of the source sentence."
+    }
+  ]}
+/>
+
+<Quiz
+  question="In attention the weights are $\alpha_{ij}$, with $i$ the target word and $j$ the source word. Over which index do you sum to normalize them?"
+  options={[
+    {
+      text: "Over $j$, for each fixed $i$: every row of the matrix $\\mathbf{A}$ sums to 1.",
+      correct: true,
+      explanation: "Right: for every word to write the decoder spreads one unit of attention over the source words, and the context $\\mathbf{c}_i = \\sum_j\\alpha_{ij}\\mathbf{h}_j$ is an average. With 3 target words and 5 source words the matrix is $3\\times 5$ and all the weights together sum to 3."
+    },
+    {
+      text: "Over $i$, for each fixed $j$: every column sums to 1.",
+      explanation: "No: that would be the softmax on the wrong axis. A source word can be looked at a lot by one target word and little by another, and overall more or less than once: the columns do not sum to 1, and they should not."
+    },
+    {
+      text: "Over both: the whole matrix sums to 1.",
+      explanation: "No: with $T'$ target words every row sums to 1, so the whole matrix sums to $T'$. Normalizing the whole matrix would give tiny weights and would not make $\\mathbf{c}_i$ an average."
+    },
+    {
+      text: "Over neither: the weights are the raw scores $e_{ij}$.",
+      explanation: "No: scores can be negative and do not sum to anything in particular. The softmax turns them into positive numbers that sum to 1."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="The additive score (Bahdanau) and the dot-product score (Luong) are compared. Which statements are correct? Select all that apply."
+  options={[
+    {
+      text: "The dot product has no parameters and all the scores of a sentence are computed with a single matrix product $\\mathbf{S}\\mathbf{H}^{\\top}$.",
+      correct: true,
+      explanation: "Correct: the rows of $\\mathbf{S}$ are the decoder states, those of $\\mathbf{H}$ the encoder states, and entry $(i, j)$ of the product is $\\mathbf{s}_i^{\\top}\\mathbf{h}_j$. GPUs perform this operation very well."
+    },
+    {
+      text: "The additive score has parameters $\\mathbf{W}_s$, $\\mathbf{W}_h$, $\\mathbf{b}$, $\\mathbf{v}$ that are trained together with the rest of the network.",
+      correct: true,
+      explanation: "Correct: it is a small one-hidden-layer network, differentiable, and the gradient reaches its parameters through the softmax and the weighted sum."
+    },
+    {
+      text: "The additive score is bounded because of the $\\tanh$, while the dot product grows with the length of the vectors.",
+      correct: true,
+      explanation: "Correct: $|\\mathbf{v}^{\\top}\\tanh(\\cdot)|\\le\\sum_u|v_u|$ because every $\\tanh$ lies in $(-1, 1)$, while $|\\mathbf{s}^{\\top}\\mathbf{h}|$ can be arbitrarily large. This is why with the dot product and long vectors the softmax can saturate."
+    },
+    {
+      text: "The two scores always give the same weights after the softmax.",
+      explanation: "No: they are different functions. In the lab, with $\\mathbf{s}$ exactly on top of $\\mathbf{h}_2$, the dot product gives more weight to $\\mathbf{h}_1$, which is longer, and the hand-set additive one to $\\mathbf{h}_2$."
+    },
+    {
+      text: "The additive score does not need the softmax to become a weight.",
+      explanation: "No: the softmax is needed in both cases. The score is an arbitrary number, and the softmax turns it into a positive weight with sum 1."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The three scores of a row are $e = (0,\ \ln 2,\ \ln 4)$. What are the weights after the softmax?"
+  options={[
+    {
+      text: "$(1/3,\\ 1/3,\\ 1/3)$",
+      explanation: "No: weights are uniform only when the scores are all equal. Here they differ, and the third is the largest."
+    },
+    {
+      text: "$(1/7,\\ 2/7,\\ 4/7)$",
+      correct: true,
+      explanation: "Right: $\\exp(e) = (1, 2, 4)$, sum 7, so the weights are $(1, 2, 4)/7 \\approx (0.143, 0.286, 0.571)$. The exponentials of $\\ln 2$ and $\\ln 4$ are 2 and 4."
+    },
+    {
+      text: "$(0,\\ 0.5,\\ 1)$",
+      explanation: "No: you divided by the maximum and not by the sum. The weights must sum to 1: here the sum is 1.5."
+    },
+    {
+      text: "$(0,\\ \\ln 2,\\ \\ln 4)$, that is the scores themselves.",
+      explanation: "No: the raw scores are the raw material. The softmax exponentiates and normalizes them; the weights must sum to 1, and $0 + \\ln 2 + \\ln 4 \\approx 2.08$."
+    }
+  ]}
+/>
+
+<Quiz
+  question="What is meant by teacher forcing?"
+  options={[
+    {
+      text: "In training the decoder receives at every step the true previous word, not the one it produced itself.",
+      correct: true,
+      explanation: "Right: every step has its own correct target. In use, however, the true words are not there and the decoder receives its own: an early mistake can propagate."
+    },
+    {
+      text: "The decoder is trained first and then the encoder.",
+      explanation: "No: the two are trained together, with a single loss, because the gradient has to cross the decoder to reach the encoder."
+    },
+    {
+      text: "The encoder is forced to read the sentence backwards.",
+      explanation: "No: reversing the source sentence is a different trick (Sutskever et al.), which shortens the early dependencies, and has nothing to do with what the decoder receives."
+    },
+    {
+      text: "Even when it really translates, the decoder receives the right words from the teacher.",
+      explanation: "No: when it really translates there are no right words to give. This difference between training and use is one of the things that can go wrong."
+    }
+  ]}
+/>
+
+<Quiz
+  question="With the dot-product score you multiply the decoder state $\mathbf{s}$ by 2. What happens to the weights?"
+  options={[
+    {
+      text: "They stay the same, because the direction of $\\mathbf{s}$ does not change.",
+      explanation: "No: the softmax is not invariant to the scale of the scores, and the scores $\\mathbf{s}\\cdot\\mathbf{h}_j$ double together with $\\mathbf{s}$."
+    },
+    {
+      text: "It is equivalent to doubling the sharpness $\\beta$: the weights become sharper and the word with the largest weight stays the same.",
+      correct: true,
+      explanation: "Right: $e_j\\mapsto 2e_j$ for every $j$ is the same as $\\beta\\mapsto 2\\beta$. The largest weight grows (in the lab from 0.53 to 0.69) and the order of the weights does not change."
+    },
+    {
+      text: "The weights flatten toward the uniform.",
+      explanation: "No: it is the opposite. Weights tend to the uniform when the scores get closer to each other (for example with $\\beta\\to 0$)."
+    },
+    {
+      text: "The word with the largest weight changes.",
+      explanation: "No: multiplying all the scores by a positive number does not change their order, so it does not change the order of the weights either."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="From scores to context">
+
+A source sentence has three words with encoder states $\mathbf{h}_1 = (1,\ 0)$, $\mathbf{h}_2 = (0,\ 2)$, $\mathbf{h}_3 = (-1,\ 1)$. The decoder state is $\mathbf{s} = (1,\ 1)$ and the score is the dot product.
+
+**(a)** Compute the scores $e_j = \mathbf{s}^{\top}\mathbf{h}_j$.
+
+**(b)** Compute the weights $\alpha_j$ with the softmax, subtracting the maximum score.
+
+**(c)** Compute the context $\mathbf{c} = \sum_j\alpha_j\mathbf{h}_j$.
+
+**(d)** Add 1000 to all the scores. What changes in the weights? Why is the maximum subtracted in practice?
+
+**(e)** If $e_2$ goes up by $0.1$, estimate the change of $\mathbf{c}$ with $\partial\mathbf{c}/\partial e_k = \alpha_k(\mathbf{h}_k - \mathbf{c})$ and compare it with the exact value.
+
+<Hint>
+
+For (b) the largest score becomes 0 after the subtraction. For (d) remember that the softmax does not change if the same constant is added to all the scores. For (e) you need the value of $\mathbf{c}$ from (c).
+
+</Hint>
+
+<Solution>
+
+**(a)** $e_1 = 1\cdot 1 + 1\cdot 0 = 1$, $e_2 = 1\cdot 0 + 1\cdot 2 = 2$, $e_3 = 1\cdot(-1) + 1\cdot 1 = 0$. So $e = (1,\ 2,\ 0)$.
+
+**(b)** The maximum is 2. Subtracting it, $e - 2 = (-1,\ 0,\ -2)$ and the exponentials are
+
+$$
+\exp(-1) = 0.3679, \qquad \exp(0) = 1, \qquad \exp(-2) = 0.1353
+$$
+
+with sum $1.5032$. The weights are
+
+$$
+\boldsymbol{\alpha} = \frac{(0.3679,\ 1,\ 0.1353)}{1.5032} = (0.2447,\ 0.6652,\ 0.0900)
+$$
+
+(the sum of the three rounded figures is 0.9999, because of rounding: the exact weights sum to 1).
+
+**(c)** The context is the weighted average of the states:
+
+$$
+\mathbf{c} = 0.2447\,(1, 0) + 0.6652\,(0, 2) + 0.0900\,(-1, 1) = (0.2447 - 0.0900,\ 1.3304 + 0.0900) = (0.1547,\ 1.4204)
+$$
+
+(with the unrounded weights the second component is $1.4205$: the last digit depends on rounding). The context lies between the states and closer to $\mathbf{h}_2$, which has the largest weight.
+
+**(d)** The weights do not change: $\exp(e_j + 1000)/\sum_k\exp(e_k + 1000) = e^{1000}\exp(e_j)/(e^{1000}\sum_k\exp(e_k))$ and $e^{1000}$ cancels. But computing $\exp(1002)$ with 64-bit floating-point numbers *overflows* (the largest representable value is about $e^{709.78}$) and the result would be $\infty/\infty$. Subtracting the maximum gives $(-1, 0, -2)$ as in (b), with all the exponentials at most 1.
+
+**(e)** With $\alpha_2 = 0.6652$ and $\mathbf{h}_2 - \mathbf{c} = (0, 2) - (0.1547, 1.4205) = (-0.1547,\ 0.5795)$:
+
+$$
+\Delta\mathbf{c}\approx 0.1\cdot 0.6652\cdot(-0.1547,\ 0.5795) \approx (-0.0103,\ 0.0385)
+$$
+
+With $e = (1,\ 2.1,\ 0)$ the exact weights are $(0.2287,\ 0.6871,\ 0.0841)$ and the context is $(0.1446,\ 1.4584)$, so $\Delta\mathbf{c} = (-0.0101,\ 0.0379)$. The first-order estimate has the same sign and almost the same value: the difference is second order in $0.1$. Raising the score of $\mathbf{h}_2$ moves the context toward $\mathbf{h}_2$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="What attention costs">
+
+A source sentence and a target one have $T = T' = 20$ words; the states have $d = 512$ components and the score is the dot product.
+
+**(a)** How many scores are computed? How many multiplications are needed in all for the scores and for the contexts?
+
+**(b)** How many numbers are kept in memory for the encoder states? And for the single vector $\mathbf{c} = \mathbf{h}_T$ without attention?
+
+**(c)** Compare the cost of (a) with that of a $d\times d$ matrix applied at every step of the two recurrences ($T + T'$ steps).
+
+**(d)** What happens if $T$ and $T'$ double to 40?
+
+<Hint>
+
+One score for every (target word, source word) pair. Every score and every part of the context costs $d$ multiplications. The cost of a $d\times d$ matrix applied to a vector is $d^2$ multiplications.
+
+</Hint>
+
+<Solution>
+
+**(a)** The pairs are $T\,T' = 20\cdot 20 = 400$, so 400 scores. Each costs $d = 512$ multiplications: $400\cdot 512 = 204{,}800$. The context of every target word sums 20 vectors of 512 components, 400 pairs in all, another $400\cdot 512 = 204{,}800$ multiplications. Total: $2\,T\,T'\,d = 409{,}600$.
+
+**(b)** The states are $T\,d = 20\cdot 512 = 10{,}240$ numbers; the single vector has $d = 512$. Attention keeps $T = 20$ times more numbers.
+
+**(c)** A $d\times d$ matrix applied to a vector costs $d^2 = 262{,}144$ multiplications; for the $T + T' = 40$ steps that is $262{,}144\cdot 40 = 10{,}485{,}760$. Attention costs $409{,}600$, that is $409{,}600/10{,}485{,}760\approx 0.039$, about $4\%$.
+
+**(d)** With $T = T' = 40$ attention costs $2\cdot 40\cdot 40\cdot 512 = 1{,}638{,}400$: **four** times as much, because it grows like $T\,T'$. The recurrences make $80$ steps of $262{,}144$, that is $20{,}971{,}520$: **two** times as much, because the steps grow like $T + T'$. The ratio rises to $1{,}638{,}400/20{,}971{,}520\approx 0.078$, about $8\%$: the quadratic part weighs more and more as the length grows.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Why reverse the source sentence">
+
+A source sentence of $n = 5$ words $x_1, \dots, x_5$ is translated into $y_1, \dots, y_5$ with $x_k\leftrightarrow y_k$. The encoder reads one word per step (times $1, \dots, 5$) and the decoder writes $y_k$ at time $5 + k$. The **distance** of word $k$ is the number of steps between the time at which $x_k$ is read and the time at which $y_k$ is written.
+
+**(a)** Compute the distances when the sentence is read in the normal order.
+
+**(b)** Compute the distances when the sentence is read backwards, and their average.
+
+**(c)** Suppose that the signal crossing $g$ steps shrinks to $0.8^{g}$. Compute $0.8^{g}$ for each word in the two cases and compare the averages.
+
+**(d)** Why is reversing the sentence no longer needed with attention?
+
+<Hint>
+
+In the normal order $x_k$ is read at time $k$. Backwards, $x_5$ is read at time 1, $x_4$ at time 2, and so on: $x_k$ is read at time $5 - k + 1$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Normal order: $x_k$ read at time $k$, $y_k$ written at time $5 + k$, distance $(5 + k) - k = 5$ for every $k$: $(5, 5, 5, 5, 5)$.
+
+**(b)** Backwards $x_k$ is read at time $6 - k$, so the distance is $(5 + k) - (6 - k) = 2k - 1$, that is $(1, 3, 5, 7, 9)$. The average is $25/5 = 5$: the same as before. But the first word is at distance 1 instead of 5; the last one has got worse, at distance 9.
+
+**(c)** Normal order: $0.8^5 = 0.3277$ for all, average $0.3277$. Backwards: $0.8^{1} = 0.8$, $0.8^{3} = 0.512$, $0.8^{5} = 0.3277$, $0.8^{7} = 0.2097$, $0.8^{9} = 0.1342$, with sum $1.9836$ and average $0.3967$. With the same average distance the average signal is about $21\%$ higher ($0.3967/0.3277 = 1.21$), because the function $g\mapsto 0.8^{g}$ is convex: short dependencies gain more than long ones lose. The first words, which the decoder has to write right away, are “felt” much better.
+
+**(d)** With attention the loss on $y_k$ reaches $\mathbf{h}_j$ directly, with weight $\alpha_{kj}$, so the distance between a source word and the target word no longer depends on the reading order or on $n$: it is about one step for all. Reversing changes nothing, and it is not even needed when the alignment is not monotone, a case in which the trick did not work.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement an attention step" starter={starter} solution={solution} tests={tests}>
+
+Write the function `attention(queries, states, score=None)` in plain Python. It receives the list `queries` of the $T'$ decoder states, the list `states` of the $T$ encoder states (each a list of numbers) and, optionally, a function `score(s, h)` that gives the score of a pair; if it is missing, the dot product is used. It must return the pair `(weights, contexts)`: `weights[i][j]` is $\alpha_{ij}$, a $T'\times T$ matrix in which every **row** sums to 1, and `contexts[i]` is the context $\mathbf{c}_i = \sum_j\alpha_{ij}\mathbf{h}_j$.
+
+The loop and the scores are already written. You have to complete two pieces: the **stable softmax** (subtract the maximum before exponentiating, then divide by the sum) and the **context**, the weighted sum of the **encoder** states, not of the queries. Press *Run* to see weights and context of the pen-and-paper example and *Check* to run the tests: they check normalization, the axis of the softmax with a rectangular matrix, large scores and the custom score function.
+
+Then experiment: pass `score=lambda s, h: 3 * sum(a * b for a, b in zip(s, h))` and see how the weights become sharper, as with $\beta = 3$; then try a score such as minus the squared distance and compare it with the dot product on states of different lengths.
+
+</CodeExercise>
+
+</ExerciseGroup>

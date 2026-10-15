@@ -1,0 +1,214 @@
+## Intuition
+
+The network of lesson 4.4 looks at a digit and answers “3” with probability 100.0%. It works, but we do not know **why**: inside there are only 5,994 numbers, and none of them carries a label saying “this is the central stroke of the 3”. **Interpretability** tries to answer with mathematical tools. The reasons are practical: to trust a model, to find out that it is wrong for a silly reason (for instance it looks at the background instead of the object), to fix it, and, in some fields (medicine, law), to be able to justify it.
+
+Here we build four tools, all applied to the network of 4.4, which runs in your browser (the digits are from MNIST, by LeCun, Cortes and Burges). For each of them we ask for the explanation of the **score** $z_c$ of any class $c$, not only the predicted one.
+
+- **The gradient** (*saliency*): if I change a pixel a little, how much does the score move? It is a sensitivity, and it is read with a single backward pass, the same one as backpropagation (lesson 2.3), but all the way to the pixels instead of the weights.
+- **Occlusion**: if I cover a square, how much does the score drop? No gradient is needed: it is enough to repeat the forward pass many times.
+- **Grad-CAM**: in which *regions* do the filters of the last convolution work, and which of them push the class? It gives smoother but coarser maps.
+- **The class model** (*activation maximization*): instead of explaining a digit, we look for the image that raises the score the most, starting from a black canvas and following the gradient.
+
+Each tool produces a heat map to lay over the image: the preview at the top of the page shows Grad-CAM, and you can move the slider from one class to another on the same digit. It is easy to believe those maps, because they are beautiful. The rest of the lesson is about what they really say and where they mislead: a map can resemble the image more than the network, and an image that the network adores may look like nothing at all.
+
+<Callout type="notation">
+
+- $\mathbf{X}\in[0,1]^{28\times 28}$ is the image with pixels $X_{ij}$; $z_c$ is the **score** (*logit*) of class $c$ and $\mathbf{p} = \operatorname{softmax}(\mathbf{z})$ the probabilities, as in 4.4. The literature writes $y^c$ or $S_c$ in place of $z_c$.
+- $g_{ij} = \partial z_c/\partial X_{ij}$ is the **gradient with respect to the pixels**, not with respect to the parameters $\boldsymbol{\theta}$ we have dealt with so far: the weights stay fixed, the image moves.
+- $\mathbf{A}^{(2)}$ are the $K = 16$ maps of size $8\times 8$ after convolution 2 and the ReLU (4.4); $A_{k,ij}$ is cell $(i,j)$ of map $k$. $\alpha_k^c$ is the weight of channel $k$ for class $c$.
+- $s$ is the side of the occlusion patch; $\eta$ the step and $\lambda$ the $L_2$ penalty of the ascent on the score (as in 3.2); $\rho$ is the **rank correlation** between two maps (defined in Step 6).
+
+</Callout>
+
+## Formalization
+
+### The gradient as a map
+
+The **gradient of the score with respect to the image** has one number per pixel:
+
+$$
+g_{ij} = \frac{\partial z_c}{\partial X_{ij}}, \qquad S_{ij} = |g_{ij}|, \qquad G_{ij} = g_{ij}\,X_{ij}
+$$
+
+The map $S$ is the **saliency** of Simonyan, Vedaldi and Zisserman (2013): pixels with large $S$ are those the score is most sensitive to. The map $G$ is **gradient × input**: it multiplies the sensitivity by the value of the pixel. To first order, moving the image by $\boldsymbol{\Delta}$ changes the score by $\sum_{ij} g_{ij}\Delta_{ij}$, and $G$ is that term for $\boldsymbol{\Delta} = \mathbf{X}$, that is “the whole image switched on from black”. The sign matters: $g_{ij} > 0$ means that raising the pixel raises the score. This is why $G$ is drawn with a diverging scale (red positive, blue negative) and $S$ with a scale that starts at zero.
+
+An important extension is **integrated gradients** (Sundararajan et al., 2017). One picks a reference image $\mathbf{X}'$ (here all black) and integrates the gradient along the straight line from $\mathbf{X}'$ to $\mathbf{X}$:
+
+$$
+\mathrm{IG}_{ij} = (X_{ij} - X'_{ij})\int_0^1 \frac{\partial z_c\big(\mathbf{X}' + a(\mathbf{X} - \mathbf{X}')\big)}{\partial X_{ij}}\,da
+$$
+
+The integral is approximated with $m$ points, that is $m$ backward passes. The advantage is **completeness**: $\sum_{ij}\mathrm{IG}_{ij} = z_c(\mathbf{X}) - z_c(\mathbf{X}')$, so the attributions add up exactly to the change of score. Gradient × input does not have this property (see Step 1).
+
+### Occlusion
+
+Zeiler and Fergus (2014) proposed not to use derivatives: cover a zone and see how much the score drops. With a square of side $s$ centered at $(a, b)$, filled with black (the background value), call $\mathbf{X}^{(ab)}$ the covered image:
+
+$$
+\Delta_{ab} = z_c(\mathbf{X}) - z_c\big(\mathbf{X}^{(ab)}\big)
+$$
+
+$\Delta_{ab} > 0$ means that zone supported the class; $\Delta_{ab} < 0$ that covering it makes the score *rise*. In the lab $s\in\{2, 4, 6, 8, 10\}$ and the square slides with stride 2: that is $14\times 14 = 196$ positions, i.e. 196 forward passes, each of 322,560 multiply-adds (lesson 4.4): about 63 million operations per map.
+
+### CAM and Grad-CAM
+
+The maps of the last convolution have one merit: each cell looks at a precise part of the image, and its value says how much of the feature sought by that filter is “there”. The **CAM** (*class activation map*, Zhou et al., 2016) works for networks with a particular structure: last maps $A_k$, then *global average pooling*, then a single linear layer. If $h\times w$ is the size of the maps, the score is
+
+$$
+z_c = \sum_{k} w^c_k\,\frac{1}{hw}\sum_{i,j}A_{k,ij}
+\qquad\Longrightarrow\qquad
+M^c_{ij} = \sum_k w^c_k\,A_{k,ij}
+$$
+
+and $M^c$, enlarged, is the map: $z_c$ is the mean of $M^c$, so each cell contributes to the score by its share. **Grad-CAM** (Selvaraju et al., 2017) drops the constraint on the architecture: the weight of channel $k$ is obtained from the gradient, for any network.
+
+$$
+\alpha_k^c = \frac{1}{hw}\sum_{i,j}\frac{\partial z_c}{\partial A_{k,ij}},
+\qquad
+L^c_{\text{Grad-CAM}} = \operatorname{ReLU}\!\Big(\sum_k \alpha_k^c\,A_k\Big)
+$$
+
+One takes the **spatial mean** of the gradient to get one number per channel, weights the sum of the maps and keeps only the positive part; then the $h\times w$ map is enlarged (here with bilinear interpolation) to $28\times 28$. In our network the last convolutional layer is convolution 2 with its ReLU: $K = 16$, $h = w = 8$.
+
+A minimal example with two $2\times 2$ channels. Let $A_1 = \begin{bmatrix}2&0\\0&2\end{bmatrix}$ with gradient $0.5$ everywhere, and $A_2 = \begin{bmatrix}0&1\\1&0\end{bmatrix}$ with gradient $-1$ everywhere. The gradient means are $\alpha_1 = 0.5$ and $\alpha_2 = -1$. The weighted sum is $0.5\cdot 2 + (-1)\cdot 0 = 1$ on the diagonal and $0.5\cdot 0 + (-1)\cdot 1 = -1$ off it:
+
+$$
+\sum_k \alpha_k A_k = \begin{bmatrix}1&-1\\-1&1\end{bmatrix}
+\qquad\Longrightarrow\qquad
+L = \operatorname{ReLU}(\cdot) = \begin{bmatrix}1&0\\0&1\end{bmatrix}
+$$
+
+The first channel, with a positive weight, pushes the class on the diagonal; the second, with a negative weight, holds it back off the diagonal, and the ReLU removes those cells: the map shows only the evidence **in favor**.
+
+### Visualizing what the network looks for
+
+If we want to know which image a class “loves” the most, we search for it. Simonyan et al. (2013) maximize the score with an $L_2$ penalty that keeps the pixels small:
+
+$$
+\mathbf{X}^{*} = \arg\max_{\mathbf{X}}\; z_c(\mathbf{X}) - \lambda\,\|\mathbf{X}\|_2^2
+$$
+
+It is solved with **gradient ascent**, the descent of 2.2 with the sign flipped. The lab takes a step like this:
+
+$$
+\mathbf{X}_{t+1} = \operatorname{clip}_{[0,1]}\Big(\mathbf{X}_t + \eta\,\big(\nabla_{\mathbf{X}} z_c(\mathbf{X}'_t) - 2\lambda\,\mathbf{X}_t\big)\Big)
+$$
+
+where $\mathbf{X}'_t$ is $\mathbf{X}_t$ randomly shifted by at most 2 pixels (the **jitter**, whose effect on the gradient is then undone by shifting it back), and the $\operatorname{clip}$ keeps pixels between 0 and 1, so every image along the path is a valid input. It starts from a black image or from noise (with a fixed seed: the same seed always gives the same path). The score $z_c$ is used rather than the probability $p_c$: the softmax could rise by lowering the other scores, without the network liking $c$ any more.
+
+Olah, Mordvintsev and Schubert (2017, *Feature Visualization*, on Distill) show that without constraints the optimization produces high-frequency noise, and discuss three families of **regularizers**: penalizing high frequencies, making the image robust to small transformations (jitter, scale, rotation) and using a prior model of natural images. The same work extends visualization from class scores to single neurons, channels and whole layers.
+
+<Callout type="mistake">
+
+**“The heat map tells me why the network decided that.”** It says *where* the method found sensitivity or evidence, and methods disagreeing with each other is the rule, not the exception: in the lab the Grad-CAM of class 9 is empty on almost every digit, even on the clean 9 recognized as a 9, while on the ambiguous 4/9 occlusion finds for the same class a spot with a drop of 4.8. A method can be blind to a whole class. Even the gradient alone misleads: on the clean digit of the lab only 21% of the saliency falls on the 125 darkest ink pixels (value above 0.1). An explanation is earned by passing checks (like the one in Step 6), it is not read off the color.
+
+</Callout>
+
+## Derivation
+
+Six steps: why the gradient of a linear model is its weight vector, and what is left for a network (1); how $g_{ij}$ is computed down to the pixels (2); where Grad-CAM comes from (3) and what shape it takes in this network (4); what the gradient ascent does in a solvable case (5); why the random-weights check unmasks gradient × input (6).
+
+### Step 1: a linear model, then a piecewise linear network
+
+For $z = \mathbf{w}^{\top}\mathbf{x} + b$ the derivative with respect to $x_i$ is $\partial z/\partial x_i = w_i$: **the gradient is the vector of weights**, the saliency is $|\mathbf{w}|$ and gradient × input is $\mathbf{w}\odot\mathbf{x}$, the contribution of each input. With $\mathbf{w} = (2, -1, 0.5)$, $b = 1$ and $\mathbf{x} = (1, 3, 4)$ we get $z = 2 - 3 + 2 + 1 = 2$, the contributions are $(2, -3, 2)$ and add up to $1 = z - b$: for a linear model gradient × input explains the whole score except the bias.
+
+The network of 4.4 is made of convolutions and dense layers (linear), ReLUs and max pooling. The last two are **piecewise linear**: in a region of image space where every ReLU is on or off and every window has the same winner, the whole network is an affine function. So around $\mathbf{X}$
+
+$$
+z_c(\mathbf{X}) = \sum_{ij} g_{ij}X_{ij} + \beta_c(\mathbf{X})
+$$
+
+with $\beta_c$ constant in the region: the biases propagated through the layers. The gradient is the weight vector **of the local linear model**. On the clean 3, $\sum_{ij} g_{ij}X_{ij} = 12.65$ while $z_3 = 14.01$: there remain $\beta_3 = 1.36$ that no pixel “owns”, and gradient × input does not add up to the score. Integrated gradients do: with a black baseline, $z_3(\mathbf{0}) = -0.10$, so $z_3(\mathbf{X}) - z_3(\mathbf{0}) = 14.11$, and with $m = 50$ points the sum of the attributions is $14.09$.
+
+<Callout type="deep-dive" title="Why integrated gradients add up to z(X) − z(X')">
+
+Let $\gamma(a) = \mathbf{X}' + a(\mathbf{X} - \mathbf{X}')$ be the line between reference and image, and $f(a) = z_c(\gamma(a))$. By the chain rule (lesson 0.3)
+
+$$
+f'(a) = \sum_{ij}\frac{\partial z_c(\gamma(a))}{\partial X_{ij}}\,(X_{ij} - X'_{ij})
+$$
+
+and by the fundamental theorem of calculus $f(1) - f(0) = \int_0^1 f'(a)\,da$. The left side is $z_c(\mathbf{X}) - z_c(\mathbf{X}')$; on the right, swapping sum and integral, what remains is $\sum_{ij}\mathrm{IG}_{ij}$. For a piecewise linear network $f$ is continuous and differentiable almost everywhere along the line, so the step holds (the few positions where the region changes do not matter in the integral). The sum approximated with $m$ points converges to the integral as $m$ grows: with $m = 5$ the sum for the 3 is $14.34$, with $m = 20$ it is $14.12$, with $m = 200$ it is $14.11$.
+
+</Callout>
+
+### Step 2: the gradient down to the pixels
+
+Backpropagation (lesson 2.3) computes $g_{ij}$ going backwards, layer by layer, with the local derivatives we already know. For the network of 4.4, starting from the score $z_c$:
+
+- **Dense.** $z_c = \sum W^{(3)}_{c,(k,uv)}\,f_{k,uv} + b_c$, so $\partial z_c/\partial f_{k,uv} = W^{(3)}_{c,(k,uv)}$: row $c$ of the weights.
+- **Max pooling** (lesson 4.3, Step 2). The gradient goes only to the winner of each $2\times 2$ window, the other three get 0.
+- **ReLU.** The gradient passes where the output before the ReLU was positive, elsewhere it stops.
+- **Convolution.** Let $U$ be the map that enters the convolution, with channels indexed by $q$ (for the first convolution it is the image $\mathbf{X}$, with a single channel). Each output $(c', i, j)$ with error $\delta_{c',ij}$ sends to cell $(q, i+u, j+v)$ of $U$ the value $K_{c',q,u,v}\,\delta_{c',ij}$. Summing over all the outputs that touch cell $(m, n)$ of channel $q$:
+
+$$
+\frac{\partial z_c}{\partial U_{q,\,mn}} = \sum_{c'}\sum_{u,v} K_{c',q,u,v}\;\delta_{c',\,m-u,\,n-v}
+$$
+
+with $\delta = 0$ outside the map. It is the same convolution of the weights, traveled backwards. Repeated for the two convolutions, it gives $g_{ij}$ for all 784 pixels with a single backward pass, about as much work as the forward pass.
+
+It is checked with **finite differences** (lesson 2.3, Step 4): $\big(z_c(\mathbf{X} + \varepsilon\mathbf{e}_{ij}) - z_c(\mathbf{X} - \varepsilon\mathbf{e}_{ij})\big)/(2\varepsilon)$ with $\varepsilon = 10^{-6}$. On a random image and three classes the finite difference and the backward pass differ by less than $10^{-6}$ in every pixel tried, and the same holds for the gradient with respect to the 16 maps of the last convolution used by Grad-CAM. On an image with many exactly equal pixels (like the black background of a digit) the comparison needs care: where a max-pooling window has several equal maxima the function is not differentiable, and the centered finite difference gives half of the jump while backpropagation, like the libraries, picks the first maximum.
+
+### Step 3: from CAM to Grad-CAM
+
+If the network is “maps $A_k$, global average, linear layer”, then $z_c = \sum_k w^c_k\,\frac{1}{hw}\sum_{ij}A_{k,ij}$ and the derivative with respect to every cell of channel $k$ is the same, $\partial z_c/\partial A_{k,ij} = w^c_k/(hw)$. The spatial mean gives
+
+$$
+\alpha_k^c = \frac{1}{hw}\sum_{ij}\frac{w^c_k}{hw} = \frac{w^c_k}{hw}
+$$
+
+that is, the CAM weight divided by the constant $hw$: for those architectures Grad-CAM and CAM give the same map, up to a scale factor. For the others the gradient, averaged over space, is the “right” weight of the channel to first order: if $A_k$ changes by $\delta A_k$, the score changes by about $\sum_{ij}\frac{\partial z_c}{\partial A_{k,ij}}\delta A_{k,ij}$, and the spatial mean is the case in which $\delta A_k$ is the same in every cell. The final ReLU removes the cells where the sum is negative, that is where the channels holding the class back outweigh those pushing it: without it the map would also show the zones that go against $c$, like the $-1$ cells of the example above.
+
+### Step 4: Grad-CAM in this network
+
+Between the last convolution and the score there is the max pooling. By Step 2, $\partial z_c/\partial A_{k,ij}$ is zero except in the winner of each $2\times 2$ window (the $4\times 4 = 16$ windows of channel $k$), where it equals $W^{(3)}_{c,(k,uv)}$ with $(u,v)$ the position of the window. Every window has exactly one winner, whatever image arrives: the sum over the 64 cells is therefore the sum of the 16 weights of the channel,
+
+$$
+\alpha_k^c = \frac{1}{64}\sum_{u,v=0}^{3} W^{(3)}_{c,(k,uv)}
+$$
+
+**For this network the Grad-CAM weights do not depend on the image**: they are a property of the class and of the weights (the lab checks it: the $\alpha_k^c$ of class 3 are the same on the clean 3 and on the ambiguous 2/7). The image enters only through the maps $A_k$. Moreover, the position of the weights in the dense layer is averaged away: two classes that use the same features in different places may have similar $\alpha$. The extreme case is class 9: of its 16 weights $\alpha_k^9$ only 4 are positive and the largest is $0.0063$, so for almost any image the weighted sum is negative in every cell. In the lab the Grad-CAM of class 9 is empty on 15 of the 16 digits (the exception is the clean 4, with 2 cells out of 64), including the clean 9 that the network recognizes as a 9. On the ambiguous 4/9 it has 0 positive cells out of 64 (the largest value of the weighted sum is $-0.006$) although it is the most probable class, with 48.3%. It is not a quirk of that digit: since the $\alpha_k^9$ do not depend on the image, the map is blind to class 9 almost wholesale. The spatial mean erases the position of the weights and, for the 9, with it almost all the localizable positive evidence.
+
+What remains is the resolution. The $8\times 8$ cells have a receptive field of $14\times 14$ pixels (lesson 4.4) and are enlarged by interpolation: the map is smooth, not precise. On the 4/9 the centroid of the map of the 4 falls at column 21.1, while on row 14 the ink reaches column 16.
+
+### Step 5: the class model of a linear classifier
+
+For $z = \mathbf{w}^{\top}\mathbf{x}$ the objective is $J(\mathbf{x}) = \mathbf{w}^{\top}\mathbf{x} - \lambda\|\mathbf{x}\|^2$. Its gradient, $\mathbf{w} - 2\lambda\mathbf{x}$, vanishes at
+
+$$
+\mathbf{x}^{*} = \frac{\mathbf{w}}{2\lambda}
+$$
+
+**The class model of a linear classifier is its weight vector**, rescaled: the preferred image is its template. The ascent step is $\mathbf{x}_{t+1} = \mathbf{x}_t + \eta(\mathbf{w} - 2\lambda\mathbf{x}_t) = (1 - 2\eta\lambda)\,\mathbf{x}_t + \eta\mathbf{w}$, and starting from $\mathbf{x}_0 = \mathbf{0}$ one gets the closed form $\mathbf{x}_t = \big(1 - (1 - 2\eta\lambda)^t\big)\,\mathbf{x}^{*}$: it converges to the fixed point if $|1 - 2\eta\lambda| < 1$, as in 2.2. With $\mathbf{w} = (1, -0.5, 0.2)$, $\lambda = 0.25$ and $\eta = 0.1$: $\mathbf{x}^{*} = (2, -1, 0.4)$, the factor is $1 - 2\eta\lambda = 0.95$, $\mathbf{x}_1 = (0.1, -0.05, 0.02)$ and $\mathbf{x}_{10} = (0.80, -0.40, 0.16)$. With the $\operatorname{clip}$ to $[0,1]$ the end point becomes $(1, 0, 0.4)$.
+
+In the real network the score is not linear and the gradient changes along the path, but the logic is the same. With $\eta = 0.02$ and $\lambda = 0.1$ the brake factor is $1 - 2\eta\lambda = 0.996$: in 60 steps $0.996^{60} = 0.79$, so the $L_2$ penalty removes at most a fifth of the image and the score rises almost undisturbed. Starting from black, with $\lambda = 0.1$ and jitter 2, after 60 steps the network gives the 3 a probability of 99.9% ($z_3 = 8.5$): but the image has 34.6 of total ink against 97.8 for the real 3 of lesson 4.4, and looks like a dust of specks.
+
+### Step 6: why the random-weights check unmasks gradient × input
+
+Adebayo et al. (2018) propose a simple check (*sanity check*): if a map explains the model, it must **change** when the model changes. The weights of the last layers are replaced with random numbers (here with the same distribution as before training, Gaussian with standard deviation $\sqrt{2/\text{fan-in}}$ and zero biases, fixed seed), layer after layer from the output towards the input, and the new map is compared with the old one. The comparison is a **rank correlation** (*Spearman*): the values of the two maps are replaced by their positions in the ranking (the average position in case of ties) and the Pearson correlation is computed. Without ties $\rho = 1 - 6\sum_i d_i^2/\big(n(n^2 - 1)\big)$ with $d_i$ the difference of the positions. Example: $\mathbf{a} = (0.1, 0.5, 0.2, 0.9, 0.4)$ and $\mathbf{b} = (0.3, 0.4, 0.1, 0.8, 0.2)$ have positions $(1,4,2,5,3)$ and $(3,4,1,5,2)$, differences $(-2, 0, 1, 0, 1)$, $\sum d^2 = 6$ and $\rho = 1 - 36/120 = 0.7$. The paper reports the comparison on absolute values (maps are looked at by intensity) and on signed ones; the lab offers both and starts from absolute values.
+
+On the clean 3, with all three layers random and seed 1 (the random network predicts a 6 with 31.1%), the correlations of the absolute values are: saliency $|g|$ 0.50, Grad-CAM 0.43, occlusion 0.93, gradient × input **0.99**. The first two change a lot, the last two hardly at all. The reason is visible for gradient × input: $|G_{ij}| = |g_{ij}|\,X_{ij}$ is exactly 0 where $X_{ij} = 0$, and on the 3 that is 648 pixels out of 784 (83%), *whatever* the weights. Two maps that share 83% of their pixels at zero have almost identical rankings: on the 136 ink pixels alone the correlation drops to 0.35. The map lives on the ink: it shows the input, not the network. With signs, the same pair of maps has $\rho = -0.05$: the values are different, only the support is the same. Occlusion behaves similarly with absolute values, because covering the ink changes the score of *any* network (with signs the correlation is 0.00).
+
+The check does not say that Grad-CAM is “right” or that occlusion is “wrong”: it is a **necessary**, not a sufficient, condition. It says that with a little cunning you can make maps that look like explanations without depending on the model.
+
+## When things go wrong
+
+**A saliency is not an explanation.** On the clean 3 only 21% of the saliency falls on the 125 pixels above 0.1, which are 16% of the image: the rest is sensitivity to background pixels, where the image is exactly black and the digit is not there. Gradient × input removes the background by multiplying by zero, but it does not know more about the network for that. Gradients are local: they hold for small changes, while the pixels of a digit change from 0 to 1.
+
+**Maps disagree.** On the ambiguous 2 that looks like a 7 (50.8% against 49.2%) the Grad-CAM of class 2 is centered at row 12.0 and that of class 7 at row 21.6, with 50 and 20 positive cells. The Grad-CAM of class 9 is empty on almost every digit of the lab, not only on the ambiguous 4/9: there, however, occlusion finds a sensitive spot. A method that does not see is not a method that denies.
+
+**The images the network adores.** Gradient ascent with small $\lambda$ gives an image to which the network assigns 99.9% and which to us looks like noise: nothing in the score demands that the image look like a digit. *How* one optimizes matters too: without the penalty, the jitter and the $\operatorname{clip}$ the image becomes even less recognizable; with well-chosen regularizers (Olah et al., 2017) visualizations become readable, but they are choices of those who make them, not measurements. Images built on purpose to fool a model are the subject of **adversarial examples** (lesson 9.1, coming soon).
+
+**Sanity checks.** A map that does not change when the weights become random has nothing to say about the model. It should be applied to the methods one uses, but it stays insufficient: passing the check does not prove that the explanation is faithful.
+
+**Beyond maps.** All this looks at the inputs from the outside. **Mechanistic interpretability** (lesson 9.4, coming soon) tries instead to read the internal circuits of the network, that is which features combine into which others, rather than coloring pixels.
+
+## Summary
+
+- An attribution method explains the **score $z_c$ of any class $c$**, not only the predicted one, with a map over the image: gradient (saliency $|g|$ and gradient × input $g\odot\mathbf{X}$), occlusion, Grad-CAM, and gradient ascent for the class model.
+- The gradient with respect to the pixels is computed by backpropagation all the way to the input: for a linear model it is the weight vector, for a piecewise linear network it is the weight vector of the local model; $\sum g_{ij}X_{ij}$ is $z_c$ minus an intercept (12.65 against 14.01 on the 3). Integrated gradients add up exactly to $z_c(\mathbf{X}) - z_c(\mathbf{X}')$.
+- **Occlusion** computes $\Delta_{ab} = z_c(\mathbf{X}) - z_c(\mathbf{X}^{(ab)})$ with forward passes: slow (196 per map in the lab) but without derivatives.
+- **Grad-CAM**: $L^c = \operatorname{ReLU}(\sum_k\alpha_k^c A_k)$ with $\alpha_k^c$ the spatial mean of the gradient. In this network $\alpha_k^c$ is the mean of the dense weights of the channel divided by 4 and does not depend on the image; the map is coarse ($8\times 8$ cells of $14\times 14$ pixels) and shows only positive evidence, so it can be empty.
+- The **class model** maximizes $z_c - \lambda\|\mathbf{X}\|^2$ by gradient ascent: for a linear classifier it is $\mathbf{w}/(2\lambda)$. On the real network it reaches 99.9% with an image that does not look like a digit.
+- The **random-weights check** (Adebayo et al., 2018) is necessary, not sufficient: on the 3, gradient × input stays at $\rho = 0.99$ because it shows the ink, while the saliency $|g|$ falls to 0.50 and Grad-CAM to 0.43.
+- Next steps: images built to deceive (9.1, coming soon) and reading the internal circuits (9.4, coming soon). How the network is trained and what its activation maps mean is in 4.4; how its gradient is computed is in 2.3 and 4.3.

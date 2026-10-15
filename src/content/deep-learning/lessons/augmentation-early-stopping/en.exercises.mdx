@@ -1,0 +1,287 @@
+import starter from './code/es.starter.py?raw';
+import solution from './code/es.solution.py?raw';
+import tests from './code/es.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  multiple
+  question="You train a handwritten digit classifier (0-9). Which of these transformations are valid augmentations for all the digits? Select all the correct ones."
+  options={[
+    {
+      text: "Random rotation between -10° and 10°.",
+      correct: true,
+      explanation: "Correct: a digit tilted by a few degrees is still the same digit, like slightly slanted handwriting. It is the most used augmentation on digits."
+    },
+    {
+      text: "Shift by 2 pixels in a random direction.",
+      correct: true,
+      explanation: "Correct: the digit stays the same and the network learns that the exact position does not matter. The ink just must not leave the image."
+    },
+    {
+      text: "Left-right mirror.",
+      explanation: "No: only 0, 1 and 8 stay themselves. A mirrored 2, 3, 4, 5, 6, 7 or 9 is no longer a digit, so the copy has no right answer any more."
+    },
+    {
+      text: "Rotation by 180°.",
+      explanation: "No: a 6 rotated by 180° is a 9 and vice versa, so the label would become wrong; for 2, 3, 4, 5 and 7 the result is not even a digit."
+    }
+  ]}
+/>
+
+<Quiz
+  question="The training loss falls for all 100 epochs. The validation loss has its minimum at epoch 40 and then rises. With patience $P = 10$ and $\Delta = 0$, when does early stopping stop and which weights does it return?"
+  options={[
+    {
+      text: "It stops at epoch 50 and returns the weights of epoch 40.",
+      correct: true,
+      explanation: "Right: from epoch 41 on the validation loss does not beat the minimum of epoch 40, so the counter reaches $P = 10$ at epoch $40 + 10 = 50$. The weights of the minimum are restored, $t^{*} = 40$."
+    },
+    {
+      text: "It stops at epoch 50 and returns the weights of epoch 50.",
+      explanation: "No: the weights of epoch 50 are worse than those of epoch 40 (the validation loss has risen). Without the restore you would keep the model that is already overfitted."
+    },
+    {
+      text: "It stops at epoch 40 and returns the weights of epoch 40.",
+      explanation: "No: at epoch 40 you cannot know yet that it is the minimum. You only find out after $P$ epochs without improvement, so the stop is at epoch $t^{*} + P = 50$."
+    },
+    {
+      text: "It does not stop, because the training loss keeps falling.",
+      explanation: "No: early stopping only looks at the validation loss. The training loss falls anyway, and that is exactly the signal of overfitting when the validation loss rises."
+    }
+  ]}
+/>
+
+<Quiz
+  question="A model that is linear in the parameters is trained by gradient descent from $\boldsymbol{\theta}_0 = \mathbf{0}$ with learning rate $\eta$. What is the relation between stopping at epoch $t$ and the L2 regularization of lesson 3.2?"
+  options={[
+    {
+      text: "Stopping at epoch $t$ behaves, approximately, like a ridge with $\\lambda \\approx 1/(\\eta t)$: the longer you train, the weaker the effective penalty.",
+      correct: true,
+      explanation: "Right: every curvature direction $h$ is learned with the factor $1 - (1-\\eta h)^t$, similar to the ridge's $h/(h+\\lambda)$ when $\\lambda = 1/(\\eta t)$. The flat directions, which are the last to be learned, stay off: this is the effect of the penalty."
+    },
+    {
+      text: "Stopping at epoch $t$ is exactly equivalent to a ridge with $\\lambda = \\eta t$.",
+      explanation: "No, two mistakes: the correspondence is only approximate (the two filters do not coincide, for example $0.632$ against $0.5$ at $x = 1$), and the effective penalty decreases with $t$, so it is $1/(\\eta t)$ and not $\\eta t$."
+    },
+    {
+      text: "Stopping early is equivalent to an L1 penalty, because it zeroes the smallest weights.",
+      explanation: "No: early stopping shrinks the components along the flat directions continuously, like L2, and does not bring weights exactly to zero as L1 does (lesson 3.2)."
+    },
+    {
+      text: "There is no relation: early stopping does not change the solution, it only chooses when to quit.",
+      explanation: "No: the returned solution differs from the full least-squares one, and it is smoother. Quitting early *is* a choice of how much of the solution to keep."
+    }
+  ]}
+/>
+
+<Quiz
+  question="You have 10,000 images and you want to use augmentation with $k = 3$ copies per image, keeping 20% of the data aside for validation. What is the correct order?"
+  options={[
+    {
+      text: "Split into training and validation, then augment only the training set.",
+      correct: true,
+      explanation: "Right: the validation set must stay made of real, never-seen data. You augment after the split, and only where it is needed, that is in training."
+    },
+    {
+      text: "Augment all the images, then split at random into training and validation.",
+      explanation: "No: the copies of the same image end up in both training and validation. The network has already seen an almost identical version of every validation image, and the validation loss becomes optimistic (data leakage)."
+    },
+    {
+      text: "Augment the validation set too, to get a more stable estimate.",
+      explanation: "No: validation estimates the error on *new*, untransformed data. With copies the estimate would be computed on invented examples, and the copies would be strongly correlated with each other."
+    },
+    {
+      text: "Augment only the validation set, since that is where more data is needed.",
+      explanation: "No: augmentation is for training. Augmenting only the validation set would make the measurement harder without improving the model."
+    }
+  ]}
+/>
+
+<Quiz
+  question="For which of these problems is a vertical flip (upside down) a valid augmentation?"
+  options={[
+    {
+      text: "Classifying crop types in photos taken from a satellite.",
+      correct: true,
+      explanation: "Right: from above there is no \"up\" or \"down\", so any rotation and any reflection leave the right answer unchanged."
+    },
+    {
+      text: "Recognizing handwritten digits.",
+      explanation: "No: a vertically flipped 6 is not a 6, and for many digits the result is not even a digit."
+    },
+    {
+      text: "Classifying photos of cats taken from the ground.",
+      explanation: "No: the label \"cat\" would still be right, but upside-down images do not look like real data, so the network would waste capacity on a situation it will never meet."
+    },
+    {
+      text: "Reading the text of a road sign.",
+      explanation: "No: flipped letters are not the same letters (a flipped \"p\" is a \"b\", an \"n\" a \"u\"), so the right answer changes."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Patience and threshold">
+
+The validation losses of epochs 1 to 7 are $0.50$, $0.40$, $0.395$, $0.392$, $0.45$, $0.46$, $0.47$.
+
+**(a)** With $P = 3$ and $\Delta = 0$, at which epoch does training stop and the weights of which epoch are restored?
+
+**(b)** With $P = 3$ and $\Delta = 0.01$?
+
+**(c)** With $P = 4$ and $\Delta = 0$, does the patience run out by epoch 7?
+
+<Hint>
+
+For every epoch compare the loss with the best one found so far minus $\Delta$, not with the previous epoch: if it is smaller it is an improvement and the counter goes back to 0, otherwise the counter goes up by 1.
+
+</Hint>
+
+<Solution>
+
+**(a)** With $\Delta = 0$ epochs 1, 2, 3, 4 are improvements ($0.50 > 0.40 > 0.395 > 0.392$), so $t^{*} = 4$ and $v^{*} = 0.392$. Epoch 5 ($0.45$), 6 ($0.46$) and 7 ($0.47$) do not beat $0.392$: the counter goes to 1, 2, 3. At $w = 3 = P$ it stops: $t_{\mathrm{stop}} = 7 = 4 + 3$, and the weights of epoch 4 are restored.
+
+**(b)** With $\Delta = 0.01$ an epoch is an improvement only if it beats the best by *more* than $0.01$. Epoch 1 always is ($v^{*} = 0.50$). Epoch 2: $0.40 < 0.50 - 0.01 = 0.49$, yes: $t^{*} = 2$, $v^{*} = 0.40$. Epoch 3: $0.395$ against $0.40 - 0.01 = 0.39$: no, $w = 1$. Epoch 4: $0.392$ against $0.39$: no, $w = 2$. Epoch 5 ($0.45$): $w = 3 = P$. It stops at $t_{\mathrm{stop}} = 5 = 2 + 3$ and restores the weights of epoch 2. The small improvements of epochs 3 and 4 (0.005 and 0.003) were ignored.
+
+**(c)** With $P = 4$ and $\Delta = 0$ the counter reaches 3 at epoch 7 (epochs 5, 6, 7 without improvement) but not 4: the patience does not run out by epoch 7. If training ends there, the weights of epoch 4 are returned anyway. To stop you would need an epoch 8 without improvement.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="What the copies cost">
+
+You have $N = 2000$ images and a batch of 100.
+
+**(a)** You manufacture $k = 4$ copies per image in advance and add them to the training set (the originals stay). How many examples does an epoch read, and how many updates does it make?
+
+**(b)** How many updates does an epoch make without augmentation?
+
+**(c)** With *online* augmentation (at every epoch every image gets a new transformation, and no copy is stored) how many examples does an epoch read? How many different versions of the same image does the network see in 30 epochs, and how many with the 4 fixed copies of point (a)?
+
+<Hint>
+
+An epoch reads the whole training set once, and makes as many updates as there are batches (lesson 2.4).
+
+</Hint>
+
+<Solution>
+
+**(a)** The training set has $N(k+1) = 2000\cdot 5 = 10\,000$ examples. An epoch reads all of them: $10\,000$ examples, in $10\,000/100 = 100$ updates.
+
+**(b)** Without augmentation: $2000/100 = 20$ updates. Augmentation with fixed copies costs $k+1 = 5$ times more for every epoch, and that is the price of the extra generalization.
+
+**(c)** Online, an epoch still reads $2000$ examples (one image, with its transformation) in 20 updates: the cost per epoch does not change. In 30 epochs the network sees $30$ versions of every image (almost surely distinct); with the fixed copies it only sees $k + 1 = 5$, always the same ones, repeated at every epoch. The price of online is that more epochs are needed to see them all.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Which transformations?">
+
+For each transformation say whether it is a valid augmentation (that is, it preserves the label) for **(a)** handwritten digits, **(b)** photos of cats, **(c)** sentiment analysis of a sentence (positive or negative): left-right mirror; rotation by $\pm 10°$; rotation by $180°$; crop of the central 90%; brightness change of $\pm 20\%$; shuffling the words of a sentence; replacing a word with a synonym.
+
+<Hint>
+
+For every pair (transformation, problem) ask yourself: after applying it, would an expert person still give the same answer? If so, it is valid.
+
+</Hint>
+
+<Solution>
+
+**(a) Digits.** Valid: rotation by $\pm 10°$, crop of the central 90% (as long as the ink stays), brightness change. Mirror: valid only for 0, 1 and 8; no for the other digits. Rotation by $180°$: no, because it swaps 6 and 9 and turns the others into non-digits (except 0, 1, 8). Shuffling words and synonyms do not apply.
+
+**(b) Cats.** Valid: mirror, rotation by $\pm 10°$, crop, brightness. Rotation by $180°$ keeps the label "cat" but produces unrealistic images: it is usually not used. The operations on words do not apply.
+
+**(c) Sentiment.** Valid: replacing a word with a synonym (if it does not change the meaning, for example "nice" with "wonderful"). Not valid: shuffling the words, because it changes or destroys the meaning ("it is not nice" becomes "nice not is it"); the image operations do not apply.
+
+The same gesture (the mirror) is valid for cats, only for some digits, and meaningless for text: **validity depends on the problem, not on the transformation**.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Input noise as a ridge">
+
+A linear model $\hat{y} = w\,x$ is trained on $x = (1, 2, 3)$, $y = (1, 2, 2)$, with the loss $\tfrac{1}{N}\sum_i(wx_i - y_i)^2$.
+
+**(a)** Compute the least-squares weight.
+
+**(b)** Gaussian noise with variance $\sigma_x^2 = 0.5$ is added to the inputs. What is the expected loss of one example, as a function of $w$? Compute the new optimal weight.
+
+**(c)** Check that it coincides with the ridge $\mathcal{J}(w) = \mathcal{L}(w) + \tfrac{\lambda}{2}w^2$ with $\lambda = 2\sigma_x^2$.
+
+<Hint>
+
+The expected loss with noise is $(wx - y)^2 + \sigma_x^2 w^2$. For one-dimensional ridge use the gradient $h\,w - b + \lambda w$, with $h = \tfrac{2}{N}\sum x_i^2$ and $b = \tfrac{2}{N}\sum x_i y_i$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\sum x_i y_i = 1 + 4 + 6 = 11$ and $\sum x_i^2 = 1 + 4 + 9 = 14$, so $w = 11/14 = 0.7857$.
+
+**(b)** For one example $\mathbb{E}_{\varepsilon}\big[(w(x+\varepsilon) - y)^2\big] = (wx - y)^2 + \sigma_x^2 w^2$. Averaging over the three examples, $\tfrac{1}{3}\sum_i (wx_i - y_i)^2 + \sigma_x^2 w^2$. Differentiating and setting to zero: $\tfrac{2}{3}\sum_i x_i(wx_i - y_i) + 2\sigma_x^2 w = 0$, that is $w\big(\sum x_i^2 + N\sigma_x^2\big) = \sum x_i y_i$:
+
+$$
+w = \frac{11}{14 + 3\cdot 0.5} = \frac{11}{15.5} = 0.7097
+$$
+
+The noise has reduced the weight by about $10\%$: $0.7097/0.7857 = 14/15.5 = 0.903$.
+
+**(c)** With $h = \tfrac{2}{3}\cdot 14 = 9.333$, $b = \tfrac{2}{3}\cdot 11 = 7.333$ and $\lambda = 2\sigma_x^2 = 1$, the ridge gives $w = b/(h + \lambda) = 7.333/10.333 = 22/31 = 0.7097$: the same number. For a linear model Gaussian noise on the inputs *is* a ridge.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Stopping early is a penalty">
+
+For a linear model trained from $\boldsymbol{\theta}_0 = \mathbf{0}$, a direction of curvature $h$ is learned with the factor $g_t(h) = 1 - (1 - \eta h)^t$, while ridge has $r_{\lambda}(h) = h/(h+\lambda)$. With $\eta = 0.2$ and $t = 25$:
+
+**(a)** Compute the equivalent penalty $\lambda_{\mathrm{eff}} = 1/(\eta t)$.
+
+**(b)** For $h = 1$ and for $h = 0.04$ compute the two factors. Which direction is almost fully learned and which is still almost off?
+
+**(c)** How many epochs are needed for the direction $h = 0.04$ to be learned by at least $90\%$?
+
+<Hint>
+
+For (c) impose $(1 - \eta h)^t \le 0.1$ and take logarithms: remember that $\ln(1 - \eta h) < 0$, so the inequality flips.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\lambda_{\mathrm{eff}} = 1/(0.2\cdot 25) = 0.2$.
+
+**(b)** For $h = 1$: $g_{25}(1) = 1 - 0.8^{25} = 1 - 0.0038 = 0.9962$ and $r_{0.2}(1) = 1/1.2 = 0.8333$. The steep direction is almost fully learned by both. For $h = 0.04$: $g_{25}(0.04) = 1 - 0.992^{25} = 0.1819$ and $r_{0.2}(0.04) = 0.04/0.24 = 0.1667$. The flat direction is still learned only by $17$-$18\%$: it is almost off, and the two filters give close numbers.
+
+**(c)** We need $0.992^t \le 0.1$, that is $t \ge \ln 0.1/\ln 0.992 = (-2.3026)/(-0.008032) = 286.7$. The first integer is $t = 287$: for $t = 286$ the factor is $0.8995$ (just below $90\%$), for $t = 287$ it is $0.9003$. The steep direction ($h = 1$) reaches $90\%$ in $11$ epochs ($0.8^{11} = 0.086$), the flat one needs more than twenty times as many: this is how training "gets to" the fine wiggles last.
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implement the early-stopping bookkeeping" starter={starter} solution={solution} tests={tests}>
+
+Write the function `early_stopping(val_losses, patience, min_delta=0.0)`. It receives the list of validation losses, one per epoch (`val_losses[0]` is epoch 1), the patience and the minimum improvement threshold. It must return the pair `(best_epoch, stop_epoch)`, with epochs numbered from 1:
+
+- `best_epoch` is the epoch whose weights are restored, that is the **last improvement**;
+- `stop_epoch` is the epoch where training stops, that is the first one where the counter of epochs without improvement reaches the patience; if it never reaches it, it is the last epoch.
+
+A loss is an improvement only if it is smaller than the best one found so far **minus** `min_delta`; the comparison is with the *best*, not with the previous epoch, and an improvement resets the counter. The skeleton of the loop is already there: you have to write the body of the loop, that is the improvement test and the two cases (improvement, no improvement). Press *Run* to try the list of the worked example in the lesson and *Check* for the tests.
+
+The tests reject the typical mistakes: a patience that is off by one, returning the last epoch instead of the best one, ignoring `min_delta`, comparing with the previous epoch instead of the best one, not resetting the counter. Then experiment: with `patience=4` does the list of the worked example stop at epoch 8? And with `min_delta=0.06` (predict the result before running)?
+
+</CodeExercise>
+
+</ExerciseGroup>

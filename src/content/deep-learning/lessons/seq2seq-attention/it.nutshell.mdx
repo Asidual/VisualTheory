@@ -1,0 +1,7 @@
+Tradurre una frase non vuol dire tradurre parola per parola: l'ordine cambia, e anche la lunghezza. Una rete **seq2seq** (*sequence-to-sequence*) ha due parti: un *encoder* legge la frase intera e un *decoder* scrive la traduzione una parola alla volta. Nella versione più semplice, tutto ciò che l'encoder ha capito deve passare attraverso un solo gruppo di numeri di dimensione fissa, che la frase abbia tre parole o cinquanta: un collo di bottiglia (*bottleneck*). L'**attenzione** (*attention*) lo toglie. Per ogni parola da scrivere, il decoder rilegge tutte le parole di partenza e decide quanto peso dare a ciascuna.
+
+<Example title="l'interprete con gli appunti">
+
+Un interprete ascolta un discorso di dieci minuti e poi, senza appunti, lo ripete in un'altra lingua. Se il discorso è breve se la cava; se è lungo, l'inizio gli sfugge, perché ha un solo ricordo da portarsi dietro. Ora dagli un foglio con gli appunti di tutto il discorso. Ogni volta che deve dire una frase, guarda le righe che servono, magari proprio quella dopo, perché nell'altra lingua l'ordine delle parole è diverso. Quanto guarda ciascuna riga è il **peso** dell'attenzione. L'interprete a memoria è il collo di bottiglia, quello con gli appunti è l'attenzione.
+
+</Example>

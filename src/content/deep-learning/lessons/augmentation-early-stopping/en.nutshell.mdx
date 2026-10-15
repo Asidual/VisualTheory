@@ -1,0 +1,7 @@
+A network learns from the examples you give it, and the risk is that it learns them too well: it remembers the details of those examples instead of the rule. This lesson shows two simple remedies. The first is **data augmentation**: you give the network many slightly modified versions of the same examples, but only modifications that do not change the right answer. The second is **early stopping**: every now and then you check how it does on new examples and you stop as soon as it stops improving.
+
+<Example title="studying for a test">
+
+You have twenty solved exercises and you must prepare for a test. If you reread them for days, you end up knowing the solutions by heart and not the method. So you rewrite the exercises with small variations, taking care not to change the type of problem: if you flip a sign, the right answer is no longer the same. Then, every evening, you take a mini-test with exercises you have never seen and you stop studying when your score stops going up. The variations are the augmentation, the evening mini-test is the validation, and quitting at the right moment is the early stopping.
+
+</Example>

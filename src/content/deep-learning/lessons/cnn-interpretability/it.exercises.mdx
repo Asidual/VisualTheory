@@ -1,0 +1,275 @@
+import starter from './code/gradcam.starter.py?raw';
+import solution from './code/gradcam.solution.py?raw';
+import tests from './code/gradcam.tests.py?raw';
+
+<ExerciseGroup kind="conceptual">
+
+<Quiz
+  question="Sulla cifra pulita, la mappa $|\partial z_c/\partial X_{ij}|$ ha valori non nulli anche sui pixel di sfondo, che sono esattamente neri. Perché?"
+  options={[
+    {
+      text: "Perché la derivata misura quanto cambierebbe il punteggio se quel pixel cambiasse, anche se oggi vale 0.",
+      correct: true,
+      explanation: "Giusto: il gradiente è una sensibilità, non un contributo. Un pixel nero può far cambiare il punteggio se lo accendi, e questo è ciò che dice la derivata. Il prodotto con l'ingresso, invece, vale 0 dove il pixel è 0."
+    },
+    {
+      text: "Perché c'è un errore nel calcolo del gradiente.",
+      explanation: "No: la passata all'indietro coincide con le differenze finite (scarto sotto $10^{-6}$ nelle prove). Il calcolo è giusto, è la sua lettura che è delicata."
+    },
+    {
+      text: "Perché la rete ha imparato che lo sfondo è importante per riconoscere la cifra.",
+      explanation: "Non necessariamente: una derivata non nulla non prova che lo sfondo sia usato nel modo che immagini. Dice solo che il punteggio è sensibile a una piccola variazione di quel pixel. Per sapere se coprire lo sfondo cambia la risposta serve l'occlusione."
+    },
+    {
+      text: "Perché gradiente × ingresso li rende nulli: i pixel di sfondo non contano mai.",
+      explanation: "No: gradiente × ingresso li azzera perché li moltiplica per 0, non perché la rete sia insensibile a essi. La saliency $|g|$ e il prodotto $g\\odot X$ rispondono a domande diverse."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Il Grad-CAM della classe 9 su una cifra è tutto zero, ma la rete dà al 9 il 48.3%. Che cosa significa?"
+  options={[
+    {
+      text: "La rete sbaglia: con una mappa vuota la probabilità del 9 dovrebbe essere 0.",
+      explanation: "No: la mappa non è la probabilità. La probabilità viene dai punteggi $z$ di tutte le classi, che dipendono da molte celle e dai bias."
+    },
+    {
+      text: "In ogni cella la somma pesata $\\sum_k \\alpha_k A_k$ è $\\le 0$ e la ReLU l'ha azzerata: a quel livello Grad-CAM non trova evidenza positiva localizzabile per il 9.",
+      correct: true,
+      explanation: "Giusto. La ReLU tiene solo l'evidenza a favore; se ogni cella è negativa non resta nulla. Non vuol dire che non ci sia evidenza: l'occlusione, per esempio, trova per lo stesso 9 un punto sensibile. In questa rete la mappa della classe 9 è vuota su quasi ogni cifra (anche su un 9 pulito), perché gli $\\alpha_k^9$ non dipendono dall'immagine e 12 su 16 sono negativi mentre i positivi sono minuscoli: il metodo può essere cieco a una classe intera."
+    },
+    {
+      text: "Il codice del Grad-CAM ha dimenticato di normalizzare la mappa.",
+      explanation: "No: normalizzare divide per il massimo, e con una mappa tutta zero non cambierebbe nulla. Il valore zero viene dalla ReLU."
+    },
+    {
+      text: "Il 9 non ha alcun pixel che lo sostenga.",
+      explanation: "Troppo forte: la mappa vuota dice solo che questo metodo, a questo livello, non vede evidenza positiva. Con il gradiente o con l'occlusione i pixel sensibili ci sono."
+    }
+  ]}
+/>
+
+<Quiz
+  multiple
+  question="Sostituisci con numeri casuali i pesi degli ultimi strati e confronti le mappe prima e dopo con la correlazione di rango $\rho$. Quali affermazioni sono corrette? Seleziona tutte quelle corrette."
+  options={[
+    {
+      text: "Un metodo la cui mappa ha $\\rho$ vicino a 1 dopo la randomizzazione non sta dipendendo dai pesi.",
+      correct: true,
+      explanation: "Corretto: se i pesi non contano per la mappa, la mappa non può spiegare che cosa ha imparato la rete. Con valori assoluti, gradiente × ingresso sul 3 ha $\\rho = 0.99$."
+    },
+    {
+      text: "Passare il controllo ($\\rho$ basso) dimostra che la mappa è una spiegazione fedele.",
+      explanation: "No: il controllo è una condizione necessaria, non sufficiente. Una mappa può cambiare con i pesi senza che ciò che mostra sia la ragione della decisione."
+    },
+    {
+      text: "$|g\\odot X|$ è zero sui pixel dove l'immagine è 0, per qualunque insieme di pesi: questo spiega $\\rho$ alto.",
+      correct: true,
+      explanation: "Corretto: sul 3 sono 648 pixel su 784. Condividere così tanti zeri rende le classifiche quasi uguali (sui 136 pixel di inchiostro la correlazione scende a 0.35)."
+    },
+    {
+      text: "Un valore di $\\rho$ vicino a 1 è un buon segno: la mappa è stabile.",
+      explanation: "Al contrario: stabile rispetto a pesi che sono stati distrutti significa che la mappa non guarda i pesi. Stabilità rispetto a rumore sull'ingresso è un'altra cosa."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Dopo 60 passi di salita del gradiente la rete dà al 3 il 99.9%, ma l'immagine è un pulviscolo di puntini. Qual è la conclusione migliore?"
+  options={[
+    {
+      text: "Il punteggio $z_3$ non impone che l'immagine somigli a una cifra: massimizzarlo trova ciò che la rete adora, non ciò che noi chiamiamo un 3.",
+      correct: true,
+      explanation: "Giusto: la rete è stata addestrata su cifre vere e nessuna perdita le ha mai chiesto cosa fare lontano da esse. È il seme degli esempi avversari (lezione 9.1, in arrivo), e per questo si usano regolarizzatori."
+    },
+    {
+      text: "Il codice della salita ha un errore, perché una cifra riconosciuta al 99.9% deve somigliare a una cifra.",
+      explanation: "No: la probabilità e la somiglianza visiva sono cose diverse. Il codice è verificato; il risultato è una proprietà del modello, non un guasto."
+    },
+    {
+      text: "La rete è molto precisa: riconosce il 3 anche se quasi non c'è inchiostro.",
+      explanation: "Precisione e fiducia non sono la stessa cosa. Una rete può essere sicura dove non ha alcun diritto di esserlo, ed è un motivo di cautela, non di merito."
+    },
+    {
+      text: "Con una penalità $L_2$ più grande il punteggio non salirebbe affatto.",
+      explanation: "Nel laboratorio una penalità più grande ($\\lambda = 0.5$) lascia meno inchiostro ma il punteggio sale lo stesso: il fattore $1 - 2\\eta\\lambda$ vale ancora $0.98$ per passo e il gradiente domina."
+    }
+  ]}
+/>
+
+<Quiz
+  question="Nella rete di 4.4 i pesi $\alpha_k^c$ del Grad-CAM della classe 3 sono gli stessi sul 3 pulito e sul 2/7 ambiguo. Perché?"
+  options={[
+    {
+      text: "Perché dopo la ReLU le mappe sono sempre uguali.",
+      explanation: "No: le mappe $A_k$ dipendono dall'immagine, e sono proprio ciò che cambia da una cifra all'altra. È la mappa finale a cambiare, non i pesi."
+    },
+    {
+      text: "Perché il gradiente rispetto alle celle va al vincitore di ogni finestra del max pooling con il valore del peso denso, e la somma sulle 64 celle somma sempre gli stessi 16 pesi.",
+      correct: true,
+      explanation: "Giusto: ogni finestra $2\\times 2$ ha esattamente un vincitore qualunque sia l'immagine, quindi $\\alpha_k^c = \\frac{1}{64}\\sum_{uv}W_{c,(k,uv)}$. L'immagine entra solo attraverso $A_k$."
+    },
+    {
+      text: "Perché il laboratorio usa lo stesso seme casuale.",
+      explanation: "No: Grad-CAM non usa numeri casuali. Il seme serve alla salita e alla randomizzazione dei pesi."
+    },
+    {
+      text: "Perché la classe 3 è la più semplice da riconoscere.",
+      explanation: "No: l'uguaglianza vale per qualunque classe, anche per quelle che la rete non prevede, e discende dalla struttura (max pooling più strato denso), non dalla difficoltà."
+    }
+  ]}
+/>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="pen-paper">
+
+<PenPaper title="Saliency e gradiente × ingresso di un modello lineare">
+
+Un modello lineare ha $z = \mathbf{w}^{\top}\mathbf{x} + b$ con $\mathbf{w} = (3, -2, 1)$, $b = -1$ e ingresso $\mathbf{x} = (0, 1, 4)$.
+
+**(a)** Calcola $z$.
+
+**(b)** Calcola la saliency $|\partial z/\partial x_i|$ e gradiente × ingresso $g_i x_i$. Quale ingresso è il più sensibile e quale il più importante nel contributo? Cosa noti? Verifica che $\sum_i g_i x_i = z - b$.
+
+**(c)** Calcola i gradienti integrati con baseline $\mathbf{x}' = (1, 1, 1)$ e verifica la completezza $\sum_i \mathrm{IG}_i = z(\mathbf{x}) - z(\mathbf{x}')$.
+
+<Hint>
+
+Per un modello lineare $\partial z/\partial x_i = w_i$ in ogni punto, quindi l'integrale lungo la retta è $w_i(x_i - x'_i)$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $z = 3\cdot 0 + (-2)\cdot 1 + 1\cdot 4 - 1 = 0 - 2 + 4 - 1 = 1$.
+
+**(b)** Il gradiente è $\mathbf{w}$, quindi la saliency è $|\mathbf{w}| = (3, 2, 1)$ e gradiente × ingresso è $\mathbf{w}\odot\mathbf{x} = (3\cdot 0,\ -2\cdot 1,\ 1\cdot 4) = (0, -2, 4)$. L'ingresso più sensibile è $x_1$ (saliency 3), ma $x_1 = 0$ e non contribuisce affatto al punteggio; il contributo più grande è quello di $x_3$ ($+4$), e $x_2$ lo abbassa di $2$. Sommando: $0 - 2 + 4 = 2$, che è $z - b = 1 - (-1) = 2$. Sensibilità e contributo rispondono a domande diverse: la prima dice «cosa succederebbe se lo muovessi», il secondo «quanto pesa oggi».
+
+**(c)** Con la baseline $\mathbf{x}' = (1, 1, 1)$ il cammino è $\mathbf{x}' + a(\mathbf{x} - \mathbf{x}')$ con $\mathbf{x} - \mathbf{x}' = (-1, 0, 3)$. Il gradiente è costante e vale $\mathbf{w}$, quindi $\mathrm{IG}_i = w_i(x_i - x'_i) = (3\cdot(-1),\ -2\cdot 0,\ 1\cdot 3) = (-3, 0, 3)$. La somma è $0$. Il punteggio nella baseline è $z(\mathbf{x}') = 3 - 2 + 1 - 1 = 1$, e $z(\mathbf{x}) - z(\mathbf{x}') = 1 - 1 = 0$: la completezza è soddisfatta.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un Grad-CAM a mano">
+
+Due canali $2\times 2$ hanno attivazioni $A_1 = \begin{bmatrix}1&0\\2&1\end{bmatrix}$ e $A_2 = \begin{bmatrix}0&3\\1&0\end{bmatrix}$, e gradienti $\dfrac{\partial z_c}{\partial A_1} = \begin{bmatrix}0.2&0.4\\0&0.2\end{bmatrix}$ e $\dfrac{\partial z_c}{\partial A_2} = \begin{bmatrix}-0.5&-0.1\\-0.3&-0.1\end{bmatrix}$.
+
+**(a)** Calcola i pesi $\alpha_1$ e $\alpha_2$.
+
+**(b)** Calcola la somma pesata $\sum_k \alpha_k A_k$ e poi la mappa $L = \operatorname{ReLU}(\cdot)$.
+
+**(c)** Normalizza la mappa dividendola per il suo massimo.
+
+**(d)** Che cosa cambierebbe se dimenticassi la ReLU? E se sommassi i gradienti invece di farne la media?
+
+<Hint>
+
+$\alpha_k$ è la media dei quattro valori del gradiente del canale $k$, cioè la somma divisa per $2\cdot 2 = 4$.
+
+</Hint>
+
+<Solution>
+
+**(a)** $\alpha_1 = (0.2 + 0.4 + 0 + 0.2)/4 = 0.8/4 = 0.2$ e $\alpha_2 = (-0.5 - 0.1 - 0.3 - 0.1)/4 = -1.0/4 = -0.25$.
+
+**(b)** Cella per cella, $0.2\,A_1 - 0.25\,A_2$:
+
+$$
+\begin{aligned}
+(0,0)&:\ 0.2\cdot 1 - 0.25\cdot 0 = 0.2 \\
+(0,1)&:\ 0.2\cdot 0 - 0.25\cdot 3 = -0.75 \\
+(1,0)&:\ 0.2\cdot 2 - 0.25\cdot 1 = 0.15 \\
+(1,1)&:\ 0.2\cdot 1 - 0.25\cdot 0 = 0.2
+\end{aligned}
+$$
+
+La somma pesata è $\begin{bmatrix}0.2&-0.75\\0.15&0.2\end{bmatrix}$ e dopo la ReLU $L = \begin{bmatrix}0.2&0\\0.15&0.2\end{bmatrix}$.
+
+**(c)** Il massimo è $0.2$: la mappa normalizzata è $\begin{bmatrix}1&0\\0.75&1\end{bmatrix}$.
+
+**(d)** Senza la ReLU resta la cella $-0.75$, che dopo la normalizzazione varrebbe $-3.75$: la mappa mostrerebbe anche l'evidenza *contraria* alla classe e la scala dei colori sarebbe dominata da essa. Con la somma al posto della media i pesi sarebbero $\alpha = (0.8, -1)$, quattro volte più grandi: la mappa ReLU diventa $\begin{bmatrix}0.8&0\\0.6&0.8\end{bmatrix}$, cioè quattro volte più grande. Dopo la normalizzazione per il massimo è identica, ma i valori grezzi no: per questo nel codice si controllano i valori non normalizzati.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Un'occlusione, e quanto costa">
+
+Un punteggio vale $z_c(\mathbf{X}) = 14.0$. Coprendo quattro zone diverse con una patch nera il punteggio diventa: in alto a sinistra $14.0$, in alto a destra $12.5$, in basso a sinistra $5.4$, in basso a destra $15.1$.
+
+**(a)** Calcola il calo $\Delta = z_c(\mathbf{X}) - z_c(\mathbf{X}^{(ab)})$ per ciascuna zona.
+
+**(b)** Quale zona sostiene la classe di più? Quale la ostacola? Cosa vuol dire un calo nullo?
+
+**(c)** Con patch $6\times 6$ e passo 1 su un'immagine $28\times 28$, senza uscire dai bordi, quante posizioni ci sono? Quante moltiplicazioni-somme servono, a 322 560 per passaggio in avanti? Quante in più rispetto alle 196 posizioni (passo 2) del laboratorio?
+
+<Hint>
+
+Il numero di posizioni di una finestra di lato $s$ su un lato $n$, con passo 1, è $n - s + 1$ per ogni direzione.
+
+</Hint>
+
+<Solution>
+
+**(a)** In alto a sinistra $14.0 - 14.0 = 0$; in alto a destra $14.0 - 12.5 = 1.5$; in basso a sinistra $14.0 - 5.4 = 8.6$; in basso a destra $14.0 - 15.1 = -1.1$.
+
+**(b)** La zona in basso a sinistra sostiene di più la classe (calo $8.6$). Quella in basso a destra la ostacola: coprendola il punteggio *sale* di $1.1$. Un calo nullo (alto a sinistra) vuol dire che quella zona non influenza il punteggio: nel laboratorio succede sugli angoli di sfondo, dove coprire del nero con del nero non cambia l'immagine.
+
+**(c)** Con passo 1 e patch di lato 6 le posizioni per direzione sono $28 - 6 + 1 = 23$, in tutto $23^2 = 529$. A 322 560 operazioni per passaggio in avanti: $529\cdot 322\,560 = 170\,634\,240$, cioè circa 171 milioni. Il laboratorio, con passo 2 e 196 posizioni, ne fa $196\cdot 322\,560 = 63\,221\,760$, circa 63 milioni: il rapporto è $529/196\approx 2.7$.
+
+</Solution>
+
+</PenPaper>
+
+<PenPaper title="Il modello di classe di un classificatore lineare">
+
+Un classificatore ha punteggio $z = \mathbf{w}^{\top}\mathbf{x}$ con $\mathbf{w} = (2, -1, 0.5)$. Si esegue la salita del gradiente su $z - \lambda\|\mathbf{x}\|^2$ con $\lambda = 0.5$ e $\eta = 0.2$ partendo da $\mathbf{x}_0 = \mathbf{0}$.
+
+**(a)** Trova il punto in cui il gradiente si annulla.
+
+**(b)** Scrivi il passo e calcola $\mathbf{x}_1$ e $\mathbf{x}_3$ con la forma chiusa.
+
+**(c)** Se i pixel sono limitati a $[0, 1]$, dove arriva la salita?
+
+**(d)** Dopo quanti passi ogni componente è entro l'1% del punto di arrivo?
+
+<Hint>
+
+Il passo è $\mathbf{x}_{t+1} = (1 - 2\eta\lambda)\,\mathbf{x}_t + \eta\mathbf{w}$, e la forma chiusa è $\mathbf{x}_t = \big(1 - (1 - 2\eta\lambda)^t\big)\,\mathbf{x}^{*}$.
+
+</Hint>
+
+<Solution>
+
+**(a)** Il gradiente è $\mathbf{w} - 2\lambda\mathbf{x}$, nullo per $\mathbf{x}^{*} = \mathbf{w}/(2\lambda) = (2, -1, 0.5)/1 = (2, -1, 0.5)$.
+
+**(b)** Il fattore è $1 - 2\eta\lambda = 1 - 2\cdot 0.2\cdot 0.5 = 0.8$. Il primo passo da $\mathbf{0}$ è $\mathbf{x}_1 = \eta\mathbf{w} = (0.4, -0.2, 0.1)$, che coincide con $(1 - 0.8)\,\mathbf{x}^{*}$. Dopo tre passi, $1 - 0.8^3 = 1 - 0.512 = 0.488$ e $\mathbf{x}_3 = 0.488\,\mathbf{x}^{*} = (0.976, -0.488, 0.244)$.
+
+**(c)** Con il $\operatorname{clip}$ in $[0,1]$ i valori negativi diventano 0 e quelli sopra 1 diventano 1: la salita arriva a $(1, 0, 0.5)$ (il punto fisso $(2, -1, 0.5)$ viene proiettato sul cubo).
+
+**(d)** Si vuole $0.8^t < 0.01$, cioè $t > \ln 0.01/\ln 0.8 = 20.6$: servono $21$ passi (con $0.8^{20} = 0.0115$ ancora sopra l'1%, con $0.8^{21} = 0.0092$ sotto).
+
+</Solution>
+
+</PenPaper>
+
+</ExerciseGroup>
+
+<ExerciseGroup kind="code">
+
+<CodeExercise title="Implementa Grad-CAM" starter={starter} solution={solution} tests={tests}>
+
+Scrivi la funzione `grad_cam(activations, gradients)`. Riceve due liste di $K$ mappe, ciascuna $H\times W$ (liste di liste di numeri): le attivazioni $A_k$ dell'ultimo strato convoluzionale e i gradienti $\partial z_c/\partial A_k$ del punteggio della classe. Deve restituire la mappa $H\times W$ (lista di liste)
+
+$$
+L = \operatorname{ReLU}\!\Big(\sum_k \alpha_k A_k\Big), \qquad \alpha_k = \frac{1}{HW}\sum_{i,j}\frac{\partial z_c}{\partial A_{k,ij}}
+$$
+
+senza normalizzarla. Il ciclo è già impostato: devi calcolare i pesi $\alpha_k$ come **media** dei gradienti, la somma pesata delle attivazioni e la **ReLU**. I test rifiutano tre errori tipici: dimenticare la ReLU, sommare i gradienti invece di farne la media, e pesare con le attivazioni invece che con i gradienti. Premi *Esegui* per vedere l'esempio della sezione carta e penna e *Verifica* per i test.
+
+</CodeExercise>
+
+</ExerciseGroup>

@@ -174,4 +174,26 @@ L'integrazione ha corretto un solo test end-to-end: in 8.1 il trascinamento sull
 - Lo schema delle segnalazioni del revisore dei laboratori accettava qualsiasi stringa come slug: il revisore ha scritto l'id della segnalazione e nessun agente Fix l'ha ricevuta. Ora la skill chiede un `enum` degli slug del lotto.
 - Un agente Fix ha usato `sed` per sostituire `\log` con `\ln` e ha trasformato ogni «log» in «n» (Riepilogo → Riepino); ha ripristinato i file e io ho confrontato le parole con la build precedente: nessun danno residuo.
 
+## Lotto D, lezioni 3.6, 4.5, 4.6, 5.3, 6.3 (14 ottobre, 27 segnalazioni)
+L'integrazione ha corretto: un `%` non protetto in una formula della 3.6 (KaTeX lo leggeva come commento), elenchi di numeri scritti come una sola formula che allargavano la pagina di 49 px a 360 px, uno spec della 3.6 che si aspettava il contatore sbagliato, e due test unitari lenti sotto carico (timeout a 30 s, uno nella GAN).
+
+**Matematica e contenuti** (tutte corrette dagli agenti)
+- 4.6: il Grad-CAM vuoto per la classe 9 era spiegato come effetto della cifra ambigua 4/9; in questa rete è vuoto su quasi tutte le cifre, anche su un 9 pulito, perché gli α della classe 9 non dipendono dall'immagine e 12 su 16 sono negativi. Ora la lezione lo dice come limite del metodo.
+- 4.6: nella formula della convoluzione all'indietro `c` indicava sia la classe sia il canale d'ingresso; «pixel di inchiostro» aveva due definizioni (125 pixel sopra 0.1 contro 136 non nulli).
+- 4.5: ConvNeXt-B ed EfficientNet-B7 comparivano entrambe a 84.1%, e la frontiera dell'efficienza non si poteva verificare dalla tabella: ora 84.06 e 84.12.
+- 6.3: **i numeri degli esempi guidati di t-SNE venivano da Node** e in Chromium cambiavano (un rapporto 0.50 diventava 0.68): t-SNE amplifica differenze di un ulp in `Math.exp`/`Math.log`. Gli esempi ora dichiarano intervalli o valori «circa» validi in ogni motore; i numeri della PCA, deterministici, restano esatti.
+- 6.3: la 8.1 (VAE) era un prerequisito di una lezione che viene prima; l'autoencoder lineare impara il sottospazio della PCA a meno di una trasformazione lineare invertibile, non di una rotazione; una frase non consequenziale sulla perplessità minima del lab.
+- 3.6: `H` (hessiana) si scontrava con la matrice cappello della 3.1; il double descent «nelle epoche» era attribuito alla 3.1, che lo mostra rispetto alla capacità; il testo dell'esercizio di codice non corrispondeva allo starter.
+- 5.3: il test di stabilità della softmax accettava anche una versione che sottrae il minimo invece del massimo.
+
+**Laboratori e interfaccia** (corrette dagli agenti)
+- 5.3: sottotitoli con α, e, n diventavano Α, E, N in maiuscolo; la formula dello scenario finiva in un riquadro a scorrimento su telefono (ora va a capo per parti); legenda delle barre diversa dalle barre; etichetta in grassetto tagliata a sinistra; il passo «sleeps → dorme» era classificato come salto anche se la parola saltata era già usata; l'etichetta di h₃ toccava la tacca dell'asse.
+- 4.6: valori della mappa 8×8 più larghi delle celle su telefono (ora nascosti quando non stanno); campione della legenda della patch illeggibile nel tema chiaro.
+- 4.5: titolo del blocco con il nome del modello ripetuto; un esempio guidato indicava un punto senza etichetta; esponenti scritti con `^` nel testo semplice.
+- 3.6: pedici con il trattino basso nel testo semplice, «grey» britannico, simboli della legenda ripetuti, etichetta «σ ingresso» ridondante (ora σₓ).
+- 6.3: «labelled» britannico; il test sull'inglese americano ora controlla tutte le stringhe, non solo gli scenari.
+
+**Processo**
+- Lo schema con l'`enum` degli slug ha funzionato: tutte le 27 segnalazioni sono arrivate a un agente Fix e hanno un esito.
+
 Collegamenti: [[Metodo di sviluppo con agenti]] · [[Test e qualità]] · [[Lezioni apprese]]

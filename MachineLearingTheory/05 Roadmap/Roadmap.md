@@ -34,7 +34,7 @@ gantt
 ```
 *Le date future sono solo indicative: dipendono dalle priorità dell'utente.*
 
-## Prossimo passo: rafforzare la base, poi SP4
+## Prossimo passo: SP4 (avanzati), base rafforzata
 La seconda ondata è chiusa (14/10, Modulo 8). Prima delle 13 lezioni avanzate conviene chiudere i punti che riguardano **tutte** le lezioni future (dettagli in [[Backlog tecnico]]):
 1. ✅ Componenti condivisi nel kit: `Heatmap`, `BarList`, `Histogram`, bande e cursore su più serie in `Plot2D`, forme della legenda (14/10).
 2. ✅ KaTeX fuori dal chunk condiviso dei laboratori, caricato in modo pigro (14/10).
@@ -54,7 +54,9 @@ La seconda ondata è chiusa (14/10, Modulo 8). Prima delle 13 lezioni avanzate c
 - ✅ **Modulo 8** (14/10): 8.1 autoencoder e VAE (tre VAE addestrati su MNIST con NumPy), 8.2 GAN (addestrata dal vivo nel browser), 8.3 diffusione (esatta su miscele di gaussiane 2D, DDPM e DDIM).
 
 ## SP4: avanzati (13 lezioni) e nuove aree
-- 3.6 augmentation ed early stopping · 4.5 storia delle architetture · 4.6 cosa vede una CNN · 5.3 seq2seq · 6.3 spazi latenti · 7.6 addestramento degli LLM · 7.7 efficienza (KV cache, MoE, LoRA) · 7.8 Vision Transformer · 8.4 flows · 9.1–9.4 (esempi avversari, apprendimento contrastivo, GNN, interpretabilità meccanicistica).
+- ✅ **Lotto D** (14/10): 3.6 augmentation ed early stopping · 4.5 storia delle architetture · 4.6 cosa vede una CNN · 5.3 seq2seq e prima attenzione · 6.3 spazi latenti (PCA e t-SNE nel browser).
+- Lotto E: 7.6 addestramento degli LLM · 7.7 efficienza (KV cache, MoE, LoRA) · 7.8 Vision Transformer · 8.4 flows.
+- Lotto F: 9.1–9.4 (esempi avversari, apprendimento contrastivo, GNN, interpretabilità meccanicistica).
 - Nuove aree → [[Aree future]]
 
 Le idee di dettaglio (teoria, grafica, esercizio d'esempio, video) di ogni lezione sono in `docs/piano-v1-deep-learning.md`.

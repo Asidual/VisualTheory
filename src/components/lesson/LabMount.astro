@@ -41,6 +41,11 @@ import TransformerBlock from '../../labs/transformer-block/Lab';
 import Vae from '../../labs/vae/Lab';
 import Gan from '../../labs/gan/Lab';
 import Diffusion from '../../labs/diffusion/Lab';
+import AugmentationEarlyStopping from '../../labs/augmentation-early-stopping/Lab';
+import CnnArchitectures from '../../labs/cnn-architectures/Lab';
+import CnnInterpretability from '../../labs/cnn-interpretability/Lab';
+import Seq2seqAttention from '../../labs/seq2seq-attention/Lab';
+import LatentSpaces from '../../labs/latent-spaces/Lab';
 
 type Props = { id: LabId; mode: LabMode; lang: Lang };
 
@@ -81,6 +86,11 @@ const { id, mode, lang } = Astro.props;
 {id === 'vae' && <Vae client:visible mode={mode} lang={lang} />}
 {id === 'gan' && <Gan client:visible mode={mode} lang={lang} />}
 {id === 'diffusion' && <Diffusion client:visible mode={mode} lang={lang} />}
+{id === 'augmentation-early-stopping' && <AugmentationEarlyStopping client:visible mode={mode} lang={lang} />}
+{id === 'cnn-architectures' && <CnnArchitectures client:visible mode={mode} lang={lang} />}
+{id === 'cnn-interpretability' && <CnnInterpretability client:visible mode={mode} lang={lang} />}
+{id === 'seq2seq-attention' && <Seq2seqAttention client:visible mode={mode} lang={lang} />}
+{id === 'latent-spaces' && <LatentSpaces client:visible mode={mode} lang={lang} />}
 {id === 'overfitting' && <Overfitting client:visible mode={mode} lang={lang} />}
 {id === 'convolution' && <Convolution client:visible mode={mode} lang={lang} />}
 {id === 'word-embeddings' && <WordEmbeddings client:visible mode={mode} lang={lang} />}

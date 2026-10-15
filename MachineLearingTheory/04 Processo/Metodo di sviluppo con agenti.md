@@ -56,6 +56,7 @@ Fino al 13/10 la cartella non era un repository git, quindi gli agenti non potev
 | 14/10 | 4.2–4.4 e 5.1–5.2 | 13 | circa 71 min | 12 + 3 mie |
 | 14/10 | 6.2 e 7.2–7.4 | 10 | circa 65 min | 18 + 3 mie |
 | 14/10 | 8.1–8.3 | 8 | circa 89 min | 20 (10 corrette da me) |
+| 14/10 | 3.6, 4.5, 4.6, 5.3, 6.3 (lotto D, avanzate) | 13 | circa 102 min | 27, tutte corrette dagli agenti (schema con enum degli slug, nessuna persa) |
 
 Dal 14/10 l'utente chiede di avviare il lotto successivo appena chiuso il precedente; commit e push restano solo su sua richiesta. L'agente di integrazione deve eseguire ogni comando in primo piano (nel lotto 4.2–5.2 ha lanciato Playwright in background e ha chiuso senza esito).
 
